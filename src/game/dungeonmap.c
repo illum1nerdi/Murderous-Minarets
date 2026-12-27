@@ -1,0 +1,100 @@
+#include "dungeonmap.h"
+
+#include "finds.h"
+#include "world.h"
+#include "worldmap.h"
+
+/* A cell is a tile and a half wide, so two by two of them take three by three
+ * tiles. The cells share one palette; tests/finds_check.c counts the tiles. The
+ * marks are sprites. */
+enum { SIZE = 12, LEFT = 8, TOP = 32, MAP_SIZE = SIZE * MAZE_SIZE, DOOR = 4, SHOWN = 24, HIDDEN = 12 };
+enum { TITLE_Y = 12, PANEL_X = 208, ITEMS_Y = 36, KEY_Y = 72, KEY_STEP = 16, HINT_Y = 184 };
+enum { BLACK = 0x0F, GREY = 0x00, BLUE = 0x1C, WHITE = 0x30 };
+
+enum { MARK_YOU = MARK_EXIT + 1 };
+
+static const struct {
+    const char *name;
+    uint8_t colors[4];
+    char art[8][9];
+} MARKS[] = {
+    [MARK_SHOP] = { "SHOP", { 0, 0x0F, 0x16, 0x30 }, { /* a house with a red roof */
+        "...11...", "..1221..", ".122221.", "12222221", "13333331", "13311331", "13311331", "11111111" } },
+    [MARK_ITEM] = { "ITEM", { 0, 0x0F, 0x27, 0x37 }, { /* a chest */
+        "........", ".111111.", "13333331", "12222221", "11133111", "12233221", "12222221", "11111111" } },
+    [MARK_EXIT] = { "EXIT", { 0, 0x0F, 0x2A, 0x30 }, {
+        "...11...", "..1221..", ".122221.", "12222221", "11122111", "..1221..", "..1221..", "..1111.." } },
+    [MARK_YOU] = { "YOU", { 0, 0x0F, 0x27, 0x30 }, {
+        "11111111", "12222221", "12222221", "12222221", "12222221", "12222221", "12222221", "11111111" } },
+};
+
+static void box(int x, int y, int w, int h, int color, uint8_t out[VIEW_H][VIEW_W]) {
+    for (int row = y; row < y + h; row++)
+        for (int col = x; col < x + w; col++) out[row][col] = (uint8_t)color;
+}
+
+/* Visited cells have white walls; those known from the Map are grey, with dark ones. */
+static void draw_cell(const MazeCell *cell, bool visited, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { GAP = (SIZE - DOOR) / 2 };
+    const int fill = visited ? BLUE : GREY;
+    box(x, y, SIZE, SIZE, visited ? WHITE : BLACK, out);
+    box(x + 1, y + 1, SIZE - 2, SIZE - 2, fill, out);
+    if (cell->open[SIDE_UP]) box(x + GAP, y, DOOR, 1, fill, out);
+    if (cell->open[SIDE_DOWN]) box(x + GAP, y + SIZE - 1, DOOR, 1, fill, out);
+    if (cell->open[SIDE_LEFT]) box(x, y + GAP, 1, DOOR, fill, out);
+    if (cell->open[SIDE_RIGHT]) box(x + SIZE - 1, y + GAP, 1, DOOR, fill, out);
+}
+
+static void draw_mark(int mark, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    for (int row = 0; row < 8; row++)
+        for (int col = 0; col < 8; col++)
+            if (MARKS[mark].art[row][col] != '.') out[y + row][x + col] = MARKS[mark].colors[MARKS[mark].art[row][col] - '0'];
+}
+
+static void draw_key(int mark, int line, uint8_t out[VIEW_H][VIEW_W]) {
+    draw_mark(mark, PANEL_X, KEY_Y + line * KEY_STEP, out);
+    worldmap_text(MARKS[mark].name, PANEL_X + 9, KEY_Y + line * KEY_STEP, out);
+}
+
+bool in_dungeon(const Game *g) {
+    return g->room.id == ROOM_MAZE || g->room.id == ROOM_MAZE_SHOP;
+}
+
+void render_dungeonmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
+    const Map *map = &g->map;
+    box(0, 0, VIEW_W, VIEW_H, BLACK, out);
+    box(LEFT - 4, TOP - 4, MAP_SIZE + 8, MAP_SIZE + 8, WHITE, out);
+    box(LEFT - 3, TOP - 3, MAP_SIZE + 6, MAP_SIZE + 6, BLACK, out);
+
+    const char *name = area_name[AREA_DUNGEON_1 + map->dungeon];
+    int length = 0;
+    while (name[length]) length++;
+    worldmap_text(name, LEFT + (MAP_SIZE / 8 - length) / 2 * 8, TITLE_Y, out);
+
+    for (int i = 0; i < MAZE_CELLS; i++) {
+        const int x = LEFT + i % MAZE_SIZE * SIZE, y = TOP + (MAZE_SIZE - 1 - i / MAZE_SIZE) * SIZE;
+        const MapSeen seen = map_seen(map, ROOM_MAZE, i);
+        if (seen != SEEN_NO) {
+            const MazeCell cell = maze_cell(map->seed, (uint8_t)i);
+            draw_cell(&cell, seen == SEEN_VISITED, x, y, out);
+        }
+        if (i == map->cell) {
+            if (clock % (SHOWN + HIDDEN) < SHOWN) {
+                draw_mark(MARK_YOU, x + 2, y + 2, out);
+                continue;
+            }
+        }
+        const MapMark mark = map_mark(map, (MapSquare){ ROOM_MAZE, i });
+        if (mark != MARK_NONE) draw_mark(mark, x + 2, y + 2, out);
+    }
+
+    if (map->dungeon_maps >> map->dungeon & 1) draw_find(FIND_MAP, PANEL_X, ITEMS_Y, out);
+    draw_key(MARK_YOU, 0, out);
+    if (map->compasses >> map->dungeon & 1) {
+        draw_find(FIND_COMPASS, PANEL_X + 20, ITEMS_Y, out);
+        for (int mark = MARK_SHOP; mark <= MARK_EXIT; mark++) draw_key(mark, mark, out);
+    }
+    worldmap_text("A FOR", PANEL_X, HINT_Y, out);
+    worldmap_text("WORLD", PANEL_X, HINT_Y + 12, out);
+    worldmap_text("MAP", PANEL_X, HINT_Y + 24, out);
+}

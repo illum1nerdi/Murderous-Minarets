@@ -1,5 +1,6 @@
 #include "render.h"
 
+#include "finds.h"
 #include "maze.h"
 
 /* Sprite tables in the original's code bank, by sprite number. */
@@ -39,10 +40,12 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         }
     }
     render_entrances(g, out);
+    render_find(g, out);
     if (g->sword.active)
         sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), g->sword.x, g->sword.y, out);
     sprite_16x16(room, rom, g->frame_top, g->x, g->y - 16, out);
     sprite_16x16(room, rom, g->frame_bottom, g->x, g->y, out);
+    render_found(g, out);
 
     /* Each fade step takes one level of brightness off every NES color. */
     if (g->fade)

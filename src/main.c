@@ -1,6 +1,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include "game/dungeonmap.h"
 #include "game/minimap.h"
 #include "game/status.h"
 #include "game/worldmap.h"
@@ -16,8 +17,9 @@ static Rom rom;
 static Game game;
 static uint8_t view[VIEW_H][VIEW_W];
 
-/* The world map: the game waits while it is open. */
-static bool map_open;
+/* The game waits while a map is open. In a dungeon that is the dungeon's own map
+ * first, and A switches between it and the world map. */
+static bool map_open, dungeon_map;
 static WorldmapView map_view;
 
 static bool try_rom(const char *path, const char **error) {
@@ -203,10 +205,12 @@ int main(int argc, char **argv) {
             const uint8_t fresh = buttons & (uint8_t)~before;
             before = buttons;
             if (map_open) {
-                worldmap_step(&map_view, buttons);
+                worldmap_step(&map_view, dungeon_map ? 0 : buttons);
+                if (fresh & BTN_A && in_dungeon(&game)) dungeon_map = !dungeon_map;
                 if (fresh & (BTN_SELECT | BTN_START | BTN_B)) map_open = false;
             } else if (fresh & BTN_SELECT) {
                 map_open = true;
+                dungeon_map = in_dungeon(&game);
                 worldmap_open(&map_view, &game);
             } else if (fresh & BTN_START) {
                 paused = !paused;
@@ -215,7 +219,8 @@ int main(int argc, char **argv) {
             if (test.on && (result = selftest_step(&test)) >= 0) running = false;
         }
         if (map_open) {
-            render_worldmap(&game, &map_view, view);
+            if (dungeon_map) render_dungeonmap(&game, map_view.clock, view);
+            else render_worldmap(&game, &map_view, view);
         } else {
             render_game(&game, &rom, view);
             render_minimap(&game, view);

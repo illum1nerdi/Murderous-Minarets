@@ -77,6 +77,10 @@ static int letter(char c) {
     return c == '\'' ? 1 : c == '-' ? 2 : 0;
 }
 
+void worldmap_text(const char *text, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    for (; *text; text++, x += 8) draw_tile(x, y, letter(*text), PANEL_PALETTE, 0, out);
+}
+
 static void draw_name(const char *name, uint8_t out[VIEW_H][VIEW_W]) {
     int length = 0;
     while (name[length] && length < NAME_MAX) length++;

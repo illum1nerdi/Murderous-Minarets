@@ -120,6 +120,7 @@ void maze_enter(Game *g, const Rom *rom, Warp warp) {
     draw_inside(&g->room, &cell);
     set_colors(&g->room, rom, &cell);
     g->map.dungeon = warp.dungeon;
+    if (g->map.seed != dungeon.seed) maze_reach(dungeon.seed, dungeon.start, g->map.maze_reach); /* no two are alike */
     g->map.seed = dungeon.seed;
     g->map.entrances |= (uint16_t)(1u << warp.dungeon);
     g->map.cell = warp.cell;

@@ -1,5 +1,6 @@
 #include "game.h"
 
+#include "finds.h"
 #include "links.h"
 #include "maze.h"
 #include "world.h"
@@ -375,12 +376,15 @@ void game_start(Game *g, const Rom *rom) {
 }
 
 void game_step(Game *g, const Rom *rom, uint8_t buttons) {
-    if (g->leaving != LEAVE_NO) {
+    if (finds_hold(g)) {
+        /* all else waits */
+    } else if (g->leaving != LEAVE_NO) {
         step_leaving(g, rom);
     } else {
         step_sword(g, buttons);
         if (g->arriving && g->room.id == ROOM_MAZE) g->sword.y = 0xF0; /* no sword lasts past the first step in a cell */
         move_prince(g, rom, buttons);
+        finds_take(g);
     }
     g->clock++;
 }
