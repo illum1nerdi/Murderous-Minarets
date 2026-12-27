@@ -176,6 +176,33 @@ static void check_bells(void) {
     }
 }
 
+/* Every item is explained, and the text fits its box when wrapped at spaces. */
+static void check_items(void) {
+    for (int item = ITEM_NONE + 1; item < ITEM_COUNT; item++) {
+        if (!item_name[item]) continue; /* the original's numbers for wearing nothing */
+        const char *help = item_help[item];
+        int lines = 0;
+        while (help && *help) {
+            int end = 0;
+            for (int i = 0; i <= ITEM_HELP_WIDTH; i++) {
+                if (help[i] == ' ' || !help[i]) end = i;
+                if (!help[i]) break;
+            }
+            lines++;
+            if (!end) lines = ITEM_HELP_LINES + 1; /* a word wider than the box */
+            if (!end) break;
+            help += end + (help[end] == ' ');
+        }
+        if (lines < 1 || lines > ITEM_HELP_LINES) printf("FAIL the explanation of item %02X takes %d lines\n", item, lines), failures++;
+    }
+    /* None, the starting gear of a careful buyer, the fake shield, and the best of all. */
+    if (item_defense(&rom, ITEM_NONE, ITEM_NONE, ITEM_NONE) != 0 ||
+        item_defense(&rom, ITEM_CHAIN_HELMET, ITEM_SHIELD, ITEM_LEATHER_ARMOR) != 13 ||
+        item_defense(&rom, ITEM_CHAIN_HELMET, ITEM_CURSED_SHIELD, ITEM_LEATHER_ARMOR) != item_defense(&rom, ITEM_CHAIN_HELMET, ITEM_NONE, ITEM_LEATHER_ARMOR) ||
+        item_defense(&rom, ITEM_HYPER_HELMET, ITEM_KINGS_SHIELD, ITEM_HYPER_ARMOR) != 62)
+        printf("FAIL the defense table\n"), failures++;
+}
+
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: world ROM [--mazes | --shops]\n"), 2;
@@ -189,6 +216,7 @@ int main(int argc, char **argv) {
     game.room.id = -1;
     for (int i = 0; i < world_way_count; i++) check_way(&world_ways[i]);
     check_bells();
+    check_items();
     for (int area = 0; area < AREA_COUNT; area++) {
         if (area >= AREA_DUNGEON_1 && area <= AREA_DUNGEON_10) {
             check_dungeon(area - AREA_DUNGEON_1);
