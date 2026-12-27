@@ -3,7 +3,8 @@
 #include "game.h"
 
 const uint8_t coin_value[COIN_VALUES] = { 1, 5, 10, 25, 50 };
-const CoinOdds boss_coins = { 0, 0, 1, 1, 1 };
+const Shower boss_shower = { .odds = { 0, 0, 1, 1, 1 }, .fewest = 5, .most = 10 };
+const Shower chest_shower = { .odds = { 0, 60, 25, 12, 3 }, .fewest = 5, .most = SHOWER_MOST, .alike = true };
 
 int coin_index(int value) {
     int i = COIN_VALUES - 1;
@@ -28,9 +29,7 @@ uint8_t coin_of_enemy(const Game *g, const Rom *rom, int slot, bool dear) {
     return coin_value[class + dear];
 }
 
-/* A coin of a shower: x and y are its place in the air, */
-enum { FLIGHT = 48, ALL_COINS = 10, FEWEST = 5, FIRST_SLOT = 1, LAST_STEPS = 240 };
-/* heading and timer the place it comes down at, and stage the steps until then. */
+enum { FLIGHT = 48, LAST_STEPS = 240 };
 
 static unsigned next(uint32_t *seed) {
     *seed = *seed * 1103515245u + 12345u;
@@ -76,46 +75,51 @@ static Ground find_ground(const Game *g) {
 
 static int height(int left) { return left * (FLIGHT - left) / 9; }
 
-static bool is_taken(const Game *g, int slot, int x, int y) {
-    for (int i = FIRST_SLOT; i < slot; i++) {
-        const int dx = g->enemy[i].heading - x, dy = g->enemy[i].timer - y;
+static bool is_taken(const Game *g, int count, int x, int y) {
+    for (int i = 0; i < count; i++) {
+        const int dx = g->coin[i].to_x - x, dy = g->coin[i].to_y - y;
         if (dx > -16 && dx < 16 && dy > -16 && dy < 16) return true;
     }
     return false;
 }
 
 /* Near the place they fly from if there is room, else anywhere. */
-static void pick_ground(Game *g, const Ground *ground, int slot, int x, int y, uint32_t *seed) {
-    enum { TRIES = 200, NEAR_TRIES = 60, REACH = 16 };
-    Enemy *e = &g->enemy[slot];
-    e->heading = g->x;
-    e->timer = g->y;
-    for (int i = 0; i < TRIES; i++) {
+static void pick_ground(Game *g, const Ground *ground, int i, int x, int y, uint32_t *seed) {
+    enum { TRIES = 400, NEAR_TRIES = 100, REACH = 16 };
+    Coin *c = &g->coin[i];
+    c->to_x = g->x;
+    c->to_y = g->y;
+    for (int n = 0; n < TRIES; n++) {
         int col = (int)(next(seed) % SCREEN_COLS), row = (int)(next(seed) % (STATUS_TOP / 8));
-        if (i < NEAR_TRIES) {
+        if (n < NEAR_TRIES) {
             col = x / 8 + col % REACH - REACH / 2;
             row = y / 8 + row % REACH - REACH / 2;
         }
         if (col < 0 || col >= SCREEN_COLS || row < 0 || row >= SCREEN_ROWS || !(ground->row[row] >> col & 1)) continue;
-        e->heading = (uint8_t)(col * 8);
-        e->timer = (uint8_t)(row * 8);
-        if (!is_taken(g, slot, e->heading, e->timer)) return;
+        c->to_x = (uint8_t)(col * 8);
+        c->to_y = (uint8_t)(row * 8);
+        if (!is_taken(g, i, c->to_x, c->to_y)) return;
     }
 }
 
-void coins_shower(Game *g, int x, int y, const CoinOdds odds) {
+static uint8_t roll_value(const Shower *shower, uint32_t *seed) {
+    unsigned all = 0;
+    for (int i = 0; i < COIN_VALUES; i++) all += shower->odds[i];
+    unsigned pick = next(seed) % all;
+    int i = 0;
+    while (pick >= shower->odds[i]) pick -= shower->odds[i++];
+    return coin_value[i];
+}
+
+void coins_shower(Game *g, int x, int y, const Shower *shower) {
     uint32_t seed = g->roll | (uint32_t)g->clock << 8 | (uint32_t)g->x << 16 | (uint32_t)g->y << 24;
     const Ground ground = find_ground(g);
-    const int count = FEWEST + (int)(next(&seed) % (ALL_COINS - FEWEST + 1));
-    int all = 0;
-    for (int i = 0; i < COIN_VALUES; i++) all += odds[i];
-    for (int i = FIRST_SLOT; i < ENEMY_MAX; i++) g->enemy[i].built = false;
-    for (int slot = FIRST_SLOT; slot < FIRST_SLOT + count; slot++) {
-        int value = 0;
-        for (int pick = (int)(next(&seed) % (unsigned)all); pick >= odds[value]; value++) pick -= odds[value];
-        g->enemy[slot] = (Enemy){ .type = KIND_COIN, .built = true, .slain = true, .drop = coin_value[value], .stage = FLIGHT,
-                                  .x = (uint8_t)x, .y = (uint8_t)y, .view_x = (uint8_t)x, .view_y = (uint8_t)y, .twin = -1, .body = -1 };
-        pick_ground(g, &ground, slot, x, y, &seed);
+    const int count = shower->fewest + (int)(next(&seed) % (unsigned)(shower->most - shower->fewest + 1));
+    const uint8_t value = roll_value(shower, &seed);
+    for (int i = 0; i < SHOWER_MOST; i++) g->coin[i].value = 0;
+    for (int i = 0; i < count; i++) {
+        g->coin[i] = (Coin){ .value = shower->alike ? value : roll_value(shower, &seed), .x = (uint8_t)x, .y = (uint8_t)y, .flight = FLIGHT };
+        pick_ground(g, &ground, i, x, y, &seed);
     }
 }
 
@@ -128,25 +132,44 @@ void coins_from_boss(Game *g) {
         y += e->view_y;
         count++;
     }
-    if (count) coins_shower(g, x / count, y / count, boss_coins);
-    else coins_shower(g, g->x, g->y, boss_coins);
+    for (int i = 1; i < ENEMY_MAX; i++) g->enemy[i].built = false;
+    if (count) coins_shower(g, x / count, y / count, &boss_shower);
+    else coins_shower(g, g->x, g->y, &boss_shower);
 }
 
-void coins_step(Game *g, int slot) {
-    Enemy *e = &g->enemy[slot];
-    if (e->stage) {
-        const int left = e->stage--, ground = e->y + height(left);
-        const int next_ground = ground + (e->timer - ground) / left, y = next_ground - height(left - 1);
-        e->x = (uint8_t)(e->x + (e->heading - e->x) / left);
-        e->y = (uint8_t)(y > 0 ? y : 0);
-        if (!e->stage) e->y = e->timer;
-    } else if (g->room.id >= ROOM_LAST_BOSSES && g->room.id <= ROOM_LAST && (g->clock & 1) && ++e->remains == LAST_STEPS) {
-        e->built = false;
+void coins_gain(Game *g, int value) {
+    g->coins = (uint16_t)(g->coins + value < coins_most(g) ? g->coins + value : coins_most(g));
+}
+
+void coins_touch(Game *g) {
+    enum { TOUCH = 12 };
+    if (g->hurt) return;
+    for (int i = 0; i < SHOWER_MOST; i++) {
+        Coin *c = &g->coin[i];
+        const int dx = c->x - g->x, dy = c->y - g->y;
+        if (!c->value || dx <= -TOUCH || dx >= TOUCH || dy <= -TOUCH || dy >= TOUCH) continue;
+        coins_gain(g, c->value);
+        c->value = 0;
+    }
+}
+
+void coins_move(Game *g) {
+    const bool leads_on = g->room.id >= ROOM_LAST_BOSSES && g->room.id <= ROOM_LAST;
+    for (int i = 0; i < SHOWER_MOST; i++) {
+        Coin *c = &g->coin[i];
+        if (!c->value) continue;
+        if (c->flight) {
+            const int left = c->flight--, ground = c->y + height(left);
+            const int y = ground + (c->to_y - ground) / left - height(left - 1);
+            c->x = (uint8_t)(c->x + (c->to_x - c->x) / left);
+            c->y = c->flight ? (uint8_t)(y > 0 ? y : 0) : c->to_y;
+        } else if (leads_on && (g->clock & 1) && ++c->age == LAST_STEPS) {
+            c->value = 0;
+        }
     }
 }
 
 bool coins_lie_about(const Game *g) {
-    for (int i = 0; i < ENEMY_MAX; i++)
-        if (g->enemy[i].built && g->enemy[i].type == KIND_COIN && !g->enemy[i].gone) return true;
+    for (int i = 0; i < SHOWER_MOST; i++) if (g->coin[i].value) return true;
     return false;
 }

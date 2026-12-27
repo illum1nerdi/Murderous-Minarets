@@ -8,9 +8,8 @@ enum { ENEMY_MAX = 20 };
 
 /* Some slots are not enemies. The hidden heart in most rooms raises the prince's most
  * health for good, and can be taken once; a treasure (treasures.h) takes its slot in some,
- * and a beaten boss's bell (bells.h) in others. The shot is whatever an enemy last threw. Coins come from
- * a boss (coins.h). */
-enum { KIND_HEART = 0xFF, KIND_SHOT = 0xFE, KIND_TREASURE = 0xFD, KIND_BELL = 0xFC, KIND_COIN = 0xFB, KIND_NONE = 0x19, HEART_SLOT = 18, SHOT_SLOT = 19 };
+ * and a beaten boss's bell (bells.h) in others. The shot is whatever an enemy last threw. */
+enum { KIND_HEART = 0xFF, KIND_SHOT = 0xFE, KIND_TREASURE = 0xFD, KIND_BELL = 0xFC, KIND_NONE = 0x19, HEART_SLOT = 18, SHOT_SLOT = 19 };
 
 /* What a slain enemy leaves behind. */
 enum { DROP_NONE = 0, DROP_HEART = 3 /* other values are coins */ };

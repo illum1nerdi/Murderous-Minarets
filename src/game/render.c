@@ -2,7 +2,7 @@
 
 #include "art.h"
 #include "bells.h"
-#include "coins.h"
+#include "chests.h"
 #include "ending.h"
 #include "finds.h"
 #include "maze.h"
@@ -106,15 +106,22 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     }
     render_entrances(g, out);
     render_find(g, out);
+    render_chest(g, rom, out);
     for (int i = ENEMY_MAX - 1; i >= 0; i--) {
         const Enemy *e = &g->enemy[i];
         if (!e->built || e->hidden) continue;
         if (e->slain && e->drop >= FIRST_DEAR_COIN) {
-            art_dear_coin(g, e, out);
+            art_coin(g, e->drop, e->view_x, e->view_y, out);
             continue;
         }
         if (g->new_art && change_on(g, CHANGE_ENEMIES) && art_enemy(g, rom, e, out)) continue;
         sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
+    }
+    for (int i = 0; i < SHOWER_MOST; i++) {
+        const Coin *c = &g->coin[i];
+        if (!c->value) continue;
+        if (!g->new_art && c->value < FIRST_DEAR_COIN) render_sprite(room, rom, c->value == coin_value[0] ? 0x89 : 0x88, c->x, c->y, out);
+        else art_coin(g, c->value, c->x, c->y, out);
     }
     render_burning(g, rom, out);
     const int reel = g->hurt ? g->clock - 1 : 0;

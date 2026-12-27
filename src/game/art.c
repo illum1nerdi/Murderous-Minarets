@@ -247,20 +247,36 @@ void art_item(int item, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
         }
 }
 
-void art_dear_coin(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { BIG = 4, FIRST_DEAR = 2 };
-    const int kind = coin_index(e->drop), turn = g->new_art ? g->clock >> 3 & 3 : 0;
-    const int size = kind == BIG ? BIG_ART : 16, edge = (size - 16) / 2;
+static void draw_either(const Game *g, const char *letters, int size, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
     for (int y = 0; y < size; y++)
         for (int x = 0; x < size; x++) {
-            const char c = kind == BIG ? big_coin_art[turn][y][x] : dear_coin_art[kind - FIRST_DEAR][turn][y][x];
-            const int px = e->view_x - edge + x, py = e->view_y - edge + y;
+            const char c = letters[y * (size + 1) + x];
+            const int px = left + x, py = top + y;
             if (c != '.' && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = g->new_art ? color(&g->room, c, 0) : plain_color(&g->room, c);
         }
 }
 
+void art_coin(const Game *g, int value, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { BIG = COIN_VALUES - 1, OLD_KINDS = 2, EDGE = (BIG_ART - 16) / 2 };
+    const int kind = coin_index(value), turn = g->new_art ? g->clock >> 3 & 3 : 0;
+    if (kind == BIG) draw_either(g, big_coin_art[turn][0], BIG_ART, x - EDGE, y - EDGE, out);
+    else draw_either(g, kind < OLD_KINDS ? coin_art[kind][turn][0] : dear_coin_art[kind - OLD_KINDS][turn][0], 16, x, y, out);
+}
+
+void art_chest(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    draw_either(g, chest_art[0], 16, x, y, out);
+}
+
+enum { SMOKE_FRAME = 0x9F }; /* the original's sprites, four of them */
+
+bool art_smoke(const Game *g, int frame, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    if (frame < SMOKE_FRAME || frame >= SMOKE_FRAME + 4) return false;
+    draw(&g->room, smoke_art[frame - SMOKE_FRAME][0], ART_ROW, 16, 0, x, y, out);
+    return true;
+}
+
 bool art_enemy(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { FIVE = 5, SMOKE_FRAME = 0x9F, BELL_FRAME = 0x8A }; /* the original's sprites; four of smoke */
+    enum { BELL_FRAME = 0x8A }; /* the original's sprite */
     const char (*picture)[ART_ROW] = 0;
     if (e->type == KIND_TREASURE) {
         art_item(e->timer, e->view_x, e->view_y, out);
@@ -268,9 +284,12 @@ bool art_enemy(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIEW_H
     }
     if (e->type == KIND_BELL || (g->bell_scene == BELL_OFFERED && e->frame == BELL_FRAME)) picture = bell_art;
     else if (e->slain && e->drop == DROP_HEART) picture = heart_art;
-    else if (e->slain && e->drop != DROP_NONE) picture = coin_art[e->drop >= FIVE][g->clock >> 3 & 3];
+    else if (e->slain && e->drop != DROP_NONE) {
+        art_coin(g, e->drop, e->view_x, e->view_y, out);
+        return true;
+    }
     else if (!e->slain && e->type == KIND_HEART) picture = heart_ring_art;
-    else if (e->slain && e->frame >= SMOKE_FRAME && e->frame < SMOKE_FRAME + 4) picture = smoke_art[e->frame - SMOKE_FRAME];
+    else if (e->slain && art_smoke(g, e->frame, e->view_x, e->view_y, out)) return true;
     if (!picture) return art_creature(g, rom, e, out);
     draw(&g->room, picture[0], ART_ROW, 16, 0, e->view_x, e->view_y, out);
     return true;

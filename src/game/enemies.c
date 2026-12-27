@@ -201,8 +201,7 @@ static void pick_up(Game *g, Enemy *e) {
         g->hp += 10;
         if (g->hp > g->hp_max) g->hp = g->hp_max;
     } else {
-        g->coins += e->drop;
-        if (g->coins > coins_most(g)) g->coins = coins_most(g);
+        coins_gain(g, e->drop);
     }
     remove(e);
 }
@@ -1001,10 +1000,6 @@ static void place(const Game *g, Enemy *e) {
 
 /* A slain enemy goes up in smoke, and may leave something to pick up. */
 static void decay(Game *g, const Rom *rom, Enemy *e) {
-    if (e->type == KIND_COIN) {
-        coins_step(g, (int)(e - g->enemy));
-        return;
-    }
     if (e->remains < REMAINS_FADE) {
         if (e->type == 0x0B) g->coins = 0;
         e->remains++;

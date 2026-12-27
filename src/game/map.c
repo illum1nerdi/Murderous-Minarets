@@ -106,9 +106,16 @@ int map_find(const Map *map, int cell) {
     return item;
 }
 
+bool map_chest(const Map *map, int cell) {
+    if (map->no_chests || !can_reach(map, cell) || map->chests_broken[map->dungeon][cell / 8] >> cell % 8 & 1) return false;
+    const MazeCell here = maze_cell(map->seed, (uint8_t)cell);
+    return here.open[0] + here.open[1] + here.open[2] + here.open[3] == 1 && here.ring == RING_NONE &&
+           dungeon_find(map->dungeon, cell) == FIND_NONE;
+}
+
 MapMark map_mark(const Map *map, MapSquare square) {
     if (square.room != ROOM_MAZE || !dungeon_bit(map->compasses, map) || !can_reach(map, square.screen)) return MARK_NONE;
-    if (map_find(map, square.screen) != FIND_NONE) return MARK_ITEM;
+    if (map_find(map, square.screen) != FIND_NONE || map_chest(map, square.screen)) return MARK_ITEM;
     switch (maze_cell(map->seed, (uint8_t)square.screen).ring) {
     case RING_SHOP: return MARK_SHOP;
     case RING_OUT: return MARK_EXIT;

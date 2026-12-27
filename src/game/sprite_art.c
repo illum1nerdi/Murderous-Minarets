@@ -209,6 +209,25 @@ const char coin_art[2][4][16][ART_ROW] = {
     },
 };
 
+const char chest_art[16][ART_ROW] = {
+    "................",
+    "..kkkkkkkkkkkk..",
+    ".kcggrccccrggck.",
+    "kcggrrrrrrrrggck",
+    "kgggrrrrrrrrgggk",
+    "kgggrrrrrrrrgggk",
+    "kgggrrrkkrrrgggk",
+    "kccccckcckccccck",
+    "kkkkkkkggkkkkkkk",
+    "kcggrrkkkkrrggck",
+    "kgggrcrkkrcrgggk",
+    "kgggrrrrrrrrgggk",
+    "kgggrrrrrrrrgggk",
+    "kcccccccccccccck",
+    ".kkkkkkkkkkkkkk.",
+    "................",
+};
+
 const char dear_coin_art[2][4][16][ART_ROW] = {
     {
         {
