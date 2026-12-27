@@ -13,7 +13,7 @@
  * keeps the one palette that changes it least, or the one that was asked for. */
 enum { SCREEN_H = SCREEN_ROWS * 8, DOTS = ROOM_SCREENS * VIEW_W * SCREEN_H, FRAMES = 4, ANY = -1, NEVER = 0xFF };
 
-typedef enum { FLOOR, WALL, LEFT, RIGHT, FRONT, FRONT_LEFT, FRONT_RIGHT, BROKEN, LOW_WALL, WATER, STAIRS, STAIRS_EDGE, ROUGH, BUTTRESS,
+typedef enum { FLOOR, WALL, LEFT, RIGHT, FRONT, FRONT_LEFT, FRONT_RIGHT, BROKEN, LOW_WALL, WATER, STAIRS, STAIRS_EDGE, ROUGH, BUTTRESS, VOID, RING_DARK, RING_LIGHT,
     MIXED /* each dot shows which it is; only while the room is being read */
 } Kind;
 #define BIT(kind) (1u << (kind))
@@ -22,6 +22,7 @@ typedef struct {
     const Room *room;
     int w, h, frame;
     uint8_t dot[DOTS], tile[DOTS / 64], kind[DOTS], palette[DOTS], level[DOTS], depth[DOTS];
+    uint8_t plain[2][2]; /* from and to which tile a wall is bare */
     int8_t use[DOTS / 64]; /* the palette a tile must take, or ANY */
     uint8_t colors[4][4];
 } Canvas;
@@ -108,7 +109,7 @@ static void shade_floor(Canvas *c, int deep, int soft, int lowest) {
 
 /* The dark under the ceiling: whole down to the line `full`, half down to `half`. */
 static void shade_ceiling(Canvas *c, unsigned kinds, int full, int half) {
-    EACH_DOT if (y % SCREEN_H < half && is(c, x, y, kinds)) {
+    EACH_DOT if (y < half && is(c, x, y, kinds)) {
         if (y < full) dim(c, x, y, 0);
         else dim_half(c, x, y, 0);
     }
@@ -156,11 +157,14 @@ static void furnish_all(Canvas *c, int tile, int palette, const Picture *art) {
 }
 
 /* ---- firelight ---- */
-typedef struct { int count; int16_t x[24], y[24]; } Fires;
+enum { MOST_FIRES = 32 };
+typedef struct { int count; int16_t x[MOST_FIRES], y[MOST_FIRES], top[MOST_FIRES], bottom[MOST_FIRES]; } Fires;
 
 static void add_fire(Fires *f, int x, int y) {
-    if (f->count == 24) return;
+    if (f->count == MOST_FIRES) return;
     f->x[f->count] = (int16_t)x;
+    f->top[f->count] = 0;
+    f->bottom[f->count] = DOTS / VIEW_W;
     f->y[f->count++] = (int16_t)y;
 }
 
@@ -168,6 +172,7 @@ static void add_fire(Fires *f, int x, int y) {
 static int fire_distance(const Fires *f, int x, int y) {
     int best = 1 << 28;
     for (int i = 0; i < f->count; i++) {
+        if (y < f->top[i] || y >= f->bottom[i]) continue;
         const int dx = x - f->x[i], dy = y - f->y[i], d = dx * dx * 100 + dy * dy * 121;
         if (d < best) best = d;
     }
@@ -193,17 +198,100 @@ static void light_walls(Canvas *c, const Fires *f, unsigned walls, int warm, int
     }
 }
 
+/* ---- rooms of cold stone, which torches light in the room's own color ---- */
+enum { COLD, GROUND, WARM, GLASS };
+
+static void build_stone(Canvas *c) {
+    lay(c, BIT(WALL), COLD, &courses_art, 0, 0);
+    lay(c, BIT(ROUGH), COLD, &small_rubble_art, 0, 0);
+    lay(c, BIT(LEFT), COLD, &side_wall_art, 1, 0);
+    lay(c, BIT(RIGHT), COLD, &side_wall_art, -1, 0);
+    lay(c, BIT(FRONT), COLD, &foundation_art, 0, 0);
+    lay(c, BIT(FRONT_LEFT), COLD, &foundation_art, -1, 0);
+    lay(c, BIT(FRONT_RIGHT), COLD, &foundation_art, 1, 0);
+    dim_kinds(c, BIT(LEFT) | BIT(FRONT_LEFT) | BIT(ROUGH), 0);
+    lay(c, BIT(FLOOR), GROUND, &slabs_art, 0, 0);
+    EACH_DOT if (is(c, x, y, BIT(VOID))) put(c, x, y, COLD, 0);
+}
+
+static bool bare_wall(const Canvas *c, int x0, int y0, int w, int h) {
+    if (!all_kind(c, x0, y0, w, h, BIT(WALL))) return false;
+    for (int y = y0; y < y0 + h; y += 8)
+        for (int x = x0; x < x0 + w; x += 8) {
+            const int t = tile_at(c, x, y);
+            if ((t < c->plain[0][0] || t > c->plain[0][1]) && (t < c->plain[1][0] || t > c->plain[1][1])) return false;
+        }
+    return true;
+}
+
+/* Torches need a bare piece of wall. */
+static void hang(const Canvas *c, Fires *torches, int x, int y) {
+    if (bare_wall(c, x, y - 8, 8, 32)) add_fire(torches, x, y);
+}
+
+static void hang_by_door(const Canvas *c, Fires *torches, int x, int y) {
+    hang(c, torches, x - 16, (y - 2) & ~7);
+    hang(c, torches, x + 40, (y - 2) & ~7);
+}
+
+/* More of them low on the walls, wherever the next one is far away. */
+static bool near_one(const Fires *f, int x, int y) {
+    for (int i = 0; f && i < f->count; i++) {
+        const int dx = x - f->x[i], dy = y - f->y[i];
+        if (dx > -120 && dx < 120 && dy > -56 && dy < 56) return true;
+    }
+    return false;
+}
+static void hang_along(const Canvas *c, Fires *torches, const Fires *glow) {
+    for (int x = 8; x < c->w - 8; x += 8)
+        for (int foot = 48; foot < c->h; foot += 8) {
+            if (!is(c, x, foot, BIT(FLOOR)) || !is(c, x, foot - 1, BIT(WALL))) continue;
+            const int y = foot - 40;
+            if (!near_one(torches, x, y) && !near_one(glow, x, y) && bare_wall(c, x - 8, y - 8, 24, 40)) add_fire(torches, x, y);
+        }
+}
+
+/* Light and shadow, and the stone edges of the floor. Glow is other light than torches. */
+static void light_stone(Canvas *c, const Fires *torches, const Fires *glow) {
+    const unsigned walls = BIT(WALL) | BIT(LEFT) | BIT(RIGHT) | BIT(ROUGH);
+    Fires fires = { 0 };
+    for (int i = 0; i < torches->count; i++) add_fire(&fires, torches->x[i] + 4, torches->y[i] + 6);
+    for (int i = 0; glow && i < glow->count; i++) add_fire(&fires, glow->x[i], glow->y[i]);
+    for (int i = 0; i < fires.count; i++) { /* none shines through a floor */
+        int top = fires.y[i], bottom = fires.y[i];
+        while (top && is(c, fires.x[i], top - 1, walls)) top--;
+        while (bottom < c->h && is(c, fires.x[i], bottom, walls)) bottom++;
+        fires.top[i] = (int16_t)top;
+        fires.bottom[i] = (int16_t)(bottom + 48); /* side walls reach further down */
+    }
+    light_walls(c, &fires, walls, WARM, 60);
+    shade_ceiling(c, walls, 16, 40);
+    shade_floor(c, 3, 7, 0);
+    edge_floor(c, BIT(FRONT) | BIT(FRONT_LEFT) | BIT(FRONT_RIGHT) | BIT(BROKEN), COLD);
+}
+
+static void draw_torches(Canvas *c, const Fires *torches) {
+    for (int i = 0; i < torches->count; i++) {
+        draw(c, torches->x[i], torches->y[i], WARM, &torch_art[c->frame]);
+        own(c, torches->x[i], torches->y[i], 8, 8, WARM);
+    }
+}
+
+/* A thin column or a corner post: eight levels from left to right, for 8 lines. */
+static void post(Canvas *c, int x, int y, int palette, const char *levels) {
+    for (int j = 0; j < 8; j++)
+        for (int i = 0; i < 8; i++) put(c, x + i, y + j, palette, levels[i] - '0');
+}
+
 /* What each tile's four dots are parts of. Later lines go over earlier ones. */
 typedef struct { uint8_t from, to, kind[4]; } Part;
 #define ALL(k) { k, k, k, k }
 
 /* ---- the castle's rooms (28-2F), and the shops with the same tiles ---- */
-enum { COLD, GROUND, WARM, GLASS };
-
 static const Part castle_parts[] = {
     { 0x00, 0xFF, ALL(WALL) },
     { 0x5C, 0x5F, ALL(FLOOR) }, { 0x60, 0x63, ALL(FLOOR) }, { 0x65, 0x65, ALL(FLOOR) }, { 0x67, 0x67, ALL(FLOOR) }, { 0xB1, 0xB1, ALL(FLOOR) },
-    { 0x3C, 0x3F, ALL(BROKEN) },
+    { 0x3C, 0x3F, ALL(BROKEN) }, { 0xFF, 0xFF, ALL(VOID) },
     { 0xCC, 0xCD, ALL(FRONT) }, { 0xB4, 0xB7, ALL(FRONT) }, { 0xD4, 0xD7, ALL(FRONT) }, { 0xEC, 0xEF, { FRONT, FRONT, FRONT, FLOOR } },
     { 0xD0, 0xD1, ALL(FRONT_LEFT) }, { 0xF2, 0xF3, { FRONT_LEFT, FRONT_LEFT, FRONT_LEFT, FLOOR } },
     { 0xCE, 0xCF, ALL(FRONT_RIGHT) }, { 0xF0, 0xF1, { FRONT_RIGHT, FRONT_RIGHT, FRONT_RIGHT, FLOOR } },
@@ -216,58 +304,13 @@ static const Part castle_parts[] = {
     { 0x89, 0x89, { WALL, WALL, WALL, FLOOR } }, { 0x8B, 0x8B, { WALL, WALL, WALL, FLOOR } }
 };
 
-/* A thin column or a corner post: eight levels from left to right, for 8 lines. */
-static void post(Canvas *c, int x, int y, int palette, const char *levels) {
-    for (int j = 0; j < 8; j++)
-        for (int i = 0; i < 8; i++) put(c, x + i, y + j, palette, levels[i] - '0');
-}
-
-static bool bare_wall(const Canvas *c, int x0, int y0, int w, int h) {
-    if (!all_kind(c, x0, y0, w, h, BIT(WALL))) return false;
-    for (int y = y0; y < y0 + h; y += 8)
-        for (int x = x0; x < x0 + w; x += 8) if ((tile_at(c, x, y) & 0xDC) != 0xC8) return false;
-    return true;
-}
-
 static void paint_castle(Canvas *c) {
-    enum { REACH = 60 };
-    const unsigned walls = BIT(WALL) | BIT(LEFT) | BIT(RIGHT), fronts = BIT(FRONT) | BIT(FRONT_LEFT) | BIT(FRONT_RIGHT) | BIT(BROKEN);
-    lay(c, BIT(WALL), COLD, &courses_art, 0, 0);
-    lay(c, BIT(LEFT), COLD, &side_wall_art, 1, 0);
-    dim_kinds(c, BIT(LEFT), 0);
-    lay(c, BIT(RIGHT), COLD, &side_wall_art, -1, 0);
-    lay(c, BIT(FRONT), COLD, &foundation_art, 0, 0);
-    lay(c, BIT(FRONT_LEFT), COLD, &foundation_art, -1, 0);
-    dim_kinds(c, BIT(FRONT_LEFT), 0);
-    lay(c, BIT(FRONT_RIGHT), COLD, &foundation_art, 1, 0);
-    lay(c, BIT(FLOOR), GROUND, &slabs_art, 0, 0);
-
-    /* torches hang on both sides of a door, where there is room */
-    Fires torches = { 0 }, fires = { 0 };
-    EACH_PLACE(0xC0)
-        for (int side = 0; side < 2; side++) {
-            const int tx = side ? x + 40 : x - 16;
-            if (!bare_wall(c, tx, y - 8, 8, 32)) continue;
-            add_fire(&torches, tx, (y - 2) & ~7);
-            add_fire(&fires, tx + 4, ((y - 2) & ~7) + 6);
-        }
-    /* and along the bare wall wherever the next one is far away */
-    for (int x = 8; x < c->w - 8; x += 8) {
-        int y = 0, near = c->w;
-        while (y < c->h && is(c, x, y, BIT(WALL))) y++;
-        y = (y - 40) & ~7;
-        for (int i = 0; i < torches.count; i++) {
-            const int d = x > torches.x[i] ? x - torches.x[i] : torches.x[i] - x;
-            if (d < near) near = d;
-        }
-        if (near < 120 || !bare_wall(c, x - 8, y - 8, 24, 40)) continue;
-        add_fire(&torches, x, y);
-        add_fire(&fires, x + 4, y + 6);
-    }
-    light_walls(c, &fires, walls, WARM, REACH);
-    shade_ceiling(c, walls, 16, 40);
-    shade_floor(c, 3, 7, 0);
-    edge_floor(c, fronts, COLD);
+    Fires torches = { 0 };
+    build_stone(c);
+    EACH_PLACE(0xC0) hang_by_door(c, &torches, x, y);
+    EACH_PLACE(0xB8) if (y == 0) hang(c, &torches, x - 40, 72), hang(c, &torches, x + 40, 72); /* a shop */
+    if (!torches.count || c->w > VIEW_W) hang_along(c, &torches, 0);
+    light_stone(c, &torches, 0);
 
     /* a broken edge: loose floor stones over a black drop */
     static const uint8_t teeth[16] = { 5, 3, 1, 4, 6, 2, 1, 3, 5, 6, 3, 1, 2, 4, 1, 3 };
@@ -296,11 +339,15 @@ static void paint_castle(Canvas *c) {
     furnish_all(c, 0x6E, COLD, &frieze_art);
     furnish_all(c, 0x88, COLD, &pillar_art);
     EACH_PLACE(0x89) draw(c, x, y, COLD, &pillar_foot_art);
-    furnish_all(c, 0xC0, WARM, &door_art);
-    for (int i = 0; i < torches.count; i++) {
-        draw(c, torches.x[i], torches.y[i], WARM, &torch_art[c->frame]);
-        own(c, torches.x[i], torches.y[i], 8, 8, WARM);
+    EACH_DOT if (is(c, x, y, BIT(VOID))) { /* the counter of a shop, with a rim of wood */
+        const int near = !is(c, x - 2, y, BIT(VOID)) || !is(c, x, y - 2, BIT(VOID)) ? 3 : !is(c, x + 2, y, BIT(VOID)) || !is(c, x, y + 2, BIT(VOID)) ? 1 : 0;
+        put(c, x, y, WARM, near);
+        own(c, x, y, 1, 1, WARM);
     }
+    furnish_all(c, 0xC0, WARM, &door_art);
+    draw_torches(c, &torches);
+    EACH_PLACE(0xB8) furnish(c, x, y, COLD, &ladder_art);
+    EACH_PLACE(0xB9) furnish(c, x, y, COLD, &ladder_art);
     furnish_all(c, 0x78, COLD, &armor_art);
     furnish_all(c, 0x6D, GLASS, &window_art);
     furnish_all(c, 0x70, GLASS, &slit_art);
@@ -552,7 +599,145 @@ static void paint_ledge(Canvas *c) {
     furnish_all(c, 0xC8, STONE, &low_door_art);
     furnish_all(c, 0xD0, STONE, &wooden_door_art);
     furnish_all(c, 0xA0, STONE, &demon_art);
-    furnish_all(c, 0x38, STONE, &grate_art);
+    EACH_PLACE(0x38) { /* as high as the wall is */
+        int below = 0;
+        while (y + 32 + below < c->h && (tile_at(c, x, y + 32 + below) & 0xFE) == 0x6A) below += 8;
+        for (; below >= 0; below -= 8) furnish(c, x, y + below, STONE, &grate_art);
+    }
+}
+
+/* ---- the upper towers (08-0E, 19-1B, 21-24) ---- */
+#define SIDE(from, to) { from, to, { LEFT, LEFT, FLOOR, LEFT } }
+
+static const Part tower_parts[] = {
+    { 0x00, 0xFF, ALL(WALL) },
+    { 0x28, 0x2B, ALL(FLOOR) }, { 0x30, 0x37, ALL(LEFT) }, { 0x58, 0x5F, ALL(LEFT) }, { 0x44, 0x47, ALL(FRONT) }, { 0x4C, 0x4F, ALL(FRONT) },
+    SIDE(0x39, 0x3A), SIDE(0x3C, 0x3C), SIDE(0x3F, 0x3F), SIDE(0xA0, 0xA3), SIDE(0xC1, 0xC3), SIDE(0xE0, 0xE3), SIDE(0xC4, 0xC7),
+    { 0x51, 0x57, { ROUGH, ROUGH, FLOOR, WALL } }, { 0x70, 0x77, { ROUGH, ROUGH, FRONT, WALL } }, { 0x7C, 0x7F, ALL(ROUGH) }
+};
+
+static void draw_pillars(Canvas *c, int shaft, int foot) {
+    furnish_all(c, shaft, COLD, &pillar_art);
+    EACH_PLACE(foot) {
+        if (tile_at(c, x + 8, y) != foot + 2) continue; /* a corner of the room */
+        draw(c, x, y, COLD, &pillar_foot_art);
+        own(c, x, y, 16, 8, COLD);
+    }
+}
+
+static void paint_tower(Canvas *c) {
+    Fires torches = { 0 }, glow = { 0 };
+    EACH_DOT if (is(c, x, y, BIT(LEFT)) && x >= c->w / 2) AT(kind, x, y) = RIGHT;
+    build_stone(c);
+    EACH_PLACE(0x94) hang_by_door(c, &torches, x, y);
+    EACH_PLACE(0xDC) if (tile_at(c, x, y + 8) == 0xDD) add_fire(&glow, x + 8, y + 13);
+    hang_along(c, &torches, &glow);
+    light_stone(c, &torches, &glow);
+
+    measure(c, BIT(WALL) | BIT(LEFT) | BIT(RIGHT), BIT(FRONT)); /* the next floor's shadow */
+    EACH_DOT {
+        if (AT(depth, x, y) <= 8) dim(c, x, y, 0);
+        else if (AT(depth, x, y) <= 14) dim_half(c, x, y, 0);
+    }
+    draw_torches(c, &torches);
+    EACH_PLACE(0x48) draw(c, x, y, COLD, &hole_art);
+    draw_pillars(c, 0xCC, 0xEC);
+    furnish_all(c, 0xCD, COLD, &pillar_art);
+    furnish_all(c, 0x68, COLD, &bars_art);
+    furnish_all(c, 0x78, GLASS, &low_window_art);
+    furnish_all(c, 0x6C, GLASS, &low_window_art);
+    furnish_all(c, 0x90, GLASS, &window_art);
+    furnish_all(c, 0xE9, COLD, &loophole_art);
+    furnish_all(c, 0xEB, COLD, &loophole_art);
+    furnish_all(c, 0x94, WARM, &low_door_art);
+    furnish_all(c, 0x88, COLD, &framed_face_art);
+    furnish_all(c, 0xD0, COLD, &skull_art);
+    furnish_all(c, 0xF0, COLD, &idol_art);
+    furnish_all(c, 0xD4, COLD, &iron_ring_art);
+    furnish_all(c, 0xD8, COLD, &chain_art);
+    EACH_PLACE(0xDC) {
+        if (tile_at(c, x, y + 8) == 0xDD) furnish(c, x, y, WARM, &wall_fire_art[c->frame]);
+        else furnish(c, x, y, COLD, &statue_art);
+    }
+    furnish_all(c, 0x7C, COLD, &ladder_art);
+    furnish_all(c, 0x7D, COLD, &ladder_art);
+}
+
+/* ---- the bells' rooms (0F-15) and the Final Tower (3A-3C) ---- */
+static const Part bell_parts[] = {
+    { 0x00, 0xFF, ALL(WALL) },
+    { 0xB0, 0xB3, ALL(FLOOR) }, { 0xB4, 0xB7, ALL(FRONT) }, { 0xDC, 0xDF, ALL(FRONT) },
+    { 0xB8, 0xBB, ALL(LEFT) }, { 0xA0, 0xA3, ALL(LEFT) }, { 0xBC, 0xBF, ALL(RIGHT) }, { 0xFC, 0xFF, ALL(RIGHT) },
+    SIDE(0xD5, 0xD6), SIDE(0xC6, 0xC6), { 0xD8, 0xD8, { RIGHT, RIGHT, FLOOR, RIGHT } }, { 0xDB, 0xDB, { RIGHT, RIGHT, FLOOR, RIGHT } }, { 0xC7, 0xC7, { RIGHT, RIGHT, FLOOR, RIGHT } },
+    { 0xC1, 0xC3, { ROUGH, ROUGH, FLOOR, ROUGH } }, { 0xD7, 0xD7, ALL(ROUGH) }, { 0xD9, 0xD9, ALL(ROUGH) }
+};
+
+static void paint_bell(Canvas *c) {
+    enum { DOOR_X = 112, DOOR_Y = 64, FRONT_Y = 192 };
+    Fires torches = { 0 }, glow = { 0 };
+    EACH_DOT { /* where the side walls meet the floor, a clean line */
+        const int t = tile_at(c, x, y);
+        if (t == 0xD5 || t == 0xD6 || t == 0xC6) AT(kind, x, y) = x % 8 + y % 8 >= 7 ? FLOOR : LEFT;
+        if (t == 0xD8 || t == 0xDB || t == 0xC7) AT(kind, x, y) = y % 8 >= x % 8 ? FLOOR : RIGHT;
+    }
+    EACH_DOT if (y >= FRONT_Y && is(c, x, y, BIT(LEFT) | BIT(RIGHT))) AT(kind, x, y) = ROUGH; /* beside the ladder down */
+    build_stone(c);
+    hang_by_door(c, &torches, DOOR_X, DOOR_Y);
+    EACH_PLACE(0xE4) add_fire(&glow, x + 16, y + 20); /* it is bright behind the door */
+    light_stone(c, &torches, &glow);
+    draw_torches(c, &torches);
+    EACH_PLACE(0xE0) draw(c, x, y, COLD, &hole_art);
+    EACH_PLACE(0xA0) draw(c, x, y, COLD, &hole_art);
+    EACH_PLACE(0xFC) draw(c, x, y, COLD, &hole_art);
+    furnish_all(c, 0xE4, WARM, &door_art);
+    EACH_PLACE(0xF6) for (int i = 0; i < 4; i++) furnish(c, x, y + i * 8, COLD, &ladder_art);
+    furnish_all(c, 0xD7, COLD, &ladder_art);
+}
+
+/* ---- the dungeons (38) ---- */
+static const Part dungeon_parts[] = {
+    { 0x00, 0xFF, ALL(WALL) },
+    { 0x40, 0x47, ALL(LEFT) }, { 0xAC, 0xAF, ALL(LEFT) }, { 0x48, 0x4F, ALL(RIGHT) }, { 0x68, 0x6B, ALL(RIGHT) },
+    { 0x51, 0x52, { LEFT, LEFT, LEFT, FLOOR } }, { 0x54, 0x57, { RIGHT, RIGHT, RIGHT, FLOOR } }, { 0x89, 0x89, { WALL, WALL, WALL, FLOOR } }, { 0x8B, 0x8B, { WALL, WALL, WALL, FLOOR } },
+    { 0x5C, 0x5F, ALL(FLOOR) }, { 0xCC, 0xCD, ALL(FRONT) }, { 0x24, 0x24, ALL(VOID) }, { 0x30, 0x3B, { VOID, RING_DARK, RING_LIGHT, FLOOR } }
+};
+
+static void paint_dungeon(Canvas *c) {
+    enum { UP_X = 112, UP_Y = 80, ARCH_Y = 104, ARCH_H = 72, LEFT_X = 16, RIGHT_X = 208, DOWN_X = 104, DOWN_Y = 192, BLACK = 0x24 };
+    const bool left = tile_at(c, LEFT_X + 8, ARCH_Y + 16) == BLACK, right = tile_at(c, RIGHT_X + 16, ARCH_Y + 16) == BLACK;
+    for (int y = ARCH_Y; y < ARCH_Y + ARCH_H; y++)
+        for (int i = 0; i < 32; i++) {
+            if (left) AT(kind, LEFT_X + i, y) = y > 191 - LEFT_X - i ? FLOOR : LEFT;
+            if (right) AT(kind, RIGHT_X + i, y) = y > RIGHT_X + i - 64 ? FLOOR : RIGHT;
+        }
+    Fires torches = { 0 };
+    build_stone(c);
+    hang_by_door(c, &torches, UP_X, UP_Y);
+    light_stone(c, &torches, 0);
+    draw_torches(c, &torches);
+    for (int side = 0; side < 2; side++) {
+        if (!(side ? right : left)) continue;
+        const int x = side ? RIGHT_X : LEFT_X;
+        draw(c, x, ARCH_Y, WARM, side ? &right_arch_art : &left_arch_art);
+        for (int col = 0; col < 32; col += 8) /* but not where the floor cuts it off */
+            own(c, x + col, ARCH_Y, 8, 40 + (side ? col : 24 - col), WARM);
+    }
+    if (tile_at(c, UP_X + 8, UP_Y + 8) == BLACK) furnish(c, UP_X, UP_Y, WARM, &door_art);
+    if (tile_at(c, DOWN_X, DOWN_Y) == BLACK) { /* steps lead down through the edge */
+        static const uint8_t step[8] = { 3, 2, 0, 2, 1, 0, 1, 0 };
+        for (int i = 0; i < 48 * 8; i++) put(c, DOWN_X + i % 48, DOWN_Y + i / 48, GROUND, i % 48 < i / 48 || i % 48 >= 48 - i / 48 ? 0 : step[i / 48]);
+        own(c, DOWN_X, DOWN_Y, 48, 8, GROUND);
+    }
+    EACH_PLACE(0x8A) if (x < 8 || tile_at(c, x - 8, y) != 0x88) post(c, x, y, COLD, "01232210");
+    draw_pillars(c, 0x88, 0x89);
+    furnish_all(c, 0xF4, GLASS, &window_art);
+
+    /* the magic ring lies on a dark slab, and light runs around it */
+    EACH_DOT if (tile_at(c, x, y) >= 0x30 && tile_at(c, x, y) <= 0x3B) {
+        const int bright = (x / 6 + c->frame) % FRAMES == 0;
+        put(c, x, y, GLASS, is(c, x, y, BIT(VOID)) ? 0 : is(c, x, y, BIT(RING_LIGHT)) ? 3 : is(c, x, y, BIT(RING_DARK)) ? 2 + bright : y % 16 == 15 ? 0 : 1);
+        own(c, x, y, 1, 1, GLASS);
+    }
 }
 
 /* ---- which room is painted how ---- */
@@ -562,12 +747,13 @@ typedef struct {
     int count;
     void (*paint)(Canvas *c);
     const Theme *themes; /* the last one starts with a 0 and serves every other room */
-    uint8_t mixed[4]; /* what the dots of a MIXED tile are */
+    uint8_t plain[2][2], mixed[4]; /* its bare walls' tiles, and what the dots of a MIXED tile are */
 } Style;
 
 static const Theme castle_themes[] = {
     { 0x2A, { { 0x0C, 0x00, 0x10 }, { 0x0B, 0x0A, 0x19 }, { 0x0B, 0x19, 0x28 }, { 0x01, 0x21, 0x31 } } },
     { 0x2B, { { 0x0C, 0x00, 0x10 }, { 0x0C, 0x1B, 0x3B }, { 0x0B, 0x1B, 0x2B }, { 0x01, 0x21, 0x31 } } },
+    { 0x11, { { 0x0C, 0x00, 0x10 }, { 0x08, 0x18, 0x28 }, { 0x07, 0x17, 0x27 }, { 0x01, 0x21, 0x31 } } },
     { 0x20, { { 0x0C, 0x00, 0x10 }, { 0x07, 0x00, 0x37 }, { 0x06, 0x16, 0x27 }, { 0x01, 0x21, 0x31 } } },
     { 0x00, { { 0x0C, 0x00, 0x10 }, { 0x07, 0x17, 0x37 }, { 0x07, 0x17, 0x27 }, { 0x01, 0x21, 0x31 } } }
 };
@@ -584,15 +770,53 @@ static const Theme ledge_themes[] = {
     { 0x00, { { 0x0C, 0x1C, 0x3C }, { 0x0C, 0x00, 0x36 }, { 0x0C, 0x0B, 0x00 }, { 0x07, 0x00, 0x10 } } }
 };
 
-#define STYLE(name, ...) { name##_parts, sizeof name##_parts / sizeof *name##_parts, paint_##name, name##_themes, { __VA_ARGS__ } }
-static const Style castle = STYLE(castle, 0), hall = STYLE(hall, 0), yard = STYLE(yard, 0), ledge = STYLE(ledge, WALL, WALL, FLOOR, LEFT);
+#define STONE_COLORS { 0x0C, 0x00, 0x10 }
+#define GLASS_COLORS { 0x01, 0x21, 0x31 }
+static const Theme tower_themes[] = {
+    { 0x19, { STONE_COLORS, { 0x09, 0x19, 0x39 }, { 0x09, 0x19, 0x29 }, GLASS_COLORS } },
+    { 0x1A, { STONE_COLORS, { 0x0B, 0x0A, 0x19 }, { 0x0A, 0x1A, 0x2A }, GLASS_COLORS } },
+    { 0x1B, { STONE_COLORS, { 0x0C, 0x1B, 0x3B }, { 0x0B, 0x1B, 0x2B }, GLASS_COLORS } },
+    { 0x11, { STONE_COLORS, { 0x01, 0x11, 0x31 }, { 0x01, 0x11, 0x21 }, GLASS_COLORS } },
+    { 0x14, { STONE_COLORS, { 0x04, 0x14, 0x34 }, { 0x04, 0x14, 0x24 }, GLASS_COLORS } },
+    { 0x17, { STONE_COLORS, { 0x07, 0x17, 0x37 }, { 0x07, 0x17, 0x27 }, GLASS_COLORS } },
+    { 0x00, { STONE_COLORS, { 0x08, 0x18, 0x38 }, { 0x08, 0x18, 0x28 }, GLASS_COLORS } }
+};
+static const Theme bell_themes[] = {
+    { 0x03, { STONE_COLORS, { 0x03, 0x13, 0x33 }, { 0x03, 0x13, 0x23 }, GLASS_COLORS } },
+    { 0x07, { STONE_COLORS, { 0x05, 0x15, 0x35 }, { 0x05, 0x15, 0x25 }, GLASS_COLORS } },
+    { 0x09, { STONE_COLORS, { 0x09, 0x19, 0x39 }, { 0x09, 0x19, 0x29 }, GLASS_COLORS } },
+    { 0x01, { STONE_COLORS, { 0x01, 0x11, 0x31 }, { 0x01, 0x11, 0x21 }, GLASS_COLORS } },
+    { 0x18, { STONE_COLORS, { 0x07, 0x17, 0x37 }, { 0x07, 0x17, 0x27 }, GLASS_COLORS } },
+    { 0x28, { STONE_COLORS, { 0x08, 0x18, 0x38 }, { 0x08, 0x18, 0x28 }, GLASS_COLORS } },
+    { 0x00, { STONE_COLORS, { 0x0C, 0x00, 0x31 }, { 0x0C, 0x1C, 0x2C }, GLASS_COLORS } }
+};
+static const Theme dungeon_themes[] = { { 0, { STONE_COLORS, STONE_COLORS, STONE_COLORS, GLASS_COLORS } } }; /* see color_dungeon */
+
+#define STYLE(name, ...) { name##_parts, sizeof name##_parts / sizeof *name##_parts, paint_##name, name##_themes, __VA_ARGS__ }
+static const Style castle = STYLE(castle, { { 0xC8, 0xCB }, { 0xE8, 0xEB } }, { 0 }), hall = STYLE(hall, { { 0 } }, { 0 }), yard = STYLE(yard, { { 0 } }, { 0 }),
+    ledge = STYLE(ledge, { { 0 } }, { WALL, WALL, FLOOR, LEFT }), tower = STYLE(tower, { { 0x2C, 0x2F }, { 0x6F, 0x6F } }, { 0 }),
+    bell = STYLE(bell, { { 0xA4, 0xAF } }, { 0 }), dungeon = STYLE(dungeon, { { 0xA0, 0xAB } }, { 0 });
 
 static const Style *style_of(int id) {
     if (id == 0 || id == 0x16) return &yard;
     if (id == ROOM_START) return &hall;
     if (id >= 0x28 && id <= 0x2F) return &castle;
+    if ((id >= 0x30 && id <= 0x37) || id == 0x3D) return &castle; /* shops */
+    if ((id >= 0x08 && id <= 0x0E) || (id >= 0x19 && id <= 0x1B) || (id >= 0x21 && id <= 0x24)) return &tower;
+    if ((id >= 0x0F && id <= 0x15) || (id >= 0x3A && id <= 0x3C)) return &bell;
+    if (id == ROOM_MAZE) return &dungeon;
     if ((id >= 0x01 && id <= 0x07) || id == 0x17 || id == 0x18 || (id >= 0x1C && id <= 0x20) || id == 0x39) return &ledge;
     return 0;
+}
+
+/* Each cell of a dungeon has its own colors. Its floor tells the prince things: how far
+ * the end is with the Orange Crystal, and which ring leads out. */
+static void color_dungeon(Canvas *c) {
+    enum { EXIT = 0x0C, NEAR_END = 0x10 };
+    const uint8_t floor = c->room->palette[3], hue = floor & 0x0F, wall = c->room->palette[1] & 0x0F;
+    const uint8_t plain[3] = { hue, hue | 0x10, hue | 0x30 }, dark[3] = { 0x0C, 0x0C, 0x1C }, pale[3] = { 0x00, 0x10, 0x30 };
+    memcpy(c->colors[GROUND] + 1, floor == EXIT ? dark : floor == NEAR_END ? pale : plain, 3);
+    for (int i = 0; i < 3; i++) c->colors[WARM][i + 1] = (uint8_t)(wall | i << 4);
 }
 
 static void choose_colors(Canvas *c, const Style *style) {
@@ -602,6 +826,7 @@ static void choose_colors(Canvas *c, const Style *style) {
         c->colors[p][0] = 0x0F;
         memcpy(c->colors[p] + 1, t->colors[p], 3);
     }
+    if (style == &dungeon) color_dungeon(c);
 }
 
 /* ---- putting a room together ---- */
@@ -705,6 +930,7 @@ const SceneryScreen *scenery_screen(const Room *room, int screen, uint8_t clock)
         canvas.w = room->mode == MODE_WIDE ? screens * VIEW_W : VIEW_W;
         canvas.h = room->mode == MODE_TALL ? screens * SCREEN_H : SCREEN_H;
         memset(canvas.use, ANY, sizeof canvas.use);
+        memcpy(canvas.plain, style->plain, sizeof canvas.plain);
         choose_colors(&canvas, style);
         read_room(&canvas, style);
         style->paint(&canvas);
