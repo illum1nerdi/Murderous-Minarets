@@ -12,7 +12,7 @@ CHANGE(ENEMIES, "enemies", LOOK, "Repainted enemies, bosses and Holy Flame. Need
 CHANGE(ROOMS, "rooms", LOOK, "Rooms redrawn in torchlight. Needs the new graphics.")
 CHANGE(CRT, "crt", LOOK, "The picture of a CRT television (F10).")
 CHANGE(BAR, "bar", LOOK, "The gold status bar. The original shows only health, at the top.")
-CHANGE(ENDING, "ending", LOOK, "Our own two closing lines. Without them there is no text: the original's is not in this game.")
+CHANGE(ENDING, "ending", LOOK, "The ending's figures, fire and small pictures repainted, and its text in gold. Needs the new graphics.")
 
 CHANGE(MINIMAP, "minimap", MAPS, "The small map in the corner.")
 CHANGE(WORLD_MAP, "worldmap", MAPS, "Select opens the map of the palace.")
@@ -35,6 +35,7 @@ CHANGE(LOOK_AHEAD, "lookahead", RULES, "The camera shows more of what lies ahead
 CHANGE(BAR_WALL, "barwall", RULES, "Walking enemies and swords stop at the status bar.")
 CHANGE(MUSIC, "music", RULES, "Music plays on into a room that has the same, and a jingle to its end. The original starts and cuts it at every door.")
 CHANGE(FLAME_MUSIC, "flamemusic", RULES, "The courtyard's music comes back once a bell has burned.")
+CHANGE(HURRY, "hurry", RULES, "Holding A hurries the ending's story and credits along.")
 CHANGE(BALL_CHAIN, "ballchain", RULES, "The ball chain waits to rise until he clears the doorway or attacks it.")
 
 CHANGE(DOOR, "door", FIXES, "The right-hand door of room 1C leads on, not back into the same room.")

@@ -48,6 +48,10 @@ void room_load_sprites(Room *room, const Rom *rom, int kind);
 /* Puts another picture in place of one of its screens. */
 void room_show_screen(Room *room, const Rom *rom, int screen, int shown);
 
+/* One of the menus' pictures by its first tile: four tiles, down the left and then the right. */
+enum { PICTURE_BYTES = 64 };
+void room_menu_picture(const Rom *rom, int tile, uint8_t out[PICTURE_BYTES]);
+
 /* Adds the pictures for the ending. */
 void room_load_ending(Room *room, const Rom *rom);
 

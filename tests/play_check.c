@@ -205,16 +205,26 @@ int main(int argc, char **argv) {
     }
     for (int n = 0; n < 2000 && !g.ending; n++) step(0);
     check(g.ending == ENDING_FLASH, "the ending begins");
-    static const int length[] = { [ENDING_FLASH] = 100, [ENDING_FIRE] = 500, [ENDING_FADE] = 10, [ENDING_THRONE] = 60, [ENDING_WALK] = 150, [ENDING_TALK] = 100, [ENDING_DONE] = 60 };
+    static const int length[] = { [ENDING_FLASH] = 100, [ENDING_FIRE] = 500, [ENDING_FADE] = 10, [ENDING_STORY] = 1200, [ENDING_THRONE] = 60, [ENDING_WALK] = 150, [ENDING_TALK] = 300, [ENDING_CREDITS] = 1500, [ENDING_DONE] = 60 };
     for (int scene = ENDING_FLASH; scene <= ENDING_DONE; scene++) {
         char name[20];
-        for (int n = 0; n < 3000 && g.ending < scene; n++) step(0);
+        for (int n = 0; n < 8000 && g.ending < scene; n++) step(0);
         check(g.ending == scene, "the ending goes on");
         for (int n = 0; n < length[scene] && g.ending == scene; n++) step(0);
         snprintf(name, sizeof name, "end%d", scene), shoot(name);
     }
     for (int n = 0; n < 200; n++) step(0);
     check(g.ending == ENDING_DONE, "it waits for him");
+    const Game waits = g;
+    int slow = 0, quick = 0;
+    g.ending = ENDING_CREDITS, g.ending_clock = 0;
+    for (; slow < 8000 && g.ending == ENDING_CREDITS; slow++) step(0);
+    g.ending = ENDING_CREDITS, g.ending_clock = 0;
+    for (; quick < 8000 && g.ending == ENDING_CREDITS; quick++) step(BTN_A);
+    check(quick * 4 < slow && slow < 8000, "holding A hurries the credits along");
+    for (int n = 0; n < 200; n++) step(BTN_A);
+    check(g.ending == ENDING_DONE, "but starts no new game until he lets go");
+    g = waits;
     step(BTN_A);
     check(!g.ending && g.room.id == ROOM_START && !g.bells_taken && !g.bells_burned, "a new game starts");
     printf("%d problems, %d steps\n", problems, steps);

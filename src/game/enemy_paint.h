@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 enum { PAINT_W = 80, PAINT_H = 96 };
+enum { PAINT_FALLING_FIRE = 0x60 }; /* the ending's; no enemy has this number */
 
 /* A creature, put together from its sprites. In the original's picture a dot is its color,
  * 1-3, plus 4 for each palette; 0 is clear. In the painted one, 1-3 are the first enemy
@@ -12,6 +13,11 @@ enum { PAINT_W = 80, PAINT_H = 96 };
 typedef struct { int w, h; uint8_t dot[PAINT_H][PAINT_W]; } Picture;
 
 bool enemy_has_paint(int kind);
+
+/* Puffs up like a cushion what has one color, or all of it for color 0, and lights it from
+ * the upper left: 0 is dark and 1 bright. */
+typedef double Light[PAINT_H][PAINT_W];
+void paint_light(const Picture *p, int color, Light out);
 
 /* A dungeon gives the creature a color, which its black parts take on. */
 void enemy_paint(int kind, bool dungeon, const Picture *from, Picture *to);

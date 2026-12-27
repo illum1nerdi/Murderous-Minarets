@@ -50,8 +50,8 @@ You can also type a command and press Enter; Tab brings back the last one.
 | `slay` | Slays the enemies in the room |
 | `help`, `close` | |
 
-Two things have no switch, since the original's are not in this game: its own item and
-shop screens, and its long ending. With `keep` off, dying does what typing the password
+One thing has no switch, since the original's are not in this game: its own item and
+shop screens. With `keep` off, dying does what typing the password
 back in does in the original, without the password screen.
 
 To add a switch, put one line in `src/game/changes.def` and ask `change_on(game,
@@ -230,7 +230,8 @@ you are back in the first room, with everything you have found.
 At the top of each of the seven towers a boss guards a bell. Beat it, take the bell,
 and step into the Holy Flame in the courtyard to burn it, which also heals you. A tower
 closes once you have its bell. After the seventh burns, a gate opens in the first room,
-and behind it wait the last three bosses and the ending. A then starts a new game.
+and behind it wait the last three bosses and the ending, with the original's story and
+credits from the ROM. Hold A to hurry those along; at the end A starts a new game.
 A beaten boss stays away; in the original it comes back, without a bell.
 
 `build/play_check` with the ROM's path plays from the first boss to the ending, and

@@ -4,6 +4,7 @@
 #include "bells.h"
 #include "chests.h"
 #include "ending.h"
+#include "ending_art.h"
 #include "finds.h"
 #include "maze.h"
 #include "scenery.h"
@@ -88,7 +89,7 @@ void render_health(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
 
 void render_prince(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     const int reel = g->hurt ? g->clock - 1 : 0;
-    if (in_throne_room(g)) return; /* he is among the figures there */
+    if (ending_fills_view(g)) return; /* he is among its figures */
     art_shield(g, rom, true, out);
     if (g->new_art) {
         art_prince(g, rom, reel, out);
@@ -122,7 +123,9 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     if (behind_chest) render_prince(g, rom, out);
     render_chest(g, rom, out);
     render_find(g, out);
-    for (int i = ENEMY_MAX - 1; i >= 0; i--) {
+    render_ending_text(g, rom, out);
+    const bool drawn = render_ending_figures(g, rom, out);
+    for (int i = ENEMY_MAX - 1; i >= 0 && !drawn; i--) {
         const Enemy *e = &g->enemy[i];
         if (!e->built || e->hidden) continue;
         if (e->slain && e->drop >= FIRST_DEAR_COIN) {
@@ -150,7 +153,6 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         sprite_16x16(room, rom, rom_byte(rom, 0, (unsigned)frame), 0, g->sword.x, g->sword.y, out);
     }
     if (!behind_chest) render_prince(g, rom, out);
-    render_ending(g, out);
     render_found(g, rom, out);
 
     /* Each fade step takes one level of brightness off every NES color. */
