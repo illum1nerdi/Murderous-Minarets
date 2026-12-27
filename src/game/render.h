@@ -7,10 +7,10 @@ enum { VIEW_W = 256, VIEW_H = 240 };
 /* The color, 0 to 3, of a place in one of the original's 16x16 sprites; 0 is see-through. */
 int sprite_pixel(const Room *room, const Rom *rom, int number, int x, int y);
 
+/* The same as an NES color, or -1. */
+int sprite_color(const Room *room, const Rom *rom, int number, int x, int y);
+
 /* One of the original's 16x16 sprites. */
 void render_sprite(const Room *room, const Rom *rom, int number, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
-
-/* One dot of it: 0 where it is clear, else 1 to 3. */
-int sprite_pixel(const Room *room, const Rom *rom, int number, int x, int y);
 
 void render_game(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);

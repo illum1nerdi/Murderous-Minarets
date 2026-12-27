@@ -68,13 +68,17 @@ static void draw_highlight(MenuSpot at, unsigned clock, uint8_t out[VIEW_H][VIEW
     }
 }
 
-/* The original's shape in new colors: two layers of sprites. Not below the line bottom. */
+/* The original's shape, in new colors with the new graphics: two layers of sprites. Not below the line bottom. */
 static void draw_merchant(const Game *g, const Rom *rom, unsigned clock, int x, int y, int bottom, uint8_t out[VIEW_H][VIEW_W]) {
     static const uint8_t frames[2][2] = { { 0x7C, 0x80 }, { 0x7E, 0x82 } };
     const int picture = clock >> 5 & 1;
     for (int row = 0; row < 32 && y + row < bottom; row++)
         for (int col = 0; col < 16; col++) {
-            const int old = sprite_pixel(&g->room, rom, frames[picture][row / 16], col, row % 16);
+            const int number = frames[picture][row / 16], old = sprite_pixel(&g->room, rom, number, col, row % 16);
+            if (!g->new_art) {
+                if (old) out[y + row][x + col] = (uint8_t)sprite_color(&g->room, rom, number, col, row % 16);
+                continue;
+            }
             const int c = (old + merchant_change[picture][row][col] - '0') % MERCHANT_COLORS;
             if (c) out[y + row][x + col] = merchant_color[c];
         }

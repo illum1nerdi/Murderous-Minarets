@@ -43,11 +43,9 @@ void render_sprite(const Room *room, const Rom *rom, int number, int x, int y, u
     sprite_16x16(room, rom, number, 0, x, y, out);
 }
 
-int sprite_pixel(const Room *room, const Rom *rom, int number, int x, int y) {
-    const bool right = x >= 8;
-    const int tile = rom_byte(rom, 0, (right ? TILE_RIGHT : TILE_LEFT) + number), flags = rom_byte(rom, 0, (right ? FLAGS_RIGHT : FLAGS_LEFT) + number);
-    const int sx = flags & 0x40 ? 7 - (x & 7) : x & 7, sy = flags & 0x80 ? 15 - y : y;
-    return pattern(room, (tile & 1) * 0x1000u + (tile & 0xFE) * 16u + (sy & 8) * 2u, sx, sy & 7);
+int sprite_color(const Room *room, const Rom *rom, int number, int x, int y) {
+    const int flags = rom_byte(rom, 0, (unsigned)((x >= 8 ? FLAGS_RIGHT : FLAGS_LEFT) + number)), c = sprite_pixel(room, rom, number, x, y);
+    return c ? room->palette[16 + (flags & 3) * 4 + c] : -1;
 }
 
 /* The Fire Magic burns in the last row and the last column of a dungeon. */

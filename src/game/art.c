@@ -1,5 +1,6 @@
 #include "art.h"
 
+#include "menu_art.h"
 #include "sprite_art.h"
 
 /* Every picture is made of letters. k l b (black, light, body) are the prince's sprite
@@ -145,9 +146,42 @@ void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]) {
     draw(&g->room, sword_art[sword_kind(g)][s->dir & 7][0], ART_ROW, 16, 0, s->x, s->y, out);
 }
 
+void art_item(int item, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { SIZE = 18 }; /* with room for the edge all around */
+    const MenuIcon *icon = &menu_icon[item];
+    uint8_t dot[SIZE][SIZE] = { 0 };
+    bool outside[SIZE][SIZE] = { { true } };
+    outside[SIZE / 2][SIZE / 2] = item >= ITEM_BLUE_NECKLACE && item <= ITEM_RED_NECKLACE; /* the floor shows through the loop */
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++) {
+            const uint8_t *tile = menu_tile[icon->tile[y / 8 * 2 + x / 8]];
+            dot[y + 1][x + 1] = (uint8_t)((tile[y % 8] >> (7 - x % 8) & 1) | (tile[y % 8 + 8] >> (7 - x % 8) & 1) << 1);
+        }
+    /* Clear dots that can't be reached from the corner are the picture's own black. */
+    for (bool more = true; more;) {
+        more = false;
+        for (int y = 0; y < SIZE; y++)
+            for (int x = 0; x < SIZE; x++)
+                if (!outside[y][x] && !dot[y][x] && ((x > 0 && outside[y][x - 1]) || (x < SIZE - 1 && outside[y][x + 1]) ||
+                                                     (y > 0 && outside[y - 1][x]) || (y < SIZE - 1 && outside[y + 1][x])))
+                    more = outside[y][x] = true;
+    }
+    for (int y = 0; y < SIZE; y++)
+        for (int x = 0; x < SIZE; x++) {
+            const int px = left + x - 1, py = top + y - 1;
+            const bool edge = (x > 0 && !outside[y][x - 1]) || (x < SIZE - 1 && !outside[y][x + 1]) ||
+                              (y > 0 && !outside[y - 1][x]) || (y < SIZE - 1 && !outside[y + 1][x]);
+            if (px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H && (!outside[y][x] || edge)) out[py][px] = menu_palette[icon->palette][dot[y][x]];
+        }
+}
+
 bool art_enemy(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
     enum { FIVE = 5 };
     const char (*picture)[ART_ROW] = 0;
+    if (e->type == KIND_TREASURE) {
+        art_item(e->timer, e->view_x, e->view_y, out);
+        return true;
+    }
     if (e->slain && e->drop == DROP_HEART) picture = heart_art;
     else if (e->slain && e->drop != DROP_NONE) picture = coin_art[e->drop >= FIVE][g->clock >> 3 & 3];
     else if (!e->slain && e->type == KIND_HEART) picture = heart_ring_art;

@@ -1,5 +1,6 @@
 #include "finds.h"
 
+#include "art.h"
 #include "treasures.h"
 #include "world.h"
 #include "worldmap.h"
@@ -99,7 +100,8 @@ void render_find(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
 void render_found(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     if (!g->found && !g->found_item && !g->hands_full) return;
     if (g->found) draw_find(g->found, g->x, g->y - 33, out);
-    if (g->found_item) render_sprite(&g->room, rom, TREASURE_FRAME, g->x, g->y - 33, out);
+    if (g->found_item && g->new_art) art_item(g->found_item, g->x, g->y - 33, out);
+    else if (g->found_item) render_sprite(&g->room, rom, TREASURE_FRAME, g->x, g->y - 33, out);
 
     enum { TOP = 40, HEIGHT = 24 };
     const char *text = g->found == FIND_MAP ? "DUNGEON MAP" : g->found ? "COMPASS"

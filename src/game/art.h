@@ -8,6 +8,10 @@ void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIE
 
 void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]);
 
+/* An item lying about or held up: its picture from the menus, with a dark edge to stand
+ * out from any floor. */
+void art_item(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+
 /* Whatever is in an enemy's slot. False if it has no new picture yet: then the
  * original's is drawn. */
 bool art_enemy(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]);
