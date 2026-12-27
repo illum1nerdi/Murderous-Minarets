@@ -36,7 +36,9 @@ MapSquare map_square(MapPlace place);
 /* The next place on that side; the courtyard joins its own ends. */
 MapPlace map_beside(MapPlace place, int side);
 bool map_wall(MapPlace place, int side);
-bool map_door(MapPlace place, int side);
+/* A door on that side of a square. In a hidden double, only the double's own way
+ * out counts: the doors of the room it copies are not there. */
+bool map_door(const Map *map, MapPlace place, int side);
 
 /* An entrance the player has found on this screen. */
 bool map_entrance(const Map *map, MapSquare square);

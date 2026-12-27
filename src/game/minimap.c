@@ -42,7 +42,7 @@ static void draw_square(Pen pen, const Game *g, MapPlace at, int x, int y, bool 
     for (int side = 0; side < SIDES; side++)
         if (map_wall(at, side)) side_line(pen, x, y, side, 0, SIZE, WHITE);
     for (int side = 0; side < SIDES; side++)
-        if (map_door(at, side)) side_line(pen, x, y, side, SIZE / 2 - 1, 2, BLACK);
+        if (map_door(&g->map, at, side)) side_line(pen, x, y, side, SIZE / 2 - 1, 2, BLACK);
 
     if (here) {
         box(pen, x + 2, y + 2, 4, 4, doubled ? WHITE : ORANGE); /* orange is lost on the red */

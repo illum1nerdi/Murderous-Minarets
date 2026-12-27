@@ -135,8 +135,15 @@ static bool door_here(const Way *way, MapSquare here, int side) {
     return way->to == here.room && way->to_screen == here.screen && (way->side + 2) % SIDES == side;
 }
 
-bool map_door(MapPlace at, int side) {
+bool map_door(const Map *map, MapPlace at, int side) {
     const MapSquare here = map_square(at);
+    if (here.room != map->room && here.room == map_original(map->room)) {
+        for (int i = 0; i < world_way_count; i++) {
+            const Way *way = &world_ways[i];
+            if (way->room == map->room && way->screen == here.screen && way->side == side) return map_wall(at, side);
+        }
+        return false;
+    }
     /* The shared room shows only the door to the tower whose sheet this is. */
     if (here.room == SHARED_ROOM && side != (at.sheet == SHARED_AGAIN.sheet ? SIDE_RIGHT : SIDE_LEFT)) return false;
     for (int i = 0; i < world_way_count; i++)

@@ -54,6 +54,10 @@ target_link_libraries(sim PRIVATE game)
 add_executable(map_check tests/map_check.c)
 target_link_libraries(map_check PRIVATE game)
 
+# The map against everywhere the prince can walk.
+add_executable(reach tests/reach.c)
+target_link_libraries(reach PRIVATE game)
+
 # The map of the world against the ROM; tests/compare_mazes.py uses it too.
 add_executable(world tests/world.c)
 target_link_libraries(world PRIVATE game)
