@@ -3,14 +3,23 @@
 #pragma once
 #include "render.h"
 
-/* The original's picture of the prince, repainted inside its outline. */
+/* The original's picture of the prince, repainted inside its outline. Between two steps
+ * he has one more, made from those two. */
 void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]);
 
 void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]);
 
+/* The Magic Mace as it circles him, and a flame of the Fire Magic. */
+void art_mace(const Game *g, uint8_t out[VIEW_H][VIEW_W]);
+void art_flame(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+
 /* An item lying about or held up: its picture from the menus, with a dark edge to stand
  * out from any floor. */
 void art_item(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+
+/* The coins worth 10, 25 and 50, which the original doesn't have: with its graphics they
+ * take its colors and don't spin. */
+void art_dear_coin(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]);
 
 /* Whatever is in an enemy's slot. False if it has no new picture yet: then the
  * original's is drawn. */

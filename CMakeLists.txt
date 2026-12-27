@@ -26,7 +26,7 @@ else()
 endif()
 
 # The game rules: plain C with no platform code.
-add_library(game STATIC src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/enemies.c src/game/bosses.c src/game/bells.c src/game/ending.c src/game/render.c)
+add_library(game STATIC src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/enemies.c src/game/bosses.c src/game/bells.c src/game/coins.c src/game/ending.c src/game/render.c)
 target_include_directories(game PUBLIC src)
 target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c src/game/items.c src/game/inventory.c src/game/treasures.c src/game/menu.c src/game/menu_armory.c src/game/menu_art.c src/game/merchant_art.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/worldmap_art.c)
@@ -84,6 +84,10 @@ target_link_libraries(menu_check PRIVATE game)
 # Buying, carrying and wearing; tests/compare_items.py checks what each item does.
 add_executable(items_check tests/items_check.c)
 target_link_libraries(items_check PRIVATE game)
+
+# Checks what coins enemies and bosses leave.
+add_executable(coins_check tests/coins_check.c)
+target_link_libraries(coins_check PRIVATE game)
 
 # The new graphics must not change the rules, nor reach outside the original's pictures.
 add_executable(art_check tests/art_check.c)

@@ -2,6 +2,7 @@
 
 #include "art.h"
 #include "bells.h"
+#include "coins.h"
 #include "ending.h"
 #include "finds.h"
 #include "maze.h"
@@ -60,7 +61,8 @@ static void draw_fires(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W
     if (!g->inv.fire_magic || g->room.id != ROOM_MAZE || !(row || g->map.cell % 16 == LAST)) return;
     for (int i = 0; i < FIRES; i++) {
         const uint8_t *at = row ? in_row[i] : in_col[i];
-        sprite_16x16(&g->room, rom, FIRE_FRAME + (g->clock >> 2 & 3), 0, at[0], at[1], out);
+        if (g->new_art) art_flame(g, at[0], at[1], out);
+        else sprite_16x16(&g->room, rom, FIRE_FRAME + (g->clock >> 2 & 3), 0, at[0], at[1], out);
     }
 }
 
@@ -86,7 +88,12 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     render_find(g, out);
     for (int i = ENEMY_MAX - 1; i >= 0; i--) {
         const Enemy *e = &g->enemy[i];
-        if (!e->built || e->hidden || (g->new_art && art_enemy(g, e, out))) continue;
+        if (!e->built || e->hidden) continue;
+        if (e->slain && e->drop >= FIRST_DEAR_COIN) {
+            art_dear_coin(g, e, out);
+            continue;
+        }
+        if (g->new_art && art_enemy(g, e, out)) continue;
         sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
     }
     render_burning(g, rom, out);
@@ -94,9 +101,10 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     draw_fires(g, rom, out);
     if (g->new_art) {
         if (g->second.active) art_sword(g, &g->second, out);
-        if (g->sword.active && !g->inv.spell[SPELL_MACE]) art_sword(g, &g->sword, out);
+        if (g->sword.active && g->inv.spell[SPELL_MACE]) art_mace(g, out);
+        else if (g->sword.active) art_sword(g, &g->sword, out);
     } else if (g->second.active) sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->second.dir), 0, g->second.x, g->second.y, out);
-    if (g->sword.active && (!g->new_art || g->inv.spell[SPELL_MACE])) {
+    if (g->sword.active && !g->new_art) {
         const int frame = g->inv.spell[SPELL_MACE] ? MACE_FRAMES + (g->clock >> 4 & 3) : SWORD_FRAMES + g->sword.dir;
         sprite_16x16(room, rom, rom_byte(rom, 0, (unsigned)frame), 0, g->sword.x, g->sword.y, out);
     }

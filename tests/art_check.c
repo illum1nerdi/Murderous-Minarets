@@ -1,6 +1,7 @@
 /* Checks the new graphics: the same game played with and without them must stay the
- * same in every way, and the repainted prince must cover the original's pixels exactly.
- * With a file name, writes his 18 pictures as letters.
+ * same in every way, and the repainted prince must cover the original's pixels exactly,
+ * except between two steps, where the original has no picture.
+ * With a file name, writes his 36 walking pictures as letters.
  * Usage: art_check ROM [FILE] */
 #include "game/art.h"
 #include "game/links.h"
@@ -34,9 +35,12 @@ static void write_prince(const char *path) {
     FILE *f = fopen(path, "wb");
     if (!f) return;
     game_start(&fancy, &rom);
-    for (int i = 0; i < PICTURES; i++) {
+    for (int n = 0; n < PICTURES * 2; n++) {
+        const int i = n / 2;
+        const bool half = n & 1;
         fancy.frame_top = rom_byte(&rom, 0, TOPS + i);
         fancy.frame_bottom = rom_byte(&rom, 0, BOTTOMS + i);
+        fancy.frame_between = half;
         prince_differs(&fancy);
         for (int y = 0; y < 32; y++) {
             for (int x = 0; x < 16; x++) {
@@ -57,7 +61,7 @@ int main(int argc, char **argv) {
     const char *error;
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     static const uint8_t ways[] = { BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_UP | BTN_RIGHT, BTN_UP | BTN_LEFT, BTN_DOWN | BTN_RIGHT, BTN_DOWN | BTN_LEFT };
-    long steps = 0, outline = 0, rules = 0, differ = 0;
+    long steps = 0, outline = 0, rules = 0, differ = 0, between = 0;
     srand(1);
     for (int link = 0; link < LINKS; link++) {
         const Warp warp = link_record(&rom, link);
@@ -77,7 +81,8 @@ int main(int argc, char **argv) {
                 const uint8_t now = buttons | (i % 20 < 4 ? BTN_A : 0);
                 game_step(&plain, &rom, now);
                 game_step(&fancy, &rom, now);
-                outline += prince_differs(&fancy);
+                if (!fancy.frame_between) outline += prince_differs(&fancy);
+                else between++;
                 if (i % 8 == 0) {
                     render_game(&plain, &rom, view_plain);
                     render_game(&fancy, &rom, view_fancy);
@@ -91,6 +96,6 @@ int main(int argc, char **argv) {
         }
     }
     if (argc == 3) write_prince(argv[2]);
-    printf("%ld steps: %ld with different rules, %ld dots off the prince's outline, %ld pictures changed\n", steps, rules, outline, differ);
-    return rules || outline || !differ;
+    printf("%ld steps, %ld of them between his: %ld with different rules, %ld dots off the prince's outline, %ld pictures changed\n", steps, between, rules, outline, differ);
+    return rules || outline || !between || !differ;
 }

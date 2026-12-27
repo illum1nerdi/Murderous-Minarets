@@ -1,6 +1,7 @@
-"""Draws the new sprites that are not made from the player's ROM: swords, hearts and
-coins. Writes src/game/sprite_art.c. One letter per pixel, as src/game/art.c explains.
+"""Draws the new sprites that are not made from the player's ROM: swords, hearts, coins,
+smoke, the mace and flames. Writes src/game/sprite_art.c. One letter per pixel, as src/game/art.c explains.
 Light comes from the upper left, so a turned picture is drawn again, not mirrored."""
+import math
 import os
 
 HEART = """
@@ -40,19 +41,19 @@ kgggggkrrkgggrrk
 .....kkkkkk.....""".split()
 
 
-def coin(w, h, mark=()):
+def coin(w, h, mark=(), size=16, light="c", face="g", dark="r"):
     """A standing coin w by h, w shrinking as it spins."""
-    g = [["."]*16 for _ in range(16)]
-    cx, cy = 7.5 if w % 2 == 0 else 7, 7.5 if h % 2 == 0 else 7
+    g = [["."]*size for _ in range(size)]
+    cx, cy = size/2-.5 if w % 2 == 0 else size/2-1, size/2-.5 if h % 2 == 0 else size/2-1
     def inside(x, y, d=0):
         a, b = w/2-d, h/2-d
         return a > 0 and b > 0 and ((x-cx)/a)**2+((y-cy)/b)**2 <= 1.02
-    for y in range(16):
-        for x in range(16):
+    for y in range(size):
+        for x in range(size):
             if not inside(x, y): continue
             if not inside(x, y, 1): g[y][x] = "k"
-            elif w >= 6 and not inside(x, y, 2): g[y][x] = "c" if (x-cx)+(y-cy) < 0 else "r"
-            else: g[y][x] = "g" if w >= 6 else "c" if x <= cx else "r"
+            elif w >= 6 and not inside(x, y, 2): g[y][x] = light if (x-cx)+(y-cy) < 0 else dark
+            else: g[y][x] = face if w >= 6 else light if x <= cx else dark
     for j, row in enumerate(mark):
         for i, c in enumerate(row):
             if c != ".": g[int(cy-len(mark)/2+1)+j][int(cx-len(row)/2+1)+i] = c
@@ -61,6 +62,24 @@ def coin(w, h, mark=()):
 
 def spin(w, h, mark): return [coin(w, h, mark), coin(w-4, h), coin(4, h), coin(w-4, h)]
 
+
+DIGITS = {"0": ["ccc", "c.c", "c.c", "c.c", "ccc"], "1": [".c.", "cc.", ".c.", ".c.", "ccc"], "2": ["ccc", "..c", "ccc", "c..", "ccc"],
+          "5": ["ccc", "c..", "ccc", "..c", "ccc"]}
+
+
+def dear(w, h, value, size, colors, ring=None):
+    """The coins the original doesn't have show their value. A ring is a second rim."""
+    mark = [a+"."+b for a, b in zip(DIGITS[value[0]], DIGITS[value[1]])]
+    def turned(w):
+        g = coin(w, h, mark if w >= 14 else (), size, *colors)
+        if not ring or w < 14: return g
+        inner = coin(w-4, h-4, mark, size, *ring)
+        return ["".join(i if i not in ".k" else o for i, o in zip(a, b)) for a, b in zip(inner, g)]
+    return [turned(w), turned(w-4), turned(4), turned(w-4)]
+
+
+# Teal steel; red with a gold rim; teal with a gold rim, which needs a third sprite each way.
+DEAR = [dear(14, 15, "10", 16, "lbk"), dear(16, 16, "25", 16, "crg"), dear(20, 20, "50", 24, "cbg", "lbb")]
 
 COINS = [spin(9, 12, ["c..", "c..", "c..", "ccc"]), spin(12, 14, ["..cc..", "cccccc", ".cccc.", ".c..c."])]
 
@@ -97,8 +116,130 @@ def sword(kind, way):
     return ["".join(what(x, y) or ("k" if any(what(x+a, y+b) for a, b in near) else ".") for x in range(16)) for y in range(16)]
 
 
-def picture(rows, indent):
-    assert len(rows) == 16 and all(len(r) == 16 and set(r) <= set(".klbrgc") for r in rows)
+def edged(what, corners=False):
+    """what(x, y) gives a letter or None; everything gets a black edge."""
+    near = [(1, 0), (-1, 0), (0, 1), (0, -1)]+([(1, 1), (1, -1), (-1, 1), (-1, -1)] if corners else [])
+    inside = lambda x, y: what(x, y) if 0 <= x < 16 and 0 <= y < 16 else None
+    return ["".join(inside(x, y) or ("k" if any(inside(x+a, y+b) for a, b in near) else ".") for x in range(16)) for y in range(16)]
+
+
+def smoke(step):
+    """A slain enemy: a fireball bursts into puffs, which drift apart and thin out."""
+    if step == 0:
+        def what(x, y):
+            u, v = x-7.5, y-7.5
+            r, reach = math.hypot(u, v), 6.1+.9*math.cos(8*math.atan2(v, u))
+            return None if r > reach else "c" if r < 3.2 else "g" if r < 5 else "r"
+        return edged(what)
+    if step == 3:
+        dots = [(7, 1), (12, 4), (12, 10), (7, 13), (2, 10), (2, 4)]
+        return edged(lambda x, y: "c" if (x, y) in dots else "g" if (x-1, y) in dots or (x, y-1) in dots else "r" if (x-1, y-1) in dots else None)
+    apart, size = [(4.4, 2.7), (5.4, 1.9)][step-1]
+    puffs = [(7.5+apart*math.sin((i+(step == 2)/2)*math.tau/6), 7.5-apart*math.cos((i+(step == 2)/2)*math.tau/6)) for i in range(6)]
+    def what(x, y):
+        near = sorted((math.hypot(x-px, y-py), px, py) for px, py in puffs)
+        d, px, py = near[0]
+        if d > size: return None
+        if near[1][0]-d < .9 and near[1][0] < size+.6: return "k"  # a line between two puffs
+        light = (x-px)+(y-py)
+        return "c" if light < -.3 else "g" if light < size*.75 else "r"
+    return edged(what)
+
+
+# An iron ball with gold spikes, which turn an eighth from one picture to the next.
+MACE = ["""
+.......kk.......
+......kcgk......
+..kk..kcgk..kk..
+..kckkkkkkkkgk..
+...kkkllllkkk...
+...kklccllbkk...
+.kkkllccllbbkkk.
+kccklllllbbbkggk
+kggkllllbbbbkggk
+.kkklllbbbbbkkk.
+...kklbbbbbkk...
+...kkkbbbbkkk...
+..kgkkkkkkkkgk..
+..kk..kcgk..kk..
+......kcgk......
+.......kk.......""".split(), """
+................
+.kkk........kkk.
+.kcckk.kk.kkggk.
+.kccckkkkkkgggk.
+..kckkllllkkgk..
+...kklccllbkk...
+..kkllccllbbkk..
+.kcklllllbbbkgk.
+.kgkllllbbbbkgk.
+..kklllbbbbbkk..
+...kklbbbbbkk...
+..kckkbbbbkkgk..
+.kccckkkkkkgggk.
+.kcckk.kk.kkggk.
+.kkk........kkk.
+................""".split()]
+
+# A tower's bell.
+BELL = """
+................
+.......kk.......
+......kcgk......
+.....kkkkkk.....
+....kcccggrk....
+....kccgggrk....
+....kccgggrk....
+...kcccggggrk...
+...kccgggggrk...
+...krrrrrrrrk...
+..kcccggggggrk..
+..kccggggggrrk..
+.kcccggggggggrk.
+.kkkkkkkkkkkkkk.
+......kcgrk.....
+.......kkk......""".split()
+
+FLAMES = ["""
+................
+.......k........
+......krk.......
+......krrk......
+.....krrrk..k...
+..k..krggrkkrk..
+.krkkrrggrrkrk..
+.krrkrgggrrrrk..
+.krrrrggggrrrk..
+.krrrggccggrrrk.
+krrrggccccggrrk.
+krrggcccccggrrk.
+krrggcccccggrk..
+.krrggccccggrk..
+..krrrgggggrk...
+...kkkkkkkkk....""".split(), """
+................
+.........k......
+........krk.....
+....k..krrk.....
+...krkkrrrk.....
+...krrkrggrk.k..
+..krrrrrggrrkrk.
+..krrgrrgggrrrk.
+.krrrggggggrrrk.
+.krrggggccggrrk.
+krrrggccccggrrk.
+krrggcccccgggrk.
+.krrgcccccggrrk.
+.krrggccccggrk..
+..krrgggggrrk...
+...kkkkkkkkk....""".split()]
+
+
+def flame(step): return [r[::-1] for r in FLAMES[step & 1]] if step & 2 else FLAMES[step & 1]
+
+
+def picture(rows, indent, size=16):
+    assert len(rows) == size and all(len(r) == size and set(r) <= set(".klbrgc") for r in rows)
     pad = " "*indent
     return "{\n" + "".join(f'{pad}    "{r}",\n' for r in rows) + pad + "}"
 
@@ -114,7 +255,12 @@ def main():
         f.write('/* Made by tools/art/sprites.py: change the drawing there, not here. */\n#include "sprite_art.h"\n\n')
         f.write(f"const char heart_art[16][ART_ROW] = {picture(HEART, 0)};\n\n")
         f.write(f"const char heart_ring_art[16][ART_ROW] = {picture(RING, 0)};\n\n")
+        f.write(f"const char bell_art[16][ART_ROW] = {picture(BELL, 0)};\n\n")
         f.write(f"const char coin_art[2][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in COINS], 0)};\n\n")
+        f.write(f"const char dear_coin_art[2][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in DEAR[:2]], 0)};\n\n")
+        f.write(f"const char big_coin_art[4][BIG_ART][BIG_ART + 1] = {group([picture(p, 4, 24) for p in DEAR[2]], 0)};\n\n")
+        for name, pictures in (("smoke", [smoke(i) for i in range(4)]), ("mace", MACE), ("flame", [flame(i) for i in range(4)])):
+            f.write(f"const char {name}_art[{len(pictures)}][16][ART_ROW] = {group([picture(p, 4) for p in pictures], 0)};\n\n")
         f.write(f"const char sword_art[4][8][16][ART_ROW] = {group([group([picture(sword(k, w), 8) for w in range(8)], 4) for k in range(4)], 0)};\n")
 
 

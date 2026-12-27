@@ -53,6 +53,7 @@ typedef struct Game {
     uint8_t dir;  /* Facing this step */
     uint8_t shown_dir;
     uint8_t frame_top, frame_bottom; /* sprite numbers */
+    bool frame_between; /* halfway to his next step: the new graphics have a picture for it */
     uint8_t last_h, last_v; /* last horizontal / vertical move: 0, 1 or 2 */
     uint8_t diagonal_step, slow_step, sword_diagonal_step, second_diagonal_step;
     bool slowed;

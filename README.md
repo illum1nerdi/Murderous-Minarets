@@ -36,12 +36,14 @@ cable. `--no-crt` starts with plain pixels instead. The defaults are in
 
 New graphics are being drawn to the standard of the NES's last years. F9 flips between
 them and the original's at any time, and `--old-art` starts with the original's. So far
-they cover the prince, the merchants, the swords, coins, hearts and items lying about; some rooms and the rest still look as they
+they cover the prince, the merchants, the swords, coins, hearts and items lying about,
+the smoke of slain enemies, the Magic Mace, the towers' bells and the flames of the Fire Magic,
+and the rooms of the castle, the first hall and the courtyard; everything else looks as it
 did. `new_art` in `src/game/game.h` is the switch, for an options menu to use as well,
 and `src/game/art.c` draws. The prince is repainted while the game runs, from the picture
-in your ROM, so nothing of the original's is stored here. The rest is made by
-`tools/art/sprites.py`. The rooms are repainted from your ROM too, in
-`src/game/scenery.c`: the castle, the first hall and the courtyard so far.
+in your ROM, so nothing of the original's is stored here. His walk has a picture between
+each two steps, made the same way; the original's graphics keep their walk of two pictures. The rest is made by
+`tools/art/sprites.py`. The rooms are repainted from your ROM as well, in `src/game/scenery.c`;
 `build/scenery_check` checks that they keep to the NES's colors. `build/art_check` with the ROM's path plays the same game both
 ways to check that only the picture differs.
 
@@ -90,6 +92,13 @@ the NES's limits: 93 tiles and three palettes. To make way for it, the camera mo
 sooner on the way down a tower than in the original. `build/status_check` with the ROM's
 path plays both versions side by side to check that every exit still leads the same way.
 The comparisons with the original switch this off (`original` in `src/game/game.h`).
+
+## Coins
+
+Slain enemies leave coins as often as in the original, but stronger ones leave dearer
+coins: 10, 25 and 50 besides the original's 1 and 5. A beaten boss leaves a shower of
+them. The rules are in `src/game/coins.c`, and `build/coins_check` with the ROM's path
+tests them.
 
 ## Items
 
