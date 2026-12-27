@@ -5,7 +5,7 @@
 #include "world.h"
 #include "worldmap.h"
 
-enum { ITEM_X = 0x78, ITEM_Y = 0x98, REACH = 12, HOLD_STEPS = 100, FRONT_BOTTOM = 0x2C, FRONT_TOP = 0x3C };
+enum { REACH = 12, HOLD_STEPS = 100, FRONT_BOTTOM = 0x2C, FRONT_TOP = 0x3C };
 enum { BLACK = 0x0F, WHITE = 0x30 };
 
 /* Sprites of four tiles with one palette each. */
@@ -55,6 +55,29 @@ static int item_here(const Game *g) {
     return g->room.id == ROOM_MAZE && change_on(g, CHANGE_MAP_ITEMS) ? map_find(&g->map, g->map.cell) : FIND_NONE;
 }
 
+static const Dropped *dropped(const Game *g, int item) {
+    return &g->map.dropped[g->map.dungeon][item - 1];
+}
+
+bool finds_slay(Game *g, int slot, int x, int y) {
+    if (g->room.id != ROOM_MAZE || !change_on(g, CHANGE_MAP_ITEMS)) return false;
+    uint8_t *kills = &g->map.maze_kills[g->map.dungeon];
+    const uint16_t bit = (uint16_t)(1u << g->map.dungeon);
+    const unsigned odds = (unsigned)(FIND_ODDS - *kills * FIND_STEP);
+    if (odds > FIND_STEP) ++*kills;
+    bool any = false;
+    uint32_t seed = g->seed + (uint32_t)slot * 0x9E3779B9u + g->clock;
+    for (int item = FIND_MAP; item <= FIND_COMPASS; item++) {
+        Dropped *drop = &g->map.dropped[g->map.dungeon][item - 1];
+        seed = seed * 1103515245u + 12345u;
+        if ((seed >> 16) % odds != 0 || drop->lies || (item == FIND_MAP ? g->map.dungeon_maps : g->map.compasses) & bit) continue;
+        coins_ground(g, &x, &y);
+        *drop = (Dropped){ .lies = true, .cell = g->map.cell, .x = (uint8_t)x, .y = (uint8_t)y };
+        any = true;
+    }
+    return any;
+}
+
 static void hold_up(Game *g) {
     g->found_clock = HOLD_STEPS;
     g->sword = g->second = (Sword){ 0 };
@@ -65,9 +88,12 @@ static void hold_up(Game *g) {
 }
 
 void finds_take(Game *g) {
-    const int item = item_here(g), dx = g->x - ITEM_X, dy = g->y - ITEM_Y;
-    if (item == FIND_NONE || g->leaving != LEAVE_NO || dx <= -REACH || dx >= REACH || dy <= -REACH || dy >= REACH) return;
+    const int item = item_here(g);
+    if (item == FIND_NONE || g->leaving != LEAVE_NO) return;
+    const int dx = g->x - dropped(g, item)->x, dy = g->y - dropped(g, item)->y;
+    if (dx <= -REACH || dx >= REACH || dy <= -REACH || dy >= REACH) return;
     const uint16_t bit = (uint16_t)(1u << g->map.dungeon);
+    g->map.dropped[g->map.dungeon][item - 1].lies = false;
     if (item == FIND_MAP) g->map.dungeon_maps |= bit;
     else g->map.compasses |= bit;
     g->found = (uint8_t)item;
@@ -96,7 +122,7 @@ void draw_find(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
 
 void render_find(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     const int item = item_here(g);
-    if (item != FIND_NONE) draw_find(item, ITEM_X, ITEM_Y, out);
+    if (item != FIND_NONE) draw_find(item, dropped(g, item)->x, dropped(g, item)->y, out);
 }
 
 void render_found(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {

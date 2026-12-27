@@ -8,6 +8,16 @@ enum { SHEET_CASTLE = 0, SHEET_LAST_TOWER = 8, SHEET_DUNGEON_1 = 9 }; /* 1 to 7 
 enum { SIDE_UP, SIDE_RIGHT, SIDE_DOWN, SIDE_LEFT, SIDES };
 enum { ENTRANCE_COUNT = 10, MAZE_CELLS = 256 };
 
+/* Each dungeon has its own Map and Compass, which its enemies drop: see finds.h. */
+typedef enum { FIND_NONE, FIND_MAP, FIND_COMPASS } DungeonFind;
+enum { FIND_KINDS = 2 };
+
+/* One that was dropped and not taken yet. It lies there however often he leaves. */
+typedef struct {
+    bool lies;
+    uint8_t cell, x, y;
+} Dropped;
+
 /* What the player has found so far. */
 typedef struct {
     uint8_t visited[ROOM_COUNT]; /* one bit for each screen */
@@ -20,6 +30,8 @@ typedef struct {
     uint8_t seed, cell;   /* its starting number, and the cell he is in */
     uint8_t maze_reach[MAZE_CELLS / 8]; /* its cells that can be walked to: some are walled off */
     uint16_t dungeon_maps, compasses;   /* found so far, one bit for each dungeon, as in entrances */
+    uint8_t maze_kills[ENTRANCE_COUNT]; /* enemies slain in each dungeon, up to when the finds are certain */
+    Dropped dropped[ENTRANCE_COUNT][FIND_KINDS]; /* by DungeonFind - 1 */
     uint8_t chests_broken[ENTRANCE_COUNT][MAZE_CELLS / 8];
     bool no_finds, no_chests; /* the Maps and Compasses, or the chests, are switched off: see changes.def */
 } Map;
@@ -65,7 +77,7 @@ MapSeen map_seen(const Map *map, int room, int screen);
 typedef enum { MARK_NONE, MARK_SHOP, MARK_ITEM, MARK_EXIT } MapMark;
 MapMark map_mark(const Map *map, MapSquare square);
 
-/* The Map or Compass still lying in a cell of the dungeon he is in; DungeonFind in world.h. */
+/* The Map or else the Compass that was dropped in a cell of the dungeon he is in; a DungeonFind. */
 int map_find(const Map *map, int cell);
 
 /* Whether a chest stands in a cell of the dungeon he is in: in every dead end with nothing

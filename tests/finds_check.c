@@ -1,7 +1,9 @@
-/* Checks each dungeon's Map and Compass by playing: walks the prince from the start
- * to both, sees that he takes them, and that the maps then show the right cells.
+/* Checks each dungeon's Map and Compass: how many enemies must die before they drop,
+ * that they fall where the prince can walk and stay there, that he takes them, and that
+ * the maps then show the right cells.
  * Usage: finds_check ROM [FOLDER]; with a folder, saves pictures as raw NES colors. */
 #include "game/dungeonmap.h"
+#include "game/finds.h"
 #include "game/minimap.h"
 #include "game/status.h"
 #include "game/world.h"
@@ -44,65 +46,6 @@ static void save(int dungeon, const char *name, bool full) {
     fclose(f);
 }
 
-/* Cells from every cell to the goal. */
-static void measure(uint8_t seed, uint8_t goal, int steps[MAZE_CELLS]) {
-    uint8_t queue[MAZE_CELLS];
-    int head = 0, tail = 0;
-    for (int i = 0; i < MAZE_CELLS; i++) steps[i] = -1;
-    steps[goal] = 0;
-    queue[tail++] = goal;
-    while (head < tail) {
-        const uint8_t cell = queue[head++];
-        const MazeCell here = maze_cell(seed, cell);
-        for (int side = 0; side < 4; side++) {
-            const uint8_t next = maze_neighbor(cell, side);
-            if (here.open[side] && steps[next] < 0) steps[next] = steps[cell] + 1, queue[tail++] = next;
-        }
-    }
-}
-
-/* One step toward a point, across and then up or down. */
-static bool walk_to(int x, int y) {
-    const int dx = x - game.x, dy = y - game.y;
-    if (abs(dx) <= 1 && abs(dy) <= 1) return true;
-    step(abs(dx) > 1 ? (dx > 0 ? BTN_RIGHT : BTN_LEFT) : dy > 0 ? BTN_DOWN : BTN_UP);
-    return false;
-}
-
-/* From the doorway he came in by to the one on that side, around a ring in the middle. */
-static bool cross(int side, bool ring) {
-    const int lane = game.x < 0x78 ? 0x58 : 0x98, edge = side == SIDE_LEFT ? 0x58 : 0x98;
-    const int around[4][2] = { { lane, game.y }, { lane, side == SIDE_UP ? 0x86 : 0xA6 },
-                               { side == SIDE_UP || side == SIDE_DOWN ? 0x78 : edge, side == SIDE_UP ? 0x86 : 0xA6 },
-                               { side == SIDE_UP || side == SIDE_DOWN ? 0x78 : edge, side == SIDE_UP ? 0x86 : side == SIDE_DOWN ? 0xA6 : 0x94 } };
-    for (int i = ring ? 0 : 3; i < 4; i++) {
-        int patience = 400;
-        while (patience && !walk_to(ring ? around[i][0] : 0x78, ring ? around[i][1] : 0x94)) patience--;
-        if (!patience) return false;
-    }
-    return true;
-}
-
-/* Walks with the buttons from cell to cell. */
-static bool walk_cells(uint8_t goal) {
-    static const uint8_t button[4] = { [SIDE_UP] = BTN_UP, [SIDE_RIGHT] = BTN_RIGHT, [SIDE_DOWN] = BTN_DOWN, [SIDE_LEFT] = BTN_LEFT };
-    int steps[MAZE_CELLS];
-    measure(game.map.seed, goal, steps);
-    while (game.map.cell != goal) {
-        const uint8_t cell = game.map.cell;
-        const MazeCell here = maze_cell(game.map.seed, cell);
-        int side = 0;
-        while (side < 4 && !(here.open[side] && steps[cell] > 0 && steps[maze_neighbor(cell, side)] == steps[cell] - 1)) side++;
-        if (side == 4) return false;
-        int patience = 1500;
-        if (!cross(side, here.ring >= RING_SHOP)) return false;
-        while (patience-- && game.map.cell == cell && game.room.id == ROOM_MAZE) step(button[side]);
-        while (game.leaving != LEAVE_NO) step(0);
-        if (game.map.cell == cell || game.room.id != ROOM_MAZE) return false;
-    }
-    return true;
-}
-
 static int count_seen(MapSeen seen) {
     int count = 0;
     for (int i = 0; i < MAZE_CELLS; i++) count += map_seen(&game.map, ROOM_MAZE, i) == seen;
@@ -133,6 +76,94 @@ static int count_tiles(void) {
     return count;
 }
 
+/* Every place he gets to by walking, a step at a time. */
+static bool reached[256][256];
+static void walk_all(void) {
+    static struct { uint8_t x, y; } open[256 * 256];
+    static const uint8_t ways[] = { BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT };
+    static Game before;
+    int count = 0;
+    memset(reached, 0, sizeof reached);
+    before = game;
+    for (int i = 0; i < FIND_KINDS; i++) before.map.dropped[game.map.dungeon][i].lies = false;
+    open[count].x = game.x, open[count++].y = game.y;
+    reached[game.y][game.x] = true;
+    const Game kept = game;
+    while (count) {
+        const uint8_t x = open[--count].x, y = open[count].y;
+        for (int i = 0; i < 4; i++) {
+            game = before;
+            game.x = x, game.y = y;
+            game.last_v = game.last_h = 0;
+            step(ways[i]);
+            if (game.leaving != LEAVE_NO || reached[game.y][game.x]) continue;
+            reached[game.y][game.x] = true;
+            open[count].x = game.x, open[count++].y = game.y;
+        }
+    }
+    game = kept;
+}
+
+static bool can_take(const Dropped *drop) {
+    for (int dy = -11; dy <= 11; dy++)
+        for (int dx = -11; dx <= 11; dx++) {
+            const int x = drop->x + dx, y = drop->y + dy;
+            if (x >= 0 && x < 256 && y >= 0 && y < 256 && reached[y][x]) return true;
+        }
+    return false;
+}
+
+static void enter(int d, int cell) {
+    game_enter(&game, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = (uint8_t)cell,
+                                    .x = 0x78, .y = 0xA0, .face_out = true });
+}
+
+/* An enemy dies here, and the game runs until it is gone. */
+static void slay(int x, int y) {
+    const uint8_t at_x = game.x, at_y = game.y;
+    game.hp = game.hp_max; /* the smoke of an enemy can still hurt */
+    for (int i = 1; i < ENEMY_MAX; i++) game.enemy[i].built = false;
+    game.enemy[0] = (Enemy){ .type = 0x03, .built = true, .slain = true, .x = (uint8_t)x, .y = (uint8_t)y, .twin = -1, .body = -1 };
+    for (int i = 0; i < 40 && !game.enemy[0].gone && !game.enemy[0].drop; i++) {
+        game.x = at_x, game.y = at_y;
+        game_step(&game, &rom, 0);
+    }
+}
+
+static bool lies(int d, int item) { return game.map.dropped[d][item - 1].lies; }
+
+/* How many must die before each drops, over many games. */
+static void check_odds(void) {
+    enum { RUNS = 3000 };
+    static Game start;
+    long sum[2] = { 0 };
+    int most = 0, first_tenth = 0, same = 0;
+    enter(0, game.map.cell);
+    step(0);
+    start = game;
+    for (int run = 0; run < RUNS; run++) {
+        const uint32_t seed = game.seed;
+        game = start;
+        game.seed = seed;
+        int at[2] = { 0 };
+        for (int kills = 1; kills <= 200 && !(at[0] && at[1]); kills++) {
+            slay(0x20, 0xA8);
+            for (int i = 0; i < 2; i++) if (!at[i] && lies(0, i + 1)) at[i] = kills;
+        }
+        for (int i = 0; i < 2; i++) {
+            check(at[i] > 0, 0, "nothing dropped after 200");
+            sum[i] += at[i];
+            if (at[i] > most) most = at[i];
+            first_tenth += at[i] <= 20;
+        }
+        same += at[0] == at[1];
+    }
+    printf("over %d games the Map comes after %ld enemies on average, the Compass after %ld, at most %d; within 20 in %d of 100, both at once in %d of 1000\n",
+           RUNS, sum[0] / RUNS, sum[1] / RUNS, most, first_tenth * 100 / (RUNS * 2), same * 1000 / RUNS);
+    check(labs(sum[0] / RUNS - 100) <= 4 && labs(sum[1] / RUNS - 100) <= 4 && most <= 200, 0, "the odds are off");
+    game = start;
+}
+
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: finds_check ROM [FOLDER]\n"), 2;
@@ -143,61 +174,92 @@ int main(int argc, char **argv) {
     if (argc > 2) folder = argv[2];
 
     game_start(&game, &rom);
+    check_odds();
+    game_start(&game, &rom);
     for (int d = 0; d < DUNGEON_COUNT; d++) {
         Dungeon dungeon;
         dungeon_load(&dungeon, &rom, d);
-        int from_start[MAZE_CELLS], cell_of[3] = { -1, -1, -1 }, reachable = 0, shops = 0;
-        measure(dungeon.seed, dungeon.start, from_start);
-        for (int i = 0; i < MAZE_CELLS; i++) {
-            const MazeCell cell = maze_cell(dungeon.seed, (uint8_t)i);
-            reachable += from_start[i] >= 0;
-            shops += from_start[i] >= 0 && cell.ring == RING_SHOP;
-            const DungeonFind item = dungeon_find(d, i);
-            if (item == FIND_NONE) continue;
-            cell_of[item] = i;
-            check(from_start[i] > 0, d, "an item cannot be reached");
-            check(cell.ring == RING_NONE, d, "an item lies on a ring");
-            check(cell.open[0] + cell.open[1] + cell.open[2] + cell.open[3] == 1, d, "an item is not in a dead end");
-        }
-
-        game_enter(&game, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = dungeon.start,
-                                        .x = 0x78, .y = 0xA0, .face_out = true });
+        enter(d, dungeon.start);
         check(count_seen(SEEN_ON_MAP) == 0 && count_seen(SEEN_VISITED) == 1, d, "the map is not empty at first");
-        int chests = 0;
-        for (int i = 0; i < MAZE_CELLS; i++) chests += map_chest(&game.map, i);
+        check(game.map.maze_kills[d] == 0, d, "it counts what died elsewhere");
+        int reachable = 0, shops = 0, chests = 0, enemies = 0, drops = 0;
+
+        /* In every cell, enemies that die where they start: what they drop must be in reach. */
+        static Game clean;
+        clean = game;
+        for (int i = 0; i < MAZE_CELLS; i++) {
+            if (!(clean.map.maze_reach[i / 8] >> i % 8 & 1)) continue;
+            const MazeEnemies here = maze_enemies(&rom, dungeon.seed, (uint8_t)i);
+            reachable++;
+            shops += maze_cell(dungeon.seed, (uint8_t)i).ring == RING_SHOP;
+            chests += map_chest(&clean.map, i);
+            enemies += here.count;
+            if (i % 8) continue; /* a sample, for time */
+            game = clean;
+            enter(d, i);
+            step(0);
+            walk_all();
+            for (int k = 0; k < here.count; k++) {
+                for (int item = 1; item <= 2; item++) game.map.dropped[d][item - 1].lies = false;
+                game.map.maze_kills[d] = FIND_ODDS - 1;
+                slay(here.at[k].x, here.at[k].y);
+                check(lies(d, FIND_MAP) && lies(d, FIND_COMPASS), d, "the 200th drops nothing");
+                check(can_take(&game.map.dropped[d][0]) && can_take(&game.map.dropped[d][1]), d, "it fell out of reach");
+                drops++;
+            }
+        }
+        game = clean;
+
         for (int item = FIND_MAP; item <= FIND_COMPASS; item++) {
-            check(walk_cells((uint8_t)cell_of[item]), d, item == FIND_MAP ? "no way to the Map" : "no way to the Compass");
-            save(d, item == FIND_MAP ? "map-room" : "compass-room", false);
-            for (int i = 0; i < 300 && !game.found; i++) walk_to(0x78, 0x98);
-            check(game.found == item, d, item == FIND_MAP ? "the Map was not taken" : "the Compass was not taken");
-            check(map_find(&game.map, cell_of[item]) == FIND_NONE, d, "an item is still there after he took it");
-            save(d, item == FIND_MAP ? "map-found" : "compass-found", false);
+            const bool map = item == FIND_MAP;
+            int kills = 0;
+            while (!lies(d, item) && kills < 250) slay(0x40, 0xA8), kills++;
+            check(lies(d, item), d, "it never drops");
+            const Dropped drop = game.map.dropped[d][item - 1];
+            enter(d, maze_neighbor(drop.cell, SIDE_UP));
+            for (int i = 0; i < 400; i++) step(0);
+            check(map_find(&game.map, game.map.cell) == FIND_NONE, d, "it follows him");
+            enter(d, drop.cell);
+            step(0);
+            check(lies(d, item), d, "it is gone when he comes back");
+            save(d, map ? "map-room" : "compass-room", false);
+            game.x = drop.x, game.y = drop.y;
+            for (int i = 0; i < 300 && game.found != item; i++) step(0); /* the other may lie on it */
+            check(game.found == item && !lies(d, item), d, map ? "the Map was not taken" : "the Compass was not taken");
+            save(d, map ? "map-found" : "compass-found", false);
             const int x = game.x, y = game.y;
             for (int i = 0; i < 99; i++) step(BTN_LEFT);
             check(game.x == x && game.y == y && game.found, d, "he moved while holding an item up");
             step(0);
-            check(!game.found, d, "he never puts the item away");
-            save(d, item == FIND_MAP ? "map-full" : "compass-full", true);
-            if (item == FIND_MAP) {
-                check(count_seen(SEEN_VISITED) + count_seen(SEEN_ON_MAP) == reachable, d, "the Map shows the wrong cells");
-                check(count_marks(MARK_NONE) == MAZE_CELLS, d, "marks without the Compass");
-            } else {
-                check(count_marks(MARK_SHOP) == shops && count_marks(MARK_EXIT) == 1 && count_marks(MARK_ITEM) == chests, d, "the Compass marks the wrong cells");
-            }
+            if (!map) check(!game.found, d, "he never puts the item away");
+            save(d, map ? "map-full" : "compass-full", true);
         }
-        save(d, "after", false);
-        /* The Compass on its own, with the Map still to find. */
+        check(count_seen(SEEN_VISITED) + count_seen(SEEN_ON_MAP) == reachable, d, "the Map shows the wrong cells");
+        check(count_marks(MARK_SHOP) == shops && count_marks(MARK_EXIT) == 1 && count_marks(MARK_ITEM) == chests, d, "the Compass marks the wrong cells");
+        for (int i = 0; i < 210; i++) slay(0x40, 0xA8);
+        check(!lies(d, FIND_MAP) && !lies(d, FIND_COMPASS), d, "it drops again after he has it");
+
         const uint16_t maps = game.map.dungeon_maps;
         game.map.dungeon_maps = 0;
-        check(count_seen(SEEN_ON_MAP) == 0 && count_marks(MARK_ITEM) == chests + 1, d, "the Compass alone does not mark the Map");
-        save(d, "compass-only", true);
+        check(count_seen(SEEN_ON_MAP) == 0 && count_marks(MARK_ITEM) == chests, d, "the Compass alone shows cells");
+        game.map.dropped[d][0] = (Dropped){ .lies = true, .cell = dungeon.start, .x = 0x78, .y = 0x98 };
+        check(map_mark(&game.map, (MapSquare){ ROOM_MAZE, dungeon.start }) == MARK_ITEM, d, "the Compass does not mark a dropped Map");
+        game.map.dropped[d][0].lies = false;
         game.map.dungeon_maps = maps;
         const int tiles = count_tiles();
         check(tiles <= 256, d, "the full-screen map needs too many tiles");
-        printf("dungeon %d: Map %d cells from the start, Compass %d; %d cells, %d shops; %d tiles\n", d + 1, from_start[cell_of[FIND_MAP]],
-               from_start[cell_of[FIND_COMPASS]], reachable, shops, tiles);
+        printf("dungeon %d: %d cells, %d shops, %d chests, %d enemies (%d.%d a cell); %d drops in reach; %d tiles\n", d + 1, reachable, shops, chests,
+               enemies, enemies / reachable, enemies * 10 / reachable % 10, drops, tiles);
     }
     check(game.map.dungeon_maps == 0x3FF && game.map.compasses == 0x3FF, 0, "not every item is kept");
+
+    /* Switched off, nothing counts or drops. */
+    game_start(&game, &rom);
+    change_set(&game, CHANGE_MAP_ITEMS, false);
+    enter(0, 0x08);
+    game.map.maze_kills[0] = FIND_ODDS - 1;
+    slay(0x40, 0xA8);
+    check(!lies(0, FIND_MAP) && !lies(0, FIND_COMPASS), 0, "it drops though switched off");
     printf("%d problems\n", bad);
     return bad != 0;
 }

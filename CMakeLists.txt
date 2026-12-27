@@ -83,7 +83,7 @@ target_link_libraries(world PRIVATE game)
 add_executable(worldmap_check tests/worldmap_check.c)
 target_link_libraries(worldmap_check PRIVATE game)
 
-# The dungeons' Maps and Compasses: where they lie, taking them, and what they show.
+# The dungeons' Maps and Compasses: how often enemies drop them, taking them, and what they show.
 add_executable(finds_check tests/finds_check.c)
 target_link_libraries(finds_check PRIVATE game)
 

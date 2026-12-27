@@ -1,5 +1,6 @@
 #include "bells.h"
 #include "coins.h"
+#include "finds.h"
 #include "game.h"
 #include "shield.h"
 #include "treasures.h"
@@ -1077,6 +1078,12 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
         if (change_on(g, CHANGE_SHOWER) && e == g->enemy && is_boss(e->type)) { /* its other parts make way for the coins */
             remove(e);
             coins_from_boss(g);
+            return;
+        }
+        /* A large creature counts once, by its first part. */
+        const int place = (int)(e - g->enemy);
+        if (place != SHOT_SLOT && (e->body < 0 || e->body == place) && (e->twin < 0 || e->twin > place) && finds_slay(g, place, e->view_x, e->view_y)) {
+            remove(e);
             return;
         }
         const int drop = table(rom, DROP_ROLL, (g->roll + slot(g, e)) & 15);

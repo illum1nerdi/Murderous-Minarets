@@ -157,12 +157,3 @@ void maze_reach(uint8_t seed, uint8_t start, uint8_t reach[MAZE_CELLS / 8]) {
         }
     }
 }
-
-DungeonFind dungeon_find(int index, int cell) {
-    /* tests/finds_check.c checks these. */
-    static const struct { uint8_t map, compass; } places[DUNGEON_COUNT] = {
-        { 0x28, 0xCD }, { 0x1E, 0xBC }, { 0x06, 0xE8 }, { 0xED, 0x16 }, { 0xF3, 0x18 },
-        { 0x27, 0x1C }, { 0x20, 0x6E }, { 0x62, 0xA1 }, { 0xDB, 0xAE }, { 0xFE, 0x24 },
-    };
-    return cell == places[index].map ? FIND_MAP : cell == places[index].compass ? FIND_COMPASS : FIND_NONE;
-}

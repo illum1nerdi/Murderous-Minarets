@@ -1,6 +1,14 @@
-/* The Map and Compass on a dungeon's floor, and holding up what he has just taken. */
+/* The Map and Compass that a dungeon's enemies drop, and holding up what he has just taken. */
 #pragma once
 #include "render.h"
+
+/* The first enemy slain in a dungeon drops its Map with a chance of 1 in FIND_ODDS, and
+ * the same again for its Compass. Each one slain there takes FIND_STEP off that number,
+ * until the drop is certain. */
+enum { FIND_ODDS = 200, FIND_STEP = 1 };
+
+/* An enemy is gone, at this place on the screen: true if it dropped one of them. */
+bool finds_slay(Game *game, int slot, int x, int y);
 
 /* Picks up what he touches. Not when the rules are the original's. */
 void finds_take(Game *game);

@@ -17,7 +17,7 @@ CHANGE(ENDING, "ending", LOOK, "Our own two closing lines. Without them there is
 CHANGE(MINIMAP, "minimap", MAPS, "The small map in the corner.")
 CHANGE(WORLD_MAP, "worldmap", MAPS, "Select opens the map of the palace.")
 CHANGE(DUNGEON_MAP, "dungeonmap", MAPS, "Select opens the dungeon's own map in a dungeon.")
-CHANGE(MAP_ITEMS, "mapitems", MAPS, "Each dungeon hides a Map and a Compass, and they work.")
+CHANGE(MAP_ITEMS, "mapitems", MAPS, "Dungeon enemies can drop that dungeon's Map and Compass, and they work.")
 CHANGE(HOLES, "holes", MAPS, "A black hole marks each dungeon entrance he has found.")
 
 CHANGE(PURSE, "purse", RULES, "He can hold 999 Ludder, not 250.")
