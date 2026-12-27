@@ -4,6 +4,7 @@
  * usage: items_check ROM */
 #include "game/game.h"
 #include "game/render.h"
+#include "game/status.h"
 #include "game/treasures.h"
 #include "game/world.h"
 
@@ -189,6 +190,18 @@ static void check_treasures(void) {
     check(!g.enemy[HEART_SLOT].built, "a dungeon's treasure can be taken once");
 }
 
+/* The status bar shows the sword he has put on. */
+static void check_bar(void) {
+    static uint8_t bar[4][VIEW_H][VIEW_W];
+    for (int i = 0; i < 4; i++) {
+        game_start(&g, &rom);
+        item_take(&g, ITEM_SHORT_SWORD + i);
+        item_use(&g, &rom, 0);
+        render_status(&g, bar[i]);
+        for (int k = 0; k < i; k++) check(memcmp(bar[i], bar[k], sizeof bar[i]) != 0, "each sword looks its own way in the status bar");
+    }
+}
+
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: items_check ROM\n"), 2;
@@ -203,6 +216,7 @@ int main(int argc, char **argv) {
     check_cells();
     check_red_scroll();
     check_treasures();
+    check_bar();
     printf("%d problems\n", problems);
     return problems > 0;
 }
