@@ -198,66 +198,115 @@ ITEMS = [None, None, 'Chain Helmet', 'Iron Helmet', 'Hyper Helmet', None, 'Shiel
          *(f'{c} {k}' for k, colors in (('Crystal', 'Blue Green Orange Red'), ('Scroll', 'Blue Green Orange Red'),
            ('Necklace', 'Blue Green Agate Red'), ('Drink', 'Blue Green Orange Red')) for c in colors.split()),
          'Magic Mace', 'Cup', 'Shield', 'Cup']
-STONE = 4
-PALETTES = [(0x0F, 0x17, 0x27, 0x37), (0x0F, 0x16, 0x27, 0x37), (0x0F, 0x21, 0x27, 0x37), (0x0F, 0x1A, 0x27, 0x37), (0x0F, 0x0C, 0x1C, 0x37)]
+STONE, TEAL = 4, 5     # teal takes the place of green above line 126, where no item is green
+PALETTES = [(0x0F, 0x17, 0x27, 0x37), (0x0F, 0x16, 0x27, 0x37), (0x0F, 0x21, 0x27, 0x37), (0x0F, 0x1A, 0x27, 0x37), (0x0F, 0x0C, 0x1C, 0x37), (0x0F, 0x1C, 0x2C, 0x27)]
 
-# ---- a stand-in for the prince in his armor, until his new look is settled ----
+# ---- the prince in teal armor: his sprite's colors and gear, drawn anew at this size ----
 
-def rows(im): return [''.join('.' if v == 9 else str(v) for v in im.crop((0, y, im.width, y+1)).getdata()) for y in range(im.height)]
-def new(w, h): im = Image.new('L', (w, h), 9); return im, ImageDraw.Draw(im)
-
-def knight():
-    """64x112: the prince in full armor, front view, lit from the left."""
-    im, d = new(64, 112)
-    M = lambda p: [(63-x, y) for x, y in p]
-    def poly(p, c, right=None): d.polygon(p, c); d.polygon(M(p), c if right is None else right)
-    def line(p, c, right=None): d.line(p, c); d.line(M(p), c if right is None else right)
-    def dither(p, on=1):                       # black checks inside a shape
-        m = Image.new('L', im.size, 0); ImageDraw.Draw(m).polygon(p, 1)
-        for y in range(112):
-            for x in range(64):
-                if m.getpixel((x, y)) and (x+y) % 2 and im.getpixel((x, y)) == on: im.putpixel((x, y), 0)
-    # legs, narrow at the ankle
-    poly([(18,66),(30,66),(30,78),(28,86),(27,102),(20,102),(18,90),(16,78)], 1)
-    poly([(20,101),(27,101),(28,107),(27,110),(11,110),(12,107)], 1); line([(20,101),(27,101)], 2); line([(11,111),(28,111)], 0)
-    line([(16,105),(27,105)], 0)
-    dither([(26,66),(30,66),(30,80),(27,102),(25,102)]); dither([(38,66),(47,66),(46,90),(43,102),(39,102)])
-    d.polygon([(18,68),(21,68),(20,78),(18,78)], 3); d.polygon([(19,88),(21,88),(22,100),(21,100)], 3)
-    d.polygon([(35,68),(37,68),(37,78),(35,78)], 3); d.polygon([(36,88),(38,88),(38,100),(37,100)], 3)
-    poly([(16,78),(23,74),(30,78),(29,85),(23,89),(17,85)], 0); poly([(17,79),(23,76),(29,79),(28,84),(23,87),(18,84)], 2)
-    line([(18,79),(23,76),(28,79)], 3); d.line([(22,80),(22,85)], 3); d.line([(41,80),(41,85)], 3)
-    # skirt of plates
-    poly([(19,57),(31,57),(31,73),(25,75),(14,70)], 1)
-    dither([(37,57),(44,57),(49,70),(38,75)]); d.polygon([(19,59),(21,59),(18,69),(16,69)], 3)
-    for y in (62, 67): line([(18-(y-60)//3,y),(31,y+1)], 0)
-    line([(14,70),(25,75),(31,73)], 2); line([(31,57),(31,73)], 0)
-    # arms, hanging a little out
-    poly([(5,40),(13,42),(12,54),(10,66),(3,66),(3,52)], 1); dither([(55,42),(60,40),(60,66),(55,66),(53,54)])
-    d.polygon([(4,44),(6,44),(6,64),(4,64)], 3); d.line([(52,44),(53,62)], 3)
-    poly([(2,51),(13,51),(12,57),(3,57)], 0); poly([(3,52),(12,52),(11,56),(4,56)], 2); line([(3,52),(11,52)], 3)
-    poly([(3,66),(10,66),(12,71),(10,77),(4,77),(2,71)], 2); line([(3,66),(10,66)], 0); d.line([(4,69),(4,74)], 3); line([(7,72),(7,77)], 0)
+def prince():
+    """64x112, front view, lit from the left. Two layers: his armor (1 teal, 2 bright teal,
+    3 gold) in the background, and skin, horns, gold and red (1 red, 2 gold, 3 cream) as sprites."""
+    armor, over = Image.new('L', (64, 112), 0), Image.new('L', (64, 112), 0)
+    a, o = ImageDraw.Draw(armor), ImageDraw.Draw(over)
+    flip = lambda p: [(63-x, y) for x, y in p]
+    def both(p, c, right=None):
+        a.polygon(p, c)
+        a.polygon(flip(p), c if right is None else right)
+    def rivets(d, c, *at):
+        for x, y in at: d.rectangle([x, y, x+1, y+1], c)
+    # boots and legs
+    both([(17, 82), (29, 82), (29, 102), (18, 102)], 1)
+    a.polygon([(18, 83), (21, 83), (22, 101), (19, 101)], 2)
+    a.polygon([(36, 83), (38, 83), (38, 101), (36, 101)], 2)
+    both([(17, 99), (29, 99), (30, 110), (11, 110), (12, 105)], 0)
+    both([(17, 101), (29, 101), (29, 110), (11, 110), (13, 105)], 1)
+    a.polygon([(17, 102), (22, 102), (19, 105), (14, 107)], 2)
+    a.polygon([(36, 102), (40, 102), (39, 105), (35, 107)], 2)
+    both([(16, 87), (30, 87), (30, 93), (16, 93)], 0)       # knee plates
+    both([(16, 85), (29, 85), (30, 89), (23, 94), (15, 89)], 1)
+    a.polygon([(17, 86), (24, 86), (18, 89)], 2)
+    a.polygon([(36, 86), (42, 86), (37, 89)], 2)
+    rivets(a, 3, (22, 89), (40, 89))
+    a.rectangle([30, 80, 33, 111], 0)
+    # skirt of plates under the belt
+    for i in range(5):
+        x = 13+i*8
+        a.polygon([(x, 71), (x+6, 71), (x+6, 80), (x+3, 83), (x, 80)], 1)
+        a.line([(x, 71), (x, 79)], 2)
+        if i < 2: a.line([(x+1, 71), (x+1, 78)], 2)
+        rivets(a, 3, (x+3, 78))
+    # arms, elbow plates and gloves
+    both([(4, 50), (12, 50), (12, 70), (5, 70)], 1)
+    a.polygon([(5, 52), (7, 52), (7, 69), (6, 69)], 2)
+    a.polygon([(52, 52), (53, 52), (53, 69), (52, 69)], 2)
+    both([(2, 58), (13, 58), (13, 64), (2, 64)], 0)
+    both([(3, 59), (12, 59), (12, 62), (3, 62)], 1)
+    a.line([(3, 59), (10, 59)], 2)
+    a.line([(51, 59), (56, 59)], 2)
+    for p in ([(4, 72), (11, 72), (12, 77), (9, 81), (5, 81), (3, 77)],):
+        o.polygon(p, 3)
+        o.polygon(flip(p), 3)
+        o.line([(10, 73), (11, 77), (9, 80)], 2)
+        o.line([(58, 73), (59, 77), (57, 80)], 2)
+        o.line([(56, 80), (59, 78)], 2)
+    for x in (7, 56): o.line([(x, 77), (x, 80)], 0)
     # breastplate
-    poly([(16,29),(31,27),(31,57),(20,57),(16,46)], 1)
-    dither([(40,30),(47,30),(47,46),(43,57),(37,57)]); d.polygon([(18,33),(23,31),(25,39),(20,43),(18,40)], 3); d.point([(24,33),(24,35)], 3)
-    line([(17,44),(23,49),(31,50)], 0); line([(17,43),(23,48),(31,49)], 2)
-    poly([(19,54),(31,54),(31,58),(19,58)], 0); poly([(19,55),(31,55),(31,57),(19,57)], 2); d.rectangle([28,53,35,59], 0); d.rectangle([29,54,34,58], 3); d.rectangle([31,55,32,57], 1)
-    d.polygon([(31,33),(35,37),(32,44),(31,44),(28,37)], 2); d.line([(29,37),(31,34)], 3)
-    # shoulder plates in three layers
-    for k, (x0, y0, x1, y1) in enumerate(((1,33,16,46),(1,29,18,42),(3,25,21,38))):
-        d.ellipse([x0-1,y0-1,x1+1,y1+1], 0); d.ellipse([63-x1-1,y0-1,63-x0+1,y1+1], 0)
-        d.ellipse([x0,y0,x1,y1], 1); d.ellipse([63-x1,y0,63-x0,y1], 1)
-        d.arc([x0,y0,x1,y1], 20, 160, 2); d.arc([63-x1,y0,63-x0,y1], 20, 160, 2)
-    d.polygon([(7,29),(12,26),(15,28),(8,33)], 3); d.polygon([(46,29),(50,26),(53,27),(47,32)], 3); dither([(54,27),(62,30),(62,44),(55,44)])
-    # helmet
-    d.polygon([(20,14),(23,7),(28,4),(35,4),(40,7),(43,14),(43,24),(38,32),(31,35),(25,32),(20,24)], 0)
-    d.polygon([(21,14),(24,8),(28,5),(35,5),(39,8),(42,14),(42,23),(37,31),(31,34),(26,31),(21,23)], 1)
-    dither([(36,5),(42,14),(42,24),(36,32)]); d.polygon([(23,13),(25,9),(28,7),(28,13)], 3); d.polygon([(23,22),(25,23),(27,29),(25,28)], 3)
-    d.polygon([(20,15),(31,17),(43,15),(43,20),(31,22),(20,20)], 0); line([(21,14),(31,16)], 2); line([(21,21),(31,23)], 2)
-    d.rectangle([31,5,32,33], 2); d.line([(31,5),(31,33)], 3)
-    for y in (26, 29): line([(26,y-1),(29,y)], 0)
-    d.polygon([(31,5),(29,1),(37,0),(46,2),(51,8),(51,17),(48,21),(47,13),(43,8),(37,5)], 2)      # plume
-    d.line([(31,2),(38,1),(45,3),(49,8)], 3); d.line([(33,4),(40,4),(46,8),(49,14)], 0)
-    return rows(im)
+    both([(14, 45), (32, 45), (32, 66), (17, 66), (14, 56)], 1)
+    a.polygon([(16, 47), (27, 47), (22, 51), (19, 58), (16, 55)], 2)
+    a.line([(36, 47), (42, 47)], 2)
+    a.line([(31, 47), (31, 65)], 0)
+    a.line([(32, 48), (32, 64)], 2)
+    a.line([(16, 58), (24, 62), (39, 62), (47, 58)], 0)
+    a.line([(17, 60), (24, 63), (30, 63)], 2)
+    rivets(a, 3, (18, 48), (44, 48))
+    # shoulder plates
+    for x0, right in ((1, 0), (45, 1)):
+        a.ellipse([x0-1, 41, x0+18, 58], 0)
+        a.ellipse([x0, 48, x0+16, 57], 1)
+        a.arc([x0, 48, x0+16, 57], 20, 160, 2)
+        a.ellipse([x0-1, 41, x0+18, 54], 0)
+        a.ellipse([x0, 42, x0+17, 52], 1)
+        a.ellipse([x0+3, 43, x0+(8 if right else 10), 46], 2)
+        rivets(a, 3, (x0+8, 49))
+    # belt
+    a.rectangle([13, 66, 50, 70], 0)
+    o.rectangle([15, 67, 48, 69], 1)
+    o.rectangle([27, 66, 36, 70], 2)
+    o.rectangle([28, 67, 35, 67], 3)
+    o.rectangle([30, 68, 33, 69], 1)
+    # head: helmet with cheek guards around his face
+    a.ellipse([13, 2, 50, 46], 0)
+    a.ellipse([15, 4, 48, 42], 1)
+    a.ellipse([19, 6, 29, 14], 2)
+    a.polygon([(17, 14), (21, 11), (20, 20), (17, 22)], 2)
+    a.polygon([(20, 22), (43, 22), (43, 37), (38, 42), (25, 42), (20, 37)], 0)   # behind the face
+    a.line([(16, 26), (16, 34), (20, 40)], 2)
+    a.rectangle([30, 4, 33, 21], 0)                         # the ridge
+    a.rectangle([31, 3, 32, 20], 2)
+    a.polygon([(14, 17), (31, 21), (32, 21), (49, 17), (49, 22), (32, 26), (31, 26), (14, 22)], 0)  # brow
+    a.polygon([(15, 18), (31, 22), (32, 22), (48, 18), (48, 20), (32, 24), (31, 24), (15, 20)], 1)
+    a.line([(15, 18), (31, 22)], 2)
+    a.line([(32, 22), (40, 20)], 2)
+    rivets(a, 3, (18, 25), (44, 25), (18, 32), (44, 32))
+    o.polygon([(22, 24), (31, 27), (32, 27), (41, 24), (41, 36), (37, 41), (26, 41), (22, 36)], 3)
+    o.polygon([(41, 24), (39, 25), (39, 35), (36, 41), (37, 41), (41, 36)], 2)
+    o.line([(23, 25), (31, 28), (32, 28), (40, 25)], 2)     # the shadow of the brow
+    for x in (25, 35):                                      # eyes
+        o.rectangle([x, 29, x+3, 29], 2)
+        o.rectangle([x, 30, x+3, 32], 0)
+        o.rectangle([x, 31, x, 31], 3)
+    o.line([(33, 30), (33, 34)], 2)                         # nose
+    o.line([(31, 35), (33, 35)], 2)
+    o.line([(28, 38), (35, 38)], 0)                         # mouth
+    o.line([(30, 40), (34, 40)], 2)
+    for side in (0, 1):                                     # horns, bone with a shaded lower edge
+        turn = flip if side else (lambda p: p)
+        a.polygon(turn([(17, 8), (17, 18), (12, 18), (5, 13), (2, 0), (7, 0), (11, 7)]), 0)
+        o.polygon(turn([(16, 10), (16, 16), (12, 16), (7, 12), (4, 6), (3, 1), (8, 7), (12, 9)]), 3)
+        o.line(turn([(16, 16), (12, 16), (7, 12), (5, 8)]), 2)
+        o.line(turn([(14, 10), (14, 15)]), 2)
+    grid = lambda im: [[im.getpixel((x, y)) for x in range(64)] for y in range(112)]
+    return grid(armor), grid(over)
 
 
 class Picture:
@@ -298,19 +347,27 @@ class Picture:
     def tile(s, c, r): return tuple(tuple(s.px[r*8+y][c*8:c*8+8]) for y in range(8))
 
 
+PRINCE_TOP = 8
+
+
 def armory():
     s = Picture()
-    for a in range(0, 181):                                # an arched niche with a stone to stand on
-        for r, c in ((45, 2), (46, 3), (49, 1)):
-            s.dot(round(127.5+r*math.cos(math.radians(a))), round(54-r*math.sin(math.radians(a))), c)
-    for y in range(54, 124):
-        for dx, c in ((45, 2), (46, 3), (49, 1)):
-            s.dot(round(127.5-dx), y, c)
-            s.dot(round(127.5+dx), y, c if c != 3 else 2)
-    s.rect(76, 124, 179, 126, 2)
-    s.rect(76, 124, 179, 124, 3)
-    s.tiles(12, 19, 1, 14, 2)
-    s.art(96, 12, knight())
+    for grow, c in ((3, 1), (0, 3), (-1, 2)):              # a niche with rounded corners, and a stone to stand on
+        r = 18+grow
+        for a in range(0, 91):
+            dx, dy = r*math.cos(math.radians(a)), r*math.sin(math.radians(a))
+            s.dot(round(99-dx), round(22-dy), c)
+            s.dot(round(156+dx), round(22-dy), c)
+        s.rect(99, 22-r, 156, 22-r, c)
+        s.rect(99-r, 22, 99-r, 119, c)
+        s.rect(156+r, 22, 156+r, 119, 2 if c == 3 else c)
+    s.rect(76, 120, 179, 122, 2)
+    s.rect(76, 120, 179, 120, 3)
+    for r, row in enumerate(prince()[0]):
+        for c, v in enumerate(row):
+            if v:
+                s.dot(96+c, PRINCE_TOP+r, v)
+                s.attr[(PRINCE_TOP+r)//8][12+c//8] = TEAL
     for x, start in ((32, 51), (208, 179)):                # what he wears, joined to him by dotted lines
         for y in (8, 40, 72):
             s.box(x, y)
@@ -399,17 +456,21 @@ def main():
     for name in ITEMS:
         art, p = ICON[name] if name else (['.'*16]*16, 0)
         icons.append((p, [number(cut(grid(art), x, y)) for y in (0, 8) for x in (0, 8)]))
+    over = prince()[1]
+    layer = [number(cut(over, x, y)) for y in range(0, 112, 8) for x in range(0, 64, 8)]
+    assert max(sum(t != 0 for t in layer[i:i+8]) for i in range(0, 112, 8)) <= 6, 'too many sprites on a line'
     bracket = number(cut(grid(BRACKET), 0, 0))
     byte = lambda v: f'0x{v:02X}'
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/game/menu_art.c')
     with open(path, 'w', newline='\n') as f:
         f.write('/* Made by tools/art/menus.py: change the drawing there, not here. */\n#include "menu_art.h"\n\n')
-        f.write('const uint8_t menu_palette[5][4] = {\n' + ''.join('    { ' + ', '.join(map(byte, p)) + ' },\n' for p in PALETTES) + '};\n\n')
+        f.write('const uint8_t menu_palette[6][4] = {\n' + ''.join('    { ' + ', '.join(map(byte, p)) + ' },\n' for p in PALETTES) + '};\n\n')
         for k, s in screens.items():
             f.write(f'const uint16_t menu_{k}_name[30 * 32] = {{\n' + listing(names[k], 32) + '};\n\n')
             f.write(f'const uint8_t menu_{k}_block[30 * 32] = {{\n' + listing(sum(s.attr, []), 32) + '};\n\n')
         f.write('const uint16_t menu_font[2][96] = {\n' + ''.join('    {\n' + listing(t, 24) + '    },\n' for t in fonts) + '};\n\n')
         f.write('const MenuIcon menu_icon[ITEM_COUNT] = {\n' + ''.join(f'    {{ {p}, {{ ' + ', '.join(map(str, t)) + ' } },\n' for p, t in icons) + '};\n\n')
+        f.write('const uint16_t menu_prince[14 * 8] = {\n' + listing(layer, 8) + '};\n\n')
         f.write(f'const uint16_t menu_bracket = {bracket};\n\n')
         f.write(f'const uint8_t menu_tile[{len(tiles)}][16] = {{\n' + ''.join('    { ' + ', '.join(map(byte, planes(t))) + ' },\n' for t in tiles) + '};\n')
     print(len(tiles), 'tiles in all')

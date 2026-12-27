@@ -3,7 +3,7 @@
 #include "menu_art.h"
 
 enum { WHITE_TEXT, GOLD_TEXT };
-enum { GOLD = 0, ROWS = 30, COLS = 32, TEXT_COL = 2 };
+enum { GOLD = 0, RED = 1, PRINCE_X = 96, PRINCE_Y = 8, ROWS = 30, COLS = 32, TEXT_COL = 2 };
 
 static void draw_tile(int number, int palette, int x, int y, bool see_through, bool flip_x, bool flip_y, uint8_t out[VIEW_H][VIEW_W]) {
     const uint8_t *tile = menu_tile[number];
@@ -83,6 +83,7 @@ static void draw_merchant(const Game *g, const Rom *rom, unsigned clock, int x, 
 static void draw_status(const Menu *m, const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     enum { STATS = 12, LEFT = 2, RIGHT = 24, NAME = 21, HELP = 23, LINE = 27 };
     draw_screen(menu_armory_name, menu_armory_block, out);
+    for (int i = 0; i < 14 * 8; i++) draw_tile(menu_prince[i], RED, PRINCE_X + i % 8 * 8, PRINCE_Y + i / 8 * 8, true, false, false, out);
     draw_words("HP", LEFT, STATS, GOLD_TEXT, out);
     draw_number(g->hp, LEFT + 7, STATS, out);
     draw_words("MAX", LEFT, STATS + 1, GOLD_TEXT, out);
