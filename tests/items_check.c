@@ -76,13 +76,12 @@ static void check_using(void) {
 static void check_crystal(void) {
     game_start(&g, &rom);
     item_take(&g, ITEM_BLUE_CRYSTAL);
-    item_use(&g, &rom, 0);
     memset(g.enemy, 0, sizeof g.enemy);
+    check(!item_use(&g, &rom, 0) && g.inv.carried[0] == ITEM_BLUE_CRYSTAL, "the crystal is not wasted on an empty room");
     for (int i = 0; i < 6; i++) g.enemy[i] = (Enemy){ .built = true, .twin = -1, .body = -1, .type = 0x0B, .hp = 100, .hidden = i == 0, .view_x = 10, .view_y = 10 };
+    check(item_use(&g, &rom, 0) && !carried_count(&g.inv), "using the crystal");
     g.arriving = false;
-    enemies_struck(&g, &rom);
-    check(g.enemy[1].hp == 100, "the crystal waits for B");
-    g.buttons = BTN_B;
+    g.buttons = 0;
     enemies_struck(&g, &rom);
     int struck = 0;
     for (int i = 0; i < 6; i++) struck += g.enemy[i].hp < 100;

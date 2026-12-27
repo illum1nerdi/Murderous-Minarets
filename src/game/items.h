@@ -29,7 +29,7 @@ typedef enum {
     ITEM_DOUBLE_SHOT,   /* a second sword while the first flies; from a standstill both leave at once */
     ITEM_PARALLEL_SHOT, /* two side by side */
 
-    ITEM_BLUE_CRYSTAL,   /* with B, once: a blow to up to four enemies; the original never gets to it */
+    ITEM_BLUE_CRYSTAL,   /* a blow to up to four enemies; the original waits for B, but never gets to it */
     ITEM_GREEN_CRYSTAL,  /* enemies stand still for 8 s */
     ITEM_ORANGE_CRYSTAL, /* in a dungeon, until he leaves it: rooms near the way out change color */
     ITEM_RED_CRYSTAL,    /* in a dungeon: takes him to the room with the way out */

@@ -39,7 +39,7 @@ CHANGE(DOOR, "door", FIXES, "The right-hand door of room 1C leads on, not back i
 CHANGE(TUNES, "tunes", FIXES, "Every piece of music starts clean. In the original one that is cut short can put the next out of tune.")
 CHANGE(TWO_AT_ONCE, "twoatonce", FIXES, "A sword that touches two enemies hurts both. The original hurts a wrong one second.")
 CHANGE(TALL, "tall", FIXES, "The halves of a tall enemy share one health.")
-CHANGE(BLUE_CRYSTAL, "bluecrystal", FIXES, "The Blue Crystal works. In the original it does nothing.")
+CHANGE(BLUE_CRYSTAL, "bluecrystal", FIXES, "The Blue Crystal strikes four enemies in sight. In the original it does nothing.")
 CHANGE(GREEN_CRYSTAL, "greencrystal", FIXES, "Swords still fly while the Green Crystal holds the enemies.")
 CHANGE(NECKLACE, "necklace", FIXES, "The Green Necklace can't turn a weak hit into a deadly one.")
 CHANGE(NO_WASTE, "nowaste", FIXES, "The Evil Bell and Red Necklace, which do nothing, can't be used up.")

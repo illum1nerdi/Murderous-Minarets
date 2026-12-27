@@ -369,16 +369,26 @@ static void sword_strikes(Game *g, Sword *sword, uint8_t strength) {
     }
 }
 
+/* An enemy the blue crystal can strike; the first part stands for all of a creature. */
+static bool in_crystals_reach(const Game *g, int i) {
+    const Enemy *e = &g->enemy[i];
+    const bool rest = (e->body >= 0 && e->body != i) || (e->twin >= 0 && e->twin < i);
+    return e->built && e->type != KIND_TOWERTOP && !rest && !e->slain && !e->hidden && !e->drop;
+}
+
+bool enemies_in_crystals_reach(const Game *g) {
+    for (int i = 0; i < STRIKABLE; i++) if (in_crystals_reach(g, i)) return true;
+    return false;
+}
+
 /* The blue crystal deals a blow of the sword to four enemies in sight. (The original
  * has a routine for this but never calls it, so there the crystal does nothing.) */
 static void crystal_strikes(Game *g, uint8_t strength) {
     enum { STRUCK = 4 };
-    if (!change_on(g, CHANGE_BLUE_CRYSTAL) || !g->inv.blue_crystal || !(g->buttons & BTN_B)) return;
+    if (!change_on(g, CHANGE_BLUE_CRYSTAL) || !g->inv.blue_crystal) return;
     g->inv.blue_crystal = false;
     for (int i = 0, struck = 0; i < STRIKABLE && struck < STRUCK; i++) {
-        const Enemy *e = &g->enemy[i];
-        const bool rest = (e->body >= 0 && e->body != i) || (e->twin >= 0 && e->twin < i); /* of one already struck */
-        if (!e->built || e->type == KIND_TOWERTOP || rest || e->slain || e->hidden || e->drop) continue;
+        if (!in_crystals_reach(g, i)) continue;
         strike(g, i, strength);
         struck++;
     }

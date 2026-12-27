@@ -51,5 +51,9 @@ void enemies_clear(struct Game *game);
  * hits, moves, and after the prince has moved, the places on the screen. */
 void enemies_touch(struct Game *game);
 void enemies_struck(struct Game *game, const Rom *rom);
+
+/* Whether the Blue Crystal would strike anyone now. */
+bool enemies_in_crystals_reach(const struct Game *game);
+
 void enemies_move(struct Game *game, const Rom *rom);
 void enemies_settle(struct Game *game, const Rom *rom);

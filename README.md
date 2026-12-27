@@ -155,7 +155,8 @@ using and dropping. The status screen shows what he carries and wears, and it an
 merchants' screen explain the highlighted item (`item_help` in `src/game/names.c`).
 `build/items_check` with the ROM's path tests the rules, and `tests/compare_items.py`
 uses every item in the original and here and compares what follows. Four things differ
-on purpose: the Blue Crystal works (the original has a routine for it but never calls it),
+on purpose: the Blue Crystal strikes up to four enemies in sight as he goes back to the room, and
+can't be used up with none there (the original has a routine for it but never calls it),
 the sword still flies while the Green Crystal holds the enemies, the Green Necklace no
 longer turns a weak hit into a deadly one, and the Evil Bell and the Red Necklace, which
 do nothing, cannot be used up.
@@ -179,8 +180,7 @@ walks at three quarters of his pace and can't throw. It stops every shot from th
 (some 70 degrees to each side of where he faces). Any other hit from there still throws
 him back, but costs 20% less with the Shield, 40% with the Lion Shield and 60% with the
 Shield of the King, on top of what his armor takes off. The cursed shield goes up too, and
-stops nothing. He can't raise one at a merchant's or while the Magic Mace circles him. A
-Blue Crystal he has readied goes off with the same press of B. The rules are in
+stops nothing. He can't raise one at a merchant's or while the Magic Mace circles him. The rules are in
 `src/game/shield.c`, the pictures in `tools/art/sprites.py`, and `build/shield_check` with
 the ROM's path tests them. The switch is `raisedshield`.
 

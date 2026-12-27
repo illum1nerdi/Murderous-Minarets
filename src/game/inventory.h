@@ -18,7 +18,7 @@ typedef struct {
     uint8_t defense;
     uint8_t spell[SPELL_COUNT];
     bool agate, boots, magic_key;
-    bool blue_crystal;           /* waiting for B */
+    bool blue_crystal;           /* goes off in the next step */
     bool fire_magic, orange_crystal; /* until he leaves the dungeon */
     bool bought;                 /* a shop sells him one thing a visit */
     int8_t mace_x, mace_y;       /* the mace, from the prince */

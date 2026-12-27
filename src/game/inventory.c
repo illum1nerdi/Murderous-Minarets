@@ -107,6 +107,7 @@ bool item_use(Game *g, const Rom *rom, int slot) {
     const int item = g->inv.carried[slot], place = worn_place(item);
     /* These two do nothing; the original lets him waste them. */
     if (change_on(g, CHANGE_NO_WASTE) && (item == ITEM_EVIL_BELL || item == ITEM_RED_NECKLACE)) return false;
+    if (change_on(g, CHANGE_BLUE_CRYSTAL) && item == ITEM_BLUE_CRYSTAL && !enemies_in_crystals_reach(g)) return false;
     item_drop(g, slot);
     if (place >= 0) g->inv.worn[place] = (uint8_t)item;
     else take_effect(g, rom, item);
