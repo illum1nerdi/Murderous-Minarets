@@ -1,0 +1,93 @@
+#include "minimap.h"
+
+enum { COLS = 5, ROWS = 3, SIZE = 8, EDGE = 4, WIDTH = COLS * SIZE + EDGE * 2, HEIGHT = ROWS * SIZE + EDGE * 2, LEFT = 248 - WIDTH, TOP = 16 };
+
+/* Colors the sprite palettes hold in every room, so the NES needs no new ones. */
+enum { BLACK = 0x0F, BLUE = 0x1C, RED = 0x17, WHITE = 0x30, ORANGE = 0x27 };
+
+typedef struct {
+    uint8_t (*out)[VIEW_W];
+    int fade;
+} Pen;
+
+static void box(Pen pen, int x, int y, int w, int h, int color) {
+    color = color >= pen.fade * 16 ? color - pen.fade * 16 : BLACK;
+    for (int row = y; row < y + h; row++)
+        for (int col = x; col < x + w; col++) pen.out[TOP + row][LEFT + col] = (uint8_t)color;
+}
+
+/* A stretch of one side of a square, from a point along it. */
+static void side_line(Pen pen, int x, int y, int side, int from, int length, int color) {
+    switch (side) {
+    case SIDE_UP: box(pen, x + from, y, length, 1, color); return;
+    case SIDE_RIGHT: box(pen, x + SIZE - 1, y + from, 1, length, color); return;
+    case SIDE_DOWN: box(pen, x + from, y + SIZE - 1, length, 1, color); return;
+    default: box(pen, x, y + from, 1, length, color);
+    }
+}
+
+/* Seen through a door of a room he has been in. */
+static bool glimpsed(const Map *map, MapPlace at) {
+    for (int side = 0; side < SIDES; side++) {
+        const MapSquare next = map_square(map_beside(at, side));
+        if (map_door(at, side) && next.room >= 0 && map_explored(map, next.room)) return true;
+    }
+    return false;
+}
+
+static void draw_square(Pen pen, const Game *g, MapPlace at, int x, int y, bool here) {
+    const MapSquare square = map_square(at);
+    if (square.room < 0) return;
+    /* A hidden double takes the place of the room it copies, in its own color. */
+    const bool doubled = g->room.id != square.room && map_original(g->room.id) == square.room;
+    const bool explored = doubled || map_explored(&g->map, square.room);
+    if (!explored && !glimpsed(&g->map, at)) return;
+
+    const int fill = doubled ? RED : BLUE;
+    box(pen, x, y, SIZE, SIZE, explored ? fill : BLACK);
+    /* A dark line where one screen of a room meets the next. */
+    if (explored && !map_wall(at, SIDE_RIGHT)) side_line(pen, x, y, SIDE_RIGHT, 1, SIZE - 2, BLACK);
+    if (explored && !map_wall(at, SIDE_DOWN)) side_line(pen, x, y, SIDE_DOWN, 1, SIZE - 2, BLACK);
+    for (int side = 0; side < SIDES; side++)
+        if (map_wall(at, side)) side_line(pen, x, y, side, 0, SIZE, explored ? WHITE : fill);
+    for (int side = 0; side < SIDES; side++)
+        if (map_door(at, side)) side_line(pen, x, y, side, SIZE / 2 - 1, 2, BLACK);
+
+    if (here) {
+        box(pen, x + 2, y + 2, 4, 4, doubled ? WHITE : ORANGE); /* orange is lost on the red */
+    } else if (map_entrance(&g->map, square)) { /* a round hole */
+        box(pen, x + 3, y + 2, 2, 4, BLACK);
+        box(pen, x + 2, y + 3, 4, 2, BLACK);
+    }
+}
+
+static void draw_frame(Pen pen) {
+    box(pen, 1, 0, WIDTH - 2, HEIGHT, WHITE);
+    box(pen, 0, 1, WIDTH, HEIGHT - 2, WHITE);
+    box(pen, 2, 2, WIDTH - 4, HEIGHT - 4, BLACK);
+    box(pen, 2, HEIGHT - 3, WIDTH - 4, 1, BLUE);
+    box(pen, WIDTH - 3, 2, 1, HEIGHT - 4, BLUE);
+    for (int row = 0; row < ROWS; row++)
+        for (int col = 0; col < COLS; col++) box(pen, EDGE + col * SIZE + 3, EDGE + row * SIZE + 3, 1, 1, BLUE);
+}
+
+void render_minimap(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
+    const Pen pen = { out, g->fade };
+    /* The screen under the middle of his feet; he can step past the edge in a doorway. */
+    const int foot = g->y + 8 < VIEW_H ? g->y + 8 : VIEW_H - 1;
+    const MapPlace here = map_place(&g->map, g->room.id, game_cell(g, g->x + 8, foot).col / SCREEN_COLS);
+    draw_frame(pen);
+    if (here.sheet < 0) return;
+    for (int row = 0; row < ROWS; row++) {
+        MapPlace start = here;
+        start.row += ROWS / 2 - row;
+        for (int way = 0; way < 2; way++) {
+            MapPlace at = start;
+            for (int step = 0; step <= COLS / 2; step++) {
+                const int col = COLS / 2 + (way ? -step : step);
+                draw_square(pen, g, at, EDGE + col * SIZE, EDGE + row * SIZE, step == 0 && row == ROWS / 2);
+                at = map_beside(at, way ? SIDE_LEFT : SIDE_RIGHT);
+            }
+        }
+    }
+}

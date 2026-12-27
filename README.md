@@ -27,6 +27,19 @@ The picture goes through a simulated CRT television, wired with an RCA (composit
 cable. `--no-crt` starts with plain pixels instead. The defaults are in
 `src/platform/screen.h`, ready for an options menu.
 
+## Map
+
+The window in the upper right shows one square for each screen around you. White
+lines are walls and the gaps in them are doors. Orange is where you are. Rooms you
+have been in are filled, rooms you have only seen a door to are outlined, and a black
+dot is a dungeon entrance you have fallen into. Red squares are the hidden doubles of
+a room. The squares are in `src/game/map.c`, for the full-screen map to use as well.
+
+The areas, the ways between rooms and the ten dungeons are in `src/game/world.h`, and
+every place name is in `src/game/names.c`. `build/world` with the ROM's path checks
+them against the original's data and lists them. The dungeons are not stored: each is
+worked out from a starting number, as in the original.
+
 ## Rooms
 
 The castle, its towers and the ledges outside are connected as in the original.

@@ -1,0 +1,100 @@
+/* The map of the world: its areas, the rooms in them and how they connect.
+ * For anything that draws or looks up a map; the rules in links.c decide where
+ * the prince really goes, and tests/world.c checks that the two agree. map.h lays
+ * the same rooms out as squares. */
+#pragma once
+#include "map.h"
+
+typedef enum {
+    AREA_CASTLE,
+    AREA_COURTYARD,
+    AREA_TOWER_1, AREA_TOWER_2, AREA_TOWER_3, AREA_TOWER_4, AREA_TOWER_5, AREA_TOWER_6, AREA_TOWER_7, AREA_TOWER_8,
+    /* Numbered by how far up the castle their entrances are. */
+    AREA_DUNGEON_1, AREA_DUNGEON_2, AREA_DUNGEON_3, AREA_DUNGEON_4, AREA_DUNGEON_5,
+    AREA_DUNGEON_6, AREA_DUNGEON_7, AREA_DUNGEON_8, AREA_DUNGEON_9, AREA_DUNGEON_10,
+    AREA_SHOP,
+    AREA_UNUSED, /* in the original's data, but nothing leads there */
+    AREA_COUNT
+} AreaId;
+
+enum { ROOM_MAZE = 0x38, ROOM_MAZE_SHOP = 0x3D }; /* shared by all the dungeons */
+
+extern const char *const area_name[AREA_COUNT]; /* names.c */
+
+/* The area a room is in. A tower's side rooms and hidden doubles count as part of
+ * it; room 1C joins Towers 1 and 5, and counts as Tower 1. The dungeons share ROOM_MAZE, which gives AREA_DUNGEON_1:
+ * add the index of the dungeon he is in. */
+AreaId world_area(int room);
+RoomMode world_mode(int room);
+int world_screens(int room); /* how many screens of it are in use, from screen 0 */
+
+/* The seven bells in tower order: Tower 1's first. This order is the one to use
+ * wherever bells are shown or counted. */
+enum { BELL_COUNT = 7 };
+typedef struct {
+    uint8_t room;     /* the room at the top of the tower, where it hangs */
+    uint8_t original; /* the original's bit for it at 01B1; bit 1 is unused there */
+} Bell;
+extern const Bell world_bells[BELL_COUNT];
+
+typedef enum {
+    WAY_DOOR,
+    WAY_EDGE,   /* walk off the bottom of the screen */
+    WAY_CLIMB,  /* a tower's dark doorway: terrain is a pit */
+    WAY_DUNGEON /* unmarked floor; leads to an entry in the dungeon list */
+} WayKind;
+
+/* When a way is there. */
+typedef enum {
+    WHEN_ALWAYS,
+    WHEN_BELL_LEFT,  /* a tower's front door, gone once its bell is taken */
+    WHEN_BELLS_BURNED /* the gate to the last tower */
+} WayWhen;
+
+/* One way out of a screen. Ways are listed from both ends, except one-way ones. */
+typedef struct {
+    uint8_t room, screen;
+    uint8_t col, row;   /* its upper left tile, on that screen */
+    uint8_t side;       /* SIDES (none) for WAY_DUNGEON */
+    uint8_t kind, when;
+    uint8_t exit;       /* the terrain number link_exit wants; 0 at an edge */
+    uint8_t to, to_screen; /* room and screen; for WAY_DUNGEON, the dungeon's index */
+} Way;
+
+extern const Way world_ways[];
+extern const int world_way_count;
+
+/* Dungeons. Each is a grid of 16 by 16 cells that wraps around at its edges.
+ * Nothing but a starting number is stored: the original works out each cell when
+ * the prince walks in, and so does maze_cell. A cell's number is row * 16 + column,
+ * with row 0 at the bottom. */
+enum { DUNGEON_COUNT = ENTRANCE_COUNT, MAZE_SIZE = 16, MAZE_CELLS = 256, MAZE_WAY_OUT = 0xFF };
+
+typedef struct {
+    bool shop_first;                /* leads to a shop until the seven bells are burned */
+    uint8_t to, to_screen;          /* where its way out comes up */
+    uint8_t seed, start;            /* read from the ROM */
+} Dungeon;
+
+/* The spot in the castle that drops him in. */
+const Way *dungeon_entrance(int index);
+
+void dungeon_load(Dungeon *dungeon, const Rom *rom, int index);
+
+typedef enum {
+    MAZE_PLAIN,
+    MAZE_BARS,    /* two walls across the room */
+    MAZE_BLOCKS,  /* four blocks */
+    MAZE_STAIRS,  /* stairs that lead nowhere */
+    MAZE_SHOP,    /* stairs to a shop */
+    MAZE_EXIT     /* stairs back to the castle */
+} MazeInside;
+
+typedef struct {
+    bool open[4]; /* by side */
+    uint8_t inside; /* MazeInside */
+    uint8_t shop;   /* 0-7: which goods a MAZE_SHOP sells */
+} MazeCell;
+
+uint8_t maze_neighbor(uint8_t cell, int side);
+MazeCell maze_cell(uint8_t seed, uint8_t cell);

@@ -3,6 +3,7 @@
 #pragma once
 #include "enemies.h"
 #include "room.h"
+#include "map.h"
 
 /* Button bits, in the original's order. */
 enum {
@@ -63,6 +64,8 @@ typedef struct Game {
     uint8_t leave_clock, fade; /* fade: 0 (full color) to FADE_STEPS (black) */
     bool through_doorway, arriving;
     Warp warp;
+
+    Map map;
 } Game;
 
 /* Begins a new game in the castle hall. */
