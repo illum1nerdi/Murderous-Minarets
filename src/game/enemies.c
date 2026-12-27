@@ -765,6 +765,11 @@ static void move_gate(Game *g, const Rom *rom, Enemy *e, Move way) {
         if (g->y < WATCH_AT) e->timer = READY;
         else e[0].frame = 0x04, e[1].frame = 0x03;
     }
+    if (g->inv.magic_key) {
+        e[0].frame = 0x04;
+        e[1].frame = 0x03;
+        return;
+    }
     if (e->timer == READY) {
         if (g->y < CLOSE_AT) e->timer = CLOSING;
         else e[0].frame = 0x05, e[1].frame = 0x03;

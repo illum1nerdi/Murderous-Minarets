@@ -26,6 +26,10 @@ DUNGEON = (0x1E, 0x1F)
 # name, and what the original is told so that he arrives there: see compare_links.py
 ROOMS = [("28 from 26", dict(room=0x26, y=80, x=80, screen=0, kind=5)), ("29 from 28", dict(room=0x28, y=80, x=80, screen=0, kind=5)),
          ("26 from 28", dict(room=0x28, y=200, x=80, screen=1, kind=5))]
+# The Magic Key's gates, coming in between them and from the side, with the key used there or before.
+KEY = 0x11
+GATES = [(f"2C from {name}{', used before' if key else ''}", dict(way, key=key)) for key in (0, 1) for name, way in [
+    ("2D", dict(room=0x2D, y=200, x=80, screen=0, kind=5)), ("2B", dict(room=0x2B, y=80, x=80, screen=0, kind=5))]]
 SPELLS = (0x4DA, 0x4DB, 0x4DC, 0x578, 0x4FB)
 
 
@@ -51,6 +55,8 @@ def state(ram):
 
 def follow(original, sim, rom, item, way, seed):
     pokes = {0x55: way["room"], 0x700: way["y"], 0x704: way["y"] - 16, 0x703: way["x"], 0x707: way["x"], 0x52: way["screen"], 0x31F: way["kind"], 0x50: 9}
+    if way.get("key"):
+        pokes[0x1B5] = 1
     lines = [*poke(START, pokes), *use(item), *play(seed)]
     steps, want, prev, first, paused, ended = [], [], None, None, False, "the end"
     for n, ram, _ in original.run(lines, LENGTH):
@@ -58,7 +64,7 @@ def follow(original, sim, rom, item, way, seed):
         if not first:
             if playing and prev and prev[0x50] != PLAYING:
                 first = ram
-                steps = [f"where {way['room']:x} {way['screen']:x} {way['x']:x} {way['y']:x} {way['kind']:x}", f"clock {ram[9]:x}",
+                steps = [*([f"item {KEY:x}"] if way.get("key") else []), f"where {way['room']:x} {way['screen']:x} {way['x']:x} {way['y']:x} {way['kind']:x}", f"clock {ram[9]:x}",
                          "carry " + " ".join(f"{ram[a]:x}" for a in (0x569, 0x56A, 0x4B4, 0x4BB, 0x4B5, 0x4A8, 0x4A6)),
                          f"mace {ram[0x149]:x} {ram[0x14D]:x}"]
         elif not playing:
@@ -155,7 +161,7 @@ def main():
         elif item in DUNGEON:
             results.append(("in a dungeon", *travel(original, sim, rom, item, in_maze(0x40, 0x35), True)))
         elif item not in UNWORN:
-            for i, (name, way) in enumerate(ROOMS):
+            for i, (name, way) in enumerate(ROOMS + (GATES if item == KEY else [])):
                 results.append((name, *follow(original, sim, rom, item, way, item * 10 + i)))
         for name, ok, text in results:
             total += 1
