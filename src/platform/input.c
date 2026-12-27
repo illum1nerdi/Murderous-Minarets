@@ -7,7 +7,7 @@ static const struct { SDL_Scancode key; uint8_t button; } KEYS[] = {
     { SDL_SCANCODE_RIGHT, BTN_RIGHT }, { SDL_SCANCODE_W, BTN_UP }, { SDL_SCANCODE_S, BTN_DOWN },
     { SDL_SCANCODE_A, BTN_LEFT }, { SDL_SCANCODE_D, BTN_RIGHT }, { SDL_SCANCODE_Z, BTN_A },
     { SDL_SCANCODE_SPACE, BTN_A }, { SDL_SCANCODE_X, BTN_B }, { SDL_SCANCODE_RETURN, BTN_START },
-    { SDL_SCANCODE_BACKSPACE, BTN_SELECT },
+    { SDL_SCANCODE_BACKSPACE, BTN_SELECT }, { SDL_SCANCODE_M, BTN_SELECT },
 };
 
 /* Buttons go by position, so the bottom face button attacks on every controller. */

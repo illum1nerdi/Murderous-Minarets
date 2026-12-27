@@ -12,6 +12,7 @@ typedef struct {
     uint8_t explored[(ROOM_COUNT + 7) / 8];
     uint16_t entrances; /* dungeon entrances he has fallen into: bit 0 is Dungeon 1 */
     uint8_t sheet;      /* the sheet he is on */
+    uint8_t dungeon;    /* which dungeon he is in while in the maze: 0 is Dungeon 1 */
 } Map;
 
 typedef struct {

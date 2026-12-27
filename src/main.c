@@ -2,6 +2,7 @@
 #include <SDL3/SDL_main.h>
 
 #include "game/minimap.h"
+#include "game/worldmap.h"
 #include "platform/input.h"
 #include "platform/screen.h"
 
@@ -13,6 +14,10 @@ static const double STEP_SECONDS = 1.0 / 60.0988;
 static Rom rom;
 static Game game;
 static uint8_t view[VIEW_H][VIEW_W];
+
+/* The world map: the game waits while it is open. */
+static bool map_open;
+static unsigned map_clock;
 
 static bool try_rom(const char *path, const char **error) {
     size_t size = 0;
@@ -99,8 +104,12 @@ static int selftest_step(SelfTest *t) {
         const int pad = t->stick_x - t->start_x, analog = walked - t->stick_x;
         t->threw = game.sword.active;
         SDL_Log("selftest: d-pad moved %d, stick moved %d, sword %s", pad, analog, t->threw ? "thrown" : "missing");
-        return pad > 20 && analog > 20 && t->threw ? 0 : 1;
+        if (pad <= 20 || analog <= 20 || !t->threw) return 1;
+        break;
     }
+    case 110: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, true); break;
+    case 115: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, false); break;
+    case 125: SDL_Log("selftest: map %s", map_open ? "open" : "missing"); return map_open ? 0 : 1;
     default: break;
     }
     return -1;
@@ -181,14 +190,27 @@ int main(int argc, char **argv) {
         if (due > 0.1) due = 0.1; /* after a stall, carry on instead of racing to catch up */
         for (; due >= STEP_SECONDS && running; due -= STEP_SECONDS) {
             const uint8_t buttons = input_take(&input);
-            if (buttons & ~before & BTN_START) paused = !paused;
+            const uint8_t fresh = buttons & (uint8_t)~before;
             before = buttons;
-            if (!paused) game_step(&game, &rom, buttons);
+            if (map_open) {
+                map_clock++;
+                if (fresh & (BTN_SELECT | BTN_START | BTN_B)) map_open = false;
+            } else if (fresh & BTN_SELECT) {
+                map_open = true;
+                map_clock = 0;
+            } else if (fresh & BTN_START) {
+                paused = !paused;
+            }
+            if (!paused && !map_open) game_step(&game, &rom, buttons);
             if (test.on && (result = selftest_step(&test)) >= 0) running = false;
         }
-        render_game(&game, &rom, view);
-        render_minimap(&game, view);
-        screen_draw(&screen, view, game.clock, paused ? 0.44f : 1.0f);
+        if (map_open) {
+            render_worldmap(&game, map_clock, view);
+        } else {
+            render_game(&game, &rom, view);
+            render_minimap(&game, view);
+        }
+        screen_draw(&screen, view, game.clock, paused && !map_open ? 0.44f : 1.0f);
         if (!running && screenshot) {
             SDL_Surface *shot = SDL_RenderReadPixels(renderer, NULL);
             if (!shot || !SDL_SavePNG(shot, screenshot)) SDL_Log("Screenshot failed: %s", SDL_GetError());
