@@ -2,9 +2,10 @@
 
 #include "finds.h"
 #include "maze.h"
+#include "world.h"
 
 /* Sprite tables in the original's code bank, by sprite number. */
-enum { TILE_LEFT = 0xD514, FLAGS_LEFT = 0xD600, TILE_RIGHT = 0xD6EC, FLAGS_RIGHT = 0xD7D8, SWORD_FRAMES = 0x9512 };
+enum { TILE_LEFT = 0xD514, FLAGS_LEFT = 0xD600, TILE_RIGHT = 0xD6EC, FLAGS_RIGHT = 0xD7D8, SWORD_FRAMES = 0x9512, MACE_FRAMES = 0x9525 };
 
 static int pattern(const Room *room, unsigned tile_addr, int x, int y) {
     unsigned a = tile_addr + (unsigned)y;
@@ -30,6 +31,19 @@ static void sprite_16x16(const Room *room, const Rom *rom, int number, int blink
     sprite_8x16(room, rom_byte(rom, 0, TILE_RIGHT + number), rom_byte(rom, 0, FLAGS_RIGHT + number) + (blink & 3), x + 8, y, out);
 }
 
+/* The Fire Magic burns in the last row and the last column of a dungeon. */
+static void draw_fires(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { FIRES = 4, FIRE_FRAME = 0x17, LAST = 15 };
+    static const uint8_t in_row[FIRES][2] = { { 0xC8, 0x70 }, { 0xE8, 0x80 }, { 0x08, 0x80 }, { 0x28, 0x70 } };
+    static const uint8_t in_col[FIRES][2] = { { 0x60, 0x58 }, { 0x90, 0x58 }, { 0xA0, 0xC0 }, { 0x50, 0xC0 } }; /* clear of the status bar */
+    const bool row = g->map.cell / 16 == LAST;
+    if (!g->inv.fire_magic || g->room.id != ROOM_MAZE || !(row || g->map.cell % 16 == LAST)) return;
+    for (int i = 0; i < FIRES; i++) {
+        const uint8_t *at = row ? in_row[i] : in_col[i];
+        sprite_16x16(&g->room, rom, FIRE_FRAME + (g->clock >> 2 & 3), 0, at[0], at[1], out);
+    }
+}
+
 void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     const Room *room = &g->room;
     for (int y = 0; y < VIEW_H; y++) {
@@ -47,8 +61,12 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         if (e->built && !e->hidden) sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
     }
     const int reel = g->hurt ? g->clock - 1 : 0;
-    if (g->sword.active)
-        sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), 0, g->sword.x, g->sword.y, out);
+    draw_fires(g, rom, out);
+    if (g->second.active) sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->second.dir), 0, g->second.x, g->second.y, out);
+    if (g->sword.active) {
+        const int frame = g->inv.spell[SPELL_MACE] ? MACE_FRAMES + (g->clock >> 4 & 3) : SWORD_FRAMES + g->sword.dir;
+        sprite_16x16(room, rom, rom_byte(rom, 0, (unsigned)frame), 0, g->sword.x, g->sword.y, out);
+    }
     sprite_16x16(room, rom, g->frame_top, reel, g->x, g->y - 16, out);
     sprite_16x16(room, rom, g->frame_bottom, reel, g->x, g->y, out);
     render_found(g, out);

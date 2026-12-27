@@ -1,0 +1,55 @@
+/* What the prince carries and wears, and what buying, using and dropping do. The
+ * screens only show this and call these; the rules are the original's. */
+#pragma once
+#include "items.h"
+
+struct Game;
+
+typedef enum { WORN_HELMET, WORN_SHIELD, WORN_ARMOR, WORN_SWORD, WORN_SHOT, WORN_GLOVES, WORN_COUNT } Worn;
+
+enum { CARRY_MAX = 9 };
+
+/* Spells that wear off count up from 1 every fourth step; 0 is not in effect. */
+typedef enum { SPELL_FREEZE, SPELL_BLUE_NECKLACE, SPELL_MACE, SPELL_GREEN_NECKLACE, SPELL_FIGURE, SPELL_COUNT } Spell;
+
+typedef struct {
+    uint8_t carried[CARRY_MAX]; /* ItemId, with no gaps; ITEM_NONE after the last */
+    uint8_t worn[WORN_COUNT];   /* ItemId */
+    uint8_t defense;
+    uint8_t spell[SPELL_COUNT];
+    bool agate, boots, magic_key;
+    bool blue_crystal;           /* waiting for B */
+    bool fire_magic, orange_crystal; /* until he leaves the dungeon */
+    bool bought;                 /* a shop sells him one thing a visit */
+    int8_t mace_x, mace_y;       /* the mace, from the prince */
+} Inventory;
+
+void inventory_start(Inventory *inventory);
+
+/* The strength of his sword: 0 Short Sword, 1 Normal Sword, 2 Dragon Slayer, 3 Splendor. */
+int sword_kind(const struct Game *game);
+
+int carried_count(const Inventory *inventory);
+
+/* False when his hands are full. */
+bool item_take(struct Game *game, int item);
+
+/* Uses, puts on or drops what is in this place; the rest move up. What he wore
+ * before is gone. False if there is nothing there, or nothing it could do. */
+bool item_use(struct Game *game, const Rom *rom, int slot);
+void item_drop(struct Game *game, int slot);
+
+/* The shop he is in, 0-7, or -1. */
+int shop_here(const struct Game *game);
+ShopGood shop_offer(const struct Game *game, const Rom *rom, int place);
+
+typedef enum { BUY_DONE, BUY_NO_SHOP, BUY_ONE_ONLY, BUY_FULL, BUY_TOO_DEAR } Buy;
+/* What shop_buy would answer. */
+Buy shop_check(const struct Game *game, const Rom *rom, int place);
+Buy shop_buy(struct Game *game, const Rom *rom, int place);
+
+/* Lets the spells wear off; the last thing in a step. */
+void inventory_tick(struct Game *game);
+
+/* He has arrived in another room. */
+void inventory_enter(struct Game *game);

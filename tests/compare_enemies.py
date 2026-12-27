@@ -129,7 +129,7 @@ def excuse(before, ram, line):
         return any(i not in built and not before[0x382 + i] and near(before[0x710 + i * 4], y) and near(before[0x713 + i * 4], x) for i in range(20))
     if ram[0xA2] == 1 and unbuilt_at(before[0x703], before[0x700]):
         return "the touch of a kind not built yet"
-    if before[0x4A0] and not ram[0x4A0]:
+    if before[0x4A0] and (not ram[0x4A0] or ram[0x4DC]):  # the mace is back at once
         if unbuilt_at(before[0x70B], before[0x708]):
             return "a hit on a kind not built yet"
         if sum(not before[0x382 + i] and not before[0x3C2 + i] and near(before[0x710 + i * 4], before[0x708]) and near(before[0x713 + i * 4], before[0x70B])

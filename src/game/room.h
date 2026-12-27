@@ -38,3 +38,6 @@ typedef struct Room {
 
 /* fixed_screen is the screen to show in a MODE_SINGLE room. */
 void room_load(Room *room, const Rom *rom, int id, RoomMode mode, int fixed_screen);
+
+/* Adds the pictures of a kind of enemy. */
+void room_load_sprites(Room *room, const Rom *rom, int kind);

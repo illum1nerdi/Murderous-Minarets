@@ -10,7 +10,9 @@
  * what the original carries over from the room before. "maze DUNGEON CELL X Y" puts
  * the prince in a dungeon, and "arrive" steps until he is in the next room.
  * "found HHHH" sets the dungeon entrances he knows. Prints one state
- * line per step, and with --enemies another for them. */
+ * line per step, and with --enemies another for them. With --items there is a third
+ * for the second sword, the spells and the defense; "item HH" gives him an item and
+ * uses it, and "mace X Y" sets where the mace is. */
 #include "game/links.h"
 #include "game/render.h"
 #include "game/world.h"
@@ -35,7 +37,7 @@ int main(int argc, char **argv) {
     game_start(&game, &rom);
 
     bool peace = false;
-    const bool list_enemies = argc > 2 && strcmp(argv[2], "--enemies") == 0;
+    const bool list_enemies = argc > 2 && strcmp(argv[2], "--enemies") == 0, list_items = argc > 2 && strcmp(argv[2], "--items") == 0;
     char line[1024], path[1000];
     unsigned value;
     while (fgets(line, sizeof line, stdin)) {
@@ -46,10 +48,20 @@ int main(int argc, char **argv) {
         if (strncmp(line, "peace", 5) == 0) peace = true;
         for (int i = 0; peace && i < ENEMY_MAX; i++) game.enemy[i].built = false;
         if (sscanf(line, "sword %x", &value) == 1) {
-            game.sword_kind = (uint8_t)value;
+            game.inv.worn[WORN_SWORD] = (uint8_t)(ITEM_SHORT_SWORD + value);
+            continue;
+        }
+        if (sscanf(line, "item %x", &value) == 1) {
+            item_take(&game, (int)value);
+            if (!item_use(&game, &rom, 0)) return puts("cannot use it"), 1;
             continue;
         }
         unsigned v[12];
+        if (sscanf(line, "mace %x %x", v, v + 1) == 2) {
+            game.inv.mace_x = (int8_t)v[0];
+            game.inv.mace_y = (int8_t)v[1];
+            continue;
+        }
         char kind[8];
         if (sscanf(line, "where %x %x %x %x %7s", v, v + 1, v + 2, v + 3, kind) == 5) {
             Warp warp;
@@ -97,7 +109,7 @@ int main(int argc, char **argv) {
                game.frame_top, game.sword.active, game.sword.active ? game.sword.x : 0,
                game.sword.active ? game.sword.y : 0, game.leaving, game.warp.mode, game.warp.room,
                game.warp.spawn, game.warp.screen, game.warp.fixed_screen, game.map.cell);
-        if (list_enemies) {
+        if (list_enemies || list_items) {
             printf("%d %d %d %d", game.hp, game.hp_max, game.coins, game.hurt);
             for (int i = 0; i < ENEMY_MAX; i++) {
                 const Enemy *e = &game.enemy[i];
@@ -105,6 +117,11 @@ int main(int argc, char **argv) {
                     printf(" | %d %02X %d %d %d %d %d %d %d %d %d %d %d %d", i, e->type, e->hidden, e->hidden ? 0 : e->view_x,
                            e->hidden ? 0 : e->view_y, e->frame, e->stun, e->hp, e->drop, e->screen, e->x, e->y, e->timer, e->heading);
             }
+            puts("");
+        }
+        if (list_items) {
+            printf("%d %d %d %d", game.second.active, game.second.active ? game.second.x : 0, game.second.active ? game.second.y : 0, game.inv.defense);
+            for (int i = 0; i < SPELL_COUNT; i++) printf(" %d", game.inv.spell[i]);
             puts("");
         }
         if (sscanf(line, "%*[0-9A-Fa-f ]shot %999[^\r\n]", path) == 1) {

@@ -1,0 +1,154 @@
+#include "inventory.h"
+
+#include "game.h"
+#include "world.h"
+
+#include <string.h>
+
+enum { COINS_MAX = 250, LAST_CELL = 0xFF, MACE_REACH = 16 };
+
+/* How far each spell counts: 64 steps are about a second. */
+static const uint8_t spell_length[SPELL_COUNT] = {
+    [SPELL_FREEZE] = 0x80, [SPELL_BLUE_NECKLACE] = 0xC0, [SPELL_MACE] = 0xF0, [SPELL_GREEN_NECKLACE] = 0x80, [SPELL_FIGURE] = 0xF0,
+};
+
+void inventory_start(Inventory *inv) {
+    memset(inv, 0, sizeof *inv);
+    inv->worn[WORN_SWORD] = ITEM_SHORT_SWORD;
+    inv->mace_x = inv->mace_y = MACE_REACH;
+}
+
+int sword_kind(const Game *g) {
+    return g->inv.worn[WORN_SWORD] - ITEM_SHORT_SWORD;
+}
+
+int carried_count(const Inventory *inv) {
+    int count = 0;
+    while (count < CARRY_MAX && inv->carried[count]) count++;
+    return count;
+}
+
+bool item_take(Game *g, int item) {
+    const int count = carried_count(&g->inv);
+    if (count == CARRY_MAX) return false;
+    g->inv.carried[count] = (uint8_t)item;
+    return true;
+}
+
+void item_drop(Game *g, int slot) {
+    if (slot < 0 || slot >= CARRY_MAX) return;
+    for (int i = slot; i < CARRY_MAX - 1; i++) g->inv.carried[i] = g->inv.carried[i + 1];
+    g->inv.carried[CARRY_MAX - 1] = ITEM_NONE;
+}
+
+static int worn_place(int item) {
+    if (item >= ITEM_CHAIN_HELMET && item <= ITEM_HYPER_HELMET) return WORN_HELMET;
+    if ((item >= ITEM_SHIELD && item <= ITEM_KINGS_SHIELD) || item == ITEM_CURSED_SHIELD) return WORN_SHIELD;
+    if (item >= ITEM_LEATHER_ARMOR && item <= ITEM_HYPER_ARMOR) return WORN_ARMOR;
+    if (item >= ITEM_SHORT_SWORD && item <= ITEM_SPLENDOR) return WORN_SWORD;
+    if (item == ITEM_DOUBLE_SHOT || item == ITEM_PARALLEL_SHOT) return WORN_SHOT;
+    if (item >= ITEM_GLOVES && item <= ITEM_GAUNTLETS) return WORN_GLOVES;
+    return -1;
+}
+
+static void drink(Game *g, int amount) {
+    g->hp = (uint16_t)(g->hp + amount < g->hp_max ? g->hp + amount : g->hp_max);
+}
+
+/* To another cell of the dungeon he is in; elsewhere the item is wasted. */
+static void go_to_cell(Game *g, const Rom *rom, int cell) {
+    if (g->room.id != ROOM_MAZE) return;
+    Warp warp = { .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = g->map.dungeon, .cell = (uint8_t)cell };
+    if (!g->original) { /* which leaves him where he stood, though that may be a wall now */
+        warp.x = 0x78;
+        warp.y = 0x87;
+    }
+    game_enter(g, rom, warp);
+}
+
+static void take_effect(Game *g, const Rom *rom, int item) {
+    Inventory *inv = &g->inv;
+    switch (item) {
+    case ITEM_MAGIC_KEY: inv->magic_key = true; break;
+    case ITEM_FIRE_MAGIC: inv->fire_magic = true; break;
+    case ITEM_HYPER_BOOTS: inv->boots = true; break;
+    case ITEM_FIGURE: inv->spell[SPELL_FIGURE] = 1; break;
+    case ITEM_BLUE_CRYSTAL: inv->blue_crystal = true; break;
+    case ITEM_GREEN_CRYSTAL: inv->spell[SPELL_FREEZE] = 1; break;
+    case ITEM_ORANGE_CRYSTAL: inv->orange_crystal = true; break;
+    case ITEM_RED_CRYSTAL: go_to_cell(g, rom, LAST_CELL); break;
+    case ITEM_BLUE_SCROLL: go_to_cell(g, rom, g->clock); break;
+    case ITEM_GREEN_SCROLL: game_leave(g, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0x3C, .screen = 1 }); break;
+    case ITEM_ORANGE_SCROLL: game_leave(g, (Warp){ .mode = MODE_WIDE, .room = 0x00, .spawn = 0x16, .screen = 1 }); break;
+    case ITEM_RED_SCROLL:
+        if (g->room.id == ROOM_MAZE) enemies_clear(g);
+        break;
+    case ITEM_BLUE_NECKLACE: inv->spell[SPELL_BLUE_NECKLACE] = 1; break;
+    case ITEM_GREEN_NECKLACE: inv->spell[SPELL_GREEN_NECKLACE] = 1; break;
+    case ITEM_AGATE_NECKLACE: inv->agate = true; break;
+    case ITEM_BLUE_DRINK: drink(g, g->hp_max); break;
+    case ITEM_GREEN_DRINK: drink(g, 200); break;
+    case ITEM_ORANGE_DRINK: drink(g, 100); break;
+    case ITEM_RED_DRINK: drink(g, 50); break;
+    case ITEM_MAGIC_MACE: inv->spell[SPELL_MACE] = 1; break;
+    case ITEM_FULL_CUP: g->coins = COINS_MAX; break;
+    case ITEM_EMPTY_CUP: g->coins = 0; break;
+    default: break;
+    }
+}
+
+bool item_use(Game *g, const Rom *rom, int slot) {
+    if (slot < 0 || slot >= CARRY_MAX || !g->inv.carried[slot] || g->leaving != LEAVE_NO) return false;
+    const int item = g->inv.carried[slot], place = worn_place(item);
+    /* These two do nothing; the original lets him waste them. */
+    if (!g->original && (item == ITEM_EVIL_BELL || item == ITEM_RED_NECKLACE)) return false;
+    item_drop(g, slot);
+    if (place >= 0) g->inv.worn[place] = (uint8_t)item;
+    else take_effect(g, rom, item);
+    const uint8_t *worn = g->inv.worn;
+    g->inv.defense = (uint8_t)(item_defense(rom, worn[WORN_HELMET], worn[WORN_SHIELD], worn[WORN_ARMOR]) + g->inv.agate);
+    return true;
+}
+
+int shop_here(const Game *g) {
+    switch (g->room.id) {
+    case 0x31: return 0;
+    case 0x36: return 1;
+    case ROOM_MAZE_SHOP: return maze_cell(g->map.seed, g->map.cell).shop;
+    default: return -1;
+    }
+}
+
+ShopGood shop_offer(const Game *g, const Rom *rom, int place) {
+    int burned = 0;
+    for (int i = 0; i < BELL_COUNT; i++) burned += g->bells_burned >> i & 1;
+    return shop_good(rom, shop_here(g), shop_stage(burned), place);
+}
+
+Buy shop_check(const Game *g, const Rom *rom, int place) {
+    if (shop_here(g) < 0 || place < 0 || place >= SHOP_GOODS) return BUY_NO_SHOP;
+    if (g->inv.bought) return BUY_ONE_ONLY;
+    if (carried_count(&g->inv) == CARRY_MAX) return BUY_FULL;
+    return shop_offer(g, rom, place).price > g->coins ? BUY_TOO_DEAR : BUY_DONE;
+}
+
+Buy shop_buy(Game *g, const Rom *rom, int place) {
+    const Buy answer = shop_check(g, rom, place);
+    if (answer != BUY_DONE) return answer;
+    const ShopGood good = shop_offer(g, rom, place);
+    g->coins -= good.price;
+    item_take(g, good.item);
+    g->inv.bought = true;
+    return BUY_DONE;
+}
+
+void inventory_tick(Game *g) {
+    if (g->clock & 3) return;
+    for (int i = 0; i < SPELL_COUNT; i++)
+        if (g->inv.spell[i] && ++g->inv.spell[i] == spell_length[i]) g->inv.spell[i] = 0;
+}
+
+void inventory_enter(Game *g) {
+    g->inv.bought = false;
+    if (g->room.id != ROOM_MAZE && g->room.id != ROOM_MAZE_SHOP) g->inv.fire_magic = g->inv.orange_crystal = false;
+}

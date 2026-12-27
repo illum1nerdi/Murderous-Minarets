@@ -41,14 +41,15 @@ def frames(path, pictures=False):
 
 
 class Original:
-    def __init__(self, exe, rom, pictures=False):
+    def __init__(self, exe, rom, pictures=False, safe=True):
         self.pictures = pictures
+        self.safe = [f"{START - 10} HOLD 01B7 20"] if safe else []  # nothing can hurt him
         self.exe, self.rom, self.tmp = exe, rom, tempfile.mkdtemp()
 
     def run(self, lines, length):
         log, route = os.path.join(self.tmp, "log.bin"), os.path.join(self.tmp, "route.txt")
         with open(route, "w") as f:
-            f.write("\n".join(["300 START", "310 -", "500 START", "510 -", f"{START - 10} HOLD 01B7 20", *lines]) + "\n")
+            f.write("\n".join(["300 START", "310 -", "500 START", "510 -", *self.safe, *lines]) + "\n")
         subprocess.run([self.exe, self.rom, "--headless", "--frames", str(START + length), "--input", route, "--frame-log", log,
                         "--frame-log-frames", f"{START}:{START + length - 1}", "--frame-log-at", "vblank"],
                        env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"),

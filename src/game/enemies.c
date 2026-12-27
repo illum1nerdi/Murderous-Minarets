@@ -74,6 +74,10 @@ void enemies_enter(Game *g, const Rom *rom) {
     }
 }
 
+void enemies_clear(Game *g) {
+    for (int i = 0; i < ENEMY_MAX; i++) g->enemy[i].built = false;
+}
+
 /* Whether two sprites are close enough to hit: within 8 pixels up or left, 7 down or right. */
 static bool near(uint8_t a, uint8_t b) {
     return a >= (uint8_t)(b - HIT_SIZE / 2) && a < (uint8_t)(b + HIT_SIZE / 2);
@@ -103,9 +107,14 @@ static void take_heart(Game *g, Enemy *e) {
 }
 
 static void hurt(Game *g, int damage) {
+    enum { NECKLACE = 8 };
+    if (g->inv.spell[SPELL_BLUE_NECKLACE]) return;
     g->hurt = 1;
     g->hurt_buttons = g->buttons;
-    if (damage == 0) damage = (g->clock & 3) + 1;
+    /* (The original forgets that a weak hit may be less than what the necklace takes
+     * off, and makes it a deadly one.) */
+    if (g->inv.spell[SPELL_GREEN_NECKLACE]) damage = damage > NECKLACE ? damage - NECKLACE : 0;
+    damage = damage && damage >= g->inv.defense ? damage - g->inv.defense : (g->clock & 3) + 1;
     g->hp = (uint16_t)(g->hp > damage ? g->hp - damage : 0);
 }
 
@@ -120,23 +129,46 @@ void enemies_touch(Game *g) {
     }
 }
 
-/* The sword hurts everything it touches. (The original means to as well, but after
+static void strike(Enemy *e, uint8_t strength) {
+    if (e->hp < strength) e->slain = true;
+    else e->stun = 1;
+    e->hp -= strength;
+}
+
+/* A sword hurts everything it touches. (The original means to as well, but after
  * the first hit it takes the damage from the wrong enemy.) */
-void enemies_struck(Game *g, const Rom *rom) {
-    const uint8_t strength = rom_byte(rom, BANK_PLACES, SWORD_STRENGTH + g->sword_kind);
-    for (int i = 0; i < ENEMY_MAX; i++)
-        if (g->enemy[i].stun && ++g->enemy[i].stun == STUN_LENGTH) g->enemy[i].stun = 0;
-    if (!g->sword.active) return;
-    const uint8_t x = g->sword.x, y = g->sword.y;
+static void sword_strikes(Game *g, Sword *sword, uint8_t strength) {
+    if (!sword->active) return;
+    const uint8_t x = sword->x, y = sword->y;
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
         if (!e->built || e->type == KIND_HEART || e->slain || e->hidden || e->drop || !near(e->view_y, y) || !near(e->view_x, x)) continue;
-        g->sword.active = false;
-        g->sword.age = 0;
-        if (e->hp < strength) e->slain = true;
-        else e->stun = 1;
-        e->hp -= strength;
+        *sword = (Sword){ 0 };
+        strike(e, strength);
     }
+}
+
+/* The blue crystal deals a blow of the sword to four enemies in sight. (The original
+ * has a routine for this but never calls it, so there the crystal does nothing.) */
+static void crystal_strikes(Game *g, uint8_t strength) {
+    enum { STRUCK = 4 };
+    if (g->original || !g->inv.blue_crystal || !(g->buttons & BTN_B)) return;
+    g->inv.blue_crystal = false;
+    for (int i = 0, struck = 0; i < ENEMY_MAX && struck < STRUCK; i++) {
+        Enemy *e = &g->enemy[i];
+        if (!e->built || e->type == KIND_HEART || e->slain || e->hidden) continue;
+        strike(e, strength);
+        struck++;
+    }
+}
+
+void enemies_struck(Game *g, const Rom *rom) {
+    const uint8_t strength = rom_byte(rom, BANK_PLACES, SWORD_STRENGTH + (unsigned)sword_kind(g));
+    for (int i = 0; i < ENEMY_MAX; i++)
+        if (g->enemy[i].stun && ++g->enemy[i].stun == STUN_LENGTH) g->enemy[i].stun = 0;
+    sword_strikes(g, &g->sword, strength);
+    sword_strikes(g, &g->second, strength);
+    crystal_strikes(g, strength);
 }
 
 /* Flying: nothing is in the way. */
@@ -350,6 +382,7 @@ static void move(Game *g, const Rom *rom, Enemy *e) {
 }
 
 void enemies_move(Game *g, const Rom *rom) {
+    if (g->inv.spell[SPELL_FREEZE]) return;
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
         if (e->built && !e->slain && !e->stun) move(g, rom, e);

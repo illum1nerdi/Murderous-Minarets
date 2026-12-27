@@ -17,6 +17,8 @@ enum {
     FIRST_SCREEN = 0x97,
     DOORWAY = 0x24,
     EXIT_COLOR = 0x0C,
+    NEAR_COLOR = 0x10,
+    KIND_FLAME = 0x07, /* the Fire Magic looks like this enemy */
 
     SHOP_LINK = 0x55 /* the link table's last record, used only here */
 };
@@ -111,6 +113,12 @@ static void set_colors(Room *room, const Rom *rom, const MazeCell *cell) {
         for (int i = 0; i < 4; i++) room->palette_of[byte / 8 * 2 + i / 2][byte % 8 * 2 + i % 2] = 1;
 }
 
+/* Around the last cell, which keeps its own color: where the Orange Crystal works. */
+static bool near_end(uint8_t cell) {
+    const int row = cell / 16, col = cell % 16;
+    return cell != 0xFF && (row >= 14 || row == 0) && (col >= 14 || col == 0);
+}
+
 void maze_enter(Game *g, const Rom *rom, Warp warp) {
     Dungeon dungeon;
     dungeon_load(&dungeon, rom, warp.dungeon);
@@ -119,6 +127,8 @@ void maze_enter(Game *g, const Rom *rom, Warp warp) {
     draw_doorways(&g->room, rom, &cell);
     draw_inside(&g->room, &cell);
     set_colors(&g->room, rom, &cell);
+    if (g->inv.fire_magic) room_load_sprites(&g->room, rom, KIND_FLAME);
+    if (g->inv.orange_crystal && near_end(warp.cell)) g->room.palette[3] = g->room.palette[7] = g->room.palette[11] = NEAR_COLOR;
     g->map.dungeon = warp.dungeon;
     if (g->map.seed != dungeon.seed) maze_reach(dungeon.seed, dungeon.start, g->map.maze_reach); /* no two are alike */
     g->map.seed = dungeon.seed;
