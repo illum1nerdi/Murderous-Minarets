@@ -131,6 +131,13 @@ sooner on the way down a tower than in the original. `build/status_check` with t
 path plays both versions side by side to check that every exit still leads the same way.
 With its switch off, his health stands at the top as in the original, dot for dot.
 
+## The ball chain
+
+The chain of balls that rises from a dungeon's floor lies right by the doorways, and in the
+original throws the prince back out as he comes in. Here it stays down, and can't hurt
+him, until he is clear of the doorway or strikes it. `build/chain_check` with the ROM's
+path walks him in at every door of every reachable room that has one.
+
 ## Coins
 
 Slain enemies leave coins as often as in the original, but stronger ones leave dearer

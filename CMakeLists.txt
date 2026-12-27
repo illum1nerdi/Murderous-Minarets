@@ -111,3 +111,7 @@ target_link_libraries(console_check PRIVATE console)
 # The repainted rooms must stay within the NES's colors.
 add_executable(scenery_check tests/scenery_check.c)
 target_link_libraries(scenery_check PRIVATE game)
+
+# The ball chain of the dungeons must not throw the prince back out of the door.
+add_executable(chain_check tests/chain_check.c)
+target_link_libraries(chain_check PRIVATE game)
