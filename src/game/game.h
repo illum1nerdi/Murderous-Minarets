@@ -60,6 +60,7 @@ typedef struct Game {
     Enemy enemy[ENEMY_MAX];
     uint8_t roll;  /* this step's random number */
     uint32_t seed;
+    uint64_t hearts_taken; /* one bit for each room */
     Leaving leaving;
     uint8_t leave_clock, fade; /* fade: 0 (full color) to FADE_STEPS (black) */
     bool through_doorway, arriving;

@@ -60,7 +60,7 @@ same room.
 ## Enemies
 
 The wide rooms of the castle have their enemies, except the large creatures made of
-several parts. The towers, the ledges and the bosses are still empty. Dying starts
+several parts, and the hidden hearts that raise your most health. The towers, the ledges and the bosses are still empty. Dying starts
 the game over.
 
 ## Layout

@@ -6,6 +6,10 @@ struct Game;
 
 enum { ENEMY_MAX = 20 };
 
+/* Not an enemy: the hidden heart in most castle rooms, which raises the prince's
+ * most health for good. Each can be taken once. */
+enum { KIND_HEART = 0xFF, HEART_SLOT = 18 };
+
 /* What a slain enemy leaves behind. */
 enum { DROP_NONE = 0, DROP_HEART = 3 /* other values are coins */ };
 

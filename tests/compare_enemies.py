@@ -32,7 +32,7 @@ def main():
     log, route = os.path.join(tmp, "log.bin"), os.path.join(tmp, "route.txt")
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
     failed = runs = total = 0
-    seen = {"hits taken": 0, "enemies slain": 0, "pickups": 0}
+    seen = {"hits taken": 0, "enemies slain": 0, "pickups": 0, "hearts": 0}
     for number, (name, room, y, x, screen, kind) in enumerate(exits()):
         if a.names and name not in a.names:
             continue
@@ -85,7 +85,7 @@ def compare(sim, rom, log, source, seen):
         elif not playing:
             break
         elif ram[9] != prev[9]:
-            want.append((n, prince(ram), (ram[0x99] * 256 + ram[0x9A], ram[0x9B], ram[0xA2]), ram))
+            want.append((n, prince(ram), (ram[0x99] * 256 + ram[0x9A], ram[0x1B2] * 256 + ram[0x1B3], ram[0x9B], ram[0xA2]), ram))
             steps.append(f"{prev[0x0A]:x} {prev[0x08]:x}")
         prev = ram
     if not want:
@@ -114,7 +114,8 @@ def compare(sim, rom, log, source, seen):
         steps[4 + i] = f"{pad} {(int(roll, 16) + 1) & 255:x} +"
         nudged += 1
     for (_, _, _, before), (_, _, state, ram) in zip(want, want[1:]):
-        seen["hits taken"] += state[2] == 1
+        seen["hits taken"] += state[3] == 1
+        seen["hearts"] += state[1] > before[0x1B2] * 256 + before[0x1B3]
         seen["enemies slain"] += sum(ram[0x3C2 + k] > before[0x3C2 + k] for k in range(18))
         seen["pickups"] += sum(before[0x542 + k] > 0 and ram[0x542 + k] == 0 and ram[0x402 + k] == 0 and before[0x402 + k] < 0xEF for k in range(18))
     return True, f"{here}: {len(want)} steps, {nudged} random numbers one higher", len(want)
@@ -143,6 +144,8 @@ def difference(out, want):
         for part in parts[1:]:
             f = part.split()
             got, ref = tuple(map(int, f[2:])), enemy(ram, int(f[0]))
+            if f[1] == "FF" and got[0] == ref[0] == 1:
+                continue  # a heart taken or off the screen
             if got != ref:
                 return i, f"enemy {f[0]} of kind {f[1]}: original {ref}, new {got}"
         mine = tuple(map(int, out[1 + i * 2].split()))[:9]
@@ -150,7 +153,7 @@ def difference(out, want):
             return i, f"prince: original {who}, new {mine}"
         got = tuple(map(int, parts[0].split()))
         if got != state:
-            return i, f"health, coins, hurt: original {state}, new {got}"
+            return i, f"health, most health, coins, hurt: original {state}, new {got}"
     return None
 
 

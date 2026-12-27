@@ -45,7 +45,7 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         const Enemy *e = &g->enemy[i];
         if (e->built && !e->hidden) sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
     }
-    const int reel = g->hurt ? g->clock : 0;
+    const int reel = g->hurt ? g->clock - 1 : 0;
     if (g->sword.active)
         sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), 0, g->sword.x, g->sword.y, out);
     sprite_16x16(room, rom, g->frame_top, reel, g->x, g->y - 16, out);

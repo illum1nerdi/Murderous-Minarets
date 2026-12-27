@@ -81,7 +81,7 @@ int main(int argc, char **argv) {
                game.sword.active ? game.sword.y : 0, game.leaving, game.warp.mode, game.warp.room,
                game.warp.spawn, game.warp.screen, game.warp.fixed_screen);
         if (list_enemies) {
-            printf("%d %d %d", game.hp, game.coins, game.hurt);
+            printf("%d %d %d %d", game.hp, game.hp_max, game.coins, game.hurt);
             for (int i = 0; i < ENEMY_MAX; i++) {
                 const Enemy *e = &game.enemy[i];
                 if (e->built)

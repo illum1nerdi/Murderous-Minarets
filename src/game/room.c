@@ -32,7 +32,13 @@ enum {
 
     SPRITE_LISTS = 0x8041,
     SPRITES_PRINCE = 0x4A,
-    SPRITES_SWORD = 0x17
+    ROOM_KINDS = 0xE0B3, /* by room: the kinds of its objects, starting with the sword */
+    KINDS_END = 0xFF,
+
+    ITEM_TILES = 9, /* list with the pictures of all items */
+    ITEM_PICTURES = 0xF324, /* by item: tile number in that list */
+    ITEM_HEART = 0x7F,
+    ITEM_PLACE = 0x10C0
 };
 
 /* One-bit glyphs drawn in color 2, each in the lower half of an 8x16 sprite. */
@@ -43,6 +49,17 @@ static void load_glyphs(Room *room, const Rom *rom, unsigned dest, unsigned src,
     }
 }
 
+/* The room's item, copied to where its sprite looks for it. */
+static void load_item(Room *room, const Rom *rom, int item) {
+    uint8_t all[CHR_SIZE] = { 0 };
+    rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + ITEM_TILES * 2), all);
+    memcpy(room->chr + ITEM_PLACE, all + 0x1000 + rom_byte(rom, BANK_CODE, ITEM_PICTURES + (unsigned)item * 2) * 16, 64);
+}
+
+static void load_sprites(Room *room, const Rom *rom, int kind) {
+    rom_unpack_tiles(rom, BANK_SPRITES, rom_word(rom, BANK_SPRITES, SPRITE_LISTS + (unsigned)kind * 2), room->chr);
+}
+
 static void load_tiles(Room *room, const Rom *rom) {
     /* Compressed lists that make up each tile set; -1 ends a row. */
     static const int8_t sets[][6] = {
@@ -51,12 +68,13 @@ static void load_tiles(Room *room, const Rom *rom) {
     memset(room->chr, 0, sizeof room->chr);
     load_glyphs(room, rom, 0x0E80, DIGITS, 10); /* hit points */
     load_glyphs(room, rom, 0x0FC0, SLASH, 1);
+    load_item(room, rom, ITEM_HEART);
     const int8_t *set = sets[rom_byte(rom, BANK_CODE, ROOM_TILESET + room->id)];
     for (int i = 0; set[i] >= 0; i++)
         rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + set[i] * 2), room->chr);
-    static const int sprites[] = { SPRITES_PRINCE, SPRITES_SWORD };
-    for (int i = 0; i < 2; i++)
-        rom_unpack_tiles(rom, BANK_SPRITES, rom_word(rom, BANK_SPRITES, SPRITE_LISTS + sprites[i] * 2), room->chr);
+    load_sprites(room, rom, SPRITES_PRINCE);
+    unsigned kinds = rom_word(rom, BANK_SPRITES, ROOM_KINDS + (unsigned)room->id * 2);
+    for (int kind; (kind = rom_byte(rom, BANK_SPRITES, kinds)) != KINDS_END; kinds++) load_sprites(room, rom, kind);
 }
 
 static void load_palette(Room *room, const Rom *rom) {

@@ -15,6 +15,7 @@ enum {
 };
 
 enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, HIT_SIZE = 16, COINS_MAX = 250 };
+enum { HEART_FRAME = 0xCE, HEART_HP = 10, HEARTS_UNTIL_HP = 200, FIRST_HEART_ROOM = 0x27, LAST_HEART_ROOM = 0x2F };
 
 typedef enum { GO_RIGHT, GO_LEFT, GO_UP, GO_DOWN } Way;
 
@@ -38,6 +39,11 @@ static bool is_built(int type) {
     }
 }
 
+static bool has_heart(const Game *g) {
+    return g->room.id >= FIRST_HEART_ROOM && g->room.id <= LAST_HEART_ROOM && g->hp_max < HEARTS_UNTIL_HP
+        && !(g->hearts_taken >> g->room.id & 1);
+}
+
 void enemies_enter(Game *g, const Rom *rom) {
     const unsigned kinds = rom_word(rom, BANK_KINDS, ROOM_KINDS + (unsigned)g->room.id * 2);
     const unsigned places = rom_word(rom, BANK_PLACES, ROOM_PLACES + (unsigned)g->room.id * 2);
@@ -50,13 +56,18 @@ void enemies_enter(Game *g, const Rom *rom) {
         const unsigned place = places + (unsigned)(i + 2) * 5;
         more_kinds = type != LIST_END;
         more_places = more_places && rom_byte(rom, BANK_PLACES, place) != PLACES_END;
-        if (!more_kinds || !more_places) continue;
-        e->type = type;
-        e->built = is_built(type) && g->room.mode == MODE_WIDE; /* tall rooms place them differently */
+        const bool heart = i == HEART_SLOT && has_heart(g);
+        if (!more_places || !(more_kinds || heart)) continue;
+        e->type = heart ? KIND_HEART : type;
+        e->built = (heart || is_built(type)) && g->room.mode == MODE_WIDE; /* tall rooms place them differently */
         e->screen = rom_byte(rom, BANK_PLACES, place);
         e->x = rom_byte(rom, BANK_PLACES, place + 1);
         e->y = rom_byte(rom, BANK_PLACES, place + 3);
         e->timer = rom_byte(rom, BANK_PLACES, place + 4);
+        if (heart) {
+            e->built = e->timer == KIND_HEART;
+            continue;
+        }
         e->damage = rom_byte(rom, BANK_KINDS, KIND_DAMAGE + type);
         e->hp = rom_byte(rom, BANK_KINDS, KIND_HP + type);
     }
@@ -84,6 +95,12 @@ static void pick_up(Game *g, Enemy *e) {
     remove(e);
 }
 
+static void take_heart(Game *g, Enemy *e) {
+    g->hp_max += HEART_HP;
+    g->hearts_taken |= (uint64_t)1 << g->room.id;
+    remove(e);
+}
+
 static void hurt(Game *g, int damage) {
     g->hurt = 1;
     g->hurt_buttons = g->buttons;
@@ -96,7 +113,8 @@ void enemies_touch(Game *g) {
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
         if (!e->built || e->hidden || !near(e->view_y, g->y) || !near(e->view_x, g->x) || g->hurt) continue;
-        if (e->drop) pick_up(g, e);
+        if (e->type == KIND_HEART) take_heart(g, e);
+        else if (e->drop) pick_up(g, e);
         else hurt(g, e->damage);
     }
 }
@@ -110,7 +128,7 @@ void enemies_struck(Game *g) {
     const uint8_t x = g->sword.x, y = g->sword.y;
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
-        if (!e->built || e->slain || e->hidden || e->drop || !near(e->view_y, y) || !near(e->view_x, x)) continue;
+        if (!e->built || e->type == KIND_HEART || e->slain || e->hidden || e->drop || !near(e->view_y, y) || !near(e->view_x, x)) continue;
         g->sword.active = false;
         g->sword.age = 0;
         if (e->hp < g->strength) e->slain = true;
@@ -318,6 +336,7 @@ static void move(Game *g, const Rom *rom, Enemy *e) {
     case 0x22: move_sweeper(g, rom, e, 2); break;
     case 0x3D: move_bouncer(g, rom, e, 0xB816, turn_a); break;
     case 0x3F: move_pacer(g, rom, e); break;
+    case KIND_HEART: e->frame = HEART_FRAME; break;
     case 0x46: move_bouncer(g, rom, e, 0xB826, turn_b); break;
     default: break;
     }
