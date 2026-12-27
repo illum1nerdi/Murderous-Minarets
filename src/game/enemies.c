@@ -164,6 +164,10 @@ void enemies_enter(Game *g, const Rom *rom) {
     if (g->room.id != 0) ready_shot(g);
 }
 
+void enemies_clear(Game *g) {
+    for (int i = 0; i < ENEMY_MAX; i++) g->enemy[i].built = false;
+}
+
 /* Whether two sprites are close enough to hit: within 8 pixels up or left, 7 down or right. */
 static bool near(uint8_t a, uint8_t b) {
     return a >= (uint8_t)(b - HIT_SIZE / 2) && a < (uint8_t)(b + HIT_SIZE / 2);
@@ -193,9 +197,14 @@ static void take_heart(Game *g, Enemy *e) {
 }
 
 static void hurt(Game *g, int damage) {
+    enum { NECKLACE = 8 };
+    if (g->inv.spell[SPELL_BLUE_NECKLACE]) return;
     g->hurt = 1;
     g->hurt_buttons = g->buttons;
-    if (damage == 0) damage = (g->clock & 3) + 1;
+    /* (The original forgets that a weak hit may be less than what the necklace takes
+     * off, and makes it a deadly one.) */
+    if (g->inv.spell[SPELL_GREEN_NECKLACE]) damage = damage > NECKLACE ? damage - NECKLACE : 0;
+    damage = damage && damage >= g->inv.defense ? damage - g->inv.defense : (g->clock & 3) + 1;
     g->hp = (uint16_t)(g->hp > damage ? g->hp - damage : 0);
 }
 
@@ -214,37 +223,65 @@ void enemies_touch(Game *g) {
 /* The gate posts can't be broken. */
 static bool is_gate(int type) { return type == 0x29 || type == 0x2A; }
 
-/* The sword hurts everything it touches. (The original means to as well, but after
- * the first hit it takes the damage from the wrong enemy.) */
+/* A blow to one enemy, and to all that belongs to it. */
+static void strike(Game *g, int i, uint8_t strength) {
+    Enemy *e = &g->enemy[i];
+    /* The original counts the blows to each half apart, and one to the second half
+     * doesn't stop the first. */
+    const bool second = e->twin >= 0 && e->twin < i;
+    Enemy *life = e->body >= 0 ? &g->enemy[e->body] : second && !g->original ? &g->enemy[e->twin] : e;
+    const bool dies = life->hp < strength && !is_gate(life->type);
+    if (!is_gate(life->type)) life->hp -= strength;
+    for (int k = 0; k < STRIKABLE; k++) {
+        Enemy *part = &g->enemy[k];
+        if (k != i && k != e->twin && (e->body < 0 || part->body != e->body)) continue;
+        if (dies) part->slain = true;
+        else if (k != e->twin || k > i || !g->original) part->stun = 1;
+    }
+}
+
+/* A sword hurts everything it touches, but a creature of several parts only once. (The
+ * original means to as well, but after the first hit it takes the damage from the wrong
+ * enemy.) */
+static void sword_strikes(Game *g, Sword *sword, uint8_t strength) {
+    if (!sword->active) return;
+    const uint8_t x = sword->x, y = sword->y;
+    int struck_body = -1;
+    bool struck[ENEMY_MAX] = { false };
+    for (int i = 0; i < STRIKABLE; i++) {
+        const Enemy *e = &g->enemy[i];
+        if (!e->built || e->type == KIND_TOWERTOP || e->slain || e->hidden || e->drop || !near(e->view_y, y) || !near(e->view_x, x)) continue;
+        *sword = (Sword){ 0 };
+        if (e->body >= 0 && e->body == struck_body) continue;
+        if (!g->original && e->twin >= 0 && struck[e->twin]) continue;
+        struck_body = e->body;
+        struck[i] = true;
+        strike(g, i, strength);
+    }
+}
+
+/* The blue crystal deals a blow of the sword to four enemies in sight. (The original
+ * has a routine for this but never calls it, so there the crystal does nothing.) */
+static void crystal_strikes(Game *g, uint8_t strength) {
+    enum { STRUCK = 4 };
+    if (g->original || !g->inv.blue_crystal || !(g->buttons & BTN_B)) return;
+    g->inv.blue_crystal = false;
+    for (int i = 0, struck = 0; i < STRIKABLE && struck < STRUCK; i++) {
+        const Enemy *e = &g->enemy[i];
+        const bool rest = (e->body >= 0 && e->body != i) || (e->twin >= 0 && e->twin < i); /* of one already struck */
+        if (!e->built || e->type == KIND_TOWERTOP || rest || e->slain || e->hidden || e->drop) continue;
+        strike(g, i, strength);
+        struck++;
+    }
+}
+
 void enemies_struck(Game *g, const Rom *rom) {
-    const uint8_t strength = rom_byte(rom, BANK_PLACES, SWORD_STRENGTH + g->sword_kind);
+    const uint8_t strength = rom_byte(rom, BANK_PLACES, SWORD_STRENGTH + (unsigned)sword_kind(g));
     for (int i = 0; i < ENEMY_MAX; i++)
         if (g->enemy[i].stun && ++g->enemy[i].stun == STUN_LENGTH) g->enemy[i].stun = 0;
-    if (!g->sword.active) return;
-    const uint8_t x = g->sword.x, y = g->sword.y;
-    int struck_body = -1;
-    for (int i = 0; i < STRIKABLE; i++) {
-        Enemy *e = &g->enemy[i];
-        if (!e->built || e->slain || e->hidden || e->drop || !near(e->view_y, y) || !near(e->view_x, x)) continue;
-        g->sword.active = false;
-        g->sword.age = 0;
-        if (e->body >= 0) { /* the parts share their health */
-            if (struck_body == e->body) continue;
-            struck_body = e->body;
-        }
-        /* The original counts the blows to each half apart, and one to the second half
-         * doesn't stop the first. */
-        const bool second = e->twin >= 0 && e->twin < i;
-        Enemy *life = e->body >= 0 ? &g->enemy[e->body] : second && !g->original ? &g->enemy[e->twin] : e;
-        const bool dies = life->hp < strength && !is_gate(life->type);
-        if (!is_gate(life->type)) life->hp -= strength;
-        for (int k = 0; k < STRIKABLE; k++) {
-            Enemy *part = &g->enemy[k];
-            if (k != i && k != e->twin && (e->body < 0 || part->body != e->body)) continue;
-            if (dies) part->slain = true;
-            else if (k != e->twin || k > i || !g->original) part->stun = 1;
-        }
-    }
+    sword_strikes(g, &g->sword, strength);
+    sword_strikes(g, &g->second, strength);
+    crystal_strikes(g, strength);
 }
 
 /* Flying: nothing is in the way. */
@@ -550,7 +587,9 @@ typedef enum { ALL_WAYS, UP_AND_DOWN, SIDE_TO_SIDE } Paths;
 static void move_marcher(Game *g, const Rom *rom, Enemy *e, bool keeps_in, Paths paths) {
     if (e->hidden) return;
     Enemy *half = &g->enemy[e->twin];
-    if (keeps_in && (g->clock & 1)) {
+    const bool spellbound = g->inv.spell[SPELL_FIGURE];
+    if (spellbound) { /* the Figure keeps it marching on the spot */
+    } else if (keeps_in && (g->clock & 1)) {
         if (e->view_x < 0x08) e->timer = 0;
         else if (e->view_x >= 0xE8) e->timer = 1;
     } else {
@@ -568,7 +607,7 @@ static void move_marcher(Game *g, const Rom *rom, Enemy *e, bool keeps_in, Paths
     const int faces = paths == ALL_WAYS ? e->timer & 3 : (e->timer & 1) + (paths == UP_AND_DOWN ? 2 : 0);
     e->frame = table(rom, 0xB3EB, faces * 4 + slow(g));
     half->frame = table(rom, 0xB3FB, faces * 4 + slow(g));
-    if ((g->clock & 3) == slot(g, e)) {
+    if (!spellbound && (g->clock & 3) == slot(g, e)) {
         g->shot.speed = 4;
         throw_shot(g, rom, e, e->timer & 3, false);
     }
@@ -854,6 +893,7 @@ static void move(Game *g, const Rom *rom, Enemy *e) {
 
 void enemies_move(Game *g, const Rom *rom) {
     move_shot(g, rom);
+    if (g->inv.spell[SPELL_FREEZE]) return;
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
         if (e->built && !e->slain && !e->stun) move(g, rom, e);

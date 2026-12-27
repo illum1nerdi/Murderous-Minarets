@@ -49,7 +49,7 @@ void render_status(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     put_number(names, HP_MAX_COL, g->hp_max);
     put_number(names, LUDDER_COL, g->coins);
     put_gauge(names, g->hp, g->hp_max);
-    put_sword(names, g->sword_kind);
+    put_sword(names, sword_kind(g));
     put_bells(names, g);
 
     for (int y = 0; y < ROWS * 8; y++) {
@@ -57,7 +57,7 @@ void render_status(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
             const uint8_t *tile = status_tile[names[y / 8][x / 8]];
             const int palette = status_block[y / 16 * 16 + x / 16];
             const int c = (tile[y & 7] >> (7 - (x & 7)) & 1) | (tile[(y & 7) + 8] >> (7 - (x & 7)) & 1) << 1;
-            const int color = palette == 2 && c == 1 ? status_steel[g->sword_kind] : status_palette[palette][c];
+            const int color = palette == 2 && c == 1 ? status_steel[sword_kind(g)] : status_palette[palette][c];
             out[STATUS_TOP + y][x] = (uint8_t)(color >= g->fade * 16 ? color - g->fade * 16 : 0x0F);
         }
     }

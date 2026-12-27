@@ -43,6 +43,9 @@ typedef struct {
 
 void enemies_enter(struct Game *game, const Rom *rom);
 
+/* The room is empty until he comes back. */
+void enemies_clear(struct Game *game);
+
 /* The parts of a step, in the original's order. Touching goes first, then sword
  * hits, moves, and after the prince has moved, the places on the screen. */
 void enemies_touch(struct Game *game);

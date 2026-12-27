@@ -1,6 +1,6 @@
 """Fight in the dungeons' cells in the original and in the new rules together.
 
-usage: compare_dungeon_enemies.py REFERENCE_EXE SIM ROM [-n CELLS] [--sword N] [--kind KIND] [--peace]
+usage: compare_dungeon_enemies.py REFERENCE_EXE SIM ROM [-n CELLS] [--sword N] [--kind KIND] [--peace] [--item ITEM]
 
 Works like compare_enemies.py: the original's random numbers are given to the new
 rules, and every step compares the prince and every enemy. For each kind of enemy it
@@ -18,6 +18,8 @@ from compare_enemies import difference, enemy, excuse, prince
 from compare_mazes import MAZE_ROOM, START, frames, in_maze, poke
 
 LENGTH, HEALTH, IN_MAZE, SETTLED = 900, 500, 0x0C, 3
+# What using an item does to the original: the place of its bit, the bit, the place of its clock.
+SPELLS = {0x15: (0x1B5, 0x10, 0x4FB), 0x1C: (0x1B7, 0x10, 0x4DA), 0x23: (0x1B7, 0x20, 0x4DB), 0x24: (0x1B5, 0x04, 0x578)}
 SHOT, SLAIN, FLYING, WORM = 19, 0x3C2, 0xB8, 0x1C
 
 
@@ -30,6 +32,7 @@ def main():
     ap.add_argument("--sword", type=int, default=0, help="0 to 3; with a better sword more enemies die")
     ap.add_argument("--kind", type=lambda s: int(s, 16), help="only this one")
     ap.add_argument("--peace", action="store_true", help="never swing the sword")
+    ap.add_argument("--item", type=lambda s: int(s, 16), choices=SPELLS, help="used as he comes in: 15 Figure, 1C Green Crystal, 23 and 24 the necklaces")
     a = ap.parse_args()
     ref, sim, rom = map(os.path.abspath, (a.reference, a.sim, a.rom))
     world = os.path.join(os.path.dirname(sim), "world" + os.path.splitext(sim)[1])
@@ -45,7 +48,7 @@ def main():
     for kind in sorted(cells) if a.kind is None else [a.kind]:
         rng = random.Random(kind * 10 + a.sword)
         for dungeon, cell in rng.sample(cells[kind], min(a.n, len(cells[kind]))):
-            ok, text, count = compare(ref, sim, rom, seeds[dungeon], dungeon, cell, kind, a.sword, a.peace, rng, seen)
+            ok, text, count = compare(ref, sim, rom, seeds[dungeon], dungeon, cell, kind, a.sword, a.peace, a.item, rng, seen)
             runs += 1
             total += count
             failed += not ok
@@ -77,10 +80,13 @@ def play(ref, rom, lines):
         return list(frames(log))
 
 
-def compare(ref, sim, rom, seed, dungeon, cell, kind, sword, peace, rng, seen):
+def compare(ref, sim, rom, seed, dungeon, cell, kind, sword, peace, item, rng, seen):
     x, y = (0x50, 0xA0) if kind == WORM else rng.choice([(0x60, 0xA8), (0x90, 0xA8), (0x78, 0xA0)])
     start = {0x700: y, 0x704: y - 16, 0x703: x, 0x707: x, 0x1B7: sword << 6, 0x99: HEALTH >> 8, 0x9A: HEALTH & 255,
              0x1B2: HEALTH >> 8, 0x1B3: HEALTH & 255, **in_maze(seed, cell)}
+    if item:
+        at, bit, clock = SPELLS[item]
+        start.update({at: start.get(at, 0) | bit, clock: 1})
     steps, want, prev, first, count = [], [], None, None, 0
     for n, ram, _ in play(ref, rom, poke(START, start) + schedule(rng, peace)):
         if ram[0x50] != IN_MAZE or ram[0x55] != MAZE_ROOM:
@@ -88,7 +94,7 @@ def compare(ref, sim, rom, seed, dungeon, cell, kind, sword, peace, rng, seen):
                 break
         elif not first:
             first = ram
-            steps = [f"maze {dungeon:x} {cell:x} {x:x} {y:x}", f"clock {ram[9]:x}", f"sword {sword:x}", f"health {HEALTH:x} {HEALTH:x}",
+            steps = [f"maze {dungeon:x} {cell:x} {x:x} {y:x}", f"clock {ram[9]:x}", f"sword {sword:x}", f"health {HEALTH:x} {HEALTH:x}", *([f"item {item:x}"] if item else []),
                      "carry " + " ".join(f"{ram[a]:x}" for a in (0x569, 0x56A, 0x4B4, 0x4BB, 0x4B5, 0x4A8, 0x4A6))]
         elif ram[9] != prev[9]:
             count += 1

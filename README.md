@@ -74,6 +74,17 @@ sooner on the way down a tower than in the original. `build/status_check` with t
 path plays both versions side by side to check that every exit still leads the same way.
 The comparisons with the original switch this off (`original` in `src/game/game.h`).
 
+## Items
+
+What an item does is in `src/game/inventory.c`, from the original's code: buying, wearing,
+using and dropping. There is no screen for it yet, so nothing can be bought in play.
+`build/items_check` with the ROM's path tests the rules, and `tests/compare_items.py`
+uses every item in the original and here and compares what follows. Four things differ
+on purpose: the Blue Crystal works (the original has a routine for it but never calls it),
+the sword still flies while the Green Crystal holds the enemies, the Green Necklace no
+longer turns a weak hit into a deadly one, and the Evil Bell and the Red Necklace, which
+do nothing, cannot be used up.
+
 ## Rooms
 
 The castle, its towers and the ledges outside are connected as in the original.
@@ -87,10 +98,12 @@ same room.
 
 ## Enemies
 
-The wide rooms of the castle have their enemies, except the large creatures made of
-several parts, and the hidden hearts that raise your most health. So has every cell of the dungeons:
-all of one kind, and there again each time you come in. The towers, the ledges and the bosses are still empty. After dying you
-are back in the first room, with everything you have found.
+The castle, the towers, the ledges and the dungeons have their enemies: small ones,
+some in two halves or four parts, and some that throw things. The hidden hearts that
+raise your most health are there too. As the bells are burned, worse creatures move
+into the castle and the towers, at the third bell and again at the fifth. The bosses
+are still missing. After dying you are back in the first room, with everything you
+have found.
 
 ## Layout
 

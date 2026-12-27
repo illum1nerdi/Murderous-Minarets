@@ -1,9 +1,9 @@
-/* What the shops sell. Nothing here is in play yet. */
+/* The things to buy, wear and use, and what the shops sell. */
 #pragma once
 #include "rom.h"
 
-/* The original's numbers. The effects were read from its code and not all have been
- * seen in play. */
+/* The original's numbers. tests/compare_items.py and compare_dungeon_enemies.py check
+ * what each does, except for the key, whose doors are not built yet. */
 typedef enum {
     ITEM_NONE,
     /* Worn. The original's table at F07C gives the defense for each combination of
@@ -20,22 +20,22 @@ typedef enum {
     ITEM_MAGIC_KEY,     /* the sliding doors in room 2C (enemy kinds 29 and 2A) stay open */
     ITEM_EVIL_BELL,     /* nothing when used */
     ITEM_FIRE_MAGIC,    /* in a dungeon, until he leaves it: fires mark the rooms of the last row and column */
-    ITEM_HYPER_BOOTS,   /* slow floors no longer slow him */
+    ITEM_HYPER_BOOTS,   /* neither slow floors nor diagonal steps slow him */
     ITEM_FIGURE,        /* for 16 s the tall enemies stop moving (kinds 0C, 24, 26, 27 and 47 to 4A) */
 
     ITEM_GLOVES,        /* the sword flies at 3 times its slowest pace instead of 2 */
     ITEM_NORMAL_GLOVES, /* 4 times */
     ITEM_GAUNTLETS,     /* 5 times */
-    ITEM_DOUBLE_SHOT,   /* a second sword behind the first */
+    ITEM_DOUBLE_SHOT,   /* a second sword while the first flies; from a standstill both leave at once */
     ITEM_PARALLEL_SHOT, /* two side by side */
 
-    ITEM_BLUE_CRYSTAL,   /* with B, once: slays up to four enemies */
+    ITEM_BLUE_CRYSTAL,   /* with B, once: a blow to up to four enemies; the original never gets to it */
     ITEM_GREEN_CRYSTAL,  /* enemies stand still for 8 s */
     ITEM_ORANGE_CRYSTAL, /* in a dungeon, until he leaves it: rooms near the way out change color */
     ITEM_RED_CRYSTAL,    /* in a dungeon: takes him to the room with the way out */
     ITEM_BLUE_SCROLL,    /* in a dungeon: takes him to a random room */
-    ITEM_GREEN_SCROLL,   /* takes him to room 3E */
-    ITEM_ORANGE_SCROLL,  /* takes him to room 3F */
+    ITEM_GREEN_SCROLL,   /* takes him to the castle hall, by the way in */
+    ITEM_ORANGE_SCROLL,  /* takes him outside, to the sacred flame in room 00 */
     ITEM_RED_SCROLL,     /* in a dungeon: the room's enemies vanish */
 
     ITEM_BLUE_NECKLACE,  /* nothing hurts him for 13 s */

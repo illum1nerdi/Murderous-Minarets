@@ -2,6 +2,7 @@
  * platform calls, so the same rules can later go back to the NES. */
 #pragma once
 #include "enemies.h"
+#include "inventory.h"
 #include "room.h"
 #include "map.h"
 
@@ -52,16 +53,16 @@ typedef struct Game {
     uint8_t shown_dir;
     uint8_t frame_top, frame_bottom; /* sprite numbers */
     uint8_t last_h, last_v; /* last horizontal / vertical move: 0, 1 or 2 */
-    uint8_t diagonal_step, slow_step, sword_diagonal_step;
+    uint8_t diagonal_step, slow_step, sword_diagonal_step, second_diagonal_step;
     bool slowed;
     uint8_t pit_contacts;
 
-    Sword sword;
-    uint8_t sword_button;
+    Sword sword, second; /* second: only with a Double or a Parallel Shot */
+    uint8_t sword_button, second_button;
 
     uint16_t hp, hp_max;
     uint8_t coins;           /* the game calls them Ludder */
-    uint8_t sword_kind;      /* 0 Short Sword, 1 Normal Sword, 2 Dragon Slayer, 3 Splendor */
+    Inventory inv;
     uint8_t bells_taken, bells_burned; /* bit 0 is Tower 1's, as in world_bells */
     /* Set before game_start to move exactly as the original does, which has no
      * status bar to keep clear of. For the tests. */
@@ -89,6 +90,9 @@ void game_start(Game *game, const Rom *rom);
 
 /* Puts the prince at an arrival point, keeping his health and equipment. */
 void game_enter(Game *game, const Rom *rom, Warp warp);
+
+/* Takes him elsewhere: the picture fades, and game_step does the rest. */
+void game_leave(Game *game, Warp warp);
 
 void game_step(Game *game, const Rom *rom, uint8_t buttons);
 

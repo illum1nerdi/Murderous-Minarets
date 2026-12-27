@@ -35,7 +35,9 @@ enum {
     ITEM_TILES = 9, /* list with the pictures of all items */
     ITEM_PICTURES = 0xF324, /* by item: tile number in that list */
     ITEM_HEART = 0x7F,
-    ITEM_PLACE = 0x10C0
+    ITEM_PLACE = 0x10C0,
+    MACE_TILES = 13, /* list with the magic mace */
+    MACE_PLACE = 0x0E00
 };
 
 /* The room's item, copied to where its sprite looks for it. */
@@ -43,6 +45,13 @@ static void load_item(Room *room, const Rom *rom, int item) {
     uint8_t all[CHR_SIZE] = { 0 };
     rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + ITEM_TILES * 2), all);
     memcpy(room->chr + ITEM_PLACE, all + 0x1000 + rom_byte(rom, BANK_CODE, ITEM_PICTURES + (unsigned)item * 2) * 16, 64);
+}
+
+/* The original leaves the mace in video memory from an earlier room; ours start clean. */
+static void load_mace(Room *room, const Rom *rom) {
+    uint8_t all[CHR_SIZE] = { 0 };
+    rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + MACE_TILES * 2), all);
+    memcpy(room->chr + MACE_PLACE, all + MACE_PLACE, 64);
 }
 
 void room_load_sprites(Room *room, const Rom *rom, int kind) {
@@ -56,6 +65,7 @@ static void load_tiles(Room *room, const Rom *rom) {
         { 0, 1, 4, 10, 13, -1 }, { 0, 1, 5, 10, 13, -1 }, { 0, 1, 6, 10, 13, -1 }, { 0, 1, 7, 10, -1 }, { 0, 1, 8, 10, 13, -1 },
     };
     memset(room->chr, 0, sizeof room->chr);
+    load_mace(room, rom);
     const int8_t *set = sets[rom_byte(rom, BANK_CODE, ROOM_TILESET + room->id)];
     for (int i = 0; set[i] >= 0; i++)
         rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + set[i] * 2), room->chr);

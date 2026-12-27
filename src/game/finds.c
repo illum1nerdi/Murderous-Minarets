@@ -61,7 +61,7 @@ void finds_take(Game *g) {
     else g->map.compasses |= bit;
     g->found = (uint8_t)item;
     g->found_clock = HOLD_STEPS;
-    g->sword = (Sword){ 0 };
+    g->sword = g->second = (Sword){ 0 };
     g->shown_dir = FACE_DOWN;
     g->frame_bottom = FRONT_BOTTOM;
     g->frame_top = FRONT_TOP;
