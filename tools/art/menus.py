@@ -415,10 +415,10 @@ def counter():
         s.rect(x, 136, x, 172, 0)
         s.rect(x+1, 136, x+1, 172, 2)
     s.rect(0, 172, 255, 239, 0)
-    for x in (56, 120, 184):                               # the goods, with room for a price
-        s.rect(x-8, 130, x+23, 171, 0)
-        for y in (130, 171): s.rect(x-8, y, x+23, y, 2)
-        for X in (x-8, x+23): s.rect(X, 130, X, 171, 2)
+    for x in (56, 120, 184):                               # the goods, with room for a price of three digits
+        s.rect(x-12, 130, x+27, 171, 0)
+        for y in (130, 171): s.rect(x-12, y, x+27, y, 2)
+        for X in (x-12, x+27): s.rect(X, 130, X, 171, 2)
     s.panel(8, 0, 71, 31)
     s.tiles(1, 8, 0, 3, 0)
     s.panel(8, 173, 247, 235)
