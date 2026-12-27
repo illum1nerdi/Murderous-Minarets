@@ -21,15 +21,69 @@ SDL3 is taken from the system when installed, else downloaded and built.
 | Trade in a shop; then buy, and leave | Bottom face button; then bottom and right | Z; then Z and X |
 | Map: the dungeon's in a dungeon, else the world map (up and down scroll it) | Back (Select) | M or Backspace |
 | Dungeon map or world map, while a map is open in a dungeon | Bottom face button | Z or Space |
+| New or original graphics | | F9 |
 | CRT filter on or off | | F10 |
 | Full screen | | F11 or Alt+Enter |
+| Debug console, open and close | Both shoulder buttons together | ` (left of 1) |
 | Quit | | Escape |
+
+## Debug console
+
+The console opens over the game, which waits meanwhile. It lists a switch for each change
+from the original game. Up and down move, right is the new game's way, left the
+original's, and A or Enter flips. The first two rows set everything at once. B, Start,
+Escape or the key that opened it closes it. The switches last until you quit, also
+through a new game. A change shows at once or when he next enters a room.
+
+You can also type a command and press Enter; Tab brings back the last one.
+
+| Command | |
+|---|---|
+| `new`, `original` | Sets every switch |
+| `minimap`, `minimap original`, `minimap new` | Flips or sets one switch, by its name in the list |
+| `where` | The room he is in, and where |
+| `room 1C`, `tower 3`, `boss 3`, `dungeon 5`, `dungeon 5 7F` | Goes there (7F is a cell) |
+| `give shield` | Gives an item; part of the name will do |
+| `ludder 500`, `health 80 150`, `bells 5 2` | Sets his Ludder, his health and the most he can have, or the bells taken and burned |
+| `safe` | Nothing hurts him, until you say it again |
+| `slay` | Slays the enemies in the room |
+| `help`, `close` | |
+
+Two things have no switch, since the original's are not in this game: its own item and
+shop screens, and its long ending. With `keep` off, dying does what typing the password
+back in does in the original, without the password screen.
+
+To add a switch, put one line in `src/game/changes.def` and ask `change_on(game,
+CHANGE_...)` where the two games differ. The list, the commands and `build/console_check`,
+which flips every switch and plays on, pick it up from there. The comparisons with the
+original turn every switch but the graphics off, through `original` in `src/game/game.h`;
+nothing else should read that. The console is in `src/debug`, and `src/platform/overlay.c`
+draws it.
 
 ## Picture
 
 The picture goes through a simulated CRT television, wired with an RCA (composite)
 cable. `--no-crt` starts with plain pixels instead. The defaults are in
 `src/platform/screen.h`, ready for an options menu.
+
+## Graphics
+
+New graphics are being drawn to the standard of the NES's last years. F9 flips between
+them and the original's at any time, and `--old-art` starts with the original's. So far
+they cover the prince, the enemies and bosses, the merchants, the swords, coins, hearts
+and items lying about, the smoke of slain enemies, the Magic Mace, the towers' bells and
+all flames, and the rooms of the castle, the first hall and the courtyard; everything else
+looks as it did. The switch is `CHANGE_GRAPHICS`,
+for an options menu to use as well, and `src/game/art.c` draws. The prince and the enemies
+are repainted while the game runs, from the pictures in your ROM, so nothing of the
+original's is stored here. His walk has a picture between each two steps, made the same
+way; the original's graphics keep their walk of two pictures. How each enemy is painted
+is in `src/game/enemy_paint.c`. The rest is made by
+`tools/art/sprites.py`. The rooms keep the shapes they have in your ROM, and
+`src/game/scenery.c` lays new stonework, firelight and furniture over them, drawn by
+`tools/art/scenery.py`; `build/scenery_check` checks that they keep to the NES's colors.
+`build/art_check` with the ROM's path plays the same game both
+ways to check that only the picture differs.
 
 ## Map
 
@@ -43,7 +97,8 @@ The areas, the ways between rooms and the ten dungeons are in `src/game/world.h`
 every place name is in `src/game/names.c`. `build/world` with the ROM's path checks
 them against the original's data and lists them. The dungeons are not stored: each is
 worked out from a starting number, as in the original. So are the enemies in each
-of its rooms. What the shops sell is in `src/game/items.h`.
+of its rooms. What the shops sell is in `src/game/items.h`. Prices are twice the original's,
+and he can hold 999 Ludder where the original stops at 250.
 
 The world map shows the whole palace, with the castle in cutaway. Up and down scroll it. The white ladders are the real ways up
 from floor to floor, the upright walls are the ones that cut a floor in two, and the
@@ -74,7 +129,23 @@ carried, a flame once it is burned. The picture is made by `tools/art/status.py`
 the NES's limits: 93 tiles and three palettes. To make way for it, the camera moves
 sooner on the way down a tower than in the original. `build/status_check` with the ROM's
 path plays both versions side by side to check that every exit still leads the same way.
-The comparisons with the original switch this off (`original` in `src/game/game.h`).
+With its switch off, his health stands at the top as in the original, dot for dot.
+
+## The ball chain
+
+The chain of balls that rises from a dungeon's floor lies right by the doorways, and in the
+original throws the prince back out as he comes in. Here it stays down, and can't hurt
+him, until he is clear of the doorway or strikes it. `build/chain_check` with the ROM's
+path walks him in at every door of every reachable room that has one.
+
+## Coins
+
+Slain enemies leave coins as often as in the original, but stronger ones leave dearer
+coins: 10, 25 and 50 besides the original's 1 and 5. A beaten boss leaves a shower of
+them. A chest stands in every dead end of the dungeons that holds nothing else; a sword
+breaks it for good, and 5 to 15 coins of one value fly out. How likely each value is stands
+at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
+tests them.
 
 ## Items
 
@@ -115,10 +186,21 @@ same room.
 
 The castle, the towers, the ledges and the dungeons have their enemies: small ones,
 some in two halves or four parts, and some that throw things. The hidden hearts that
-raise your most health are there too. As the bells are burned, worse creatures move
-into the castle and the towers, at the third bell and again at the fifth. The bosses
-are still missing. After dying you are back in the first room, with everything you
-have found.
+raise your most health are there too. As you take the bells, worse creatures move
+into the castle and the towers, at the third bell and again at the fifth. After dying
+you are back in the first room, with everything you have found.
+
+## Bosses and bells
+
+At the top of each of the seven towers a boss guards a bell. Beat it, take the bell,
+and step into the Holy Flame in the courtyard to burn it, which also heals you. A tower
+closes once you have its bell. After the seventh burns, a gate opens in the first room,
+and behind it wait the last three bosses and the ending. A then starts a new game.
+A beaten boss stays away; in the original it comes back, without a bell.
+
+`build/play_check` with the ROM's path plays from the first boss to the ending, and
+`tests/compare_enemies.py` with `--beat` or `--burn` compares the fights and the flame
+with the original.
 
 ## Layout
 

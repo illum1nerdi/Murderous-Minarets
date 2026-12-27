@@ -26,15 +26,23 @@ else()
 endif()
 
 # The game rules: plain C with no platform code.
-add_library(game STATIC src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/enemies.c src/game/render.c)
+add_library(game STATIC src/game/changes.c src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/enemies.c src/game/bosses.c src/game/bells.c src/game/coins.c src/game/chests.c src/game/ending.c src/game/render.c)
 target_include_directories(game PUBLIC src)
 target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c src/game/items.c src/game/inventory.c src/game/treasures.c src/game/menu.c src/game/menu_armory.c src/game/menu_art.c src/game/merchant_art.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/worldmap_art.c)
 target_sources(game PRIVATE src/game/status.c src/game/status_art.c)
+target_sources(game PRIVATE src/game/art.c src/game/enemy_art.c src/game/enemy_paint.c src/game/sprite_art.c src/game/scenery.c src/game/scenery_art.c src/game/colors.c)
+if(UNIX)
+    target_link_libraries(game PUBLIC m)
+endif()
 target_sources(game PRIVATE src/game/finds.c src/game/dungeonmap.c)
 
-add_executable(MurderousMinarets WIN32 src/main.c src/platform/input.c src/platform/screen.c src/platform/signal.c)
-target_link_libraries(MurderousMinarets PRIVATE game SDL3::SDL3)
+# The debug console, but for its window: also plain C.
+add_library(console STATIC src/debug/console.c src/debug/commands.c)
+target_link_libraries(console PUBLIC game)
+
+add_executable(MurderousMinarets WIN32 src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c)
+target_link_libraries(MurderousMinarets PRIVATE console game SDL3::SDL3)
 if(WIN32)
     add_custom_command(TARGET MurderousMinarets POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3::SDL3> $<TARGET_FILE_DIR:MurderousMinarets>)
@@ -83,3 +91,27 @@ target_link_libraries(menu_check PRIVATE game)
 # Buying, carrying and wearing; tests/compare_items.py checks what each item does.
 add_executable(items_check tests/items_check.c)
 target_link_libraries(items_check PRIVATE game)
+
+# Checks what coins enemies and bosses leave.
+add_executable(coins_check tests/coins_check.c)
+target_link_libraries(coins_check PRIVATE game)
+
+# The new graphics must not change the rules, nor reach outside the original's pictures.
+add_executable(art_check tests/art_check.c)
+target_link_libraries(art_check PRIVATE game)
+
+# The bells, the gate and the ending, from start to finish.
+add_executable(play_check tests/play_check.c)
+target_link_libraries(play_check PRIVATE game)
+
+# The debug console: every switch flipped, every command, played with buttons and keys.
+add_executable(console_check tests/console_check.c)
+target_link_libraries(console_check PRIVATE console)
+
+# The repainted rooms must stay within the NES's colors.
+add_executable(scenery_check tests/scenery_check.c)
+target_link_libraries(scenery_check PRIVATE game)
+
+# The ball chain of the dungeons must not throw the prince back out of the door.
+add_executable(chain_check tests/chain_check.c)
+target_link_libraries(chain_check PRIVATE game)

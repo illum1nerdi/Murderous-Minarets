@@ -1,5 +1,8 @@
 #include "links.h"
 
+#include "bells.h"
+#include "world.h"
+
 enum { BANK = 1, LINKS = 0xEE81, LINK_SCREENS = 0xF13E, ARRIVALS = 0xD25B, LINK_COUNT = 0x55 };
 
 Warp link_record(const Rom *rom, int link) {
@@ -30,13 +33,14 @@ static int exit_number(const Game *g, int kind) {
     const bool side = kind == 5, marked = kind == 6, upper = g->y < 0x80, high = g->y < 0x90;
     if (g->room.id >= 0x28 && g->room.id <= 0x2F && kind == 7) {
         /* Two of these open on the castle until the seven bells are burned. */
+        if (bells_burned(g) == BELL_COUNT) return -1;
         return g->room.id == 0x29 ? 0x42 : g->room.id == 0x2E ? 0x47 : -1;
     }
     switch (g->room.id) {
     case 0x00: return upper ? 0x00 : -1;
     /* The original's right-hand door here leads back into the same room: its
      * routine calls the exit it wants and then runs on into the next one. */
-    case 0x1C: return g->x < 0x80 ? 0x0D : 0x0F;
+    case 0x1C: return g->x < 0x80 ? 0x0D : change_on(g, CHANGE_DOOR) ? 0x0F : 0x0E;
     case 0x1F: return g->x < 0x80 ? 0x16 : 0x15;
     case 0x26: return g->y >= 0x60 ? -1 : screen < 2 ? 0x22 : 0x51;
     case 0x28: return !upper ? 0x23 : screen == 0 ? 0x28 : marked ? 0x27 : 0x26;

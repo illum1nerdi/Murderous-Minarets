@@ -1,5 +1,6 @@
 #include "finds.h"
 
+#include "art.h"
 #include "treasures.h"
 #include "world.h"
 #include "worldmap.h"
@@ -51,7 +52,7 @@ static const struct {
 };
 
 static int item_here(const Game *g) {
-    return g->room.id == ROOM_MAZE && !g->original ? map_find(&g->map, g->map.cell) : FIND_NONE;
+    return g->room.id == ROOM_MAZE && change_on(g, CHANGE_MAP_ITEMS) ? map_find(&g->map, g->map.cell) : FIND_NONE;
 }
 
 static void hold_up(Game *g) {
@@ -60,6 +61,7 @@ static void hold_up(Game *g) {
     g->shown_dir = FACE_DOWN;
     g->frame_bottom = FRONT_BOTTOM;
     g->frame_top = FRONT_TOP;
+    g->frame_between = false;
 }
 
 void finds_take(Game *g) {
@@ -99,7 +101,8 @@ void render_find(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
 void render_found(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     if (!g->found && !g->found_item && !g->hands_full) return;
     if (g->found) draw_find(g->found, g->x, g->y - 33, out);
-    if (g->found_item) render_sprite(&g->room, rom, TREASURE_FRAME, g->x, g->y - 33, out);
+    if (g->found_item && g->new_art) art_item(g->found_item, g->x, g->y - 33, out);
+    else if (g->found_item) render_sprite(&g->room, rom, TREASURE_FRAME, g->x, g->y - 33, out);
 
     enum { TOP = 40, HEIGHT = 24 };
     const char *text = g->found == FIND_MAP ? "DUNGEON MAP" : g->found ? "COMPASS"

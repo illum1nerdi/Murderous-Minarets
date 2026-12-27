@@ -22,7 +22,6 @@ FALLING, DEAD, PLUNGE = 0x0E, 6, 7  # the original's state when he steps off a d
 IN_MAZE, MAZE_ROOM = 0x0C, 0x38  # the original's state while in a dungeon, and the room we count it as
 ENEMY_FLAGS = (0x382,)  # nonzero: swords pass through this enemy
 KNOWN = {
-    (0x1C, 160): "fixed on purpose: the original's door leads back into the same room, ours goes on to 05",
     (0x05, 0x40): "not comparable: the original restarts when sent through this door",
 }
 SEEN = 900  # frames after START to compare
@@ -157,8 +156,7 @@ def compare(sim, rom, log, tmp, source):
         if g[:9] != w or g[9] != (PLUNGE if plunge is not None and i >= plunge else 0):
             return False, f"{here}: step {i} of {len(want)}, input {steps[base + i][:2]}, original {w}, new {g[:10]}", i
     mine, ref = open(shot, "rb").read(), struct.unpack("<61440H", pic_at[want[min(at + 1, len(want) - 1)][0]])
-    # The health at the top is gone: the new game shows it in the status bar.
-    diff = sum(i % 256 >= 8 and not (0x60 <= i % 256 < 0x98 and 0x19 <= i // 256 < 0x22) and (ref[i] & 63) != mine[i] for i in range(61440))
+    diff = sum(i % 256 >= 8 and (ref[i] & 63) != mine[i] for i in range(61440))
     note = f"{here}: {len(want)} steps, {diff} pixels differ"
     if plunge is not None:
         note += f", falls to his death in {len(want) - plunge}"

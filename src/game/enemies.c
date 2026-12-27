@@ -1,3 +1,5 @@
+#include "bells.h"
+#include "coins.h"
 #include "game.h"
 #include "treasures.h"
 #include "items.h"
@@ -7,8 +9,8 @@
  * kind's damage and health. */
 enum {
     BANK_CODE = 0, BANK_PLACES = 1, BANK_KINDS = 2,
-    ROOM_KINDS = 0xE0B3, KIND_DAMAGE = 0xDFA2, KIND_HP = 0xDFF7, KIND_GROUP = 0xE04C, GROUP_SIZE = 0xE0A1, LAST_LEDGE_DAMAGE = 0xDF92, LAST_LEDGE_HP = 0xDF9A, ROOM_PLACES = 0xD15F,
-    FIRST_FRAME = 0x17, KIND_NONE = 0x19, KIND_TOWERTOP = 0x06, LIST_END = 0xFF, PLACES_END = 0x63
+    ROOM_KINDS = 0xE0B3, KIND_DAMAGE = 0xDFA2, KIND_HP = 0xDFF7, KIND_GROUP = 0xE04C, GROUP_SIZE = 0xE0A1, GUARD_DAMAGE = 0xDF92, GUARD_HP = 0xDF9A, ROOM_PLACES = 0xD15F,
+    FIRST_FRAME = 0x17, KIND_TOWERTOP = 0x06, LIST_END = 0xFF, PLACES_END = 0x63
 };
 
 /* Motion paths and animation frames, all in the code bank. */
@@ -17,10 +19,11 @@ enum {
     REMAINS = 0x9F67, DROP_ROLL = 0x9FA2, DROP_VALUE = 0x9FB2, DROP_FRAME = 0x9FB6
 };
 
-enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, HIT_SIZE = 16, COINS_MAX = 250 };
+enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, HIT_SIZE = 16 };
 enum { HEART_FRAME = 0xCE, HEART_HP = 10, HP_LIMIT = 299 };
-enum { KIND_WORM = 0x1C, WORM_LENGTH = 9 };
-enum { SHOT_DAMAGE = 0x20, TWIN_APART = 11, BODY_PARTS = 4, STRIKABLE = 18 };
+enum { KIND_WORM = 0x1C, WORM_LENGTH = 9, WORM_LOWEST = 0x90 };
+enum { WORM_WAITING, WORM_RISING, WORM_SWINGING, WORM_READY }; /* its stage; ready: waiting, but he is clear of the doorway */
+enum { SHOT_DAMAGE = 0x20, TWIN_APART = 11, BODY_PARTS = 4, STRIKABLE = 18, BOSS_TOUGHNESS = 4, STAGE_DAMAGE = 0x18, LAST_TOWER_DAMAGE = 0x2E };
 
 typedef enum { GO_RIGHT, GO_LEFT, GO_UP, GO_DOWN } Move;
 
@@ -38,10 +41,10 @@ static bool is_built(int type) {
     static const uint8_t kinds[] = {
         0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x14, 0x15,
         0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2E, 0x2F, 0x3D, 0x3F, 0x42, 0x46, 0x47, 0x48, 0x49, 0x4A,
-        0x4C, 0x1C, 0x51, 0x52, 0x53, 0x28, 0x29, 0x2A, 0x2B,
+        0x4C, 0x4E, 0x4F, 0x1C, 0x51, 0x52, 0x53, 0x28, 0x29, 0x2A, 0x2B,
     };
     for (size_t i = 0; i < sizeof kinds; i++) if (kinds[i] == type) return true;
-    return false;
+    return is_boss(type) || is_boss_shot(type);
 }
 
 /* Two halves, side by side or one above the other; the second is TWIN_APART slots on. */
@@ -76,6 +79,19 @@ static void enter_maze_enemy(Game *g, const Rom *rom, int i, int type, int kind,
                            .hp = rom_byte(rom, BANK_KINDS, KIND_HP + (unsigned)kind), .twin = -1, .body = kind == KIND_WORM ? 0 : -1 };
 }
 
+/* In the original the worm lies right by the doorways above and below, and throws the
+ * prince back out as he comes in. Here it keeps still, and can't hurt him, until he is
+ * clear of the doorway or strikes it. Its first piece remembers where he came in. */
+static bool worm_waits(const Game *g) { return change_on(g, CHANGE_BALL_CHAIN); }
+
+/* Whether it still lies on the floor. A blow stuns it, so it may be awake and not up yet. */
+static bool worm_lies(const Game *g, const Enemy *e) {
+    if (e->type != KIND_WORM && e->type != KIND_NONE) return false;
+    if (e->body < 0 || g->enemy[e->body].type != KIND_WORM) return false;
+    const Enemy *worm = &g->enemy[e->body];
+    return worm->stage != WORM_SWINGING && worm[WORM_LENGTH - 1].y == WORM_LOWEST;
+}
+
 static void enter_maze(Game *g, const Rom *rom) {
     const MazeEnemies all = maze_enemies(rom, g->map.seed, g->map.cell);
     for (int i = 0; i < all.count; i++) enter_maze_enemy(g, rom, i, all.type, all.type, all.at[i]);
@@ -87,18 +103,17 @@ static void enter_maze(Game *g, const Rom *rom) {
             g->enemy[at].twin = (int8_t)i;
         }
     }
+    if (all.type == KIND_WORM && worm_waits(g)) {
+        g->enemy[0].heading = g->x;
+        g->enemy[0].timer = g->y;
+    }
     ready_shot(g);
     room_load_sprites(&g->room, rom, all.type);
     for (int i = 0; i < 3; i++) g->room.palette[16 + 5 + i] = g->room.palette[16 + 9 + i] = all.colors[i];
 }
 
-static int bells_burned(const Game *g) {
-    int count = 0;
-    for (int bits = g->bells_burned; bits; bits &= bits - 1) count++;
-    return count;
-}
-
 static bool is_ledge(int room) { return room >= 0x1C && room <= 0x24; }
+static bool is_boss_room(int room) { return is_bell_room(room) || (room >= ROOM_LAST_BOSSES && room <= ROOM_LAST); }
 
 void enemies_enter(Game *g, const Rom *rom) {
     g->shot.straight = false;
@@ -112,10 +127,12 @@ void enemies_enter(Game *g, const Rom *rom) {
         room_load_kinds(&g->room, rom, rom_word(rom, BANK_KINDS, ROOM_KINDS + (unsigned)g->room.id * 2));
         return;
     }
-    if (g->room.mode == MODE_SINGLE && !is_ledge(g->room.id)) return; /* the bosses for now */
-    /* Worse creatures move in as the bells are burned. */
+    if (g->room.mode == MODE_SINGLE && !is_ledge(g->room.id) && !is_boss_room(g->room.id)) return;
+    /* A boss does not come back. (In the original it does, but has no bell.) */
+    if (change_on(g, CHANGE_BOSSES) && is_bell_room(g->room.id) && g->bells_taken >> bell_tower(g->room.id) & 1) return;
+    /* Worse creatures move in as the bells are taken. */
     static const uint16_t lists[3] = { ROOM_KINDS, 0xE3DB, 0xE611 };
-    const int bells = bells_burned(g);
+    const int bells = bells_taken(g);
     const unsigned kinds = rom_word(rom, BANK_KINDS, lists[g->room.id < 0x30 ? shop_stage(bells) : 0] + (unsigned)g->room.id * 2);
     const unsigned places = rom_word(rom, BANK_PLACES, ROOM_PLACES + (unsigned)g->room.id * 2);
     room_load_kinds(&g->room, rom, kinds);
@@ -127,7 +144,14 @@ void enemies_enter(Game *g, const Rom *rom) {
         const unsigned place = places + (unsigned)(i + 2) * 5;
         more_kinds = type != LIST_END;
         more_places = more_places && rom_byte(rom, BANK_PLACES, place) != PLACES_END;
-        if (!more_places) break;
+        if (!more_places && more_kinds && is_boss_shot(type)) { /* these start from the boss */
+            e->type = type;
+            e->built = true;
+            e->damage = (uint8_t)(rom_byte(rom, BANK_KINDS, KIND_DAMAGE + type) + shop_stage(bells) * STAGE_DAMAGE);
+            e->hp = rom_byte(rom, BANK_KINDS, KIND_HP + type);
+            continue;
+        }
+        if (!more_places) continue;
         e->screen = rom_byte(rom, BANK_PLACES, place);
         e->x = rom_byte(rom, BANK_PLACES, place + 1);
         e->above = rom_byte(rom, BANK_PLACES, place + 2);
@@ -144,9 +168,10 @@ void enemies_enter(Game *g, const Rom *rom) {
         e->built = is_built(type);
         e->damage = rom_byte(rom, BANK_KINDS, KIND_DAMAGE + type);
         e->hp = rom_byte(rom, BANK_KINDS, KIND_HP + type);
-        if (i == 0 && g->room.id == 0x0E) {
-            e->damage = rom_byte(rom, BANK_KINDS, LAST_LEDGE_DAMAGE + bells);
-            e->hp = rom_byte(rom, BANK_KINDS, LAST_LEDGE_HP + bells);
+        if (type == 0x0A && g->room.id >= 0x39) e->damage += LAST_TOWER_DAMAGE;
+        if (i == 0 && (g->room.id == 0x0E || is_bell_room(g->room.id))) { /* tougher with every bell taken */
+            if (!is_boss(type)) e->damage = rom_byte(rom, BANK_KINDS, GUARD_DAMAGE + bells);
+            e->hp = rom_byte(rom, BANK_KINDS, GUARD_HP + bells);
         }
         const uint8_t group = rom_byte(rom, BANK_KINDS, KIND_GROUP + type);
         if (is_twin(type)) {
@@ -166,7 +191,10 @@ void enemies_enter(Game *g, const Rom *rom) {
             e->built = e[1].built = g->room.id == 0;
         }
     }
+    if (is_boss_room(g->room.id)) boss_enter(g);
     if (g->room.id != 0) ready_shot(g);
+    /* The original leaves a shot's damage in the top of the Holy Flame. */
+    else if (!change_on(g, CHANGE_FLAME)) g->enemy[SHOT_SLOT].damage = SHOT_DAMAGE;
 }
 
 void enemies_clear(Game *g) {
@@ -191,7 +219,7 @@ static void pick_up(Game *g, Enemy *e) {
         g->hp += 10;
         if (g->hp > g->hp_max) g->hp = g->hp_max;
     } else {
-        g->coins = (uint8_t)(g->coins + e->drop < COINS_MAX ? g->coins + e->drop : COINS_MAX);
+        coins_gain(g, e->drop);
     }
     remove(e);
 }
@@ -202,6 +230,11 @@ static void take_heart(Game *g, Enemy *e) {
     remove(e);
 }
 
+static void take_bell(Enemy *e) {
+    e->slain = e->gone = e->hidden = true;
+    e->view_y = e->screen = e->above = OFF_SCREEN;
+}
+
 static void hurt(Game *g, int damage) {
     enum { NECKLACE = 8 };
     if (g->inv.spell[SPELL_BLUE_NECKLACE]) return;
@@ -209,8 +242,13 @@ static void hurt(Game *g, int damage) {
     g->hurt_buttons = g->buttons;
     /* (The original forgets that a weak hit may be less than what the necklace takes
      * off, and makes it a deadly one.) */
-    if (g->inv.spell[SPELL_GREEN_NECKLACE]) damage = damage > NECKLACE ? damage - NECKLACE : 0;
-    damage = damage && damage >= g->inv.defense ? damage - g->inv.defense : (g->clock & 3) + 1;
+    bool weak = damage == 0;
+    if (g->inv.spell[SPELL_GREEN_NECKLACE]) {
+        if (change_on(g, CHANGE_NECKLACE)) weak = damage <= NECKLACE;
+        else weak = false;
+        damage = weak ? 0 : (uint8_t)(damage - NECKLACE);
+    }
+    damage = !weak && damage >= g->inv.defense ? damage - g->inv.defense : (g->clock & 3) + 1;
     g->hp = (uint16_t)(g->hp > damage ? g->hp - damage : 0);
 }
 
@@ -220,9 +258,10 @@ void enemies_touch(Game *g) {
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
         if (!e->built || e->hidden || !near(e->view_y, g->y) || !near(e->view_x, g->x) || g->hurt) continue;
-        if (e->type == KIND_TOWERTOP) continue;
+        if (e->type == KIND_TOWERTOP || (worm_waits(g) && worm_lies(g, e) && !e->drop)) continue;
         if (e->type == KIND_HEART) take_heart(g, e);
         else if (e->type == KIND_TREASURE) treasure_take(g, e);
+        else if (e->type == KIND_BELL) take_bell(e);
         else if (e->drop) pick_up(g, e);
         else hurt(g, e->damage);
     }
@@ -233,35 +272,69 @@ static bool is_gate(int type) { return type == 0x29 || type == 0x2A; }
 
 /* A blow to one enemy, and to all that belongs to it. */
 static void strike(Game *g, int i, uint8_t strength) {
+    const bool shared = change_on(g, CHANGE_TALL);
     Enemy *e = &g->enemy[i];
+    if (e->body == 0 && is_boss_room(g->room.id)) strength /= BOSS_TOUGHNESS;
     /* The original counts the blows to each half apart, and one to the second half
      * doesn't stop the first. */
     const bool second = e->twin >= 0 && e->twin < i;
-    Enemy *life = e->body >= 0 ? &g->enemy[e->body] : second && !g->original ? &g->enemy[e->twin] : e;
+    Enemy *life = e->body >= 0 ? &g->enemy[e->body] : second && shared ? &g->enemy[e->twin] : e;
     const bool dies = life->hp < strength && !is_gate(life->type);
     if (!is_gate(life->type)) life->hp -= strength;
+    if (worm_waits(g) && worm_lies(g, life)) life->stage = WORM_RISING;
     for (int k = 0; k < STRIKABLE; k++) {
         Enemy *part = &g->enemy[k];
         if (k != i && k != e->twin && (e->body < 0 || part->body != e->body)) continue;
         if (dies) part->slain = true;
-        else if (k != e->twin || k > i || !g->original) part->stun = 1;
+        else if (k != e->twin || k > i || shared) part->stun = 1;
     }
 }
 
-/* A sword hurts everything it touches, but a creature of several parts only once. (The
- * original means to as well, but after the first hit it takes the damage from the wrong
- * enemy.) */
+static bool can_strike(const Enemy *e) {
+    return e->built && e->type != KIND_TOWERTOP && !e->slain && !e->hidden && !e->drop;
+}
+
+/* The original loses count when a blow doesn't kill. It goes on to the next enemy's place,
+ * but starts again near the first for whose turn it is, so what the sword touches next
+ * is the place of one and the health of another. */
+static void sword_strikes_wrong(Game *g, Sword *sword, uint8_t strength) {
+    const uint8_t x = sword->x, y = sword->y;
+    enum { TALL_END = 5 }; /* the lower halves come first */
+    const int which = sword == &g->second;
+    for (int turn = 0, place = 0; turn < STRIKABLE && place < ENEMY_MAX; turn++, place++) {
+        Enemy *at = &g->enemy[place], *e = &g->enemy[turn];
+        if (!can_strike(e) || !near(at->view_y, y) || !near(at->view_x, x)) continue;
+        *sword = (Sword){ 0 };
+        if (place == turn || e->body >= 0) {
+            strike(g, turn, strength);
+        } else { /* one loses the health, or dies, and the other blinks */
+            const int half = turn < TALL_END ? turn + TWIN_APART : turn - TWIN_APART;
+            e->slain = e->hp < strength && !is_gate(e->type);
+            if (!is_gate(e->type)) e->hp -= strength;
+            if (!e->slain) at->stun = 1;
+            if (e->slain && at->twin >= 0 && half >= 0) g->enemy[half].slain = true;
+            if (!e->slain && at->twin > place) g->enemy[at->twin].stun = 1;
+        }
+        if (!e->slain) turn = which;
+    }
+}
+
+/* A sword hurts everything it touches, but a creature of several parts only once. */
 static void sword_strikes(Game *g, Sword *sword, uint8_t strength) {
     if (!sword->active) return;
+    if (!change_on(g, CHANGE_TWO_AT_ONCE)) {
+        sword_strikes_wrong(g, sword, strength);
+        return;
+    }
     const uint8_t x = sword->x, y = sword->y;
     int struck_body = -1;
     bool struck[ENEMY_MAX] = { false };
     for (int i = 0; i < STRIKABLE; i++) {
         const Enemy *e = &g->enemy[i];
-        if (!e->built || e->type == KIND_TOWERTOP || e->slain || e->hidden || e->drop || !near(e->view_y, y) || !near(e->view_x, x)) continue;
+        if (!can_strike(e) || !near(e->view_y, y) || !near(e->view_x, x)) continue;
         *sword = (Sword){ 0 };
-        if (e->body >= 0 && e->body == struck_body) continue;
-        if (!g->original && e->twin >= 0 && struck[e->twin]) continue;
+        if (e->body >= 0 && e->body == struck_body && !is_boss_room(g->room.id)) continue; /* a boss takes one for each part */
+        if (change_on(g, CHANGE_TALL) && e->twin >= 0 && struck[e->twin]) continue;
         struck_body = e->body;
         struck[i] = true;
         strike(g, i, strength);
@@ -272,7 +345,7 @@ static void sword_strikes(Game *g, Sword *sword, uint8_t strength) {
  * has a routine for this but never calls it, so there the crystal does nothing.) */
 static void crystal_strikes(Game *g, uint8_t strength) {
     enum { STRUCK = 4 };
-    if (g->original || !g->inv.blue_crystal || !(g->buttons & BTN_B)) return;
+    if (!change_on(g, CHANGE_BLUE_CRYSTAL) || !g->inv.blue_crystal || !(g->buttons & BTN_B)) return;
     g->inv.blue_crystal = false;
     for (int i = 0, struck = 0; i < STRIKABLE && struck < STRUCK; i++) {
         const Enemy *e = &g->enemy[i];
@@ -305,7 +378,7 @@ static void fly(Enemy *e, Move way, int pixels) {
 /* Walking: both corners on the leading side must be on open floor. */
 static void walk(const Game *g, Enemy *e, Move way, int pixels) {
     /* The status bar is a wall too. */
-    if (!g->original && g->room.mode == MODE_WIDE && way == GO_DOWN && e->view_y + 16 + pixels > STATUS_TOP) {
+    if (change_on(g, CHANGE_BAR_WALL) && g->room.mode == MODE_WIDE && way == GO_DOWN && e->view_y + 16 + pixels > STATUS_TOP) {
         e->bumped = true;
         return;
     }
@@ -583,7 +656,7 @@ static void throw_shot(Game *g, const Rom *rom, const Enemy *e, int way, bool lo
     flying->x = e->x;
     flying->above = e->above;
     flying->y = (uint8_t)(e->y + (lob ? 8 : 0));
-    flying->frame = g->original ? 0 : table(rom, 0xBD1E, 0); /* the original starts it as something else */
+    flying->frame = change_on(g, CHANGE_SHOT_PICTURE) ? table(rom, 0xBD1E, 0) : 0; /* the original starts it as something else */
     s->way = (uint8_t)(lob ? g->clock & 7 : way);
     s->straight = !lob;
     s->lobbed = lob;
@@ -665,7 +738,7 @@ static void move_crosser(Game *g, const Rom *rom, Enemy *e, int speed) {
     if (!(e->heading & DIPPING)) {
         if ((g->roll & 0x3F) == me) {
             /* The original compares its sprite number with the prince's place. */
-            if (!e->hidden) e->timer = (g->original ? e->frame : e->view_x) < g->x;
+            if (!e->hidden) e->timer = (change_on(g, CHANGE_CROSSER) ? e->view_x : e->frame) < g->x;
         } else if ((g->clock & 0x3F) == me) {
             e->timer++;
         }
@@ -832,19 +905,29 @@ static void move_shot(Game *g, const Rom *rom) {
     e->frame = table(rom, 0xBD1E, fast(g));
 }
 
+/* Farther from where he came in than a hit can throw him, and not on the spot where it
+ * comes up: one who walks in from below and on over it would be thrown out in two hits. */
+static bool clear_of_doorway(const Game *g, const Enemy *worm) {
+    enum { CLEAR = HURT_LENGTH };
+    if (near(worm->x, g->x) && g->y <= worm->y + HIT_SIZE / 2) return false;
+    const int dx = g->x - worm->heading, dy = g->y - worm->timer;
+    return dx >= CLEAR || dx <= -CLEAR || dy >= CLEAR || dy <= -CLEAR;
+}
+
 /* Lies in wait until the prince comes near, rises piece by piece, then swings. */
 static void move_worm(Game *g, Enemy *e) {
-    enum { WAITING, RISING, SWINGING, SWINGER = 7, LOWEST = 0x90, RISEN = 0x58 };
+    enum { SWINGER = 7, RISEN = 0x58 };
     for (int i = 0; i < WORM_LENGTH; i++) e[i].frame = 0;
-    if (e->stage == WAITING && g->x >= 0x60 && g->x < 0xA0 && g->y < 0xB0) e->stage = RISING;
-    if (e->stage == RISING) {
+    if (e->stage == WORM_WAITING && (!worm_waits(g) || clear_of_doorway(g, e))) e->stage = WORM_READY;
+    if (e->stage == WORM_READY && g->x >= 0x60 && g->x < 0xA0 && g->y < 0xB0) e->stage = WORM_RISING;
+    if (e->stage == WORM_RISING) {
         for (int i = 1; i < WORM_LENGTH; i++)
-            if (e[i].y >= LOWEST - i * 8) fly(&e[i], GO_UP, 1);
+            if (e[i].y >= WORM_LOWEST - i * 8) fly(&e[i], GO_UP, 1);
         if (e[WORM_LENGTH - 1].y < RISEN) {
-            e->stage = SWINGING;
+            e->stage = WORM_SWINGING;
             e->swing_x = e->swing_y = 40;
         }
-    } else if (e->stage == SWINGING) {
+    } else if (e->stage == WORM_SWINGING) {
         e->swing_x = (int8_t)(e->swing_x - (e->swing_y >> 3));
         e->swing_y = (int8_t)(e->swing_y + (e->swing_x >> 3));
         e[SWINGER].x = (uint8_t)(0x78 + e->swing_x);
@@ -879,7 +962,7 @@ static void move(Game *g, const Rom *rom, Enemy *e) {
     case 0x24: case 0x4A: move_marcher(g, rom, e, false, ALL_WAYS); break;
     case 0x26: move_marcher(g, rom, e, true, UP_AND_DOWN); break;
     case 0x27: move_marcher(g, rom, e, true, SIDE_TO_SIDE); break;
-    case 0x0D: move_hoverer(g, rom, e, BODY_PARTS, 1, 0xBA4D); break;
+    case 0x0D: case 0x4E: case 0x4F: move_hoverer(g, rom, e, BODY_PARTS, 1, 0xBA4D); break;
     case 0x42: move_hoverer(g, rom, e, 1, 1, 0xBA8D); break;
     case 0x4C: move_hoverer(g, rom, e, 1, 2, 0xBA9D); break;
     case 0x0E: move_crosser(g, rom, e, 2); break;
@@ -900,7 +983,10 @@ static void move(Game *g, const Rom *rom, Enemy *e) {
     case 0x2A: move_gate(g, rom, e, GO_LEFT); break;
     case 0x2B: move_mortar(g, rom, e); break;
     case 0x1F: move_flutterer(g, rom, e); break;
-    default: break;
+    default:
+        if (is_boss(e->type)) boss_move(g, rom);
+        if (is_boss_shot(e->type)) boss_shot_move(g, rom, (int)(e - g->enemy));
+        break;
     }
 }
 
@@ -909,7 +995,8 @@ void enemies_move(Game *g, const Rom *rom) {
     if (g->inv.spell[SPELL_FREEZE]) return;
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
-        if (e->built && !e->slain && !e->stun) move(g, rom, e);
+        /* Bosses don't stop when hit, and what they throw looks after itself. */
+        if (e->built && ((!e->slain && !e->stun) || is_boss_shot(e->type) || (is_boss(e->type) && !e->slain))) move(g, rom, e);
     }
 }
 
@@ -949,6 +1036,11 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
         return;
     }
     if (e->remains == REMAINS_FADE) {
+        if (change_on(g, CHANGE_SHOWER) && e == g->enemy && is_boss(e->type)) { /* its other parts make way for the coins */
+            remove(e);
+            coins_from_boss(g);
+            return;
+        }
         const int drop = table(rom, DROP_ROLL, (g->roll + slot(g, e)) & 15);
         if (g->room.id >= 0x3A || drop == 0) {
             remove(e);
@@ -956,6 +1048,7 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
         }
         e->drop = table(rom, DROP_VALUE, drop);
         e->frame = table(rom, DROP_FRAME, drop);
+        if (change_on(g, CHANGE_COINS) && e->drop != DROP_HEART) e->drop = coin_of_enemy(g, rom, (int)(e - g->enemy), e->drop > coin_value[0]);
     }
     if (e->remains == REMAINS_END) remove(e);
     else e->remains++;

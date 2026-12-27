@@ -141,7 +141,7 @@ static void check_shop(void) {
     menu_open_shop(&m, &g);
     check(!m.open, "no merchant in the hall");
     begin(0x31);
-    g.coins = 250;
+    g.coins = 999;
     save("shop-room");
     menu_open_shop(&m, &g);
     check(m.open == MENU_SHOP, "A opens the merchant's screen");
@@ -155,9 +155,9 @@ static void check_shop(void) {
     const ShopGood good = shop_offer(&g, &rom, 1);
     press(BTN_A);
     save("shop-sold");
-    check(g.coins == 250 - good.price && g.inv.carried[0] == good.item && m.say == SAY_SOLD, "he buys the second thing");
+    check(g.coins == 999 - good.price && g.inv.carried[0] == good.item && m.say == SAY_SOLD, "he buys the second thing");
     press(BTN_A);
-    check(g.coins == 250 - good.price && m.say == SAY_ONE_ONLY, "only one thing a visit");
+    check(g.coins == 999 - good.price && m.say == SAY_ONE_ONLY, "only one thing a visit");
     press(BTN_B);
     check(!m.open, "B leaves");
     begin(ROOM_MAZE_SHOP);

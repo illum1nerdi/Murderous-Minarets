@@ -1,5 +1,8 @@
 #include "game.h"
 
+#include "bells.h"
+#include "chests.h"
+#include "ending.h"
 #include "finds.h"
 #include "links.h"
 #include "maze.h"
@@ -17,7 +20,8 @@ enum { DIAGONAL_RATE = 0xB3 };
 enum {
     X_MIN = 0x0A, X_MAX = 0xE7, SCROLL_LEFT_AT = 0x40, SCROLL_RIGHT_AT = 0xB0,
     SCROLL_UP_AT = 0x50, SCROLL_DOWN_AT = 0xB0 - (240 - STATUS_TOP), ORIGINAL_DOWN_AT = 0xB0,
-    TOP_MIN = 0x20, Y_MAX = 0xDF, SWORD_LIFE = 0x80, FADE_CLOCK = 8
+    TOP_MIN = 0x20, Y_MAX = 0xDF, SWORD_LIFE = 0x80, FADE_CLOCK = 8,
+    FIRST_COINS = 50
 };
 
 /* The four tiles under the prince: left column (upper, lower), right column. */
@@ -101,7 +105,8 @@ static bool corner_open(Game *g, const Rom *rom, int corner) {
             if (g->leaving == LEAVE_NO) g->leaving = LEAVE_PLUNGE;
             return true;
         }
-        if (t == 10 || t == 11) return true; /* 10 needs bells that do not exist yet */
+        if (t == TERRAIN_FLAME) bells_offer(g);
+        if (t == TERRAIN_FLAME || t == 11) return true;
         return take_exit(g, rom, t);
     }
     g->through_doorway = false;
@@ -160,6 +165,7 @@ static void scroll_up(Game *g) {
 
 static bool pixel(Game *g, Facing way) {
     const RoomMode mode = g->room.mode;
+    const bool sooner = change_on(g, CHANGE_CAMERA);
     switch (way) {
     case FACE_RIGHT:
         if (g->x >= X_MAX) return false;
@@ -177,8 +183,8 @@ static bool pixel(Game *g, Facing way) {
         if (g->y >= Y_MAX) return false;
         /* The status bar hides what lies ahead, so the camera moves sooner than the
          * original's, and stops with the foot of the room at the foot of the picture. */
-        if (mode != MODE_TALL || g->y < (g->original ? ORIGINAL_DOWN_AT : SCROLL_DOWN_AT) ||
-            (!g->original && g->screen == 0 && g->scroll == 0)) g->y++;
+        if (mode != MODE_TALL || g->y < (sooner ? SCROLL_DOWN_AT : ORIGINAL_DOWN_AT) ||
+            (sooner && g->screen == 0 && g->scroll == 0)) g->y++;
         else scroll_down(g);
         return true;
     }
@@ -240,6 +246,7 @@ static void animate(Game *g, const Rom *rom) {
     const bool reeling = g->hurt && g->hurt != HURT_LENGTH - 1;
     g->frame_bottom = rom_byte(rom, 0, (reeling ? HURT_BOTTOM : PRINCE_BOTTOM) + i);
     g->frame_top = rom_byte(rom, 0, (reeling ? HURT_TOP : PRINCE_TOP) + i);
+    g->frame_between = g->clock >> 2 & 1;
 }
 
 /* Facings by direction buttons: as pressed, pushed back by a hit, and the way he
@@ -298,7 +305,7 @@ static int sword_speed(const Game *g) {
 static void fly(const Game *g, Sword *s, uint8_t *diagonal_step) {
     static const int8_t dx[8] = { 1, -1, 0, 0, 1, -1, 1, -1 }, dy[8] = { 0, 0, -1, 1, -1, -1, 1, 1 };
     if (!s->active) return;
-    if (s->y < 0x08 || s->y >= (g->original ? 0xE8 : STATUS_TOP) || s->x < 0x08 || s->x >= 0xF0 || ++s->age == SWORD_LIFE) {
+    if (s->y < 0x08 || s->y >= (change_on(g, CHANGE_BAR_WALL) ? STATUS_TOP : 0xE8) || s->x < 0x08 || s->x >= 0xF0 || ++s->age == SWORD_LIFE) {
         *s = (Sword){ 0 };
     } else if (s->dir < 4 || carry(diagonal_step)) {
         s->x += dx[s->dir] * sword_speed(g);
@@ -327,7 +334,7 @@ static bool pressed(uint8_t *latch, uint8_t button) {
 static void step_sword(Game *g, uint8_t buttons) {
     if (in_shop(g)) return;
     /* The original stops the swords along with the enemies, and he can throw none. */
-    if (g->original && g->inv.spell[SPELL_FREEZE]) return;
+    if (!change_on(g, CHANGE_GREEN_CRYSTAL) && g->inv.spell[SPELL_FREEZE]) return;
     Sword *s = &g->sword, *second = &g->second;
     if (g->inv.spell[SPELL_MACE]) {
         whirl(g);
@@ -359,8 +366,22 @@ static void step_sword(Game *g, uint8_t buttons) {
     if (shot == ITEM_DOUBLE_SHOT && s->active && !second->active && pressed(&g->second_button, a) && thrown.active) *second = thrown;
 }
 
+/* The original goes on from a password. It holds his bells, his most health, what he
+ * wears, the Magic Key and the Hyper Boots, but not his hands or what he has picked up. */
+static void forget(Game *g, const Rom *rom) {
+    Inventory *inv = &g->inv;
+    memset(inv->carried, 0, sizeof inv->carried);
+    inv->agate = inv->blue_crystal = false;
+    inv->defense = (uint8_t)item_defense(rom, inv->worn[WORN_HELMET], inv->worn[WORN_SHIELD], inv->worn[WORN_ARMOR]);
+    g->coins = g->bells_taken ? 0 : FIRST_COINS;
+    g->hearts_taken = 0;
+    g->maze_treasures_taken = 0;
+    memset(g->map.chests_broken, 0, sizeof g->map.chests_broken);
+}
+
 /* After dying he is back in the first room, with what he has found so far. */
 static void start_over(Game *g, const Rom *rom) {
+    if (!change_on(g, CHANGE_KEEP)) forget(g, rom);
     g->hp = 100;
     memset(g->inv.spell, 0, sizeof g->inv.spell);
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
@@ -398,6 +419,7 @@ static void step_leaving(Game *g, const Rom *rom) {
         g->y++;
         g->frame_bottom = (uint8_t)(TURNING + (g->clock & 0x0E));
         g->frame_top = g->frame_bottom + HEAD;
+        g->frame_between = false;
         return;
     }
     case LEAVE_DEAD:
@@ -413,6 +435,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
         maze_enter(g, rom, warp);
     } else {
         room_load(&g->room, rom, warp.room, (RoomMode)warp.mode, warp.fixed_screen);
+        bells_change_room(g, rom);
         link_arrival(rom, warp.spawn, &g->x, &g->y);
     }
     g->screen = warp.screen;
@@ -421,6 +444,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     if (warp.room != ROOM_MAZE || warp.face_out) { /* walking on into a maze he keeps his stride */
         g->frame_bottom = 0x2C;
         g->frame_top = 0x3C;
+        g->frame_between = false;
     }
     if (warp.room != ROOM_MAZE) {
         g->shown_dir = FACE_DOWN;
@@ -431,23 +455,37 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     g->through_doorway = g->on_ring = false;
     g->arriving = true;
     g->hurt = 0;
+    g->bell_scene = BELL_NONE;
+    g->flash = 0;
     inventory_enter(g);
     enemies_enter(g, rom);
+    for (int i = 0; i < SHOWER_MOST; i++) g->coin[i].value = 0;
+    g->chest_smoke = 0;
     g->hands_full = false;
     treasure_place(g, rom, treasure_here(g, rom));
 }
 
 void game_start(Game *g, const Rom *rom) {
     const uint32_t seed = g->seed ? g->seed : 1; /* a new game after the first plays out differently */
-    const bool original = g->original;
+    const bool original = g->original, new_art = g->new_art;
+    const uint64_t undone = g->undone;
     memset(g, 0, sizeof *g);
     g->shown_dir = FACE_DOWN;
     g->hp = g->hp_max = 100;
-    g->coins = 50;
+    g->coins = FIRST_COINS;
     inventory_start(&g->inv);
     g->seed = seed;
     g->original = original;
+    g->new_art = new_art;
+    g->undone = undone;
+    change_refresh(g);
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
+}
+
+/* The way on from the Final Tower's bosses opens once they and their coins are gone. */
+static bool boss_opens_way(Game *g, const Rom *rom) {
+    if (g->room.id < ROOM_LAST_BOSSES || g->room.id > ROOM_LAST || !g->enemy[0].gone || coins_lie_about(g)) return false;
+    return g->room.id != ROOM_LAST && take_exit(g, rom, TERRAIN_EXIT);
 }
 
 static void play(Game *g, const Rom *rom, uint8_t buttons) {
@@ -456,12 +494,18 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
     g->arriving = false;
     if (!arriving) {
         enemies_touch(g);
+        coins_touch(g);
         if (g->hp == 0) {
             g->leaving = LEAVE_DEAD;
             g->leave_clock = 0;
             return;
         }
         enemies_struck(g, rom);
+        chest_struck(g);
+        if (bells_watch(g) || ending_watch(g) || boss_opens_way(g, rom)) {
+            step_sword(g, buttons);
+            return;
+        }
     }
     step_sword(g, buttons);
     if (arriving && g->room.id == ROOM_MAZE) g->sword.y = g->second.y = 0xF0; /* no sword lasts past the first step in a cell */
@@ -473,13 +517,14 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
     move_prince(g, rom, buttons);
     finds_take(g);
     enemies_settle(g, rom);
+    coins_move(g);
     inventory_tick(g);
 }
 
 void game_step_with(Game *g, const Rom *rom, uint8_t buttons, uint8_t roll) {
     g->buttons = buttons;
     g->roll = roll;
-    if (finds_hold(g)) { /* all else waits */ }
+    if (finds_hold(g) || bells_hold(g, rom) || ending_hold(g, rom, buttons)) { /* all else waits */ }
     else if (g->leaving != LEAVE_NO) step_leaving(g, rom);
     else play(g, rom, buttons);
     g->clock++;

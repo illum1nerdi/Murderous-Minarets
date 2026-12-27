@@ -41,7 +41,7 @@ def main():
             bad += 1
             print(f"FAIL {line}: original gave {got}, took {paid}")
     print(f"{total - bad} of {total} goods match")
-    return bad > 0
+    return bad > 0 or not total
 
 
 if __name__ == "__main__":

@@ -1,0 +1,296 @@
+#include "art.h"
+
+#include "bells.h"
+#include "coins.h"
+#include "menu_art.h"
+#include "sprite_art.h"
+
+#include <string.h>
+
+/* Every picture is made of letters. k l b (black, light, body) are the prince's sprite
+ * palette and r g c (red, gold, cream) the gold one; a picture that uses both is two
+ * layers of sprites on the NES. Palettes 1 and 2 are the room's own. */
+enum { PRINCE_PALETTE = 0, GOLD_PALETTE = 3 };
+static const uint8_t PRINCE_COLORS[4] = { 0, 0x0F, 0x2C, 0x1C }, GOLD_COLORS[4] = { 0, 0x16, 0x27, 0x37 };
+
+/* The same letters in the original's sprite colors. */
+static uint8_t plain_color(const Room *room, char letter) {
+    switch (letter) {
+    case 'k': return room->palette[16 + PRINCE_PALETTE * 4 + 1];
+    case 'l': return room->palette[16 + PRINCE_PALETTE * 4 + 2];
+    case 'b': return room->palette[16 + PRINCE_PALETTE * 4 + 3];
+    case 'r': return room->palette[16 + GOLD_PALETTE * 4 + 3];
+    case 'g': return room->palette[16 + GOLD_PALETTE * 4 + 1];
+    default: return room->palette[16 + GOLD_PALETTE * 4 + 2];
+    }
+}
+
+/* Blinking steps both layers through the sprite palettes. */
+static uint8_t color(const Room *room, char letter, int blink) {
+    int palette = PRINCE_PALETTE, c = 0;
+    switch (letter) {
+    case 'k': c = 1; break;
+    case 'l': c = 2; break;
+    case 'b': c = 3; break;
+    case 'r': c = 1; palette = GOLD_PALETTE; break;
+    case 'g': c = 2; palette = GOLD_PALETTE; break;
+    default: c = 3; palette = GOLD_PALETTE; break;
+    }
+    palette = (palette + blink) & 3;
+    return palette == PRINCE_PALETTE ? PRINCE_COLORS[c] : palette == GOLD_PALETTE ? GOLD_COLORS[c] : room->palette[16 + palette * 4 + c];
+}
+
+static void draw(const Room *room, const char *letters, int stride, int height, int blink, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
+    for (int y = 0; y < height; y++)
+        for (int x = 0; x < 16; x++) {
+            const char c = letters[y * stride + x];
+            const int px = left + x, py = top + y;
+            if (c != '.' && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = color(room, c, blink);
+        }
+}
+
+/* The prince is painted from the picture in the player's ROM, so that none of it is
+ * stored here: each patch of one color in it is a part of him, known by its place. */
+enum { W = 16, H = 32, BLACK = 1, PALE = 2, TEAL = 3 };
+enum { PRINCE_BOTTOMS = 0x9363, PRINCE_TOPS = 0x9375 }; /* in bank 0: his walking sprites */
+typedef uint8_t Pixels[H][W];
+typedef struct { int size, left, right, top, bottom; uint16_t in[H]; } Patch;
+
+static int at(Pixels p, int x, int y) { return x >= 0 && x < W && y >= 0 && y < H ? p[y][x] : 0; }
+
+static const int8_t NEAR[8][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } };
+
+/* Takes the patch around a pixel; ways is 4, or 8 to join corners as well. */
+static Patch take_patch(Pixels p, uint16_t done[H], int x, int y, int ways) {
+    Patch s = { .left = x, .right = x, .top = y, .bottom = y };
+    uint8_t todo[W * H][2] = { { (uint8_t)x, (uint8_t)y } };
+    const int c = p[y][x];
+    int count = 1;
+    done[y] |= (uint16_t)(1u << x);
+    while (count) {
+        x = todo[--count][0], y = todo[count][1];
+        s.in[y] |= (uint16_t)(1u << x);
+        s.size++;
+        if (x < s.left) s.left = x;
+        if (x > s.right) s.right = x;
+        if (y < s.top) s.top = y;
+        if (y > s.bottom) s.bottom = y;
+        for (int i = 0; i < ways; i++) {
+            const int nx = x + NEAR[i][0], ny = y + NEAR[i][1];
+            if (at(p, nx, ny) != c || done[ny] >> nx & 1) continue;
+            done[ny] |= (uint16_t)(1u << nx);
+            todo[count][0] = (uint8_t)nx;
+            todo[count++][1] = (uint8_t)ny;
+        }
+    }
+    return s;
+}
+
+/* Armor: a round shine on the large parts, a lit edge on the small ones. u and v are
+ * the pixel's place in its patch, from -1 to 1. */
+static char armor(Pixels p, const Patch *s, int x, int y, double u, double v) {
+    const double middle = (s->top + s->bottom) / 2.0;
+    const bool helmet = middle < 13, boot = middle >= 24.5;
+    if (middle >= 22 && !boot && s->size <= 3) return 'g'; /* studs of the skirt */
+    if (s->size > 30) {
+        const double du = u + (helmet ? .38 : .4), dv = v + (helmet ? .42 : .45), reach = helmet ? .42 : .5;
+        return du * du + dv * dv < reach * reach ? 'l' : 'b';
+    }
+    if (s->size > 4) return (at(p, x - 1, y) == BLACK || at(p, x, y - 1) == BLACK) && u + v < -.2 ? 'l' : 'b';
+    return boot || u + v > 0 ? 'b' : 'l';
+}
+
+/* Horns, face, pins at the collar, hands. */
+static char skin(Pixels p, const Patch *s, int x, int y, double u, double v) {
+    const double middle = (s->top + s->bottom) / 2.0;
+    const bool above_line = at(p, x, y + 1) == BLACK;
+    if (s->top <= 2) return (u + v > .5 || above_line) && y > 0 ? 'g' : 'c';
+    if (middle < 13 && x >= 3 && x <= 13 && s->size > 9)
+        return (at(p, x, y - 1) == BLACK && y < 9) || u > .72 || (v > .7 && u > .2) ? 'g' : 'c';
+    if (s->size <= 2) return middle >= 13 && middle <= 15 ? 'g' : 'c';
+    return above_line || at(p, x + 1, y) == BLACK ? 'g' : 'c';
+}
+
+/* Black spots alone inside the helmet are rivets. */
+static bool is_rivet(Pixels p, const Patch *s) {
+    if (s->size > 4 || s->bottom >= 12) return false;
+    for (int y = s->top; y <= s->bottom; y++)
+        for (int x = s->left; x <= s->right; x++)
+            for (int i = 0; i < 4 && s->in[y] >> x & 1; i++) {
+                const int c = at(p, x + NEAR[i][0], y + NEAR[i][1]);
+                if (c != TEAL && c != BLACK) return false;
+            }
+    return true;
+}
+
+static bool on_belt(Pixels p, int x, int y) {
+    for (int i = 0; i < 8; i++) if (!at(p, x + NEAR[i][0], y + NEAR[i][1])) return false;
+    return at(p, x, y) == BLACK && at(p, x - 1, y) == BLACK && at(p, x + 1, y) == BLACK;
+}
+
+static void repaint(Pixels p, char letters[H][W]) {
+    enum { BELT = 22 };
+    uint16_t done[H] = { 0 };
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) if (!p[y][x]) letters[y][x] = '.';
+    for (int top = 0; top < H; top++)
+        for (int left = 0; left < W; left++) {
+            const int c = p[top][left];
+            if (!c || done[top] >> left & 1) continue;
+            const Patch s = take_patch(p, done, left, top, c == BLACK ? 8 : 4);
+            const bool rivet = c == BLACK && is_rivet(p, &s);
+            const double w = s.right - s.left > 2 ? (s.right - s.left) / 2.0 : 1, h = s.bottom - s.top > 2 ? (s.bottom - s.top) / 2.0 : 1;
+            for (int y = s.top; y <= s.bottom; y++)
+                for (int x = s.left; x <= s.right; x++) {
+                    if (!(s.in[y] >> x & 1)) continue;
+                    const double u = (x - (s.left + s.right) / 2.0) / w, v = (y - (s.top + s.bottom) / 2.0) / h;
+                    letters[y][x] = c == BLACK ? (rivet ? 'g' : 'k') : c == TEAL ? armor(p, &s, x, y, u, v) : skin(p, &s, x, y, u, v);
+                }
+        }
+    for (int x = 0; x < W; x++) if (on_belt(p, x, BELT)) letters[BELT][x] = 'r';
+}
+
+static void load_picture(const Game *g, const Rom *rom, int top, int bottom, Pixels p) {
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) p[y][x] = (uint8_t)sprite_pixel(&g->room, rom, y < 16 ? top : bottom, x, y & 15);
+}
+
+/* Which of the original's 18 walking pictures he shows, two for each Facing, or -1. */
+static int walking_picture(const Game *g, const Rom *rom) {
+    for (int i = 0; i < FACE_DOORWAY * 2; i++)
+        if (rom_byte(rom, 0, PRINCE_BOTTOMS + (unsigned)i) == g->frame_bottom && rom_byte(rom, 0, PRINCE_TOPS + (unsigned)i) == g->frame_top) return i;
+    return -1;
+}
+
+/* The picture between a step and the next. Seen from the front or back he stands on both
+ * feet; from the side his feet have come closer, and his arms follow a picture later. */
+static void between_steps(const Game *g, const Rom *rom, int picture, Pixels p) {
+    enum { LEGS = 24, HALF = W / 2 };
+    Facing way = (Facing)(picture / 2 + 1);
+    const bool mirrored = way == FACE_LEFT || way == FACE_UP_LEFT || way == FACE_DOWN_LEFT;
+    if (mirrored) way = (Facing)(way - 1); /* made from the way he faces right */
+    const unsigned first = (unsigned)(way - 1) * 2;
+    Pixels a, b, legs = { { 0 } };
+    load_picture(g, rom, rom_byte(rom, 0, PRINCE_TOPS + first), rom_byte(rom, 0, PRINCE_BOTTOMS + first), a);
+    load_picture(g, rom, rom_byte(rom, 0, PRINCE_TOPS + first + 1), rom_byte(rom, 0, PRINCE_BOTTOMS + first + 1), b);
+    if (way == FACE_UP || way == FACE_DOWN || way == FACE_DOORWAY) {
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) {
+                const bool gap = y >= LEGS && y < H - 1 && (x == HALF - 1 || x == HALF);
+                legs[y][x] = gap ? BLACK : x < HALF ? a[y][x] : b[y][x];
+            }
+    } else {
+        const int closer = way == FACE_DOWN_RIGHT ? 1 : 2, boots = way == FACE_UP_RIGHT ? LEGS : LEGS + 1;
+        memcpy(legs, picture & 1 ? b : a, (size_t)boots * W);
+        for (int y = boots; y < H; y++) {
+            for (int x = 0; x < HALF; x++) if (a[y][x]) legs[y][x + closer] = a[y][x];
+            for (int x = HALF; x < W; x++) if (a[y][x]) legs[y][x - closer] = a[y][x];
+        }
+    }
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            int c = legs[y][x];
+            for (int i = 0; i < 4 && !c && y >= LEGS; i++) /* the outline, where moving the feet broke it */
+                if (y + NEAR[i][1] >= LEGS && at(legs, x + NEAR[i][0], y + NEAR[i][1]) > BLACK) c = BLACK;
+            p[y][mirrored ? W - 1 - x : x] = (uint8_t)c;
+        }
+}
+
+void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]) {
+    Pixels p;
+    char letters[H][W];
+    const int picture = g->frame_between && change_on(g, CHANGE_WALK) ? walking_picture(g, rom) : -1;
+    if (picture >= 0) between_steps(g, rom, picture, p);
+    else load_picture(g, rom, g->frame_top, g->frame_bottom, p);
+    repaint(p, letters);
+    draw(&g->room, letters[0], W, H, reel, g->x, g->y - 16, out);
+}
+
+void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]) {
+    draw(&g->room, sword_art[sword_kind(g)][s->dir & 7][0], ART_ROW, 16, 0, s->x, s->y, out);
+}
+
+void art_mace(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
+    draw(&g->room, mace_art[g->clock >> 3 & 1][0], ART_ROW, 16, 0, g->sword.x, g->sword.y, out);
+}
+
+void art_flame(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    draw(&g->room, flame_art[g->clock >> 3 & 3][0], ART_ROW, 16, 0, x, y, out);
+}
+
+void art_item(int item, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { SIZE = 18 }; /* with room for the edge all around */
+    const MenuIcon *icon = &menu_icon[item];
+    uint8_t dot[SIZE][SIZE] = { 0 };
+    bool outside[SIZE][SIZE] = { { true } };
+    outside[SIZE / 2][SIZE / 2] = item >= ITEM_BLUE_NECKLACE && item <= ITEM_RED_NECKLACE; /* the floor shows through the loop */
+    for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++) {
+            const uint8_t *tile = menu_tile[icon->tile[y / 8 * 2 + x / 8]];
+            dot[y + 1][x + 1] = (uint8_t)((tile[y % 8] >> (7 - x % 8) & 1) | (tile[y % 8 + 8] >> (7 - x % 8) & 1) << 1);
+        }
+    /* Clear dots that can't be reached from the corner are the picture's own black. */
+    for (bool more = true; more;) {
+        more = false;
+        for (int y = 0; y < SIZE; y++)
+            for (int x = 0; x < SIZE; x++)
+                if (!outside[y][x] && !dot[y][x] && ((x > 0 && outside[y][x - 1]) || (x < SIZE - 1 && outside[y][x + 1]) ||
+                                                     (y > 0 && outside[y - 1][x]) || (y < SIZE - 1 && outside[y + 1][x])))
+                    more = outside[y][x] = true;
+    }
+    for (int y = 0; y < SIZE; y++)
+        for (int x = 0; x < SIZE; x++) {
+            const int px = left + x - 1, py = top + y - 1;
+            const bool edge = (x > 0 && !outside[y][x - 1]) || (x < SIZE - 1 && !outside[y][x + 1]) ||
+                              (y > 0 && !outside[y - 1][x]) || (y < SIZE - 1 && !outside[y + 1][x]);
+            if (px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H && (!outside[y][x] || edge)) out[py][px] = menu_palette[icon->palette][dot[y][x]];
+        }
+}
+
+static void draw_either(const Game *g, const char *letters, int size, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++) {
+            const char c = letters[y * (size + 1) + x];
+            const int px = left + x, py = top + y;
+            if (c != '.' && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = g->new_art ? color(&g->room, c, 0) : plain_color(&g->room, c);
+        }
+}
+
+void art_coin(const Game *g, int value, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { BIG = COIN_VALUES - 1, OLD_KINDS = 2, EDGE = (BIG_ART - 16) / 2 };
+    const int kind = coin_index(value), turn = g->new_art ? g->clock >> 3 & 3 : 0;
+    if (kind == BIG) draw_either(g, big_coin_art[turn][0], BIG_ART, x - EDGE, y - EDGE, out);
+    else draw_either(g, kind < OLD_KINDS ? coin_art[kind][turn][0] : dear_coin_art[kind - OLD_KINDS][turn][0], 16, x, y, out);
+}
+
+void art_chest(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    draw_either(g, chest_art[0], 16, x, y, out);
+}
+
+enum { SMOKE_FRAME = 0x9F }; /* the original's sprites, four of them */
+
+bool art_smoke(const Game *g, int frame, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    if (frame < SMOKE_FRAME || frame >= SMOKE_FRAME + 4) return false;
+    draw(&g->room, smoke_art[frame - SMOKE_FRAME][0], ART_ROW, 16, 0, x, y, out);
+    return true;
+}
+
+bool art_enemy(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { BELL_FRAME = 0x8A }; /* the original's sprite */
+    const char (*picture)[ART_ROW] = 0;
+    if (e->type == KIND_TREASURE) {
+        art_item(e->timer, e->view_x, e->view_y, out);
+        return true;
+    }
+    if (e->type == KIND_BELL || (g->bell_scene == BELL_OFFERED && e->frame == BELL_FRAME)) picture = bell_art;
+    else if (e->slain && e->drop == DROP_HEART) picture = heart_art;
+    else if (e->slain && e->drop != DROP_NONE) {
+        art_coin(g, e->drop, e->view_x, e->view_y, out);
+        return true;
+    }
+    else if (!e->slain && e->type == KIND_HEART) picture = heart_ring_art;
+    else if (e->slain && art_smoke(g, e->frame, e->view_x, e->view_y, out)) return true;
+    if (!picture) return art_creature(g, rom, e, out);
+    draw(&g->room, picture[0], ART_ROW, 16, 0, e->view_x, e->view_y, out);
+    return true;
+}

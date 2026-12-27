@@ -1,0 +1,47 @@
+/* Every change from the original game, in the order the console lists them:
+ *
+ *     CHANGE(ID, "name", GROUP, "what the new game does")
+ *
+ * To add one, put a line here and ask change_on(game, CHANGE_ID) where the two differ:
+ * true is the new game's way, false the original's. The console, its "all" commands and
+ * tests/console_check.c pick it up by themselves. Groups are in changes.h. */
+
+CHANGE(GRAPHICS, "graphics", LOOK, "All the new drawings: the prince, items, enemies, rooms (F9).")
+CHANGE(WALK, "walk", LOOK, "Four pictures to the prince's walk, not two. Needs the new graphics.")
+CHANGE(ENEMIES, "enemies", LOOK, "Repainted enemies, bosses and Holy Flame. Needs the new graphics.")
+CHANGE(ROOMS, "rooms", LOOK, "Rooms redrawn in torchlight, where there are any yet. Needs the new graphics.")
+CHANGE(CRT, "crt", LOOK, "The picture of a CRT television (F10).")
+CHANGE(BAR, "bar", LOOK, "The gold status bar. The original shows only health, at the top.")
+CHANGE(ENDING, "ending", LOOK, "Our own two closing lines. Without them there is no text: the original's is not in this game.")
+
+CHANGE(MINIMAP, "minimap", MAPS, "The small map in the corner.")
+CHANGE(WORLD_MAP, "worldmap", MAPS, "Select opens the map of the palace.")
+CHANGE(DUNGEON_MAP, "dungeonmap", MAPS, "Select opens the dungeon's own map in a dungeon.")
+CHANGE(MAP_ITEMS, "mapitems", MAPS, "Each dungeon hides a Map and a Compass, and they work.")
+CHANGE(HOLES, "holes", MAPS, "A black hole marks each dungeon entrance he has found.")
+
+CHANGE(PURSE, "purse", RULES, "He can hold 999 Ludder, not 250.")
+CHANGE(COINS, "coins", RULES, "Coins of 10, 25 and 50 too, from stronger enemies.")
+CHANGE(SHOWER, "shower", RULES, "A beaten boss bursts into coins.")
+CHANGE(CHESTS, "chests", RULES, "Dead ends in the dungeons hold chests of coins, which a sword breaks.")
+CHANGE(PRICES, "prices", RULES, "Shops ask twice the original's prices.")
+CHANGE(KEEP, "keep", RULES, "Dying costs nothing he has found. In the original he keeps only what the password holds, and hearts and treasures lie there again.")
+CHANGE(BOSSES, "bosses", RULES, "A boss whose bell is taken stays away.")
+CHANGE(HOLD_UP, "holdup", RULES, "He holds up a treasure he finds, with its name, and is told when his hands are full.")
+CHANGE(CAMERA, "camera", RULES, "The camera moves sooner on the way down a tower, clear of the status bar.")
+CHANGE(BAR_WALL, "barwall", RULES, "Walking enemies and swords stop at the status bar.")
+CHANGE(BALL_CHAIN, "ballchain", RULES, "The ball chain waits to rise until he clears the doorway or attacks it.")
+
+CHANGE(DOOR, "door", FIXES, "The right-hand door of room 1C leads on, not back into the same room.")
+CHANGE(TWO_AT_ONCE, "twoatonce", FIXES, "A sword that touches two enemies hurts both. The original hurts a wrong one second.")
+CHANGE(TALL, "tall", FIXES, "The halves of a tall enemy share one health.")
+CHANGE(BLUE_CRYSTAL, "bluecrystal", FIXES, "The Blue Crystal works. In the original it does nothing.")
+CHANGE(GREEN_CRYSTAL, "greencrystal", FIXES, "Swords still fly while the Green Crystal holds the enemies.")
+CHANGE(NECKLACE, "necklace", FIXES, "The Green Necklace can't turn a weak hit into a deadly one.")
+CHANGE(NO_WASTE, "nowaste", FIXES, "The Evil Bell and Red Necklace, which do nothing, can't be used up.")
+CHANGE(LANDING, "landing", FIXES, "The Red Crystal and Blue Scroll put him in the middle of the room, never in a wall.")
+CHANGE(FLAME, "flame", FIXES, "The top of the Holy Flame keeps no damage from an earlier enemy's shot.")
+CHANGE(CROSSER, "crosser", FIXES, "Creatures that cross a tower's shaft turn toward the prince, not by a wrong number.")
+CHANGE(SHOT_PICTURE, "shotpicture", FIXES, "An enemy's shot looks right from its first moment.")
+CHANGE(PENDULUM, "pendulum", FIXES, "The pendulum boss can throw its first shot, which the original keeps in a corner.")
+CHANGE(BOSS_SHOTS, "bossshots", FIXES, "A boss's shot that is struck goes up in smoke, and a new one follows. The original's flies on.")

@@ -1,0 +1,254 @@
+"""Draws the stones and the furniture of the rooms in the new graphics, all from nothing.
+Writes src/game/scenery_art.c. src/game/scenery.c lays them over the shapes of the
+player's rooms. A digit is a shade, 0 (black) to 3, of whatever palette the picture is
+drawn with. In furniture '.' is clear and 'd' darkens what is behind it.
+Light comes from the upper left. Needs numpy."""
+import os
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+pictures = {}
+
+# ---- stonework that repeats ----
+def bevel(ids):
+    """Lit blocks from a map of block numbers, where -1 is mortar. It wraps."""
+    up, left, down, right = np.roll(ids, 1, 0), np.roll(ids, 1, 1), np.roll(ids, -1, 0), np.roll(ids, -1, 1)
+    on = ids >= 0; out = np.where(on, 2, 0)
+    out[on & ((down != ids) | (right != ids))] = 1
+    out[on & ((up != ids) | (left != ids))] = 3
+    out[on & (up != ids) & (right != ids)] = 2
+    out[on & (left != ids) & (down != ids)] = 2
+    out[on & (down != ids) & (right != ids)] = 0
+    return out
+
+def blocks(w, h, course, widths, seed, tones=(0,), grit=.03, crack=.12):
+    """Rows of cut blocks; a tone is how much lighter or darker one is than the next."""
+    r = np.random.default_rng(seed); ids = np.full((h, w), -1); tone = []; n = 0
+    for c in range(h // course):
+        x = int(r.integers(0, 8)) if c % 2 else 4 + int(r.integers(0, 6)); end = x + w
+        while x < end:
+            wide = int(r.choice(widths))
+            if end - x - wide < min(widths): wide = end - x
+            for y in range(c * course, c * course + course - 1): ids[y, np.arange(x, x + wide - 1) % w] = n
+            tone.append(int(r.choice(tones))); n += 1; x += wide
+    v = bevel(ids); inner = v == 2; g = r.random((h, w))
+    v[inner & (g < grit)] = 1; v[inner & (g > 1 - grit * .6)] = 3
+    for k in range(n):
+        if r.random() >= crack: continue
+        ys, xs = np.where(ids == k); x = xs[0] + int(r.integers(2, 6))
+        for y in range(ys.min(), ys.max() + 1):
+            if ids[y, x % w] == k:
+                v[y, x % w] = 0
+                if ids[y, (x + 1) % w] == k: v[y, (x + 1) % w] = 3
+            x += int(r.integers(-1, 2))
+    shift = np.array(tone + [0])[ids]
+    return np.where(ids < 0, 0, np.clip(v + shift, 0, 3)), ids
+
+def rubble(w, h, gx, gy, seed, tones, stretch=1.5, gap=1.1, jitter=.38):
+    """Rounded field stones."""
+    r = np.random.default_rng(seed); points = []
+    for j in range(h // gy):
+        for i in range(w // gx):
+            points.append(((i + .5 * (j % 2) + r.uniform(-jitter, jitter)) * gx, (j + .5 + r.uniform(-jitter, jitter) * .7) * gy, int(r.choice(tones))))
+    y, x = np.mgrid[0:h, 0:w] + .5
+    first = np.full((h, w), 1e9); second = first.copy(); who = np.zeros((h, w), int); ox = np.zeros((h, w)); oy = ox.copy()
+    for k, (px, py, _) in enumerate(points):
+        dx = ((x - px + w / 2) % w - w / 2) / stretch; dy = (y - py + h / 2) % h - h / 2; d = np.hypot(dx, dy); near = d < first
+        second = np.where(near, first, np.minimum(second, d)); ox = np.where(near, dx, ox); oy = np.where(near, dy, oy)
+        who = np.where(near, k, who); first = np.where(near, d, first)
+    edge = second - first; light = -(ox * .6 + oy); v = np.full((h, w), 2)
+    v[(light > gy * .16) & (edge > gap + .1)] = 3; v[light < -gy * .14] = 1; v[edge < gap] = 0
+    return np.where(v == 0, 0, np.clip(v + np.array([p[2] for p in points])[who], 1, 3))
+
+pictures['courses'] = blocks(64, 64, 8, (11, 14, 17, 9), 21, (0, 0, -1), .05, .15)[0]
+pictures['side_wall'] = blocks(64, 32, 8, (13, 16, 19), 5, (0, 0, -1))[0]
+pictures['big_side_wall'] = blocks(64, 32, 16, (21, 24, 19), 5, (0, 0, -1))[0]
+pictures['foundation'] = blocks(64, 32, 16, (21, 32, 24), 9, (-1,), .02, .2)[0]
+pictures['tower_wall'] = blocks(128, 64, 8, (12, 16, 20, 14), 31, (0, 0, 0, -1), .02, .04)[0]
+pictures['tower_side'] = blocks(64, 32, 8, (13, 16, 19), 5, (0,), .03, .05)[0]
+pictures['yard_wall'] = blocks(128, 64, 16, (21, 32, 27, 24), 41, (0,), .025, .12)[0]
+pictures['cliff'] = rubble(64, 64, 11, 8, 13, (0, 0, -1))
+pictures['small_rubble'] = rubble(64, 64, 8, 6, 8, (0, -1))
+
+ids = blocks(128, 32, 8, (16, 24, 20), 2, grit=0, crack=0)[1]; g = np.random.default_rng(2).random(ids.shape)
+v = np.where(ids < 0, 1, 2); v[(ids >= 0) & (np.roll(ids, 1, 0) < 0) & (g < .3)] = 3; v[(ids >= 0) & (g > .985)] = 1
+pictures['slabs'] = v
+ids = blocks(96, 32, 8, (12, 16, 20), 12, grit=0, crack=0)[1]; g = np.random.default_rng(5).random(ids.shape)
+v = np.where(ids < 0, 1, 2); v[(ids >= 0) & (np.roll(ids, 1, 0) < 0)] = 3; v[(ids >= 0) & (np.roll(ids, 1, 0) >= 0) & (g > .97)] = 1
+pictures['flagstones'] = v
+
+r = np.random.default_rng(6); v = np.full((32, 64), 2)
+for k in range(17):
+    x, y = int(r.integers(0, 64)), int(r.integers(0, 32))
+    for a, b, c in [((0, 0, 3), (1, 1, 3), (2, 2, 1), (3, 1, 3), (4, 0, 3), (1, 2, 1), (3, 2, 1)), ((0, 0, 3), (0, 1, 1), (2, -1, 3), (2, 0, 3), (2, 1, 1)),
+                    ((0, 0, 1), (1, 0, 1), (2, 0, 1)), ((0, 0, 3), (1, 0, 3), (1, 1, 1))][k % 4]: v[(y + b) % 32, (x + a) % 64] = c
+pictures['grass'] = v
+r = np.random.default_rng(4); v = np.ones((32, 64), int)
+for row in range(0, 32, 4):
+    for k in range(3):
+        x = int(r.integers(0, 64)); n = int(r.integers(5, 13))
+        for i in range(n):
+            y = row + (i in (0, 1, n - 2, n - 1)); v[y, (x + i) % 64] = 2; v[(y + 1) % 32, (x + i) % 64] = 2 if v[(y + 1) % 32, (x + i) % 64] == 2 else 0
+pictures['water'] = v
+v = np.zeros((32, 32), int)
+for y in range(32):
+    for x in range(32):
+        e = min(x, y, 31 - x, 31 - y); lit = x + y < 31; k = abs(x - 15.5) + abs(y - 15.5)
+        c = 0 if e in (0, 5) else ((3 if e == 1 else 2) if lit else (1 if e == 1 else 2)) if e <= 4 else (1 if lit else 2) if e <= 7 else 1
+        if e > 7 and k <= 7: c = 0 if k >= 7 else 2 if k <= 2 else 3 if x + y < 30 else 2 if x + y < 33 else 1
+        v[y, x] = c
+v[3, 3] = v[3, 28] = v[28, 3] = v[28, 28] = 0
+pictures['panel'] = v
+
+# ---- furniture ----
+def blank(w, h): return [['.'] * w for _ in range(h)]
+def draw(out, x, y, rows):
+    for j, row in enumerate(rows):
+        for i, c in enumerate(row):
+            if c != '.' and 0 <= y + j < len(out) and 0 <= x + i < len(out[0]): out[y + j][x + i] = c
+def mirror(rows): return [row + row[::-1] for row in rows]
+
+def doorway(h, opening, ring):
+    """An arch of stones around the dark, 32 wide."""
+    w = 32; out = blank(w, h); cx = w / 2 - .5; top = h - 38 if h >= 48 else 0; cy = top + ring + opening - (4 if h >= 48 else 0)
+    for y in range(h):
+        for x in range(w):
+            dx, dy = x - cx, y - cy; d = np.hypot(dx, dy) if dy < 0 else abs(dx)
+            if d <= opening: out[y][x] = '1' if d > opening - 2 and dx > 0 else '0'
+            elif d <= opening + ring:
+                if dy < 0: joint = np.degrees(np.arctan2(-dy, dx)) % 22.5 * np.pi / 180 * d < 1.1
+                else: joint = int(dy) % 8 == 7
+                e = d - opening
+                v = 0 if e > ring - .7 or joint else 1 if (e < 1 and dx < 0) or (dx > 0 and e > ring - 2) else 3 if e > ring - 1.6 or (dx > 0 and e < 1.2) else 2
+                out[y][x] = str(v)
+            elif y >= top // 8 * 8: out[y][x] = 'd'
+    draw(out, int(w / 2 - 3.5), int(cy - opening - ring), ["0333330", "0322210", "0322210", ".02210.", ".02210.", "..000.."])
+    return out
+pictures['door'] = doorway(48, 10, 6)
+pictures['low_door'] = doorway(32, 11, 5)
+
+FLAMES = [["...1....", "...12...", "..122...", "..1221..", ".12321..", ".123321.", ".1233321", ".1233321", "..123321", "...1221."],
+          ["....1...", "...21...", "...221..", "..1221..", "..12321.", ".123321.", "1233321.", "1233321.", "123321..", ".1221..."],
+          ["..1.....", "..1.1...", "..121...", ".1221...", ".12321..", "..12321.", ".1233321", ".1233321", ".123321.", "..1221.."],
+          ["........", "...1.1..", "...21...", "..1221..", "..12321.", ".123321.", ".1233321", "1233321.", ".123321.", "..1221.."]]
+for i, flame in enumerate(FLAMES): pictures['torch%d' % i] = flame + [".033330.", ".012210.", "..0220..", "..0120..", "..0210..", ".002200.", ".032210.", "..0000.."]
+
+out = blank(16, 32)                                        # an arched window with leaded panes
+for y in range(32):
+    for x in range(16):
+        dx, dy = x - 7.5, y - 8; d = np.hypot(dx, dy) if dy < 0 else abs(dx)
+        if d > 7.6: continue
+        if d > 6.6 or y >= 31: v = 0
+        elif d > 5.2 or y >= 29: v = 3 if (dx < 0 and dy < 9.6) or dy < -4 else 1
+        else: v = 0 if (x + y) % 6 == 0 or (x - y) % 6 == 0 else 3 if (x + y) % 12 < 5 and y < 17.6 else 2
+        out[y][x] = str(v)
+pictures['window'] = out
+def slit(h):
+    out = blank(16, h)
+    for y in range(h):
+        for x in range(2, 14):
+            e, t = min(x - 2, 13 - x), min(y, h - 1 - y); k = min(e, t)
+            if e + t < 2 and y < 4: continue
+            out[y][x] = str(0 if k == 0 else (3 if (x < 6 or y < 4) and k == 1 else 1) if k <= 2 else 0 if x > 9 or x < 6 else 3 if y < h * .4 else 2)
+    return out
+pictures['slit'] = slit(32); pictures['low_slit'] = slit(24)
+def leaning(lean):
+    """A window in a side wall, sheared with it. Drawn from 4 lines above its place."""
+    out = blank(16, 44)
+    for y in range(-4, 40):
+        for x in range(2, 14):
+            yy = y + (x - 8) * lean * .5 - 4; dx, dy = x - 7.5, yy - 6; d = np.hypot(dx, dy) if dy < 0 else abs(dx)
+            if d > 5.8 or yy > 27: continue
+            out[y + 4][x] = str(0 if d > 4.6 or yy > 25.6 else (3 if dx < 0 else 1) if d > 3.4 or yy > 24 else 0 if x == 8 or int(yy) % 7 == 3 else 3 if yy < 9 else 2)
+    return out
+pictures['left_window'] = leaning(1); pictures['right_window'] = leaning(-1)
+
+DEMON = mirror(["0000000000000000", "0333300000000333", "0222330000333322", "0112233003322222", "0011222332222211", "0001122222211112", "0000112211100011", "0000011100333001",
+                "0000012100013301", "0000122110001112", "0000122211111222", "0001220003000222", "0001203033303000", "0001100300030333", "0000110000000300", "0000001111111000"])
+FACE = mirror(["000000000000", "030000000000", "033000000333", "023300033322", "012230332222", "011223322222", "001122222211", "001222211112", "001221100012", "001210333011", "001211003301", "000221110111",
+               "000122221122", "000112222122", "000011221012", "000012220000", "000122000303", "000120303333", "000110300300", "000011000030", "000001103033", "000000113333", "000000011222", "000000000111"])
+pictures['demon'] = DEMON
+out = blank(32, 32)
+for y in range(32):
+    for x in range(32): e = min(x, y, 31 - x, 31 - y); out[y][x] = '0' if e == 0 or e >= 3 else '3' if x + y < 31 else '1'
+draw(out, 4, 4, FACE); pictures['framed_face'] = out
+for name, barred in (('gateway', False), ('barred_gateway', True)):
+    out = blank(32, 64); draw(out, 0, 0, DEMON)
+    for y in range(48):
+        for x in range(32):
+            e = min(x, 31 - x, y + 2); v = (3 if x < 16 or y < 3 else 1) if e in (1, 2) and not (y % 12 == 11) else 0
+            if barred and e > 4: v = {1: 3, 2: 2, 3: 1}.get((x - 5) % 6, {4: 2, 5: 1}.get(y % 10, 0))
+            out[16 + y][x] = str(v)
+    pictures[name] = out
+out = [list("0123132122121110") for _ in range(96)]        # the hall's clustered column
+for y, rows in ((82, ["0333333333322210", "0222222222221110", "0000000000000000"]), (8, ["0333333333322210", "0222222222221110", "0000000000000000"]),
+                (90, ["0333333333322210", "0333333333222110", "0222222222211110", "0222222222111110", "0000000000000000"])): draw(out, 0, y, rows)
+pictures['hall_column'] = out
+pictures['foot'] = ["0333322110", "0222222110", "0000000000", "0333322110", "0322221110", ".00000000."]   # of a thin column
+
+ARMOR = ["......0000......", ".....032210.....", "....03222210....", "....03222110....", "....00000010....", "....02020210....", "....01212110....", ".0000121110000..",
+         "0332001110033210", "0322203332022110", "0221032222102110", "0110322222210110", ".020322222110200", ".030032221100310", ".032003211003210", ".021033222100210",
+         ".0110022210.0110", "..00033222100000", "...0322022100...", "...0321012110...", "...0321002110...", "...0221002110...", "...0330003310...", "..00000000000..."]
+out = blank(32, 32)                                        # a suit of armor in a niche
+for y in range(32):
+    for x in range(32):
+        dx, dy = x - 15.5, y - 14; d = np.hypot(dx, dy) if dy < 0 else abs(dx)
+        if d > 14.5: continue
+        joint = np.degrees(np.arctan2(-dy, dx)) % 30 < 5 if dy < 0 else y % 8 == 6
+        out[y][x] = str(0 if d > 13.5 or d < 10 or joint else 3 if dx < 0 and d > 12.2 or dx > 0 and d < 11 or dy < 0 and d > 12.4 and dx < 6 else 1 if dx > 0 and d > 12.2 else 2)
+draw(out, 8, 6, ARMOR); draw(out, 6, 29, ["03333333333333333210", "02222222222222222110", "00000000000000000000"])
+pictures['armor'] = out
+pictures['pillar'] = ["0133322222221110"] * 7 + ["0123322222221110"]
+pictures['pillar_foot'] = ["0000000000000000", "3333333222222211", "3222222222211110", "0000000000000000", ".0322222222110..", "..00000000000...", "................", "................"]
+pictures['frieze'] = ["33333333", "22222222", "00000000", "03330222", "03210211", "01110111", "00000000", "22222221"]
+
+pictures['boulder'] = ["......0000......", "....00121200....", "...0122112110...", "..012212211210..", "..022122121110..", ".01221212110110.", ".02212121211010.", "0121221121101010",
+                       "0212112110110110", "0121211211011010", ".01212101010010.", ".00110110100100.", "..001101010010..", "...0000101000...", "....00000000....", "................"]
+pictures['cross'] = [".....000000.....", "....03333330....", "....03000010....", "....03000010....", "0000030000100000", "0333330000333330", "0300000000000010", "0300000000000010",
+                     "0311110000111110", "0000030000100000"] + ["....03000010...."] * 12 + ["....01111110....", ".....000000....."]
+pictures['hole'] = ["......0000......", "...00001000.0...", "..0100000000.1..", ".00000000000003.", ".0000000000000..", "1000000000000002", ".00000000000003.", "0000000000000002",
+                    ".0000000000000.3", "1000000000000033", ".00000000000003.", ".3000000000033..", "..330000000333..", "...333000333....", ".....33333......", "................"]
+out = blank(32, 32)
+for y in range(32):
+    for x in range(32): e = min(x, 31 - x, y); out[y][x] = str((3 if x < 16 else 1) if e == 1 else 0 if e < 3 else {1: 3, 2: 2, 3: 1}.get(x % 7, 0))
+pictures['grate'] = out
+pictures['roots'] = ["0112332232212110322322112121110.", ".0123.0122110.01232210.0121100..", "..000..01110...012110...0000....", "........000.....0110............", "................000............."]
+pictures['ladder'] = ["0320000000000320", "0320000000000320", "0333333333333320", "0322222222222210", "0311111111111210", "0320000000000210", "0320000000000210", "0320000000000210"]
+pictures['parapet'] = ["33333333", "22222222", "11111111", "00000000", "00000000", "00000000", "dddddddd", "dddddddd"]
+pictures['parapet_post'] = ["33333333", "22222222", "11111111", "00000000", "00023000", "00023000", "00320000", "00000000"]
+
+def holy_flame(frame):
+    """A stone ring with fire inside, over the original's 48 by 16 ring."""
+    heights = [[5, 8, 6, 10, 12, 9, 13, 11, 8, 10, 6, 7], [6, 6, 9, 8, 10, 13, 10, 12, 10, 7, 8, 5], [4, 7, 8, 11, 9, 11, 12, 9, 11, 9, 7, 6], [6, 9, 7, 9, 12, 10, 11, 13, 9, 8, 9, 5]][frame]
+    out = blank(48, 16)
+    for y in range(16):
+        for x in range(48):
+            e, c = min(x, 47 - x), min(y, 15 - y)
+            if x < 8 or x >= 40:
+                v = 0 if e + c < 3 or c == 0 or e == 0 else 3 if y <= 3 or x <= 3 else (0 if y == 11 or x % 8 == 4 else 1 if y > 12 else 2) if y >= 11 else 2
+                if x in (7, 40) and 2 < y < 11: v = 0
+            else: v = 2 if y == 12 else 1 if y in (13, 14) and x % 8 else 0
+            out[y][x] = str(v)
+    for x in range(8, 40):
+        w = 1 - abs(x - 23.5) / 17; h = int(heights[(x - 8) * 12 // 32] * (.5 + .5 * w)) + (x * 7 + frame * 3) % 3
+        for k in range(min(h, 11)): out[11 - k][x] = '3' if k < h * .45 and w > .2 else '2' if k < h * .75 else '1'
+    return out
+for i in range(4): pictures['holy_flame%d' % i] = holy_flame(i)
+
+def main():
+    rows = lambda p: [''.join(str(c) for c in row) for row in p]
+    c = open(os.path.join(HERE, '../../src/game/scenery_art.c'), 'w', newline='\n'); h = open(os.path.join(HERE, '../../src/game/scenery_art.h'), 'w', newline='\n')
+    c.write('/* Made by tools/art/scenery.py; change that instead. */\n#include "scenery_art.h"\n')
+    h.write('/* Made by tools/art/scenery.py, which says what the letters mean. */\n#pragma once\n\n#include <stdint.h>\n\ntypedef struct { uint8_t w, h; const char *dots; } Picture;\n\n')
+    done = set()
+    for name, p in pictures.items():
+        base = name.rstrip('0123456789'); frames = [pictures[base + str(i)] for i in range(4)] if base != name else [p]
+        if base in done: continue
+        done.add(base); text = []
+        for f in frames:
+            f = rows(f); assert len({len(q) for q in f}) == 1, name
+            text.append('{ %d, %d,\n%s }' % (len(f[0]), len(f), '\n'.join('    "%s"' % q for q in f)))
+        size = '[4]' if base != name else ''; body = '{ ' + ', '.join(text) + ' }' if size else text[0]
+        c.write('\nconst Picture %s_art%s = %s;\n' % (base, size, body)); h.write('extern const Picture %s_art%s;\n' % (base, size))
+
+if __name__ == '__main__': main()

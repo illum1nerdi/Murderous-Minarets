@@ -10,6 +10,10 @@ static const struct { SDL_Scancode key; uint8_t button; } KEYS[] = {
     { SDL_SCANCODE_BACKSPACE, BTN_SELECT }, { SDL_SCANCODE_M, BTN_SELECT },
 };
 
+enum { ARROWS = 4 }; /* they come first */
+
+static size_t key_count(const Input *input) { return input->typing ? ARROWS : SDL_arraysize(KEYS); }
+
 /* Buttons go by position, so the bottom face button attacks on every controller. */
 static const struct { SDL_GamepadButton pad; uint8_t button; } PAD_BUTTONS[] = {
     { SDL_GAMEPAD_BUTTON_DPAD_UP, BTN_UP }, { SDL_GAMEPAD_BUTTON_DPAD_DOWN, BTN_DOWN },
@@ -42,7 +46,7 @@ void input_event(Input *input, const SDL_Event *event) {
             input->pads[i] = NULL;
         }
     } else if (event->type == SDL_EVENT_KEY_DOWN && !event->key.repeat && !(event->key.mod & SDL_KMOD_ALT)) {
-        for (size_t i = 0; i < SDL_arraysize(KEYS); i++)
+        for (size_t i = 0; i < key_count(input); i++)
             if (KEYS[i].key == event->key.scancode) input->pressed |= KEYS[i].button;
     } else if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
         for (size_t i = 0; i < SDL_arraysize(PAD_BUTTONS); i++)
@@ -55,7 +59,7 @@ uint8_t input_take(Input *input) {
     input->pressed = 0;
     if (!(SDL_GetModState() & SDL_KMOD_ALT)) {
         const bool *keys = SDL_GetKeyboardState(NULL);
-        for (size_t i = 0; i < SDL_arraysize(KEYS); i++)
+        for (size_t i = 0; i < key_count(input); i++)
             if (keys[KEYS[i].key]) held |= KEYS[i].button;
     }
     for (int p = 0; p < MAX_PADS; p++) {
@@ -67,6 +71,19 @@ uint8_t input_take(Input *input) {
     if ((held & (BTN_LEFT | BTN_RIGHT)) == (BTN_LEFT | BTN_RIGHT)) held &= (uint8_t)~(BTN_LEFT | BTN_RIGHT);
     if ((held & (BTN_UP | BTN_DOWN)) == (BTN_UP | BTN_DOWN)) held &= (uint8_t)~(BTN_UP | BTN_DOWN);
     return held;
+}
+
+bool input_wants_console(const Input *input, const SDL_Event *event) {
+    if (event->type == SDL_EVENT_KEY_DOWN) return !event->key.repeat && event->key.scancode == SDL_SCANCODE_GRAVE;
+    if (event->type != SDL_EVENT_GAMEPAD_BUTTON_DOWN) return false;
+    const SDL_GamepadButton button = (SDL_GamepadButton)event->gbutton.button;
+    if (button != SDL_GAMEPAD_BUTTON_LEFT_SHOULDER && button != SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) return false;
+    for (int i = 0; i < MAX_PADS; i++) {
+        SDL_Gamepad *pad = input->pads[i];
+        if (pad && SDL_GetGamepadID(pad) == event->gbutton.which)
+            return SDL_GetGamepadButton(pad, button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER : SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+    }
+    return false;
 }
 
 const char *input_pad_name(const Input *input) {

@@ -1,11 +1,12 @@
 #include "inventory.h"
 
+#include "bells.h"
 #include "game.h"
 #include "world.h"
 
 #include <string.h>
 
-enum { COINS_MAX = 250, LAST_CELL = 0xFF, MACE_REACH = 16 };
+enum { COINS_MAX = 999, COINS_MAX_ORIGINAL = 250, PRICE_RISE = 2, LAST_CELL = 0xFF, MACE_REACH = 16 };
 
 /* How far each spell counts: 64 steps are about a second. */
 static const uint8_t spell_length[SPELL_COUNT] = {
@@ -59,11 +60,15 @@ static void drink(Game *g, int amount) {
 static void go_to_cell(Game *g, const Rom *rom, int cell) {
     if (g->room.id != ROOM_MAZE) return;
     Warp warp = { .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = g->map.dungeon, .cell = (uint8_t)cell };
-    if (!g->original) { /* which leaves him where he stood, though that may be a wall now */
+    if (change_on(g, CHANGE_LANDING)) { /* which leaves him where he stood, though that may be a wall now */
         warp.x = 0x78;
         warp.y = 0x87;
     }
     game_enter(g, rom, warp);
+}
+
+uint16_t coins_most(const Game *g) {
+    return change_on(g, CHANGE_PURSE) ? COINS_MAX : COINS_MAX_ORIGINAL;
 }
 
 static void take_effect(Game *g, const Rom *rom, int item) {
@@ -91,7 +96,7 @@ static void take_effect(Game *g, const Rom *rom, int item) {
     case ITEM_ORANGE_DRINK: drink(g, 100); break;
     case ITEM_RED_DRINK: drink(g, 50); break;
     case ITEM_MAGIC_MACE: inv->spell[SPELL_MACE] = 1; break;
-    case ITEM_FULL_CUP: g->coins = COINS_MAX; break;
+    case ITEM_FULL_CUP: g->coins = coins_most(g); break;
     case ITEM_EMPTY_CUP: g->coins = 0; break;
     default: break;
     }
@@ -101,7 +106,7 @@ bool item_use(Game *g, const Rom *rom, int slot) {
     if (slot < 0 || slot >= CARRY_MAX || !g->inv.carried[slot] || g->leaving != LEAVE_NO) return false;
     const int item = g->inv.carried[slot], place = worn_place(item);
     /* These two do nothing; the original lets him waste them. */
-    if (!g->original && (item == ITEM_EVIL_BELL || item == ITEM_RED_NECKLACE)) return false;
+    if (change_on(g, CHANGE_NO_WASTE) && (item == ITEM_EVIL_BELL || item == ITEM_RED_NECKLACE)) return false;
     item_drop(g, slot);
     if (place >= 0) g->inv.worn[place] = (uint8_t)item;
     else take_effect(g, rom, item);
@@ -120,9 +125,9 @@ int shop_here(const Game *g) {
 }
 
 ShopGood shop_offer(const Game *g, const Rom *rom, int place) {
-    int burned = 0;
-    for (int i = 0; i < BELL_COUNT; i++) burned += g->bells_burned >> i & 1;
-    return shop_good(rom, shop_here(g), shop_stage(burned), place);
+    ShopGood good = shop_good(rom, shop_here(g), shop_stage(bells_taken(g)), place);
+    if (change_on(g, CHANGE_PRICES)) good.price *= PRICE_RISE; /* he can hold more coins too */
+    return good;
 }
 
 Buy shop_check(const Game *g, const Rom *rom, int place) {
