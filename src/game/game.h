@@ -67,6 +67,7 @@ typedef struct Game {
     /* Set before game_start to move exactly as the original does, which has no
      * status bar to keep clear of. For the tests. */
     bool original;
+    bool new_art; /* the new graphics (art.h) instead of the original's; no rule may read it */
     uint8_t hurt; /* counts up after a hit: he is pushed back and can't be hit again */
     uint8_t buttons, hurt_buttons;
 

@@ -1,5 +1,6 @@
 #include "render.h"
 
+#include "art.h"
 #include "finds.h"
 #include "maze.h"
 #include "world.h"
@@ -35,6 +36,13 @@ void render_sprite(const Room *room, const Rom *rom, int number, int x, int y, u
     sprite_16x16(room, rom, number, 0, x, y, out);
 }
 
+int sprite_pixel(const Room *room, const Rom *rom, int number, int x, int y) {
+    const bool right = x >= 8;
+    const int tile = rom_byte(rom, 0, (right ? TILE_RIGHT : TILE_LEFT) + number), flags = rom_byte(rom, 0, (right ? FLAGS_RIGHT : FLAGS_LEFT) + number);
+    const int sx = flags & 0x40 ? 7 - (x & 7) : x & 7, sy = flags & 0x80 ? 15 - y : y;
+    return pattern(room, (tile & 1) * 0x1000u + (tile & 0xFE) * 16u + (sy & 8) * 2u, sx, sy & 7);
+}
+
 /* The Fire Magic burns in the last row and the last column of a dungeon. */
 static void draw_fires(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     enum { FIRES = 4, FIRE_FRAME = 0x17, LAST = 15 };
@@ -62,17 +70,25 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     render_find(g, out);
     for (int i = ENEMY_MAX - 1; i >= 0; i--) {
         const Enemy *e = &g->enemy[i];
-        if (e->built && !e->hidden) sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
+        if (!e->built || e->hidden || (g->new_art && art_enemy(g, e, out))) continue;
+        sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
     }
     const int reel = g->hurt ? g->clock - 1 : 0;
     draw_fires(g, rom, out);
-    if (g->second.active) sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->second.dir), 0, g->second.x, g->second.y, out);
-    if (g->sword.active) {
+    if (g->new_art) {
+        if (g->second.active) art_sword(g, &g->second, out);
+        if (g->sword.active && !g->inv.spell[SPELL_MACE]) art_sword(g, &g->sword, out);
+    } else if (g->second.active) sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->second.dir), 0, g->second.x, g->second.y, out);
+    if (g->sword.active && (!g->new_art || g->inv.spell[SPELL_MACE])) {
         const int frame = g->inv.spell[SPELL_MACE] ? MACE_FRAMES + (g->clock >> 4 & 3) : SWORD_FRAMES + g->sword.dir;
         sprite_16x16(room, rom, rom_byte(rom, 0, (unsigned)frame), 0, g->sword.x, g->sword.y, out);
     }
-    sprite_16x16(room, rom, g->frame_top, reel, g->x, g->y - 16, out);
-    sprite_16x16(room, rom, g->frame_bottom, reel, g->x, g->y, out);
+    if (g->new_art) {
+        art_prince(g, rom, reel, out);
+    } else {
+        sprite_16x16(room, rom, g->frame_top, reel, g->x, g->y - 16, out);
+        sprite_16x16(room, rom, g->frame_bottom, reel, g->x, g->y, out);
+    }
     render_found(g, rom, out);
 
     /* Each fade step takes one level of brightness off every NES color. */

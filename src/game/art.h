@@ -1,0 +1,13 @@
+/* The new graphics, which Game's new_art turns on. They change only the picture: no
+ * rule may read new_art, and each new picture fits the place of the one it replaces. */
+#pragma once
+#include "render.h"
+
+/* The original's picture of the prince, repainted inside its outline. */
+void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]);
+
+void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]);
+
+/* Whatever is in an enemy's slot. False if it has no new picture yet: then the
+ * original's is drawn. */
+bool art_enemy(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]);

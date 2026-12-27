@@ -439,7 +439,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
 
 void game_start(Game *g, const Rom *rom) {
     const uint32_t seed = g->seed ? g->seed : 1; /* a new game after the first plays out differently */
-    const bool original = g->original;
+    const bool original = g->original, new_art = g->new_art;
     memset(g, 0, sizeof *g);
     g->shown_dir = FACE_DOWN;
     g->hp = g->hp_max = 100;
@@ -447,6 +447,7 @@ void game_start(Game *g, const Rom *rom) {
     inventory_start(&g->inv);
     g->seed = seed;
     g->original = original;
+    g->new_art = new_art;
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
 }
 

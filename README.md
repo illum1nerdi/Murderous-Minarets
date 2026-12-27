@@ -19,6 +19,7 @@ SDL3 is taken from the system when installed, else downloaded and built.
 | Pause | Start | Enter |
 | Map: the dungeon's in a dungeon, else the world map (up and down scroll it) | Back (Select) | M or Backspace |
 | Dungeon map or world map, while a map is open in a dungeon | Bottom face button | Z or Space |
+| New or original graphics | | F9 |
 | CRT filter on or off | | F10 |
 | Full screen | | F11 or Alt+Enter |
 | Quit | | Escape |
@@ -28,6 +29,17 @@ SDL3 is taken from the system when installed, else downloaded and built.
 The picture goes through a simulated CRT television, wired with an RCA (composite)
 cable. `--no-crt` starts with plain pixels instead. The defaults are in
 `src/platform/screen.h`, ready for an options menu.
+
+## Graphics
+
+New graphics are being drawn to the standard of the NES's last years. F9 flips between
+them and the original's at any time, and `--old-art` starts with the original's. So far
+they cover the prince, his swords, the coins and the hearts; everything else looks as it
+did. `new_art` in `src/game/game.h` is the switch, for an options menu to use as well,
+and `src/game/art.c` draws. The prince is repainted while the game runs, from the picture
+in your ROM, so nothing of the original's is stored here. The rest is made by
+`tools/art/sprites.py`. `build/art_check` with the ROM's path plays the same game both
+ways to check that only the picture differs.
 
 ## Map
 

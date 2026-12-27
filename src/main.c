@@ -129,11 +129,12 @@ static int selftest_step(SelfTest *t) {
 
 int main(int argc, char **argv) {
     const char *rom_path = NULL, *screenshot = NULL, *error = NULL;
-    bool no_crt = false;
+    bool no_crt = false, old_art = false;
     SelfTest test = { 0 };
     for (int i = 1; i < argc; i++) {
         if (SDL_strcmp(argv[i], "--selftest") == 0) test.on = true;
         else if (SDL_strcmp(argv[i], "--no-crt") == 0) no_crt = true;
+        else if (SDL_strcmp(argv[i], "--old-art") == 0) old_art = true;
         else if (SDL_strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) screenshot = argv[++i];
         else rom_path = argv[i];
     }
@@ -170,6 +171,7 @@ int main(int argc, char **argv) {
 
     Input input = { 0 };
     game.seed = (uint32_t)SDL_GetPerformanceCounter() | 1;
+    game.new_art = !old_art;
     game_start(&game, &rom);
     int result = 0;
     bool running = true, paused = false;
@@ -192,6 +194,7 @@ int main(int argc, char **argv) {
             if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
                 const bool alt_enter = event.key.scancode == SDL_SCANCODE_RETURN && (event.key.mod & SDL_KMOD_ALT);
                 if (event.key.scancode == SDL_SCANCODE_ESCAPE) running = false;
+                if (event.key.scancode == SDL_SCANCODE_F9) game.new_art = !game.new_art;
                 if (event.key.scancode == SDL_SCANCODE_F10) screen.settings.crt = !screen.settings.crt;
                 if (event.key.scancode == SDL_SCANCODE_F11 || alt_enter)
                     SDL_SetWindowFullscreen(window, !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN));

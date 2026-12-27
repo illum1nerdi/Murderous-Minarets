@@ -31,6 +31,7 @@ target_include_directories(game PUBLIC src)
 target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c src/game/items.c src/game/inventory.c src/game/treasures.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/worldmap_art.c)
 target_sources(game PRIVATE src/game/status.c src/game/status_art.c)
+target_sources(game PRIVATE src/game/art.c src/game/sprite_art.c)
 target_sources(game PRIVATE src/game/finds.c src/game/dungeonmap.c)
 
 add_executable(MurderousMinarets WIN32 src/main.c src/platform/input.c src/platform/screen.c src/platform/signal.c)
@@ -79,3 +80,7 @@ target_link_libraries(status_check PRIVATE game)
 # Buying, carrying and wearing; tests/compare_items.py checks what each item does.
 add_executable(items_check tests/items_check.c)
 target_link_libraries(items_check PRIVATE game)
+
+# The new graphics must not change the rules, nor reach outside the original's pictures.
+add_executable(art_check tests/art_check.c)
+target_link_libraries(art_check PRIVATE game)

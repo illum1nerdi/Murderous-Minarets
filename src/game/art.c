@@ -1,0 +1,157 @@
+#include "art.h"
+
+#include "sprite_art.h"
+
+/* Every picture is made of letters. k l b (black, light, body) are the prince's sprite
+ * palette and r g c (red, gold, cream) the gold one; a picture that uses both is two
+ * layers of sprites on the NES. Palettes 1 and 2 are the room's own. */
+enum { PRINCE_PALETTE = 0, GOLD_PALETTE = 3 };
+static const uint8_t PRINCE_COLORS[4] = { 0, 0x0F, 0x2C, 0x1C }, GOLD_COLORS[4] = { 0, 0x16, 0x27, 0x37 };
+
+/* Blinking steps both layers through the sprite palettes. */
+static uint8_t color(const Room *room, char letter, int blink) {
+    int palette = PRINCE_PALETTE, c = 0;
+    switch (letter) {
+    case 'k': c = 1; break;
+    case 'l': c = 2; break;
+    case 'b': c = 3; break;
+    case 'r': c = 1; palette = GOLD_PALETTE; break;
+    case 'g': c = 2; palette = GOLD_PALETTE; break;
+    default: c = 3; palette = GOLD_PALETTE; break;
+    }
+    palette = (palette + blink) & 3;
+    return palette == PRINCE_PALETTE ? PRINCE_COLORS[c] : palette == GOLD_PALETTE ? GOLD_COLORS[c] : room->palette[16 + palette * 4 + c];
+}
+
+static void draw(const Room *room, const char *letters, int stride, int height, int blink, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
+    for (int y = 0; y < height; y++)
+        for (int x = 0; x < 16; x++) {
+            const char c = letters[y * stride + x];
+            const int px = left + x, py = top + y;
+            if (c != '.' && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = color(room, c, blink);
+        }
+}
+
+/* The prince is painted from the picture in the player's ROM, so that none of it is
+ * stored here: each patch of one color in it is a part of him, known by its place. */
+enum { W = 16, H = 32, BLACK = 1, PALE = 2, TEAL = 3 };
+typedef uint8_t Pixels[H][W];
+typedef struct { int size, left, right, top, bottom; uint16_t in[H]; } Patch;
+
+static int at(Pixels p, int x, int y) { return x >= 0 && x < W && y >= 0 && y < H ? p[y][x] : 0; }
+
+static const int8_t NEAR[8][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } };
+
+/* Takes the patch around a pixel; ways is 4, or 8 to join corners as well. */
+static Patch take_patch(Pixels p, uint16_t done[H], int x, int y, int ways) {
+    Patch s = { .left = x, .right = x, .top = y, .bottom = y };
+    uint8_t todo[W * H][2] = { { (uint8_t)x, (uint8_t)y } };
+    const int c = p[y][x];
+    int count = 1;
+    done[y] |= (uint16_t)(1u << x);
+    while (count) {
+        x = todo[--count][0], y = todo[count][1];
+        s.in[y] |= (uint16_t)(1u << x);
+        s.size++;
+        if (x < s.left) s.left = x;
+        if (x > s.right) s.right = x;
+        if (y < s.top) s.top = y;
+        if (y > s.bottom) s.bottom = y;
+        for (int i = 0; i < ways; i++) {
+            const int nx = x + NEAR[i][0], ny = y + NEAR[i][1];
+            if (at(p, nx, ny) != c || done[ny] >> nx & 1) continue;
+            done[ny] |= (uint16_t)(1u << nx);
+            todo[count][0] = (uint8_t)nx;
+            todo[count++][1] = (uint8_t)ny;
+        }
+    }
+    return s;
+}
+
+/* Armor: a round shine on the large parts, a lit edge on the small ones. u and v are
+ * the pixel's place in its patch, from -1 to 1. */
+static char armor(Pixels p, const Patch *s, int x, int y, double u, double v) {
+    const double middle = (s->top + s->bottom) / 2.0;
+    const bool helmet = middle < 13, boot = middle >= 24.5;
+    if (middle >= 22 && !boot && s->size <= 3) return 'g'; /* studs of the skirt */
+    if (s->size > 30) {
+        const double du = u + (helmet ? .38 : .4), dv = v + (helmet ? .42 : .45), reach = helmet ? .42 : .5;
+        return du * du + dv * dv < reach * reach ? 'l' : 'b';
+    }
+    if (s->size > 4) return (at(p, x - 1, y) == BLACK || at(p, x, y - 1) == BLACK) && u + v < -.2 ? 'l' : 'b';
+    return boot || u + v > 0 ? 'b' : 'l';
+}
+
+/* Horns, face, pins at the collar, hands. */
+static char skin(Pixels p, const Patch *s, int x, int y, double u, double v) {
+    const double middle = (s->top + s->bottom) / 2.0;
+    const bool above_line = at(p, x, y + 1) == BLACK;
+    if (s->top <= 2) return (u + v > .5 || above_line) && y > 0 ? 'g' : 'c';
+    if (middle < 13 && x >= 3 && x <= 13 && s->size > 9)
+        return (at(p, x, y - 1) == BLACK && y < 9) || u > .72 || (v > .7 && u > .2) ? 'g' : 'c';
+    if (s->size <= 2) return middle >= 13 && middle <= 15 ? 'g' : 'c';
+    return above_line || at(p, x + 1, y) == BLACK ? 'g' : 'c';
+}
+
+/* Black spots alone inside the helmet are rivets. */
+static bool is_rivet(Pixels p, const Patch *s) {
+    if (s->size > 4 || s->bottom >= 12) return false;
+    for (int y = s->top; y <= s->bottom; y++)
+        for (int x = s->left; x <= s->right; x++)
+            for (int i = 0; i < 4 && s->in[y] >> x & 1; i++) {
+                const int c = at(p, x + NEAR[i][0], y + NEAR[i][1]);
+                if (c != TEAL && c != BLACK) return false;
+            }
+    return true;
+}
+
+static bool on_belt(Pixels p, int x, int y) {
+    for (int i = 0; i < 8; i++) if (!at(p, x + NEAR[i][0], y + NEAR[i][1])) return false;
+    return at(p, x, y) == BLACK && at(p, x - 1, y) == BLACK && at(p, x + 1, y) == BLACK;
+}
+
+static void repaint(Pixels p, char letters[H][W]) {
+    enum { BELT = 22 };
+    uint16_t done[H] = { 0 };
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) if (!p[y][x]) letters[y][x] = '.';
+    for (int top = 0; top < H; top++)
+        for (int left = 0; left < W; left++) {
+            const int c = p[top][left];
+            if (!c || done[top] >> left & 1) continue;
+            const Patch s = take_patch(p, done, left, top, c == BLACK ? 8 : 4);
+            const bool rivet = c == BLACK && is_rivet(p, &s);
+            const double w = s.right - s.left > 2 ? (s.right - s.left) / 2.0 : 1, h = s.bottom - s.top > 2 ? (s.bottom - s.top) / 2.0 : 1;
+            for (int y = s.top; y <= s.bottom; y++)
+                for (int x = s.left; x <= s.right; x++) {
+                    if (!(s.in[y] >> x & 1)) continue;
+                    const double u = (x - (s.left + s.right) / 2.0) / w, v = (y - (s.top + s.bottom) / 2.0) / h;
+                    letters[y][x] = c == BLACK ? (rivet ? 'g' : 'k') : c == TEAL ? armor(p, &s, x, y, u, v) : skin(p, &s, x, y, u, v);
+                }
+        }
+    for (int x = 0; x < W; x++) if (on_belt(p, x, BELT)) letters[BELT][x] = 'r';
+}
+
+void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]) {
+    Pixels p;
+    char letters[H][W];
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) p[y][x] = (uint8_t)sprite_pixel(&g->room, rom, y < 16 ? g->frame_top : g->frame_bottom, x, y & 15);
+    repaint(p, letters);
+    draw(&g->room, letters[0], W, H, reel, g->x, g->y - 16, out);
+}
+
+void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]) {
+    draw(&g->room, sword_art[sword_kind(g)][s->dir & 7][0], ART_ROW, 16, 0, s->x, s->y, out);
+}
+
+bool art_enemy(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { FIVE = 5 };
+    const char (*picture)[ART_ROW] = 0;
+    if (e->slain && e->drop == DROP_HEART) picture = heart_art;
+    else if (e->slain && e->drop != DROP_NONE) picture = coin_art[e->drop >= FIVE][g->clock >> 3 & 3];
+    else if (!e->slain && e->type == KIND_HEART) picture = heart_ring_art;
+    if (!picture) return false;
+    draw(&g->room, picture[0], ART_ROW, 16, 0, e->view_x, e->view_y, out);
+    return true;
+}
