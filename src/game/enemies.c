@@ -196,6 +196,7 @@ static void remove(Enemy *e) {
 }
 
 static void pick_up(Game *g, Enemy *e) {
+    g->effect = e->drop == DROP_HEART ? SOUND_HEART : SOUND_COIN;
     if (e->drop == DROP_HEART) {
         g->hp += 10;
         if (g->hp > g->hp_max) g->hp = g->hp_max;
@@ -207,6 +208,7 @@ static void pick_up(Game *g, Enemy *e) {
 }
 
 static void take_heart(Game *g, Enemy *e) {
+    g->effect = SOUND_FOUND;
     g->hp_max = g->hp_max + HEART_HP < HP_LIMIT ? g->hp_max + HEART_HP : HP_LIMIT;
     g->hearts_taken |= (uint64_t)1 << g->room.id;
     remove(e);
@@ -221,6 +223,7 @@ static void hurt(Game *g, int damage) {
     enum { NECKLACE = 8 };
     if (g->inv.spell[SPELL_BLUE_NECKLACE]) return;
     g->hurt = 1;
+    g->effect = SOUND_HURT;
     g->hurt_buttons = g->buttons;
     /* (The original forgets that a weak hit may be less than what the necklace takes
      * off, and makes it a deadly one.) */
@@ -250,6 +253,7 @@ static bool is_gate(int type) { return type == 0x29 || type == 0x2A; }
 /* A blow to one enemy, and to all that belongs to it. */
 static void strike(Game *g, int i, uint8_t strength) {
     Enemy *e = &g->enemy[i];
+    g->effect = SOUND_HURT;
     if (e->body == 0 && is_boss_room(g->room.id)) strength /= BOSS_TOUGHNESS;
     /* The original counts the blows to each half apart, and one to the second half
      * doesn't stop the first. */

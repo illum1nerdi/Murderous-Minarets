@@ -12,7 +12,11 @@ static uint8_t table(const Rom *rom, int at, int i) {
 }
 
 static void next(Game *g, EndingScene scene) {
+    static const uint8_t music[] = {
+        [ENDING_FIRE] = SOUND_FIRE, [ENDING_FADE] = SOUND_HOMECOMING, [ENDING_DONE] = SOUND_THRONE,
+    };
     g->ending = (uint8_t)scene;
+    g->music = music[scene];
     g->ending_clock = 0;
 }
 

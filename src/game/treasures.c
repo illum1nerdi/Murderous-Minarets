@@ -48,6 +48,7 @@ void treasure_take(Game *g, Enemy *e) {
         return;
     }
     mark_taken(g);
+    g->effect = SOUND_FOUND;
     if (!g->original) finds_show_item(g, e->timer);
     e->built = false;
 }

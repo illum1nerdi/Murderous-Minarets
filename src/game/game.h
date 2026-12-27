@@ -5,6 +5,7 @@
 #include "enemies.h"
 #include "inventory.h"
 #include "room.h"
+#include "sound.h"
 #include "map.h"
 
 /* Button bits, in the original's order. */
@@ -80,6 +81,7 @@ typedef struct Game {
     uint8_t ending;                /* see ending.h */
     uint16_t ending_clock;
     uint8_t flash, flash_color;     /* this color of each background palette is another for now; 0: none */
+    uint8_t jingle, music, effect; /* the SoundIds to start, until whoever plays them clears them */
     uint8_t roll;  /* this step's random number */
     uint32_t seed;
     uint64_t hearts_taken; /* one bit for each room, for its heart or its treasure */
@@ -108,6 +110,9 @@ void game_step(Game *game, const Rom *rom, uint8_t buttons);
 
 /* The same with the random number given, to replay a recorded run. */
 void game_step_with(Game *game, const Rom *rom, uint8_t buttons, uint8_t roll);
+
+/* The music of where he is. */
+void game_music(Game *game, const Rom *rom);
 
 /* As many coins as he can hold. */
 uint16_t coins_most(const Game *game);

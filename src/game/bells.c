@@ -34,7 +34,7 @@ void bells_change_room(Game *g, const Rom *rom) {
 bool bells_watch(Game *g) {
     if (!is_bell_room(g->room.id)) return false;
     if (g->bell_scene == BELL_NONE && g->enemy[0].slain) g->bell_scene = BELL_FLASHES;
-    else if (g->bell_scene == BELL_HANGS && g->enemy[HEART_SLOT].slain) g->bell_scene = BELL_HELD;
+    else if (g->bell_scene == BELL_HANGS && g->enemy[HEART_SLOT].slain) g->bell_scene = BELL_HELD, g->jingle = SOUND_BELL;
     else return false;
     g->bell_clock = 0;
     return true;
@@ -54,6 +54,7 @@ static void show_bell(Game *g, const Rom *rom) {
                                     .y = BELL_Y, .view_y = 0xF0, .hidden = true, .frame = BELL_FRAME, .twin = -1, .body = -1 };
     for (int i = 0; i < 3; i++) g->room.palette[16 + 5 + i] = colors[i];
     g->bell_scene = BELL_HANGS;
+    g->music = SOUND_BOSS;
 }
 
 static unsigned flicker(const Game *g) { return g->clock >> 1 & 3; }
@@ -81,7 +82,7 @@ bool bells_hold(Game *g, const Rom *rom) {
         if (g->bell_clock == FLASH_LENGTH) {
             show_bell(g, rom);
         } else if (even) {
-            if (++g->bell_clock == FLASH_LENGTH) g->flash = 0;
+            if (++g->bell_clock == FLASH_LENGTH) g->flash = 0, g->music = SOUND_FIRE; /* for one step only, so what is heard is the boss's music starting over */
             else flash(g, rom, 1);
         }
         return true;
@@ -94,11 +95,12 @@ bool bells_hold(Game *g, const Rom *rom) {
         g->bells_taken |= (uint8_t)(1 << bell_tower(g->room.id));
         g->bell_scene = BELL_NONE;
         g->enemy[0].slain = false;
+        g->music = SOUND_BOSS;
         return true;
     case BELL_OFFERED:
         g->enemy[FLAME_BOTTOM].hidden = true;
         g->enemy[FLAME_TOP].frame = BELL_FRAME;
-        if (g->bell_clock == JUST_NOW) g->bell_clock = 0;
+        if (g->bell_clock == JUST_NOW) g->bell_clock = 0, g->music = SOUND_BURNING;
         else if (even) g->bell_clock++;
         if (g->bell_clock != OFFER_LENGTH) return true;
         g->bell_scene = BELL_BURNS;
@@ -113,6 +115,7 @@ bool bells_hold(Game *g, const Rom *rom) {
             g->bells_burned |= carried & (uint8_t)-carried;
             g->map.gate_open = bells_burned(g) == BELL_COUNT;
             g->hp = g->hp_max;
+            if (!g->original) game_music(g, rom); /* there the last piece goes on until he leaves */
             g->bell_scene = BELL_NONE;
         }
         return true;

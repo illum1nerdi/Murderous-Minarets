@@ -340,6 +340,7 @@ static void step_sword(Game *g, uint8_t buttons) {
         fly(g, second, &g->second_diagonal_step);
     }
 
+    const bool one = s->active, two = second->active;
     const uint8_t a = buttons & BTN_A;
     const uint8_t held = facing[g->hurt_buttons >> 4], way = !g->hurt ? g->shown_dir : held ? held : FACE_UP;
     const Sword thrown = { .active = way != FACE_DOORWAY, .x = g->x, .y = g->y, .dir = (uint8_t)(way - 1) };
@@ -361,6 +362,7 @@ static void step_sword(Game *g, uint8_t buttons) {
         }
     }
     if (shot == ITEM_DOUBLE_SHOT && s->active && !second->active && pressed(&g->second_button, a) && thrown.active) *second = thrown;
+    if ((s->active && !one) || (second->active && !two)) g->effect = SOUND_THROW;
 }
 
 /* After dying he is back in the first room, with what he has found so far. */
@@ -368,6 +370,13 @@ static void start_over(Game *g, const Rom *rom) {
     g->hp = 100;
     memset(g->inv.spell, 0, sizeof g->inv.spell);
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
+}
+
+static void die(Game *g) {
+    g->hp = 0;
+    g->leave_clock = 0;
+    g->leaving = LEAVE_DEAD;
+    g->jingle = SOUND_DEATH;
 }
 
 static void step_leaving(Game *g, const Rom *rom) {
@@ -394,9 +403,7 @@ static void step_leaving(Game *g, const Rom *rom) {
     case LEAVE_PLUNGE: { /* he drops out of the picture, turning */
         enum { TURNING = 0x26, HEAD = 0x10, OUT_OF_SIGHT = 0xF8 };
         if (g->y >= OUT_OF_SIGHT) {
-            g->hp = 0;
-            g->leave_clock = 0;
-            g->leaving = LEAVE_DEAD;
+            die(g);
             return;
         }
         g->y++;
@@ -411,6 +418,11 @@ static void step_leaving(Game *g, const Rom *rom) {
     default:
         game_enter(g, rom, g->warp);
     }
+}
+
+void game_music(Game *g, const Rom *rom) {
+    /* The shops are silent: the music from before comes back afterwards. */
+    if (!in_shop(g)) g->music = (uint8_t)sound_of_room(rom, g->room.id, g->map.cell);
 }
 
 void game_enter(Game *g, const Rom *rom, Warp warp) {
@@ -444,6 +456,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     enemies_enter(g, rom);
     g->hands_full = false;
     treasure_place(g, rom, treasure_here(g, rom));
+    game_music(g, rom);
 }
 
 void game_start(Game *g, const Rom *rom) {
@@ -458,6 +471,7 @@ void game_start(Game *g, const Rom *rom) {
     g->original = original;
     g->new_art = new_art;
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
+    g->jingle = SOUND_START;
 }
 
 /* The way on from the Final Tower's bosses opens once they are gone. */
@@ -473,8 +487,7 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
     if (!arriving) {
         enemies_touch(g);
         if (g->hp == 0) {
-            g->leaving = LEAVE_DEAD;
-            g->leave_clock = 0;
+            die(g);
             return;
         }
         enemies_struck(g, rom);
