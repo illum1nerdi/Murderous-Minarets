@@ -2,6 +2,7 @@
 #include <SDL3/SDL_main.h>
 
 #include "game/dungeonmap.h"
+#include "game/menu.h"
 #include "game/minimap.h"
 #include "game/status.h"
 #include "game/worldmap.h"
@@ -21,6 +22,9 @@ static uint8_t view[VIEW_H][VIEW_W];
  * first, and A switches between it and the world map. */
 static bool map_open, dungeon_map;
 static WorldmapView map_view;
+
+/* Another look can be put here. */
+static Menu menu = { .look = &menu_look_armory };
 
 static bool try_rom(const char *path, const char **error) {
     size_t size = 0;
@@ -120,6 +124,18 @@ static int selftest_step(SelfTest *t) {
     case 160: {
         const bool ok = map_open && map_view.scroll < t->map_scroll;
         SDL_Log("selftest: map %s, scrolled %d", map_open ? "open" : "missing", t->map_scroll - map_view.scroll);
+        if (!ok) return 1;
+        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, false);
+        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, true);
+        break;
+    }
+    case 165: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, false); break;
+    case 170: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
+    case 175: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
+    case 180: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
+    case 190: {
+        const bool ok = !map_open && menu.open == MENU_STATUS && menu.place == 1;
+        SDL_Log("selftest: status screen %s", ok ? "open, moved to the second item" : "missing");
         return ok ? 0 : 1;
     }
     default: break;
@@ -205,18 +221,25 @@ int main(int argc, char **argv) {
             const uint8_t buttons = input_take(&input);
             const uint8_t fresh = buttons & (uint8_t)~before;
             before = buttons;
-            if (map_open) {
+            const bool menu_was_open = menu.open != MENU_CLOSED;
+            if (menu.open) {
+                menu_step(&menu, &game, &rom, buttons);
+            } else if (map_open) {
                 worldmap_step(&map_view, dungeon_map ? 0 : buttons);
                 if (fresh & BTN_A && in_dungeon(&game)) dungeon_map = !dungeon_map;
                 if (fresh & (BTN_SELECT | BTN_START | BTN_B)) map_open = false;
+            } else if (paused) { /* a controller was unplugged */
+                if (fresh & BTN_START) paused = false;
             } else if (fresh & BTN_SELECT) {
                 map_open = true;
                 dungeon_map = in_dungeon(&game);
                 worldmap_open(&map_view, &game);
             } else if (fresh & BTN_START) {
-                paused = !paused;
+                menu_open_status(&menu, &game);
+            } else if (fresh & BTN_A) {
+                menu_open_shop(&menu, &game);
             }
-            if (!paused && !map_open) game_step(&game, &rom, buttons);
+            if (!paused && !map_open && !menu_was_open && !menu.open) game_step(&game, &rom, buttons);
             if (test.on && (result = selftest_step(&test)) >= 0) running = false;
         }
         if (map_open) {
@@ -224,8 +247,11 @@ int main(int argc, char **argv) {
             else render_worldmap(&game, &map_view, view);
         } else {
             render_game(&game, &rom, view);
-            render_minimap(&game, view);
-            render_status(&game, view);
+            render_menu(&menu, &game, &rom, view);
+            if (!menu.open) {
+                render_minimap(&game, view);
+                render_status(&game, view);
+            }
         }
         screen_draw(&screen, view, game.clock, paused && !map_open ? 0.44f : 1.0f);
         if (!running && screenshot) {

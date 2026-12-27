@@ -63,6 +63,9 @@ extern const char *const item_help[ITEM_COUNT];
 /* The defense a helmet, a shield and an armor give together; ITEM_NONE for none. */
 int item_defense(const Rom *rom, int helmet, int shield, int armor);
 
+/* How hard a sword hits, by sword_kind. */
+int sword_strength(const Rom *rom, int kind);
+
 /* The eight shops: the two at the castle's dungeon entrances are 0 (room 31) and
  * 1 (room 36), and a dungeon's rooms lead to the one MazeCell.shop gives. Each
  * sells three things, and new ones after three bells are burned and after five. */

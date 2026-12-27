@@ -16,7 +16,9 @@ SDL3 is taken from the system when installed, else downloaded and built.
 |---|---|---|
 | Move | D-pad or left stick | Arrows or WASD |
 | Throw sword | Bottom or left face button | Z or Space |
-| Pause | Start | Enter |
+| Status screen, which pauses the game | Start | Enter |
+| On it: wear or use, and drop (twice) | Bottom and right face buttons | Z and X |
+| Trade in a shop; then buy, and leave | Bottom face button; then bottom and right | Z; then Z and X |
 | Map: the dungeon's in a dungeon, else the world map (up and down scroll it) | Back (Select) | M or Backspace |
 | Dungeon map or world map, while a map is open in a dungeon | Bottom face button | Z or Space |
 | CRT filter on or off | | F10 |
@@ -77,7 +79,8 @@ The comparisons with the original switch this off (`original` in `src/game/game.
 ## Items
 
 What an item does is in `src/game/inventory.c`, from the original's code: buying, wearing,
-using and dropping. There is no screen for it yet, so nothing can be bought in play.
+using and dropping. The status screen shows what he carries and wears, and it and the
+merchants' screen explain the highlighted item (`item_help` in `src/game/names.c`).
 `build/items_check` with the ROM's path tests the rules, and `tests/compare_items.py`
 uses every item in the original and here and compares what follows. Four things differ
 on purpose: the Blue Crystal works (the original has a routine for it but never calls it),
@@ -90,6 +93,12 @@ where the original has them, and each can be taken once. He holds up what he tak
 with nine things in his hands he has to leave it. `src/game/treasures.c` says where they
 are, and can put one in any room or in a dungeon, though no dungeon has any yet.
 `tests/compare_treasures.py` takes each of them in the original and here.
+
+What the buttons do on the two screens is in `src/game/menu.c`, and how they look is
+apart, in a `MenuLook` that `src/main.c` picks: `src/game/menu_armory.c` is the first. Its
+pictures are made by `tools/art/menus.py` and need the MMC5 for a palette on each 8x8
+tile. The merchant keeps the original's shape, which is read from the ROM, in new colors
+from `tools/art/merchant.py`. `build/menu_check` with the ROM's path plays both screens.
 
 ## Rooms
 

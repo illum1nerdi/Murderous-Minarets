@@ -28,7 +28,7 @@ endif()
 # The game rules: plain C with no platform code.
 add_library(game STATIC src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/enemies.c src/game/render.c)
 target_include_directories(game PUBLIC src)
-target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c src/game/items.c src/game/inventory.c src/game/treasures.c)
+target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c src/game/items.c src/game/inventory.c src/game/treasures.c src/game/menu.c src/game/menu_armory.c src/game/menu_art.c src/game/merchant_art.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/worldmap_art.c)
 target_sources(game PRIVATE src/game/status.c src/game/status_art.c)
 target_sources(game PRIVATE src/game/finds.c src/game/dungeonmap.c)
@@ -75,6 +75,10 @@ target_link_libraries(finds_check PRIVATE game)
 # The rooms with the status bar in the way against the original's rules.
 add_executable(status_check tests/status_check.c)
 target_link_libraries(status_check PRIVATE game)
+
+# The status screen and the merchants' screen, played with buttons.
+add_executable(menu_check tests/menu_check.c)
+target_link_libraries(menu_check PRIVATE game)
 
 # Buying, carrying and wearing; tests/compare_items.py checks what each item does.
 add_executable(items_check tests/items_check.c)

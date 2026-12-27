@@ -1,0 +1,248 @@
+/* Plays the status screen and the merchants' with buttons, and checks what they do and
+ * that every item's texts fit.
+ *
+ * usage: menu_check ROM [PICTURE_FOLDER | --merchant]
+ * Writes pictures as raw NES color numbers. --merchant prints the original merchant's
+ * two pictures for tools/art/merchant.py. */
+#include "game/links.h"
+#include "game/menu.h"
+#include "game/world.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static uint8_t image[16 + ROM_PRG_SIZE + 1];
+static Rom rom;
+static Game g;
+static Menu m;
+static uint8_t view[VIEW_H][VIEW_W];
+static const char *folder;
+static int problems;
+
+static void check(bool ok, const char *what) {
+    if (ok) return;
+    printf("FAIL %s\n", what);
+    problems++;
+}
+
+static void save(const char *name) {
+    render_game(&g, &rom, view);
+    render_menu(&m, &g, &rom, view);
+    if (!folder) return;
+    char path[400];
+    snprintf(path, sizeof path, "%s/%s.raw", folder, name);
+    FILE *out = fopen(path, "wb");
+    if (!out) return;
+    fwrite(view, 1, sizeof view, out);
+    fclose(out);
+}
+
+static void press(uint8_t buttons) {
+    menu_step(&m, &g, &rom, buttons);
+    menu_step(&m, &g, &rom, 0);
+}
+
+static void begin(int room) {
+    game_start(&g, &rom);
+    for (int link = 0; room >= 0 && link < 0x60; link++) { /* the way the original goes there */
+        const Warp warp = link_record(&rom, link);
+        if (warp.room != room) continue;
+        game_enter(&g, &rom, warp);
+        break;
+    }
+    for (int i = 0; i < 3; i++) game_step(&g, &rom, 0);
+    m = (Menu){ .look = &menu_look_armory };
+}
+
+static void open_status(void) {
+    menu_open_status(&m, &g);
+    menu_step(&m, &g, &rom, BTN_START); /* still down from opening it */
+    menu_step(&m, &g, &rom, 0);
+    check(m.open == MENU_STATUS, "Start opens the status screen, and only once");
+}
+
+/* Every place can be reached from every other. */
+static void check_moves(MenuKind kind, int count) {
+    static const uint8_t ways[4] = { BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT };
+    for (int from = 0; from < count; from++) {
+        bool seen[MENU_PLACES] = { false };
+        seen[from] = true;
+        for (int round = 0; round < count; round++)
+            for (int at = 0; at < count; at++)
+                for (int way = 0; seen[at] && way < 4; way++) {
+                    m.open = kind;
+                    m.place = (uint8_t)at;
+                    press(ways[way]);
+                    seen[m.place] = true;
+                }
+        for (int at = 0; at < count; at++) check(seen[at], "the highlight can't get everywhere");
+    }
+    m.place = 0;
+}
+
+static void check_status(void) {
+    static const uint8_t items[] = { ITEM_RED_DRINK, ITEM_ORANGE_DRINK, ITEM_LION_SHIELD, ITEM_DRAGON_SLAYER, ITEM_RED_CRYSTAL, ITEM_EVIL_BELL, ITEM_BLUE_NECKLACE, ITEM_FIRE_MAGIC };
+    begin(-1);
+    for (size_t i = 0; i < sizeof items; i++) item_take(&g, items[i]);
+    g.hp = 30;
+    open_status();
+    check_moves(MENU_STATUS, MENU_PLACES);
+    save("status-first");
+    press(BTN_A);
+    check(g.hp == 80 && m.open && g.inv.carried[0] == ITEM_ORANGE_DRINK, "A drink heals, and the screen stays open");
+    press(BTN_RIGHT);
+    save("status-shield");
+    char change[MENU_CHANGE_MAX];
+    menu_change(&g, &rom, ITEM_LION_SHIELD, change);
+    const int promised = change[0] ? change[strlen(change) - 1] - '0' : -1;
+    press(BTN_A);
+    check(g.inv.worn[WORN_SHIELD] == ITEM_LION_SHIELD && g.inv.defense % 10 == promised, "a shield is worn, and does what the screen said");
+    press(BTN_A);
+    check(g.inv.worn[WORN_SWORD] == ITEM_DRAGON_SLAYER && sword_kind(&g) == 2, "a sword is worn");
+    press(BTN_RIGHT);
+    press(BTN_B);
+    save("status-drop");
+    check(g.inv.carried[2] == ITEM_EVIL_BELL, "B asks first");
+    press(BTN_A);
+    check(g.inv.carried[2] == ITEM_EVIL_BELL && m.open, "A keeps it");
+    press(BTN_A);
+    check(g.inv.carried[2] == ITEM_EVIL_BELL && m.say == SAY_USELESS, "the Evil Bell does nothing");
+    press(BTN_B);
+    press(BTN_LEFT);
+    press(BTN_RIGHT);
+    press(BTN_B);
+    check(g.inv.carried[2] == ITEM_EVIL_BELL, "moving away is a no");
+    press(BTN_B);
+    check(g.inv.carried[2] == ITEM_BLUE_NECKLACE, "B twice drops it");
+    press(BTN_A);
+    check(!m.open && g.inv.spell[SPELL_BLUE_NECKLACE] == 1, "a spell closes the screen");
+    open_status();
+    press(BTN_UP);
+    check(m.place == MENU_WORN + WORN_ARMOR, "up goes to what he wears");
+    press(BTN_RIGHT);
+    press(BTN_UP);
+    press(BTN_UP);
+    check(m.place == MENU_WORN + WORN_SWORD, "and across to the sword");
+    save("status-sword");
+    press(BTN_A);
+    press(BTN_B);
+    press(BTN_B);
+    check(sword_kind(&g) == 2, "what he wears can't be dropped");
+    press(BTN_START);
+    check(!m.open, "Start closes the screen");
+    m.open = MENU_CLOSED;
+    g.leaving = LEAVE_FADE;
+    menu_open_status(&m, &g);
+    check(!m.open, "it does not open on the way out of a room");
+}
+
+static void check_shop(void) {
+    begin(-1);
+    menu_open_shop(&m, &g);
+    check(!m.open, "no merchant in the hall");
+    begin(0x31);
+    g.coins = 250;
+    save("shop-room");
+    menu_open_shop(&m, &g);
+    check(m.open == MENU_SHOP, "A opens the merchant's screen");
+    menu_step(&m, &g, &rom, BTN_A);
+    check(!g.inv.bought, "the press that opens it buys nothing");
+    menu_step(&m, &g, &rom, 0);
+    check_moves(MENU_SHOP, SHOP_GOODS);
+    save("shop-first");
+    press(BTN_RIGHT);
+    save("shop-second");
+    const ShopGood good = shop_offer(&g, &rom, 1);
+    press(BTN_A);
+    save("shop-sold");
+    check(g.coins == 250 - good.price && g.inv.carried[0] == good.item && m.say == SAY_SOLD, "he buys the second thing");
+    press(BTN_A);
+    check(g.coins == 250 - good.price && m.say == SAY_ONE_ONLY, "only one thing a visit");
+    press(BTN_B);
+    check(!m.open, "B leaves");
+    begin(ROOM_MAZE_SHOP);
+    save("shop-maze-room");
+    menu_open_shop(&m, &g);
+    check(m.open == MENU_SHOP, "the dungeons' shop opens too");
+    save("shop-maze");
+    begin(0x36);
+    g.coins = 0;
+    menu_open_shop(&m, &g);
+    menu_step(&m, &g, &rom, 0);
+    press(BTN_A);
+    check(m.say == SAY_TOO_DEAR && !g.inv.carried[0], "he can't buy without money");
+    save("shop-dear");
+    while (item_take(&g, ITEM_RED_DRINK)) {}
+    press(BTN_A);
+    check(m.say == SAY_FULL, "he can't buy with full hands");
+}
+
+/* Every text in every place it can be shown, and a held button. */
+static void check_texts(void) {
+    begin(0x31);
+    for (int item = 0; item < ITEM_COUNT; item++) {
+        if (!item_name[item]) continue;
+        char change[MENU_CHANGE_MAX];
+        menu_change(&g, &rom, item, change);
+        check(strlen(item_name[item]) + 1 + strlen(change) <= ITEM_HELP_WIDTH, item_name[item]);
+        const char *help = item_help[item];
+        int lines = 0;
+        while (*help) {
+            size_t count = strlen(help);
+            if (count > ITEM_HELP_WIDTH)
+                for (count = ITEM_HELP_WIDTH; count > 1 && help[count] != ' '; count--) {}
+            help += count;
+            if (*help == ' ') help++;
+            lines++;
+        }
+        check(lines <= ITEM_HELP_LINES, item_name[item]);
+    }
+    m.open = MENU_SHOP;
+    for (int say = 0; say <= SAY_TOO_DEAR; say++) {
+        m.say = (uint8_t)say;
+        check(strlen(menu_line(&m, &g, &rom)) <= ITEM_HELP_WIDTH, "a line is too long");
+    }
+    m.open = MENU_STATUS;
+    m.place = 0;
+    for (int i = 0; i < 60; i++) menu_step(&m, &g, &rom, BTN_RIGHT);
+    check(m.place > 2 && m.place < CARRY_MAX, "holding a direction moves on");
+}
+
+/* All the icons, nine at a time, and every shop's goods. */
+static void draw_everything(void) {
+    begin(0x31);
+    for (int sheet = 0; sheet * CARRY_MAX < ITEM_COUNT; sheet++) {
+        for (int i = 0; i < CARRY_MAX; i++) {
+            const int item = sheet * CARRY_MAX + i;
+            g.inv.carried[i] = item < ITEM_COUNT && item_name[item] ? (uint8_t)item : ITEM_NONE;
+        }
+        m = (Menu){ .look = &menu_look_armory, .open = MENU_STATUS, .place = 4 };
+        char name[20];
+        snprintf(name, sizeof name, "icons-%d", sheet);
+        save(name);
+    }
+}
+
+int main(int argc, char **argv) {
+    FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
+    if (!f) return fprintf(stderr, "usage: menu_check ROM [PICTURE_FOLDER | --merchant]\n"), 2;
+    const size_t size = fread(image, 1, sizeof image, f);
+    fclose(f);
+    const char *error;
+    if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
+    if (argc > 2 && strcmp(argv[2], "--merchant") == 0) {
+        static const uint8_t frames[4] = { 0x7C, 0x80, 0x7E, 0x82 };
+        begin(0x31);
+        for (int i = 0; i < 4; i++)
+            for (int y = 0; y < 16; y++, puts(""))
+                for (int x = 0; x < 16; x++) putchar('0' + sprite_pixel(&g.room, &rom, frames[i], x, y));
+        return 0;
+    }
+    folder = argc > 2 ? argv[2] : NULL;
+    check_status();
+    check_shop();
+    check_texts();
+    draw_everything();
+    printf("%d problems\n", problems);
+    return problems > 0;
+}

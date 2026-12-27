@@ -41,7 +41,7 @@ void item_drop(Game *g, int slot) {
     g->inv.carried[CARRY_MAX - 1] = ITEM_NONE;
 }
 
-static int worn_place(int item) {
+int worn_place(int item) {
     if (item >= ITEM_CHAIN_HELMET && item <= ITEM_HYPER_HELMET) return WORN_HELMET;
     if ((item >= ITEM_SHIELD && item <= ITEM_KINGS_SHIELD) || item == ITEM_CURSED_SHIELD) return WORN_SHIELD;
     if (item >= ITEM_LEATHER_ARMOR && item <= ITEM_HYPER_ARMOR) return WORN_ARMOR;

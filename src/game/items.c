@@ -8,6 +8,11 @@ int item_defense(const Rom *rom, int helmet, int shield, int armor) {
     return rom_byte(rom, BANK, DEFENSE + h * 16 + s * 4 + a);
 }
 
+int sword_strength(const Rom *rom, int kind) {
+    enum { BANK = 1, STRENGTH = 0xD257 };
+    return rom_byte(rom, BANK, STRENGTH + (unsigned)kind);
+}
+
 int shop_stage(int bells_burned) {
     return bells_burned < 3 ? 0 : bells_burned < 5 ? 1 : 2;
 }
