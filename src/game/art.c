@@ -1,6 +1,10 @@
 #include "art.h"
 
+<<<<<<< mine
+#include "coins.h"
+=======
 #include "bells.h"
+>>>>>>> main
 #include "menu_art.h"
 #include "sprite_art.h"
 
@@ -11,6 +15,18 @@
  * layers of sprites on the NES. Palettes 1 and 2 are the room's own. */
 enum { PRINCE_PALETTE = 0, GOLD_PALETTE = 3 };
 static const uint8_t PRINCE_COLORS[4] = { 0, 0x0F, 0x2C, 0x1C }, GOLD_COLORS[4] = { 0, 0x16, 0x27, 0x37 };
+
+/* The same letters in the original's sprite colors. */
+static uint8_t plain_color(const Room *room, char letter) {
+    switch (letter) {
+    case 'k': return room->palette[16 + PRINCE_PALETTE * 4 + 1];
+    case 'l': return room->palette[16 + PRINCE_PALETTE * 4 + 2];
+    case 'b': return room->palette[16 + PRINCE_PALETTE * 4 + 3];
+    case 'r': return room->palette[16 + GOLD_PALETTE * 4 + 3];
+    case 'g': return room->palette[16 + GOLD_PALETTE * 4 + 1];
+    default: return room->palette[16 + GOLD_PALETTE * 4 + 2];
+    }
+}
 
 /* Blinking steps both layers through the sprite palettes. */
 static uint8_t color(const Room *room, char letter, int blink) {
@@ -231,6 +247,18 @@ void art_item(int item, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
             const bool edge = (x > 0 && !outside[y][x - 1]) || (x < SIZE - 1 && !outside[y][x + 1]) ||
                               (y > 0 && !outside[y - 1][x]) || (y < SIZE - 1 && !outside[y + 1][x]);
             if (px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H && (!outside[y][x] || edge)) out[py][px] = menu_palette[icon->palette][dot[y][x]];
+        }
+}
+
+void art_dear_coin(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { BIG = 4, FIRST_DEAR = 2 };
+    const int kind = coin_index(e->drop), turn = g->new_art ? g->clock >> 3 & 3 : 0;
+    const int size = kind == BIG ? BIG_ART : 16, edge = (size - 16) / 2;
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++) {
+            const char c = kind == BIG ? big_coin_art[turn][y][x] : dear_coin_art[kind - FIRST_DEAR][turn][y][x];
+            const int px = e->view_x - edge + x, py = e->view_y - edge + y;
+            if (c != '.' && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = g->new_art ? color(&g->room, c, 0) : plain_color(&g->room, c);
         }
 }
 

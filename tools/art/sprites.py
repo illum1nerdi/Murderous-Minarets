@@ -41,19 +41,19 @@ kgggggkrrkgggrrk
 .....kkkkkk.....""".split()
 
 
-def coin(w, h, mark=()):
+def coin(w, h, mark=(), size=16, light="c", face="g", dark="r"):
     """A standing coin w by h, w shrinking as it spins."""
-    g = [["."]*16 for _ in range(16)]
-    cx, cy = 7.5 if w % 2 == 0 else 7, 7.5 if h % 2 == 0 else 7
+    g = [["."]*size for _ in range(size)]
+    cx, cy = size/2-.5 if w % 2 == 0 else size/2-1, size/2-.5 if h % 2 == 0 else size/2-1
     def inside(x, y, d=0):
         a, b = w/2-d, h/2-d
         return a > 0 and b > 0 and ((x-cx)/a)**2+((y-cy)/b)**2 <= 1.02
-    for y in range(16):
-        for x in range(16):
+    for y in range(size):
+        for x in range(size):
             if not inside(x, y): continue
             if not inside(x, y, 1): g[y][x] = "k"
-            elif w >= 6 and not inside(x, y, 2): g[y][x] = "c" if (x-cx)+(y-cy) < 0 else "r"
-            else: g[y][x] = "g" if w >= 6 else "c" if x <= cx else "r"
+            elif w >= 6 and not inside(x, y, 2): g[y][x] = light if (x-cx)+(y-cy) < 0 else dark
+            else: g[y][x] = face if w >= 6 else light if x <= cx else dark
     for j, row in enumerate(mark):
         for i, c in enumerate(row):
             if c != ".": g[int(cy-len(mark)/2+1)+j][int(cx-len(row)/2+1)+i] = c
@@ -62,6 +62,24 @@ def coin(w, h, mark=()):
 
 def spin(w, h, mark): return [coin(w, h, mark), coin(w-4, h), coin(4, h), coin(w-4, h)]
 
+
+DIGITS = {"0": ["ccc", "c.c", "c.c", "c.c", "ccc"], "1": [".c.", "cc.", ".c.", ".c.", "ccc"], "2": ["ccc", "..c", "ccc", "c..", "ccc"],
+          "5": ["ccc", "c..", "ccc", "..c", "ccc"]}
+
+
+def dear(w, h, value, size, colors, ring=None):
+    """The coins the original doesn't have show their value. A ring is a second rim."""
+    mark = [a+"."+b for a, b in zip(DIGITS[value[0]], DIGITS[value[1]])]
+    def turned(w):
+        g = coin(w, h, mark if w >= 14 else (), size, *colors)
+        if not ring or w < 14: return g
+        inner = coin(w-4, h-4, mark, size, *ring)
+        return ["".join(i if i not in ".k" else o for i, o in zip(a, b)) for a, b in zip(inner, g)]
+    return [turned(w), turned(w-4), turned(4), turned(w-4)]
+
+
+# Teal steel; red with a gold rim; teal with a gold rim, which needs a third sprite each way.
+DEAR = [dear(14, 15, "10", 16, "lbk"), dear(16, 16, "25", 16, "crg"), dear(20, 20, "50", 24, "cbg", "lbb")]
 
 COINS = [spin(9, 12, ["c..", "c..", "c..", "ccc"]), spin(12, 14, ["..cc..", "cccccc", ".cccc.", ".c..c."])]
 
@@ -98,6 +116,10 @@ def sword(kind, way):
     return ["".join(what(x, y) or ("k" if any(what(x+a, y+b) for a, b in near) else ".") for x in range(16)) for y in range(16)]
 
 
+<<<<<<< mine
+def picture(rows, indent, size=16):
+    assert len(rows) == size and all(len(r) == size and set(r) <= set(".klbrgc") for r in rows)
+=======
 def edged(what, corners=False):
     """what(x, y) gives a letter or None; everything gets a black edge."""
     near = [(1, 0), (-1, 0), (0, 1), (0, -1)]+([(1, 1), (1, -1), (-1, 1), (-1, -1)] if corners else [])
@@ -222,6 +244,7 @@ def flame(step): return [r[::-1] for r in FLAMES[step & 1]] if step & 2 else FLA
 
 def picture(rows, indent):
     assert len(rows) == 16 and all(len(r) == 16 and set(r) <= set(".klbrgc") for r in rows)
+>>>>>>> main
     pad = " "*indent
     return "{\n" + "".join(f'{pad}    "{r}",\n' for r in rows) + pad + "}"
 
@@ -239,8 +262,13 @@ def main():
         f.write(f"const char heart_ring_art[16][ART_ROW] = {picture(RING, 0)};\n\n")
         f.write(f"const char bell_art[16][ART_ROW] = {picture(BELL, 0)};\n\n")
         f.write(f"const char coin_art[2][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in COINS], 0)};\n\n")
+<<<<<<< mine
+        f.write(f"const char dear_coin_art[2][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in DEAR[:2]], 0)};\n\n")
+        f.write(f"const char big_coin_art[4][BIG_ART][BIG_ART + 1] = {group([picture(p, 4, 24) for p in DEAR[2]], 0)};\n\n")
+=======
         for name, pictures in (("smoke", [smoke(i) for i in range(4)]), ("mace", MACE), ("flame", [flame(i) for i in range(4)])):
             f.write(f"const char {name}_art[{len(pictures)}][16][ART_ROW] = {group([picture(p, 4) for p in pictures], 0)};\n\n")
+>>>>>>> main
         f.write(f"const char sword_art[4][8][16][ART_ROW] = {group([group([picture(sword(k, w), 8) for w in range(8)], 4) for k in range(4)], 0)};\n")
 
 

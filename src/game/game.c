@@ -1,6 +1,7 @@
 #include "game.h"
 
 #include "bells.h"
+#include "coins.h"
 #include "ending.h"
 #include "finds.h"
 #include "links.h"
@@ -460,9 +461,9 @@ void game_start(Game *g, const Rom *rom) {
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
 }
 
-/* The way on from the Final Tower's bosses opens once they are gone. */
+/* The way on from the Final Tower's bosses opens once they and their coins are gone. */
 static bool boss_opens_way(Game *g, const Rom *rom) {
-    if (g->room.id < ROOM_LAST_BOSSES || g->room.id > ROOM_LAST || !g->enemy[0].gone) return false;
+    if (g->room.id < ROOM_LAST_BOSSES || g->room.id > ROOM_LAST || !g->enemy[0].gone || coins_lie_about(g)) return false;
     return g->room.id != ROOM_LAST && take_exit(g, rom, TERRAIN_EXIT);
 }
 

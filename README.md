@@ -91,6 +91,13 @@ sooner on the way down a tower than in the original. `build/status_check` with t
 path plays both versions side by side to check that every exit still leads the same way.
 The comparisons with the original switch this off (`original` in `src/game/game.h`).
 
+## Coins
+
+Slain enemies leave coins as often as in the original, but stronger ones leave dearer
+coins: 10, 25 and 50 besides the original's 1 and 5. A beaten boss leaves a shower of
+them. The rules are in `src/game/coins.c`, and `build/coins_check` with the ROM's path
+tests them.
+
 ## Items
 
 What an item does is in `src/game/inventory.c`, from the original's code: buying, wearing,
