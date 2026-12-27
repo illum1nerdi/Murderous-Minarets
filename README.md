@@ -44,8 +44,7 @@ worked out from a starting number, as in the original.
 The world map shows the whole palace, with the castle in cutaway. Up and down scroll it. The white ladders are the real ways up
 from floor to floor, the upright walls are the ones that cut a floor in two, and the
 white passage in the courtyard's wall shows where the castle comes out. Each dungeon is
-joined by an orange line to the place that drops you in, and its number under a small arrow
-marks where it lets you out. The passage between the first and fifth towers runs
+joined by an orange line to the place that drops you in. The passage between the first and fifth towers runs
 behind the others; the towers' small side rooms and the hidden doubles are not drawn. The flashing helmet is where you
 are, and the name at the top says the same. In the final tower, it is in the middle of the moon.
 Dungeons are drawn once you have fallen into them;

@@ -40,12 +40,9 @@ PLANS = {int(m[0], 16): tuple(map(int, m[1:])) for m in re.findall(
 # room, screen, tile column, tile row, side, kind, when, exit, to room, to screen
 WAYS = [m.split(", ") for m in re.findall(r"^ *\{ (0x\w\w, .*?) \},", re.sub(r" +", " ", source("ways.c")), re.M)]
 WAYS = [[int(w[0], 16)] + [int(v) for v in w[1:4]] + w[4:7] + [int(v, 0) for v in w[7:]] for w in WAYS]
-# Where each dungeon lets him out: room, screen. The game reads this from the ROM, so it
-# is written out here, and tests/worldmap_check.c compares the two.
-EXITS = [(0x28, 2), (0x29, 0), (0x2A, 0), (0x2B, 0), (0x2C, 1), (0x2D, 0), (0x2E, 1), (0x2F, 3), (0x00, 1), (0x01, 0)]
 COURTYARD, HALL, BRIDGE = 0x00, 0x26, 0x1C  # the bridge joins the first and fifth towers
 CASTLE_ROOMS = [room for room, plan in PLANS.items() if plan[0] == 0 and room != COURTYARD]
-assert len(CASTLE_ROOMS) == 9 and len(EXITS) == 10
+assert len(CASTLE_ROOMS) == 9
 
 
 def dot(x, y, c):
@@ -354,8 +351,7 @@ def line(x0, x1, y):
 
 
 def dungeon(number):
-    """A cave with its number, the way to it from the room he falls out of, and the
-    same number under an arrow in the place where it lets him out."""
+    """A cave with its number, and the way to it from the room he falls out of."""
     room, screen = next((w[0], w[1]) for w in WAYS if w[5] == "WAY_DUNGEON" and w[8] == number)
     text = str(number + 1)
     col, width = CAVES[number], len(text) + 2
@@ -383,23 +379,6 @@ def dungeon(number):
         box(col * 8 + 15, row * 8, 2, 3, 2)
     for i, ch in enumerate(text):
         letter_at((col + 1 + i) * 8, (row + 1) * 8, ch, 2)
-
-    out, at_screen = EXITS[number]
-    if out == COURTYARD:
-        assert at_screen == 1
-        x, y = 40, BASE + 8
-    elif out in CASTLE_ROOMS:
-        used = {third(w[2]) for w in WAYS if w[0] == out and w[1] == at_screen and w[4] == "SIDE_UP" and w[6] == "WHEN_ALWAYS"}
-        x, y = (screen_col(out, at_screen) + next(t for t in (1, 2, 0) if t not in used)) * 8, floor_y(out)
-    else:
-        assert PLANS[out][:3] == (1, 0, 0)  # the foot of the first tower
-        x, y = 16, BASE + 8
-    color = 2 if block[y // 16][x // 16] == CASTLE else 3
-    box(x, y + 1, 8, 15, 0)
-    letter_at(x, y + 1, '^', color)
-    for i, ch in enumerate(text):
-        box(x - 8 * (len(text) - 1) + 8 * i, y + 8, 8, 8, 0)
-        letter_at(x - 8 * (len(text) - 1) + 8 * i, y + 8, ch, color)
     ladders()
 
 
@@ -503,7 +482,6 @@ def write(path, tiles, frame, names, patches):
         f.write("const uint8_t worldmap_panel[WORLDMAP_PANEL_ROWS * 32] = {\n%s};\n\n" % table(frame, 32, "%d"))
         f.write("const uint8_t worldmap_name[WORLDMAP_ROWS * 32] = {\n%s};\n\n" % table(names, 32, "%d"))
         f.write("const WorldmapCave worldmap_cave[DUNGEON_COUNT] = {\n%s};\n\n" % table(caves, 5, "{ %d, %d }"))
-        f.write("const uint8_t worldmap_exit[DUNGEON_COUNT][2] = {\n%s};\n\n" % table(EXITS, 5, "{ 0x%02X, %d }"))
         f.write("const WorldmapPatch worldmap_patch[] = {\n%s};\n" % table(flat, 6, "{ %d, %d, %d }"))
         f.write("const int worldmap_patch_count = %d;\n\n" % len(flat))
         f.write("const uint8_t worldmap_tile[][16] = {\n%s};\n" % "".join(
