@@ -131,7 +131,7 @@ static void move_pendulum(Game *g, const Rom *rom) {
     if (way < 5) shift(b, 0, PARTS, ALL_X[way], ALL_Y[way]);
     g->enemy[0].x = (uint8_t)(b->home_x[0] + b->swing_x);
     g->enemy[0].y = (uint8_t)(b->home_y[0] + HANGS);
-    put_home(g, 1, PARTS + g->original); /* there the first shot, too, so that it never leaves the corner */
+    put_home(g, 1, PARTS + !change_on(g, CHANGE_PENDULUM)); /* there the first shot, too, so that it never leaves the corner */
 }
 
 /* Paces from side to side in one piece. */
@@ -257,7 +257,7 @@ void boss_shot_move(Game *g, const Rom *rom, int slot) {
     };
     Enemy *e = &g->enemy[slot];
     if (g->enemy[0].slain) return;
-    if (e->slain && !g->original) { /* there it flies on, and can't be struck again */
+    if (e->slain && change_on(g, CHANGE_BOSS_SHOTS)) { /* there it flies on, and can't be struck again */
         if (!e->gone) return;
         e->slain = e->gone = false;
         e->hp = SHOT_HP;
@@ -276,7 +276,7 @@ void boss_shot_move(Game *g, const Rom *rom, int slot) {
         e->x = from->view_x;
         e->y = from->view_y;
         e->heading = THROWN;
-        if (!g->original) e->frame = table(rom, FRAMES, 0);
+        if (change_on(g, CHANGE_SHOT_PICTURE)) e->frame = table(rom, FRAMES, 0);
         return;
     }
     e->heading++;

@@ -199,7 +199,7 @@ static void between_steps(const Game *g, const Rom *rom, int picture, Pixels p) 
 void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]) {
     Pixels p;
     char letters[H][W];
-    const int picture = g->frame_between ? walking_picture(g, rom) : -1;
+    const int picture = g->frame_between && change_on(g, CHANGE_WALK) ? walking_picture(g, rom) : -1;
     if (picture >= 0) between_steps(g, rom, picture, p);
     else load_picture(g, rom, g->frame_top, g->frame_bottom, p);
     repaint(p, letters);
@@ -259,7 +259,7 @@ void art_dear_coin(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
         }
 }
 
-bool art_enemy(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
+bool art_enemy(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
     enum { FIVE = 5, SMOKE_FRAME = 0x9F, BELL_FRAME = 0x8A }; /* the original's sprites; four of smoke */
     const char (*picture)[ART_ROW] = 0;
     if (e->type == KIND_TREASURE) {
@@ -271,7 +271,7 @@ bool art_enemy(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
     else if (e->slain && e->drop != DROP_NONE) picture = coin_art[e->drop >= FIVE][g->clock >> 3 & 3];
     else if (!e->slain && e->type == KIND_HEART) picture = heart_ring_art;
     else if (e->slain && e->frame >= SMOKE_FRAME && e->frame < SMOKE_FRAME + 4) picture = smoke_art[e->frame - SMOKE_FRAME];
-    if (!picture) return false;
+    if (!picture) return art_creature(g, rom, e, out);
     draw(&g->room, picture[0], ART_ROW, 16, 0, e->view_x, e->view_y, out);
     return true;
 }

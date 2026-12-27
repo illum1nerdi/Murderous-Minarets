@@ -2,6 +2,7 @@
  * platform calls, so the same rules can later go back to the NES. */
 #pragma once
 #include "bosses.h"
+#include "changes.h"
 #include "enemies.h"
 #include "inventory.h"
 #include "room.h"
@@ -66,9 +67,10 @@ typedef struct Game {
     uint16_t coins;          /* the game calls them Ludder */
     Inventory inv;
     uint8_t bells_taken, bells_burned; /* bit 0 is Tower 1's, as in world_bells */
-    /* Set before game_start to move exactly as the original does, which has no
-     * status bar to keep clear of. For the tests. */
+    /* Set before game_start to play exactly as the original does. Only the tests set it,
+     * and only change_on reads it: rules ask that about the one change they are. */
     bool original;
+    uint64_t undone; /* a bit for each Change that is switched back to the original's way */
     bool new_art; /* the new graphics (art.h) instead of the original's; no rule may read it */
     uint8_t hurt; /* counts up after a hit: he is pushed back and can't be hit again */
     uint8_t buttons, hurt_buttons;

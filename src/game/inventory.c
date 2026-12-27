@@ -60,7 +60,7 @@ static void drink(Game *g, int amount) {
 static void go_to_cell(Game *g, const Rom *rom, int cell) {
     if (g->room.id != ROOM_MAZE) return;
     Warp warp = { .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = g->map.dungeon, .cell = (uint8_t)cell };
-    if (!g->original) { /* which leaves him where he stood, though that may be a wall now */
+    if (change_on(g, CHANGE_LANDING)) { /* which leaves him where he stood, though that may be a wall now */
         warp.x = 0x78;
         warp.y = 0x87;
     }
@@ -68,7 +68,7 @@ static void go_to_cell(Game *g, const Rom *rom, int cell) {
 }
 
 uint16_t coins_most(const Game *g) {
-    return g->original ? COINS_MAX_ORIGINAL : COINS_MAX;
+    return change_on(g, CHANGE_PURSE) ? COINS_MAX : COINS_MAX_ORIGINAL;
 }
 
 static void take_effect(Game *g, const Rom *rom, int item) {
@@ -106,7 +106,7 @@ bool item_use(Game *g, const Rom *rom, int slot) {
     if (slot < 0 || slot >= CARRY_MAX || !g->inv.carried[slot] || g->leaving != LEAVE_NO) return false;
     const int item = g->inv.carried[slot], place = worn_place(item);
     /* These two do nothing; the original lets him waste them. */
-    if (!g->original && (item == ITEM_EVIL_BELL || item == ITEM_RED_NECKLACE)) return false;
+    if (change_on(g, CHANGE_NO_WASTE) && (item == ITEM_EVIL_BELL || item == ITEM_RED_NECKLACE)) return false;
     item_drop(g, slot);
     if (place >= 0) g->inv.worn[place] = (uint8_t)item;
     else take_effect(g, rom, item);
@@ -126,7 +126,7 @@ int shop_here(const Game *g) {
 
 ShopGood shop_offer(const Game *g, const Rom *rom, int place) {
     ShopGood good = shop_good(rom, shop_here(g), shop_stage(bells_taken(g)), place);
-    if (!g->original) good.price *= PRICE_RISE; /* he can hold more coins too */
+    if (change_on(g, CHANGE_PRICES)) good.price *= PRICE_RISE; /* he can hold more coins too */
     return good;
 }
 

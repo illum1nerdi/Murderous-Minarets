@@ -34,7 +34,8 @@ int main(int argc, char **argv) {
     fclose(f);
     const char *error;
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
-    old.original = true;
+    change_set(&old, CHANGE_CAMERA, false);
+    change_set(&old, CHANGE_BAR_WALL, false);
     static const uint8_t ways[] = { BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_UP | BTN_RIGHT, BTN_UP | BTN_LEFT, BTN_DOWN | BTN_RIGHT, BTN_DOWN | BTN_LEFT };
     long steps = 0, exits = 0, foot = 0;
     int bad = 0, parted = 0;

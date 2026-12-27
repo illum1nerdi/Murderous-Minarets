@@ -1,5 +1,6 @@
 #include "bells.h"
 
+#include "art.h"
 #include "coins.h"
 #include "world.h"
 
@@ -50,7 +51,7 @@ void bells_offer(Game *g) {
 /* The boss is gone, and its bell hangs in the room. */
 static void show_bell(Game *g, const Rom *rom) {
     static const uint8_t colors[3] = { 0x10, 0x30, 0x00 };
-    if (g->original) enemies_clear(g);
+    if (!change_on(g, CHANGE_SHOWER)) enemies_clear(g);
     else coins_from_boss(g);
     g->enemy[0].built = false;
     g->enemy[HEART_SLOT] = (Enemy){ .type = KIND_BELL, .built = true, .x = rom_byte(rom, 0, BELL_X + (unsigned)g->room.id - 0x0F),
@@ -128,6 +129,9 @@ void render_burning(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) 
     enum { FLAMES = 4, APART = 8 };
     if (g->bell_scene != BELL_BURNS) return;
     const Enemy *top = &g->enemy[FLAME_TOP];
-    for (int i = 1; i <= FLAMES; i++)
-        render_sprite(&g->room, rom, rom_byte(rom, 0, FLAMES_BELOW + flicker(g)), top->view_x, top->view_y - i * APART, out);
+    for (int i = 1; i <= FLAMES; i++) {
+        const int frame = rom_byte(rom, 0, FLAMES_BELOW + flicker(g)), y = top->view_y - i * APART;
+        if (g->new_art && change_on(g, CHANGE_ENEMIES)) art_holy_flame(g, rom, frame, top->view_x, y, out);
+        else render_sprite(&g->room, rom, frame, top->view_x, y, out);
+    }
 }

@@ -20,6 +20,7 @@ typedef struct {
     uint8_t seed, cell;   /* its starting number, and the cell he is in */
     uint8_t maze_reach[MAZE_CELLS / 8]; /* its cells that can be walked to: some are walled off */
     uint16_t dungeon_maps, compasses;   /* found so far, one bit for each dungeon, as in entrances */
+    bool no_finds;                      /* these are switched off, and don't work: see CHANGE_MAP_ITEMS */
 } Map;
 
 typedef struct {

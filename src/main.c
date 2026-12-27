@@ -1,6 +1,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include "debug/console.h"
 #include "game/ending.h"
 #include "game/dungeonmap.h"
 #include "game/menu.h"
@@ -8,6 +9,7 @@
 #include "game/status.h"
 #include "game/worldmap.h"
 #include "platform/input.h"
+#include "platform/overlay.h"
 #include "platform/screen.h"
 
 #define TITLE "Murderous Minarets"
@@ -23,6 +25,8 @@ static uint8_t view[VIEW_H][VIEW_W];
  * first, and A switches between it and the world map. */
 static bool map_open, dungeon_map;
 static WorldmapView map_view;
+
+static Console console;
 
 /* Another look can be put here. */
 static Menu menu = { .look = &menu_look_armory };
@@ -137,11 +141,51 @@ static int selftest_step(SelfTest *t) {
     case 190: {
         const bool ok = !map_open && menu.open == MENU_STATUS && menu.place == 1;
         SDL_Log("selftest: status screen %s", ok ? "open, moved to the second item" : "missing");
+        if (!ok) return 1;
+        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false);
+        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true);
+        break;
+    }
+    case 195: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
+    case 200: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true); break;
+    case 205: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true); break;
+    case 210: /* down to "Everything original" */
+        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, false);
+        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false);
+        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true);
+        break;
+    case 215: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
+    case 220: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, true); break;
+    case 230: {
+        const bool ok = !menu.open && console.open && !change_on(&game, CHANGE_GRAPHICS) && !change_on(&game, CHANGE_MINIMAP);
+        SDL_Log("selftest: debug console %s", ok ? "open, set everything to the original" : "missing");
         return ok ? 0 : 1;
     }
     default: break;
     }
     return -1;
+}
+
+static bool has_dungeon_map(void) { return in_dungeon(&game) && change_on(&game, CHANGE_DUNGEON_MAP); }
+static bool has_both_maps(void) { return has_dungeon_map() && change_on(&game, CHANGE_WORLD_MAP); }
+
+/* Keys for the open console. False for those that do what they always do. */
+static bool console_event(const SDL_Event *event) {
+    if (event->type == SDL_EVENT_TEXT_INPUT) {
+        console_type(&console, event->text.text);
+        return true;
+    }
+    if (event->type != SDL_EVENT_KEY_DOWN || event->key.mod & SDL_KMOD_ALT) return false;
+    switch (event->key.scancode) {
+    case SDL_SCANCODE_RETURN:
+    case SDL_SCANCODE_KP_ENTER:
+        if (!event->key.repeat) console_key(&console, &game, &rom, CONSOLE_ENTER);
+        return true;
+    case SDL_SCANCODE_BACKSPACE: console_key(&console, &game, &rom, CONSOLE_ERASE); return true;
+    case SDL_SCANCODE_TAB: console_key(&console, &game, &rom, CONSOLE_REPEAT); return true;
+    case SDL_SCANCODE_ESCAPE: console.open = false; return true;
+    default: return false;
+    }
 }
 
 int main(int argc, char **argv) {
@@ -183,13 +227,13 @@ int main(int argc, char **argv) {
         SDL_Quit();
         return 1;
     }
-    if (no_crt) screen.settings.crt = false;
     SDL_HideCursor();
 
     Input input = { 0 };
     game.seed = (uint32_t)SDL_GetPerformanceCounter() | 1;
     game.new_art = !old_art;
     game_start(&game, &rom);
+    change_set(&game, CHANGE_CRT, !no_crt);
     int result = 0;
     bool running = true, paused = false;
     uint8_t before = 0;
@@ -205,17 +249,28 @@ int main(int argc, char **argv) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             input_event(&input, &event);
+            if (input_wants_console(&input, &event)) {
+                if (console.open) console.open = false;
+                else console_open(&console);
+                continue;
+            }
+            if (console.open && console_event(&event)) continue;
             if (event.type == SDL_EVENT_QUIT) running = false;
             if (event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED) set_title(window, &input);
             if (event.type == SDL_EVENT_GAMEPAD_REMOVED && !test.on) paused = true;
             if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
                 const bool alt_enter = event.key.scancode == SDL_SCANCODE_RETURN && (event.key.mod & SDL_KMOD_ALT);
                 if (event.key.scancode == SDL_SCANCODE_ESCAPE) running = false;
-                if (event.key.scancode == SDL_SCANCODE_F9) game.new_art = !game.new_art;
-                if (event.key.scancode == SDL_SCANCODE_F10) screen.settings.crt = !screen.settings.crt;
+                if (event.key.scancode == SDL_SCANCODE_F9) change_set(&game, CHANGE_GRAPHICS, !change_on(&game, CHANGE_GRAPHICS));
+                if (event.key.scancode == SDL_SCANCODE_F10) change_set(&game, CHANGE_CRT, !change_on(&game, CHANGE_CRT));
                 if (event.key.scancode == SDL_SCANCODE_F11 || alt_enter)
                     SDL_SetWindowFullscreen(window, !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN));
             }
+        }
+        if (console.open != input.typing) {
+            input.typing = console.open;
+            if (console.open) SDL_StartTextInput(window);
+            else SDL_StopTextInput(window);
         }
         const Uint64 now = SDL_GetTicksNS();
         due += (double)(now - last) / 1e9;
@@ -225,25 +280,30 @@ int main(int argc, char **argv) {
             const uint8_t buttons = input_take(&input);
             const uint8_t fresh = buttons & (uint8_t)~before;
             before = buttons;
-            const bool menu_was_open = menu.open != MENU_CLOSED;
-            if (menu.open) {
+            const bool menu_was_open = menu.open != MENU_CLOSED, console_was_open = console.open;
+            if (console.open) {
+                console_step(&console, &game, &rom, buttons);
+            } else if (menu.open) {
                 menu_step(&menu, &game, &rom, buttons);
             } else if (map_open) {
                 worldmap_step(&map_view, dungeon_map ? 0 : buttons);
-                if (fresh & BTN_A && in_dungeon(&game)) dungeon_map = !dungeon_map;
+                if (fresh & BTN_A && has_both_maps()) dungeon_map = !dungeon_map;
                 if (fresh & (BTN_SELECT | BTN_START | BTN_B)) map_open = false;
             } else if (paused) { /* a controller was unplugged */
                 if (fresh & BTN_START) paused = false;
-            } else if (fresh & BTN_SELECT && !in_throne_room(&game)) {
+            } else if (fresh & BTN_SELECT && !in_throne_room(&game) && (has_dungeon_map() || change_on(&game, CHANGE_WORLD_MAP))) {
                 map_open = true;
-                dungeon_map = in_dungeon(&game);
+                dungeon_map = has_dungeon_map();
                 worldmap_open(&map_view, &game);
             } else if (fresh & BTN_START) {
                 menu_open_status(&menu, &game);
             } else if (fresh & BTN_A) {
                 menu_open_shop(&menu, &game);
             }
-            if (!paused && !map_open && !menu_was_open && !menu.open) game_step(&game, &rom, buttons);
+            if (!paused && !map_open && !menu_was_open && !menu.open && !console_was_open) {
+                console_tick(&console, &game);
+                game_step(&game, &rom, buttons);
+            }
             if (test.on && (result = selftest_step(&test)) >= 0) running = false;
         }
         if (map_open) {
@@ -253,11 +313,14 @@ int main(int argc, char **argv) {
             render_game(&game, &rom, view);
             render_menu(&menu, &game, &rom, view);
             if (!menu.open && !in_throne_room(&game)) {
-                render_minimap(&game, view);
-                render_status(&game, view);
+                if (change_on(&game, CHANGE_MINIMAP)) render_minimap(&game, view);
+                if (change_on(&game, CHANGE_BAR)) render_status(&game, view);
+                else render_health(&game, &rom, view);
             }
         }
+        screen.settings.crt = change_on(&game, CHANGE_CRT);
         screen_draw(&screen, view, game.clock, paused && !map_open ? 0.44f : 1.0f);
+        if (console.open) overlay_draw(renderer, &console, &game);
         if (!running && screenshot) {
             SDL_Surface *shot = SDL_RenderReadPixels(renderer, NULL);
             if (!shot || !SDL_SavePNG(shot, screenshot)) SDL_Log("Screenshot failed: %s", SDL_GetError());
