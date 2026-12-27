@@ -199,6 +199,7 @@ int main(int argc, char **argv) {
         }
         if (sscanf(line, "%*[0-9A-Fa-f ]shot %999[^\r\n]", path) == 1) {
             render_game(&game, &rom, view);
+            render_health(&game, &rom, view);
             FILE *out = fopen(path, "wb");
             if (!out) return 1;
             fwrite(view, 1, sizeof view, out);

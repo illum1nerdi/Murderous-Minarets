@@ -72,13 +72,14 @@ static int faded(int color, int fade) {
 }
 
 void render_health(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { DIGIT_TILES = 0x888C, SLASH = 0xFC, LEFT = 0x60, TOP = 0x11, SIGNS = 7, WHITE = 0x30 };
+    /* Letters of 8 rows with a bit for each dot. */
+    enum { BANK_LETTERS = 3, DIGITS = 0xBAB0, SLASH = 0xBBD0, LEFT = 0x60, TOP = 0x19, SIGNS = 7, WHITE = 0x30 };
     const int digits[SIGNS] = { g->hp / 100, g->hp / 10 % 10, g->hp % 10, -1, g->hp_max / 100, g->hp_max / 10 % 10, g->hp_max % 10 };
     for (int i = 0; i < SIGNS; i++) {
-        const unsigned tile = digits[i] < 0 ? SLASH : rom_byte(rom, 0, DIGIT_TILES + (unsigned)digits[i]);
-        for (int y = 0; y < 16; y++)
+        const unsigned letter = digits[i] < 0 ? SLASH : DIGITS + (unsigned)digits[i] * 8;
+        for (int y = 0; y < 8; y++)
             for (int x = 0; x < 8; x++)
-                if (pattern(&g->room, tile * 16 + (y & 8) * 2u, x, y & 7)) out[TOP + y][LEFT + i * 8 + x] = (uint8_t)faded(WHITE, g->fade);
+                if (rom_byte(rom, BANK_LETTERS, letter + (unsigned)y) >> (7 - x) & 1) out[TOP + y][LEFT + i * 8 + x] = (uint8_t)faded(WHITE, g->fade);
     }
 }
 

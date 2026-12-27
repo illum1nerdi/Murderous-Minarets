@@ -79,7 +79,10 @@ void overlay_draw(SDL_Renderer *r, const Console *c, const Game *g) {
     SDL_RenderFillRect(r, &(SDL_FRect){ EDGE, (float)(y - LETTER / 2), WIDTH - EDGE * 2, 1 });
 
     const int shown = SDL_max(1, (y - EDGE - LETTER / 2) / LINE), all = CONSOLE_ROWS + GROUP_COUNT, chosen = walk_list(NULL, c, g, 0, 0);
-    walk_list(r, c, g, SDL_clamp(chosen - shown / 2, 0, SDL_max(0, all - shown)), shown);
+    const int first = SDL_clamp(chosen - shown / 2, 0, SDL_max(0, all - shown));
+    walk_list(r, c, g, first, shown);
+    if (first) put(r, CONSOLE_WIDTH - 6, EDGE, GOLD, "more ^");
+    if (first + shown < all) put(r, CONSOLE_WIDTH - 6, (float)(y - LETTER / 2 - LETTER / 2), GOLD, "more v");
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
     SDL_SetRenderScale(r, 1, 1);
 }
