@@ -51,15 +51,15 @@ void room_load_sprites(Room *room, const Rom *rom, int kind) {
 
 static void load_tiles(Room *room, const Rom *rom) {
     /* Compressed lists that make up each tile set; -1 ends a row. The 13 is the
-     * enemies' shot, which the original adds later in a dungeon. */
+     * enemies' shot and the hidden heart, which the original adds later in some rooms. */
     static const int8_t sets[][6] = {
-        { 0, 1, 4, 10, 13, -1 }, { 0, 1, 5, 10, 13, -1 }, { 0, 1, 6, 10, -1 }, { 0, 1, 7, 10, -1 }, { 0, 1, 8, 10, 13, -1 },
+        { 0, 1, 4, 10, 13, -1 }, { 0, 1, 5, 10, 13, -1 }, { 0, 1, 6, 10, 13, -1 }, { 0, 1, 7, 10, -1 }, { 0, 1, 8, 10, 13, -1 },
     };
     memset(room->chr, 0, sizeof room->chr);
-    load_item(room, rom, ITEM_HEART);
     const int8_t *set = sets[rom_byte(rom, BANK_CODE, ROOM_TILESET + room->id)];
     for (int i = 0; set[i] >= 0; i++)
         rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + set[i] * 2), room->chr);
+    load_item(room, rom, ITEM_HEART);
     room_load_sprites(room, rom, SPRITES_PRINCE);
 }
 
