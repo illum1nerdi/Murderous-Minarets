@@ -30,7 +30,7 @@ add_library(game STATIC src/game/changes.c src/game/rom.c src/game/room.c src/ga
 target_include_directories(game PUBLIC src)
 target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c src/game/items.c src/game/item_art.c src/game/inventory.c src/game/shield.c src/game/treasures.c src/game/menu.c src/game/menu_ledger.c src/game/menu_art.c src/game/merchant.c src/game/merchant_art.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/worldmap_art.c)
-target_sources(game PRIVATE src/game/status.c src/game/status_art.c)
+target_sources(game PRIVATE src/game/status.c src/game/timers.c src/game/status_art.c)
 target_sources(game PRIVATE src/game/art.c src/game/enemy_art.c src/game/enemy_paint.c src/game/sprite_art.c src/game/scenery.c src/game/scenery_art.c src/game/colors.c)
 if(UNIX)
     target_link_libraries(game PUBLIC m)

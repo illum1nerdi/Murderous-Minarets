@@ -9,7 +9,7 @@
 
 enum { COINS_MAX = 999, COINS_MAX_ORIGINAL = 250, PRICE_RISE = 2, LAST_CELL = 0xFF, MACE_REACH = 16 };
 
-/* How far each spell counts: 64 steps are about a second. */
+/* How far each spell counts, one for every four steps: 15 are a second. */
 static const uint8_t spell_length[SPELL_COUNT] = {
     [SPELL_FREEZE] = 0x80, [SPELL_BLUE_NECKLACE] = 0xC0, [SPELL_MACE] = 0xF0, [SPELL_GREEN_NECKLACE] = 0x80, [SPELL_FIGURE] = 0xF0,
 };
@@ -89,7 +89,7 @@ static void take_effect(Game *g, const Rom *rom, int item) {
     case ITEM_RED_SCROLL:
         if (g->room.id == ROOM_MAZE) enemies_clear(g);
         break;
-    case ITEM_BLUE_NECKLACE: inv->spell[SPELL_BLUE_NECKLACE] = 1; break;
+    case ITEM_BLUE_NECKLACE: inv->spell[SPELL_BLUE_NECKLACE] = 1; inv->necklace_broke = false; break;
     case ITEM_GREEN_NECKLACE: inv->spell[SPELL_GREEN_NECKLACE] = 1; break;
     case ITEM_AGATE_NECKLACE: inv->agate = true; break;
     case ITEM_BLUE_DRINK: drink(g, g->hp_max); break;
@@ -127,6 +127,7 @@ bool necklace_saves(Game *g) {
     g->hp = g->hp_max / 2;
     g->hurt = 0;
     g->inv.spell[SPELL_BLUE_NECKLACE] = (uint8_t)(spell_length[SPELL_BLUE_NECKLACE] - SAFE);
+    g->inv.necklace_broke = true;
     g->effect = SOUND_USE;
     finds_show_item(g, ITEM_RED_NECKLACE);
     return true;
@@ -162,6 +163,20 @@ Buy shop_buy(Game *g, const Rom *rom, int place) {
     item_take(g, good.item);
     g->inv.bought = true;
     return BUY_DONE;
+}
+
+int spell_seconds(const Game *g, Spell spell) {
+    enum { A_SECOND = 15 };
+    const int count = g->inv.spell[spell];
+    return count ? (spell_length[spell] - count + A_SECOND - 1) / A_SECOND : 0;
+}
+
+int spell_item(const Game *g, Spell spell) {
+    static const uint8_t items[SPELL_COUNT] = {
+        [SPELL_FREEZE] = ITEM_GREEN_CRYSTAL, [SPELL_BLUE_NECKLACE] = ITEM_BLUE_NECKLACE, [SPELL_MACE] = ITEM_MAGIC_MACE,
+        [SPELL_GREEN_NECKLACE] = ITEM_GREEN_NECKLACE, [SPELL_FIGURE] = ITEM_FIGURE,
+    };
+    return spell == SPELL_BLUE_NECKLACE && g->inv.necklace_broke ? ITEM_RED_NECKLACE : items[spell];
 }
 
 void inventory_tick(Game *g) {

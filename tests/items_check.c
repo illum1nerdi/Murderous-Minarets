@@ -6,6 +6,7 @@
 #include "game/item_art.h"
 #include "game/render.h"
 #include "game/status.h"
+#include "game/timers.h"
 #include "game/treasures.h"
 #include "game/world.h"
 
@@ -153,6 +154,37 @@ static void check_death_save(void) {
     g.undone = 0;
 }
 
+/* The countdown against the clock: it says how many seconds are left, and is gone with the spell. */
+static void check_timers(void) {
+    static const struct { uint8_t item, spell, seconds; } timed[] = {
+        { ITEM_GREEN_CRYSTAL, SPELL_FREEZE, 9 }, { ITEM_BLUE_NECKLACE, SPELL_BLUE_NECKLACE, 13 }, { ITEM_MAGIC_MACE, SPELL_MACE, 16 },
+        { ITEM_GREEN_NECKLACE, SPELL_GREEN_NECKLACE, 9 }, { ITEM_FIGURE, SPELL_FIGURE, 16 },
+    };
+    static uint8_t bare[VIEW_H][VIEW_W], with[VIEW_H][VIEW_W];
+    for (int i = 0; i < (int)(sizeof timed / sizeof *timed); i++) {
+        game_start(&g, &rom);
+        game_step(&g, &rom, 0);
+        item_take(&g, timed[i].item);
+        item_use(&g, &rom, 0);
+        check(spell_seconds(&g, timed[i].spell) == timed[i].seconds && spell_item(&g, timed[i].spell) == timed[i].item, "a spell's timer");
+        memset(with, 0, sizeof with);
+        render_timers(&g, &rom, with);
+        check(memcmp(bare, with, sizeof with) != 0, "the timer is drawn");
+        int steps = 0;
+        bool right = true;
+        for (; g.inv.spell[timed[i].spell] && steps < 2000; steps++) {
+            const int shown = spell_seconds(&g, timed[i].spell);
+            memset(g.enemy, 0, sizeof g.enemy);
+            game_step(&g, &rom, 0);
+            right &= spell_seconds(&g, timed[i].spell) == shown || spell_seconds(&g, timed[i].spell) == shown - 1;
+        }
+        check(right && steps > (timed[i].seconds - 1) * 60 && steps <= timed[i].seconds * 60, "the timer keeps time");
+        memset(with, 0, sizeof with);
+        render_timers(&g, &rom, with);
+        check(memcmp(bare, with, sizeof with) == 0, "no timer without a spell");
+    }
+}
+
 /* The necklaces and the defense against a hit of 20. */
 static int loss(int item) {
     game_start(&g, &rom);
@@ -279,6 +311,7 @@ int main(int argc, char **argv) {
     check_crystal();
     check_pictures();
     check_death_save();
+    check_timers();
     check(loss(ITEM_NONE) == 20 && loss(ITEM_BLUE_NECKLACE) == 0 && loss(ITEM_GREEN_NECKLACE) == 12 && loss(ITEM_AGATE_NECKLACE) == 19, "the necklaces");
     check_cells();
     check_red_scroll();

@@ -18,6 +18,7 @@ typedef struct {
     uint8_t defense;
     uint8_t spell[SPELL_COUNT];
     bool agate, boots, magic_key;
+    bool necklace_broke;         /* the Blue Necklace's spell is the last of a Red one's */
     bool blue_crystal;           /* goes off in the next step */
     bool fire_magic, orange_crystal; /* until he leaves the dungeon */
     bool bought;                 /* a shop sells him one thing a visit */
@@ -54,6 +55,10 @@ typedef enum { BUY_DONE, BUY_NO_SHOP, BUY_ONE_ONLY, BUY_FULL, BUY_TOO_DEAR } Buy
 /* What shop_buy would answer. */
 Buy shop_check(const struct Game *game, const Rom *rom, int place);
 Buy shop_buy(struct Game *game, const Rom *rom, int place);
+
+/* The whole seconds a spell has left, rounded up, and the item it comes from. */
+int spell_seconds(const struct Game *game, Spell spell);
+int spell_item(const struct Game *game, Spell spell);
 
 /* Lets the spells wear off; the last thing in a step. */
 void inventory_tick(struct Game *game);
