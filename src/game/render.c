@@ -86,6 +86,17 @@ void render_health(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     }
 }
 
+static void draw_prince(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+    const int reel = g->hurt ? g->clock - 1 : 0;
+    if (in_throne_room(g)) return; /* he is among the figures there */
+    if (g->new_art) {
+        art_prince(g, rom, reel, out);
+    } else {
+        sprite_16x16(&g->room, rom, g->frame_top, reel, g->x, g->y - 16, out);
+        sprite_16x16(&g->room, rom, g->frame_bottom, reel, g->x, g->y, out);
+    }
+}
+
 void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     const Room *room = &g->room;
     const SceneryScreen *new_room[ROOM_SCREENS] = { 0 };
@@ -106,6 +117,8 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     }
     render_entrances(g, out);
     render_find(g, out);
+    const bool behind_chest = chest_here(g) && chest_hides_prince(g);
+    if (behind_chest) draw_prince(g, rom, out);
     render_chest(g, rom, out);
     for (int i = ENEMY_MAX - 1; i >= 0; i--) {
         const Enemy *e = &g->enemy[i];
@@ -124,7 +137,6 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         else art_coin(g, c->value, c->x, c->y, out);
     }
     render_burning(g, rom, out);
-    const int reel = g->hurt ? g->clock - 1 : 0;
     draw_fires(g, rom, out);
     if (g->new_art) {
         if (g->second.active) art_sword(g, &g->second, out);
@@ -135,14 +147,7 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         const int frame = g->inv.spell[SPELL_MACE] ? MACE_FRAMES + (g->clock >> 4 & 3) : SWORD_FRAMES + g->sword.dir;
         sprite_16x16(room, rom, rom_byte(rom, 0, (unsigned)frame), 0, g->sword.x, g->sword.y, out);
     }
-    if (in_throne_room(g)) {
-        /* he is among the figures there */
-    } else if (g->new_art) {
-        art_prince(g, rom, reel, out);
-    } else {
-        sprite_16x16(room, rom, g->frame_top, reel, g->x, g->y - 16, out);
-        sprite_16x16(room, rom, g->frame_bottom, reel, g->x, g->y, out);
-    }
+    if (!behind_chest) draw_prince(g, rom, out);
     render_ending(g, out);
     render_found(g, rom, out);
 
