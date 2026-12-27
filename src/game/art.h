@@ -18,7 +18,7 @@ void art_flame(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 void art_item(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 
 /* A coin of any value, and a chest. The original has no chests and no coins above 5: with
- * its graphics these take its colors, and don't spin. */
+ * its graphics the coins don't turn, and the chest takes its colors. */
 void art_coin(const Game *g, int value, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 void art_chest(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 
