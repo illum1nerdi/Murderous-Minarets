@@ -16,7 +16,7 @@ import tempfile
 from compare_reference import frames
 
 START = 700
-IN_MAZE = 0x0B  # the original's state while in a dungeon
+IN_MAZE, MAZE_ROOM = 0x0C, 0x38  # the original's state while in a dungeon, and the room we count it as
 ENEMY_FLAGS = (0x382,)  # nonzero: swords pass through this enemy
 KNOWN = {
     (0x1C, 160): "fixed on purpose: the original's door leads back into the same room, ours goes on to 05",
@@ -100,7 +100,7 @@ def compare(sim, rom, log, tmp, source):
         playing = ram[0x50] == 3
         if leaving:
             if ram[0x50] == IN_MAZE:
-                then = IN_MAZE
+                then = (2, MAZE_ROOM, 0, ram[0x703], ram[0x700], ram[0x18])
                 break
             if playing:
                 then = (ram[0x58], ram[0x55], ram[0x52], ram[0x703], ram[0x700])
@@ -147,12 +147,12 @@ def compare(sim, rom, log, tmp, source):
     note = f"{here}: {len(want)} steps, {diff} pixels differ"
     if leaving:
         after = got[len(want):]
-        if not after[0][9] and then == IN_MAZE:
-            return True, note + ", up to the door of a maze, which the new game keeps shut", len(want)
         if not after[0][9]:
             return False, note + ", but the original left the room here", len(want)
         landed = next((g for g in after if not g[9]), None)
         mine = landed and (landed[10], landed[11], landed[13], landed[1], landed[2])
+        if then and then[1] == MAZE_ROOM and mine:
+            mine = (*mine, landed[15])
         if then and mine != then:
             return False, f"{note}, then original went to {then}, new {mine}", len(want)
         note += f", then on to room {then[1]:02X}" if then else ", then left"

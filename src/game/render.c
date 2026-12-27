@@ -1,5 +1,7 @@
 #include "render.h"
 
+#include "maze.h"
+
 /* Sprite tables in the original's code bank, by sprite number. */
 enum { TILE_LEFT = 0xD514, FLAGS_LEFT = 0xD600, TILE_RIGHT = 0xD6EC, FLAGS_RIGHT = 0xD7D8, SWORD_FRAMES = 0x9512 };
 
@@ -40,6 +42,7 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
             out[y][x] = room->palette[c ? room->palette_of[at.row / 2][at.col / 2] * 4 + c : 0];
         }
     }
+    render_entrances(g, out);
     if (g->sword.active)
         sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), g->sword.x, g->sword.y, out);
     sprite_16x16(room, rom, g->frame_top, g->x, g->y - 16, out);

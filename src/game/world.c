@@ -41,27 +41,21 @@ const Way *dungeon_entrance(int index) {
 
 void dungeon_load(Dungeon *dungeon, const Rom *rom, int index) {
     /* The original's routine for each entrance loads the start cell and the
-     * starting number as constants; numbers is the address of that code. */
+     * starting number as constants; numbers is the address of that code. The way
+     * out acts as the upper door on screen 0 of the room he fell from. */
+    enum { BANK = 1, START = 1, SEED = 5, TOWER_1 = 0xFF };
     static const struct {
-        uint8_t to, to_screen;
+        uint8_t link;
         uint16_t numbers;
     } plan[DUNGEON_COUNT] = {
-        { 0x28, 2, 0xEAF5 },
-        { 0x29, 0, 0xEB66 },
-        { 0x2A, 0, 0xEBBB },
-        { 0x2B, 0, 0xEBEF },
-        { 0x2C, 1, 0xEC17 },
-        { 0x2D, 0, 0xEC48 },
-        { 0x2E, 1, 0xEC93 },
-        { 0x2F, 3, 0xECDE },
-        { 0x00, 1, 0xED06 },
-        { 0x01, 0, 0xEA11 },
+        { 0x22, 0xEAF5 }, { 0x28, 0xEB66 }, { 0x29, 0xEBBB }, { 0x2E, 0xEBEF }, { 0x31, 0xEC17 },
+        { 0x33, 0xEC48 }, { 0x36, 0xEC93 }, { 0x3B, 0xECDE }, { 0x3F, 0xED06 }, { TOWER_1, 0xEA11 },
     };
-    enum { BANK = 1, START = 1, SEED = 5 };
     const unsigned at = plan[index].numbers;
     const int room = dungeon_entrance(index)->room;
     *dungeon = (Dungeon){
-        .shop_first = room == 0x29 || room == 0x2E, .to = plan[index].to, .to_screen = plan[index].to_screen,
+        .shop_first = room == 0x29 || room == 0x2E,
+        .out = plan[index].link == TOWER_1 ? (Warp){ .mode = MODE_TALL, .room = 0x01, .spawn = 0x01 } : link_record(rom, plan[index].link),
         .seed = rom_byte(rom, BANK, at + SEED), .start = rom_byte(rom, BANK, at + START),
     };
 }
@@ -90,7 +84,7 @@ MazeCell maze_cell(uint8_t seed, uint8_t cell) {
     static const uint8_t opens[4] = { [SIDE_UP] = 0x10, [SIDE_RIGHT] = 0x20, [SIDE_DOWN] = 0x40, [SIDE_LEFT] = 0x80 };
     const uint8_t own = maze_value(seed, cell);
     MazeCell out = { .inside = MAZE_PLAIN };
-    uint8_t next[4];
+    uint8_t *next = out.value;
     for (int side = 0; side < 4; side++) {
         next[side] = maze_value(seed, maze_neighbor(cell, side));
         out.open[side] = (own & opens[side]) && (next[side] & opens[side ^ 2]); /* both cells must agree */
@@ -99,15 +93,10 @@ MazeCell maze_cell(uint8_t seed, uint8_t cell) {
     /* An 8-bit sum; the carry of its second-to-last step counts. */
     const unsigned sum = (uint8_t)(own + next[SIDE_UP]) + (unsigned)next[SIDE_DOWN];
     const uint8_t pick = (uint8_t)(sum + (sum >> 8) + seed) >> 4 & 7;
-    if (cell == MAZE_WAY_OUT) {
-        out.inside = MAZE_EXIT;
-    } else if (pick == 3) {
-        out.inside = (cell >> 4 & 3) == 0 ? MAZE_SHOP : MAZE_STAIRS;
-        out.shop = (uint8_t)((cell + (cell < 0x80)) & 7);
-    } else if (pick == 0) {
-        out.inside = MAZE_BARS;
-    } else if (pick == 4 || pick == 6) {
-        out.inside = MAZE_BLOCKS;
-    }
+    if (pick == 0) out.inside = MAZE_PILLARS;
+    else if (pick == 4 || pick == 6) out.inside = MAZE_WINDOWS;
+    if (cell == MAZE_WAY_OUT) out.ring = RING_OUT;
+    else if (pick == 3) out.ring = (cell >> 4 & 3) == 0 ? RING_SHOP : RING_BLIND;
+    out.shop = (uint8_t)((cell + (cell < 0x80)) & 7);
     return out;
 }

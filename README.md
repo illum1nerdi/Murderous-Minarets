@@ -34,7 +34,7 @@ The window in the upper right shows one square for each screen around you. White
 lines are walls and the gaps in them are doors. Orange is where you are. Only screens
 you have stood in appear, so a gap with nothing behind it is a door you have not been
 through. A black dot is a dungeon entrance you have fallen into. Red squares are the
-hidden doubles of a room. The squares are in `src/game/map.c`, for the full-screen map to use as well.
+hidden doubles of a room. In a dungeon each square is one cell. The squares are in `src/game/map.c`, for the full-screen map to use as well.
 
 The areas, the ways between rooms and the ten dungeons are in `src/game/world.h`, and
 every place name is in `src/game/names.c`. `build/world` with the ROM's path checks
@@ -54,7 +54,10 @@ limits: 256 tiles and four palettes. Run it again when the rooms or their ways c
 ## Rooms
 
 The castle, its towers and the ledges outside are connected as in the original.
-The dungeon mazes are not built yet, so their doors stay shut. The right-hand door
+The ten dungeons are mazes of 256 cells each, reached through spots in the floor that
+nothing marks. Once you have fallen through one, a black hole marks it from then on.
+Glowing rings on a dungeon's floor lead to a shop, back to the castle, or nowhere.
+The right-hand door
 in room 1C leads out to the ledge; in the original a bug sends you back into the
 same room.
 

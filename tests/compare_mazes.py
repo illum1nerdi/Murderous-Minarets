@@ -7,7 +7,7 @@ WORLD is the built tests/world.c. Three checks:
   same starting number and cell
 - cells: it is made to draw all 256 cells of each dungeon, and the doors and
   furniture in the picture must be the ones maze_cell gives
-- ways out: from the last cell of each dungeon the prince climbs the stairs, and
+- ways out: from the last cell of each dungeon the prince steps on the ring, and
   must come up in the room the map says
 """
 import os
@@ -22,19 +22,25 @@ STEP = 24  # frames allowed for drawing one cell
 MAZE_ROOM = 0x38
 
 
-def frames(path):
+def frames(path, pictures=False):
     with open(path, "rb") as f:
         f.read(12)
         while len(head := f.read(36)) == 36:
             n, _, _, ram, ciram, cart, chr_, pic, audio = struct.unpack("<9I", head)
             f.read(32 + 256)
             memory, names = f.read(ram), f.read(ciram)
-            f.seek(cart + chr_ + pic + audio, 1)
-            yield n, memory, names
+            f.seek(cart + chr_, 1)
+            if pictures:
+                yield n, memory, names, f.read(pic)
+                f.seek(audio, 1)
+            else:
+                yield n, memory, names
+                f.seek(pic + audio, 1)
 
 
 class Original:
-    def __init__(self, exe, rom):
+    def __init__(self, exe, rom, pictures=False):
+        self.pictures = pictures
         self.exe, self.rom, self.tmp = exe, rom, tempfile.mkdtemp()
 
     def run(self, lines, length):
@@ -45,7 +51,7 @@ class Original:
                         "--frame-log-frames", f"{START}:{START + length - 1}", "--frame-log-at", "vblank"],
                        env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"),
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        yield from frames(log)
+        yield from frames(log, self.pictures)
         os.remove(log)
 
 
@@ -63,9 +69,9 @@ def picture(names):
     doors = (at(11, 15) == 0x24, any(at(r, 28) == 0x24 or at(r, 27) == 0x24 for r in range(14, 21)), at(24, 14) == 0x24,
              any(at(r, 3) == 0x24 or at(r, 4) == 0x24 for r in range(14, 21)))
     if at(19, 13) == 0x30:
-        return doors, "stairs"
+        return doors, "ring"
     tiles = set(names[5 * 32:23 * 32])
-    return doors, "bars" if 0x88 in tiles else "blocks" if 0xF4 in tiles else "plain"
+    return doors, "pillars" if 0x88 in tiles else "windows" if 0xF4 in tiles else "plain"
 
 
 def main():
@@ -79,7 +85,7 @@ def main():
             dungeons.append(dict(room=int(w[3], 16), screen=int(w[5]), to=(int(to_room, 16), int(to_screen)), seed=int(w[15], 16),
                                  start=int(w[17], 16), cells=[]))
         else:
-            dungeons[-1]["cells"].append((tuple(c == "1" for c in w[2]), ["plain", "bars", "blocks", "stairs", "stairs", "stairs"][int(w[4])]))
+            dungeons[-1]["cells"].append((tuple(c == "1" for c in w[2]), "ring" if w[6] != "0" else ["plain", "pillars", "windows"][int(w[4])]))
     bad = 0
     for i, d in enumerate(dungeons, 1):
         problems = []
@@ -104,7 +110,7 @@ def main():
         if wrong or seen != 256:
             problems.append(f"{wrong} of {seen} cells differ")
 
-        # Up the stairs in the last cell.
+        # Onto the ring in the last cell.
         lines = poke(START, {0x4BE: d["room"], 0x700: 0xB4, 0x704: 0xA4, 0x703: 0x70, 0x707: 0x70, **in_maze(d["seed"], 0xFF)})
         lines += [f"{START + 60} UP"] + [f"{START} HOLD {0x382 + e:04X} 01" for e in range(18)]
         got = next(((ram[0x55], ram[0x52]) for n, ram, _ in original.run(lines, 500) if ram[0x55] != MAZE_ROOM and ram[0x50] == 3 and n > START + 60), None)

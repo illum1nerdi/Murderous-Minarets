@@ -29,6 +29,28 @@ static void enter(int room) {
     room_load(&game.room, &rom, room, world_mode(room), fixed);
 }
 
+/* Walks onto an entrance and waits to land. */
+static void check_fall(const Way *way) {
+    Dungeon d;
+    dungeon_load(&d, &rom, way->to);
+    game_start(&game, &rom);
+    enter(way->room);
+    game.screen = way->screen;
+    game.scroll = 0;
+    game.x = (uint8_t)(way->col * 8);
+    game.y = (uint8_t)(way->row * 8 - 8);
+    game.arriving = false;
+    game_step(&game, &rom, BTN_DOWN);
+    if (game.leaving == LEAVE_NO) fail(way, "he does not fall in");
+    for (int i = 0; i < 500 && game.leaving != LEAVE_NO; i++) game_step(&game, &rom, 0);
+    if (!(game.map.entrances >> way->to & 1)) fail(way, "the entrance is not marked");
+    if (d.shop_first) {
+        if (world_area(game.room.id) != AREA_SHOP) fail(way, "no shop there");
+    } else if (game.room.id != ROOM_MAZE || game.map.dungeon != way->to || game.map.cell != d.start || !map_visited(&game.map, ROOM_MAZE, d.start)) {
+        fail(way, "he lands elsewhere");
+    }
+}
+
 static void check_way(const Way *way) {
     enter(way->room);
     if (way->when != WHEN_BELLS_BURNED) { /* that gate is not in the room until then */
@@ -39,6 +61,7 @@ static void check_way(const Way *way) {
     }
     if (way->kind == WAY_DUNGEON) {
         if (dungeon_entrance(way->to) != way) fail(way, "that dungeon has two entrances");
+        check_fall(way);
         return;
     }
     game.screen = way->screen;
@@ -85,10 +108,10 @@ static void print_mazes(void) {
         dungeon_load(&d, &rom, i);
         const Way *in = dungeon_entrance(i);
         printf("dungeon %d room %02X screen %d column %d row %d shop %d to %02X.%d seed %02X start %02X\n", i, in->room, in->screen, in->col, in->row,
-               d.shop_first, d.to, d.to_screen, d.seed, d.start);
+               d.shop_first, d.out.room, d.out.screen, d.seed, d.start);
         for (int cell = 0; cell < MAZE_CELLS; cell++) {
             const MazeCell m = maze_cell(d.seed, (uint8_t)cell);
-            printf("cell %02X %d%d%d%d inside %d shop %d\n", cell, m.open[0], m.open[1], m.open[2], m.open[3], m.inside, m.shop);
+            printf("cell %02X %d%d%d%d inside %d ring %d shop %d\n", cell, m.open[0], m.open[1], m.open[2], m.open[3], m.inside, m.ring, m.shop);
         }
     }
 }
@@ -104,7 +127,7 @@ static void check_dungeon(int index) {
     while (head < tail) {
         const uint8_t cell = (uint8_t)queue[head++];
         const MazeCell m = maze_cell(d.seed, cell);
-        shops += m.inside == MAZE_SHOP;
+        shops += m.ring == RING_SHOP;
         for (int side = 0; side < 4; side++) {
             const uint8_t next = maze_neighbor(cell, side);
             if (!m.open[side]) continue;
@@ -117,7 +140,7 @@ static void check_dungeon(int index) {
     if (steps[MAZE_WAY_OUT] < 0) printf("FAIL %s has no way out\n", area_name[AREA_DUNGEON_1 + index]), failures++;
     printf("%-10s  entered from %02X.%d, start row %d column %d, way out %d rooms away, %d rooms and %d shops within reach, comes up in %02X.%d%s\n",
            area_name[AREA_DUNGEON_1 + index], dungeon_entrance(index)->room,
-           dungeon_entrance(index)->screen, d.start >> 4, d.start & 15, steps[MAZE_WAY_OUT], tail, shops, d.to, d.to_screen,
+           dungeon_entrance(index)->screen, d.start >> 4, d.start & 15, steps[MAZE_WAY_OUT], tail, shops, d.out.room, d.out.screen,
            d.shop_first ? " (a shop until the bells are burned)" : "");
 }
 

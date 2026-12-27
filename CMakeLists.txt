@@ -28,7 +28,7 @@ endif()
 # The game rules: plain C with no platform code.
 add_library(game STATIC src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/render.c)
 target_include_directories(game PUBLIC src)
-target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c)
+target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/worldmap_art.c)
 
 add_executable(MurderousMinarets WIN32 src/main.c src/platform/input.c src/platform/screen.c src/platform/signal.c)

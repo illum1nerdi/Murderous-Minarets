@@ -68,8 +68,7 @@ void render_minimap(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     draw_frame(pen);
     if (here.sheet < 0) return;
     for (int row = 0; row < ROWS; row++) {
-        MapPlace start = here;
-        start.row += ROWS / 2 - row;
+        const MapPlace start = row == ROWS / 2 ? here : map_beside(here, row < ROWS / 2 ? SIDE_UP : SIDE_DOWN);
         for (int way = 0; way < 2; way++) {
             MapPlace at = start;
             for (int step = 0; step <= COLS / 2; step++) {

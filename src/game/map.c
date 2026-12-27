@@ -70,7 +70,8 @@ static const RoomPlan *plan_of(int room, int sheet) {
 }
 
 void map_visit(Map *map, int room, int screen) {
-    map->visited[room] |= (uint8_t)(1 << screen);
+    if (room == ROOM_MAZE) map->maze_visited[map->dungeon][screen / 8] |= (uint8_t)(1 << screen % 8);
+    else map->visited[room] |= (uint8_t)(1 << screen);
     map->room = (uint8_t)room;
     map->screen = (uint8_t)screen;
     for (int i = 0; i < 2; i++)
@@ -80,10 +81,21 @@ void map_visit(Map *map, int room, int screen) {
 }
 
 bool map_visited(const Map *map, int room, int screen) {
+    if (room == ROOM_MAZE) return map->maze_visited[map->dungeon][screen / 8] >> screen % 8 & 1;
     return map->visited[room] >> screen & 1;
 }
 
+static MapPlace cell_place(int sheet, int cell) {
+    return (MapPlace){ sheet, cell % MAZE_SIZE, cell / MAZE_SIZE };
+}
+
+static uint8_t cell_at(MapPlace at) {
+    return (uint8_t)(at.row * MAZE_SIZE + at.col);
+}
+
 MapPlace map_place(const Map *map, int room, int screen) {
+    if (room == ROOM_MAZE) return cell_place(SHEET_DUNGEON_1 + map->dungeon, screen);
+    if (room == ROOM_MAZE_SHOP) return cell_place(SHEET_DUNGEON_1 + map->dungeon, map->cell);
     for (int i = 0; i < 2; i++) {
         if (SHOPS[i].shop == room) {
             const Way *entrance = dungeon_entrance(SHOPS[i].dungeon);
@@ -103,6 +115,7 @@ static int screen_in(const RoomPlan *plan, MapPlace at) {
 }
 
 MapSquare map_square(MapPlace at) {
+    if (at.sheet >= SHEET_DUNGEON_1) return (MapSquare){ ROOM_MAZE, cell_at(at) };
     for (int room = 0; room < ROOM_COUNT; room++) {
         const int screen = screen_in(plan_of(room, at.sheet), at);
         if (screen >= 0) return (MapSquare){ room, screen };
@@ -112,6 +125,7 @@ MapSquare map_square(MapPlace at) {
 
 MapPlace map_beside(MapPlace at, int side) {
     static const int8_t across[SIDES] = { 0, 1, 0, -1 }, up[SIDES] = { 1, 0, -1, 0 };
+    if (at.sheet >= SHEET_DUNGEON_1) return cell_place(at.sheet, maze_neighbor(cell_at(at), side));
     const RoomPlan *ring = &PLANS[0];
     const bool on_ring = screen_in(ring, at) >= 0;
     at.col += across[side];
@@ -121,6 +135,7 @@ MapPlace map_beside(MapPlace at, int side) {
 }
 
 bool map_wall(MapPlace at, int side) {
+    if (at.sheet >= SHEET_DUNGEON_1) return true;
     const MapSquare here = map_square(at), next = map_square(map_beside(at, side));
     if (here.room < 0 || here.room != next.room) return true;
     const int left = side == SIDE_RIGHT ? here.screen : next.screen;
@@ -136,6 +151,7 @@ static bool door_here(const Way *way, MapSquare here, int side) {
 }
 
 bool map_door(const Map *map, MapPlace at, int side) {
+    if (at.sheet >= SHEET_DUNGEON_1) return maze_cell(map->seed, cell_at(at)).open[side];
     const MapSquare here = map_square(at);
     if (here.room != map->room && here.room == map_original(map->room)) {
         for (int i = 0; i < world_way_count; i++) {
