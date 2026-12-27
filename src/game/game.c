@@ -94,9 +94,12 @@ static bool corner_open(Game *g, const Rom *rom, int corner) {
             g->on_ring = true;
             return false;
         }
-        /* 8 and 10 need falls and bells that do not exist yet. */
         if (t == 9) return g->room.id != 0x31 && g->room.id != 0x36 && g->room.id != 0x3D;
-        if (t == 8 || t == 10 || t == 11) return true;
+        if (t == TERRAIN_DEADLY) {
+            if (g->leaving == LEAVE_NO) g->leaving = LEAVE_PLUNGE;
+            return true;
+        }
+        if (t == 10 || t == 11) return true; /* 10 needs bells that do not exist yet */
         return take_exit(g, rom, t);
     }
     g->through_doorway = false;
@@ -315,6 +318,22 @@ static void step_leaving(Game *g, const Rom *rom) {
     }
     case LEAVE_FADE:
         if (++g->leave_clock % FADE_CLOCK == 0 && ++g->fade == FADE_STEPS) g->leaving = LEAVE_ARRIVE;
+        return;
+    case LEAVE_PLUNGE: { /* he drops out of the picture, turning */
+        enum { TURNING = 0x26, HEAD = 0x10, OUT_OF_SIGHT = 0xF8 };
+        if (g->y >= OUT_OF_SIGHT) {
+            g->hp = 0;
+            g->leave_clock = 0;
+            g->leaving = LEAVE_DEAD;
+            return;
+        }
+        g->y++;
+        g->frame_bottom = (uint8_t)(TURNING + (g->clock & 0x0E));
+        g->frame_top = g->frame_bottom + HEAD;
+        return;
+    }
+    case LEAVE_DEAD:
+        if (++g->leave_clock % (FADE_CLOCK * 2) == 0 && ++g->fade == FADE_STEPS) game_start(g, rom);
         return;
     default:
         game_enter(g, rom, g->warp);

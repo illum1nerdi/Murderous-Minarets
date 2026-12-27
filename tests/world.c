@@ -1,7 +1,9 @@
 /* Checks the world map against the ROM and the rules in links.c, or prints it.
  *
  * usage: world ROM          check, then list the areas, rooms and ways
- *        world ROM --mazes  one line per dungeon cell, for compare_mazes.py */
+ *        world ROM --mazes  one line per dungeon cell, for compare_mazes.py
+ *        world ROM --shops  the goods of every shop, for compare_shops.py */
+#include "game/items.h"
 #include "game/links.h"
 #include "game/world.h"
 
@@ -111,9 +113,24 @@ static void print_mazes(void) {
                d.shop_first, d.out.room, d.out.screen, d.seed, d.start);
         for (int cell = 0; cell < MAZE_CELLS; cell++) {
             const MazeCell m = maze_cell(d.seed, (uint8_t)cell);
-            printf("cell %02X %d%d%d%d inside %d ring %d shop %d\n", cell, m.open[0], m.open[1], m.open[2], m.open[3], m.inside, m.ring, m.shop);
+            printf("cell %02X %d%d%d%d inside %d ring %d shop %d", cell, m.open[0], m.open[1], m.open[2], m.open[3], m.inside, m.ring, m.shop);
+            const MazeEnemies e = maze_enemies(&rom, d.seed, (uint8_t)cell);
+            printf(" enemies %02X colors %02X%02X%02X at", e.type, e.colors[0], e.colors[1], e.colors[2]);
+            for (int k = 0; k < e.count; k++) printf(" %d,%d", e.at[k].x, e.at[k].y);
+            printf(" helpers %d", e.helpers_apart ? MAZE_HELPERS_APART : e.count);
+            for (int k = 0; k < e.helpers; k++) printf(" %d,%d", e.helper[k].x, e.helper[k].y);
+            putchar('\n');
         }
     }
+}
+
+static void print_shops(void) {
+    for (int shop = 0; shop < SHOP_COUNT; shop++)
+        for (int stage = 0; stage < SHOP_STAGES; stage++)
+            for (int place = 0; place < SHOP_GOODS; place++) {
+                const ShopGood good = shop_good(&rom, shop, stage, place);
+                printf("shop %d stage %d place %d item %02X price %d %s\n", shop, stage, place, good.item, good.price, item_name[good.item]);
+            }
 }
 
 /* The way out must be reachable from the start. */
@@ -161,12 +178,13 @@ static void check_bells(void) {
 
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
-    if (!f) return fprintf(stderr, "usage: world ROM [--mazes]\n"), 2;
+    if (!f) return fprintf(stderr, "usage: world ROM [--mazes | --shops]\n"), 2;
     const size_t size = fread(image, 1, sizeof image, f);
     fclose(f);
     const char *error;
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     if (argc > 2 && strcmp(argv[2], "--mazes") == 0) return print_mazes(), 0;
+    if (argc > 2 && strcmp(argv[2], "--shops") == 0) return print_shops(), 0;
 
     game.room.id = -1;
     for (int i = 0; i < world_way_count; i++) check_way(&world_ways[i]);

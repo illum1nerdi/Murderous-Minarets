@@ -22,7 +22,8 @@ enum {
     TERRAIN_DOORWAY = 2, /* passable only when walking straight up or down */
     TERRAIN_PIT = 3,
     TERRAIN_SLOW = 4,
-    TERRAIN_EXIT = 5 /* this and above: exits and other special tiles */
+    TERRAIN_EXIT = 5, /* this and above: exits and other special tiles */
+    TERRAIN_DEADLY = 8 /* the broken edge of a castle floor */
 };
 
 typedef struct Room {

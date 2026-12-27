@@ -2,11 +2,13 @@
 
 usage: compare_mazes.py REFERENCE_EXE WORLD ROM
 
-WORLD is the built tests/world.c. Three checks:
+WORLD is the built tests/world.c. Four checks:
 - entrances: the original is sent through each dungeon entrance, and must pick the
   same starting number and cell
 - cells: it is made to draw all 256 cells of each dungeon, and the doors and
   furniture in the picture must be the ones maze_cell gives
+- enemies: once drawn, the kind, places and colors of the cell's enemies must be the
+  ones maze_enemies gives
 - ways out: from the last cell of each dungeon the prince steps on the ring, and
   must come up in the room the map says
 """
@@ -18,7 +20,7 @@ import tempfile
 import struct
 
 START = 700
-STEP = 24  # frames allowed for drawing one cell
+STEP = 36  # frames allowed for drawing one cell
 MAZE_ROOM = 0x38
 
 
@@ -74,6 +76,17 @@ def picture(names):
     return doors, "pillars" if 0x88 in tiles else "windows" if 0xF4 in tiles else "plain"
 
 
+def enemies_match(ram, enemies):
+    """Whether these are the enemies on the screen, before their first move."""
+    kind, spots, helpers_from, helpers, colors = enemies
+    spot = lambda i: (ram[0x322 + i], ram[0x362 + i])
+    long = helpers and helpers_from == len(spots)
+    marks = len(spots) + (len(helpers) if long else 0)  # the slots after the enemies, for the fires of ITEM_FIRE_MAGIC
+    return (ram[0x121:0x121 + len(spots)] == bytes([kind] * len(spots)) and ram[0x121 + marks] == 0x1B and ram[0x45:0x48] == colors
+            and [spot(i) for i in range(len(spots))] == spots
+            and (long or [spot(helpers_from + i) for i in range(len(helpers))] == helpers))
+
+
 def main():
     exe, world, rom = (os.path.abspath(a) for a in sys.argv[1:4])
     original = Original(exe, rom)
@@ -83,8 +96,12 @@ def main():
         if w[0] == "dungeon":
             to_room, to_screen = w[13].split(".")
             dungeons.append(dict(room=int(w[3], 16), screen=int(w[5]), to=(int(to_room, 16), int(to_screen)), seed=int(w[15], 16),
-                                 start=int(w[17], 16), cells=[]))
+                                 start=int(w[17], 16), cells=[], enemies=[]))
         else:
+            e = w.index("enemies")
+            h = w.index("helpers")
+            spots = lambda part: [tuple(map(int, s.split(","))) for s in part]
+            dungeons[-1]["enemies"].append((int(w[e + 1], 16), spots(w[e + 5:h]), int(w[h + 1]), spots(w[h + 2:]), bytes.fromhex(w[e + 3])))
             dungeons[-1]["cells"].append((tuple(c == "1" for c in w[2]), "ring" if w[6] != "0" else ["plain", "pillars", "windows"][int(w[4])]))
     bad = 0
     for i, d in enumerate(dungeons, 1):
@@ -99,8 +116,11 @@ def main():
 
         lines = [x for cell in range(256) for x in poke(START + cell * STEP, in_maze(d["seed"], cell))]
         wrong = seen = 0
+        settled = set()  # cells whose enemies were seen where we put them
         for n, ram, names in original.run(lines, 256 * STEP):
             cell, step = divmod(n - START, STEP)
+            if cell < 256 and ram[0x18] == cell and enemies_match(ram, d["enemies"][cell]):
+                settled.add(cell)
             if step == STEP - 1 and cell < 256:
                 seen += 1
                 if ram[0x18] != cell or picture(names) != d["cells"][cell]:
@@ -110,6 +130,9 @@ def main():
         if wrong or seen != 256:
             problems.append(f"{wrong} of {seen} cells differ")
 
+        if len(settled) != 256:
+            problems.append(f"enemies differ in {256 - len(settled)} cells, such as {next(c for c in range(256) if c not in settled):02X}")
+
         # Onto the ring in the last cell.
         lines = poke(START, {0x4BE: d["room"], 0x700: 0xB4, 0x704: 0xA4, 0x703: 0x70, 0x707: 0x70, **in_maze(d["seed"], 0xFF)})
         lines += [f"{START + 60} UP"] + [f"{START} HOLD {0x382 + e:04X} 01" for e in range(18)]
@@ -117,7 +140,7 @@ def main():
         if got != d["to"]:
             problems.append(f"way out: original {got}, new {d['to']}")
         bad += bool(problems)
-        print(f"dungeon {i}: " + ("; ".join(problems) or "entrance, 256 cells and way out identical"), flush=True)
+        print(f"dungeon {i}: " + ("; ".join(problems) or "entrance, 256 cells, their enemies and way out identical"), flush=True)
     return bad > 0
 
 

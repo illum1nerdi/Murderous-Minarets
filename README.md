@@ -39,7 +39,8 @@ hidden doubles of a room. In a dungeon each square is one cell. The squares are 
 The areas, the ways between rooms and the ten dungeons are in `src/game/world.h`, and
 every place name is in `src/game/names.c`. `build/world` with the ROM's path checks
 them against the original's data and lists them. The dungeons are not stored: each is
-worked out from a starting number, as in the original.
+worked out from a starting number, as in the original. So are the enemies in each
+of its rooms. What the shops sell is in `src/game/items.h`.
 
 The world map shows the whole palace, with the castle in cutaway. Up and down scroll it. The white ladders are the real ways up
 from floor to floor, the upright walls are the ones that cut a floor in two, and the
@@ -68,6 +69,7 @@ The castle, its towers and the ledges outside are connected as in the original.
 The ten dungeons are mazes of 256 cells each, reached through spots in the floor that
 nothing marks. Once you have fallen through one, a black hole marks it from then on.
 Glowing rings on a dungeon's floor lead to a shop, back to the castle, or nowhere.
+The broken edges of some castle floors are deadly, as in the original.
 The right-hand door
 in room 1C leads out to the ledge; in the original a bug sends you back into the
 same room.

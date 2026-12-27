@@ -1,6 +1,7 @@
-/* Every place name the player can see. Placeholders for now: change them here
- * and nowhere else. The order is that of the AreaId list in world.h. */
+/* Every place and item name the player can see: change them here and nowhere else.
+ * The places have placeholders for now. */
 #include "world.h"
+#include "items.h"
 
 const char *const area_name[AREA_COUNT] = {
     [AREA_CASTLE] = "Castle",
@@ -28,4 +29,52 @@ const char *const area_name[AREA_COUNT] = {
 
     [AREA_SHOP] = "Shop",
     [AREA_UNUSED] = "Unused",
+};
+
+/* As the original has them, but for one spelling. */
+const char *const item_name[ITEM_COUNT] = {
+    [ITEM_NONE] = "Nothing",
+    [ITEM_CHAIN_HELMET] = "Chain Helmet",
+    [ITEM_IRON_HELMET] = "Iron Helmet",
+    [ITEM_HYPER_HELMET] = "Hyper Helmet",
+    [ITEM_SHIELD] = "Shield",
+    [ITEM_LION_SHIELD] = "Lion Shield",
+    [ITEM_KINGS_SHIELD] = "Shield of the King",
+    [ITEM_LEATHER_ARMOR] = "Leather Armor",
+    [ITEM_PLATE_ARMOR] = "Plate Armor",
+    [ITEM_HYPER_ARMOR] = "Hyper Armor",
+    [ITEM_SHORT_SWORD] = "Short Sword",
+    [ITEM_NORMAL_SWORD] = "Normal Sword",
+    [ITEM_DRAGON_SLAYER] = "Dragon Slayer",
+    [ITEM_SPLENDOR] = "Splendor",
+    [ITEM_MAGIC_KEY] = "Magic Key",
+    [ITEM_EVIL_BELL] = "Evil Bell",
+    [ITEM_FIRE_MAGIC] = "Fire Magic",
+    [ITEM_HYPER_BOOTS] = "Hyper Boots",
+    [ITEM_FIGURE] = "Figure",
+    [ITEM_GLOVES] = "Gloves",
+    [ITEM_NORMAL_GLOVES] = "Normal Gloves",
+    [ITEM_GAUNTLETS] = "Gauntlets",
+    [ITEM_DOUBLE_SHOT] = "Double Shot",
+    [ITEM_PARALLEL_SHOT] = "Parallel Shot",
+    [ITEM_BLUE_CRYSTAL] = "Blue Crystal",
+    [ITEM_GREEN_CRYSTAL] = "Green Crystal",
+    [ITEM_ORANGE_CRYSTAL] = "Orange Crystal",
+    [ITEM_RED_CRYSTAL] = "Red Crystal",
+    [ITEM_BLUE_SCROLL] = "Blue Scroll",
+    [ITEM_GREEN_SCROLL] = "Green Scroll",
+    [ITEM_ORANGE_SCROLL] = "Orange Scroll",
+    [ITEM_RED_SCROLL] = "Red Scroll",
+    [ITEM_BLUE_NECKLACE] = "Blue Necklace",
+    [ITEM_GREEN_NECKLACE] = "Green Necklace",
+    [ITEM_AGATE_NECKLACE] = "Agate Necklace",
+    [ITEM_RED_NECKLACE] = "Red Necklace",
+    [ITEM_BLUE_DRINK] = "Blue Drink",
+    [ITEM_GREEN_DRINK] = "Green Drink",
+    [ITEM_ORANGE_DRINK] = "Orange Drink",
+    [ITEM_RED_DRINK] = "Red Drink",
+    [ITEM_MAGIC_MACE] = "Magic Mace",
+    [ITEM_FULL_CUP] = "Cup",
+    [ITEM_CURSED_SHIELD] = "Shield",
+    [ITEM_EMPTY_CUP] = "Cup",
 };

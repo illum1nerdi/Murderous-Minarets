@@ -2,6 +2,8 @@
 
 usage: compare_links.py REFERENCE_EXE SIM ROM [LINK_OR_ROOM_NAME ...]
 
+With WALK=n in the environment the input schedules are other ones.
+
 For each way out, this pokes the reference build's memory so that it believes the
 prince just used that exit, then plays a varied input schedule in the room he
 arrives in. The new rules start from the same arrival and must stay in step.
@@ -16,6 +18,7 @@ import tempfile
 from compare_reference import frames
 
 START = 700
+FALLING, DEAD, PLUNGE = 0x0E, 6, 7  # the original's state when he steps off a deadly edge, and our two
 IN_MAZE, MAZE_ROOM = 0x0C, 0x38  # the original's state while in a dungeon, and the room we count it as
 ENEMY_FLAGS = (0x382,)  # nonzero: swords pass through this enemy
 KNOWN = {
@@ -75,7 +78,7 @@ def main():
         if room == 0x3B:
             lines.append(f"{START} HOLD 0121 FF")  # play waits for the last boss, so leave him out
         lines += [f"{START} POKE {a:04X} {v:02X}" for a, v in pokes.items()]
-        lines += [f"{START} POKE 0050 {4 if kind is None else 9:02X}", *schedule(seed)]
+        lines += [f"{START} POKE 0050 {4 if kind is None else 9:02X}", *schedule(seed + 1000 * int(os.environ.get("WALK", 0)))]
         open(route, "w").write("\n".join(lines) + "\n")
         subprocess.run([ref, rom, "--headless", "--frames", str(START + SEEN), "--input", route, "--frame-log", log,
                         "--frame-log-frames", f"{START}:{START + SEEN - 1}", "--frame-log-at", "vblank"],
@@ -92,7 +95,7 @@ def main():
 def compare(sim, rom, log, tmp, source):
     room, y, x, screen, kind = source
     steps, want, prev, first, pic_at = [], [], None, None, {}
-    leaving = then = None
+    leaving = then = plunge = None
     if (room, x) in KNOWN:
         return True, KNOWN[room, x], 0
     ask = f"where {room:x} {screen:x} {x:x} {y:x} {'fall' if kind is None else f'{kind:x}'}"
@@ -119,7 +122,18 @@ def compare(sim, rom, log, tmp, source):
                                  ram[0x705], sword, ram[0x70B] if sword else 0, ram[0x708] if sword else 0)))
                 steps.append(f"{prev[0x0A]:x}")
                 pic_at[n] = pic
+        elif ram[0x50] == FALLING:
+            if plunge is None:
+                plunge = len(want)
+            if ram[9] != prev[9]:
+                sword = ram[0x4A0]
+                want.append((n, (ram[0x52] * 256 + ram[3], ram[0x703], ram[0x700], ram[0x57], ram[0x701],
+                                 ram[0x705], sword, ram[0x70B] if sword else 0, ram[0x708] if sword else 0)))
+                steps.append(f"{prev[0x0A]:x}")
+                pic_at[n] = pic
         else:
+            if plunge is not None:
+                steps += ["0"]
             if ram[0x50] != 0x0D:
                 break
             leaving = True
@@ -140,12 +154,16 @@ def compare(sim, rom, log, tmp, source):
         return False, f"original {here}, new {out[0]}", 0
     got = [tuple(map(int, line.split())) for line in out[1:]]
     for i, (g, (n, w)) in enumerate(zip(got, want)):
-        if g[:9] != w or g[9]:
+        if g[:9] != w or g[9] != (PLUNGE if plunge is not None and i >= plunge else 0):
             return False, f"{here}: step {i} of {len(want)}, input {steps[base + i][:2]}, original {w}, new {g[:10]}", i
     mine, ref = open(shot, "rb").read(), struct.unpack("<61440H", pic_at[want[min(at + 1, len(want) - 1)][0]])
     # The health at the top is gone: the new game shows it in the status bar.
     diff = sum(i % 256 >= 8 and not (0x60 <= i % 256 < 0x98 and 0x19 <= i // 256 < 0x22) and (ref[i] & 63) != mine[i] for i in range(61440))
     note = f"{here}: {len(want)} steps, {diff} pixels differ"
+    if plunge is not None:
+        note += f", falls to his death in {len(want) - plunge}"
+        if len(got) > len(want) and got[len(want)][9] != DEAD:
+            return False, note + ", but not in the new game", len(want)
     if leaving:
         after = got[len(want):]
         if not after[0][9]:
