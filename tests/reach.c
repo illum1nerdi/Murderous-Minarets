@@ -55,13 +55,21 @@ static bool new_spot(void) {
     return first;
 }
 
+/* A step in peace: with enemies about he would be pushed back or killed, and a treasure
+ * would make him stop. The last bosses count as beaten, which opens the way on. */
+static void step(uint8_t buttons) {
+    for (int i = 0; i < ENEMY_MAX; i++) game.enemy[i].built = false;
+    if (game.room.id >= ROOM_LAST_BOSSES && game.room.id < ROOM_LAST) game.enemy[0].gone = true;
+    game_step(&game, &rom, buttons);
+}
+
 static void explore(Warp warp) {
     static const uint8_t held[] = { BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_UP | BTN_LEFT, BTN_UP | BTN_RIGHT, BTN_DOWN | BTN_LEFT, BTN_DOWN | BTN_RIGHT };
     const int room = warp.room;
     int head = 0, tail = 0;
     game_start(&game, &rom);
     game_enter(&game, &rom, warp);
-    game_step(&game, &rom, 0); /* the first step in a room goes unused */
+    step(0); /* the first step in a room goes unused */
     reached[room] |= (uint8_t)(1 << game.map.screen);
     if (new_spot()) queue[tail++] = save();
     while (head < tail) {
@@ -70,10 +78,11 @@ static void explore(Warp warp) {
             restore(&from);
             for (int i = 0; i < STRIDE && game.leaving == LEAVE_NO; i++) {
                 const int screen = game.map.screen;
-                game_step(&game, &rom, held[way]);
+                step(held[way]);
                 reached[room] |= (uint8_t)(1 << game.map.screen);
                 crossed[room][screen][game.map.screen] = true;
             }
+            if (game.leaving == LEAVE_PLUNGE) continue; /* off a deadly edge: no way to anywhere */
             if (game.leaving != LEAVE_NO) {
                 left[room][game.map.screen][game.warp.room] = true;
                 add_warp(game.warp);
