@@ -414,7 +414,8 @@ static void step_leaving(Game *g, const Rom *rom) {
     case LEAVE_PLUNGE: { /* he drops out of the picture, turning */
         enum { TURNING = 0x26, HEAD = 0x10, OUT_OF_SIGHT = 0xF8 };
         if (g->y >= OUT_OF_SIGHT) {
-            die(g);
+            if (necklace_saves(g)) game_enter(g, rom, g->entered);
+            else die(g);
             return;
         }
         g->y++;
@@ -437,6 +438,7 @@ void game_music(Game *g, const Rom *rom) {
 }
 
 void game_enter(Game *g, const Rom *rom, Warp warp) {
+    g->entered = warp;
     if (warp.room == ROOM_MAZE) {
         maze_enter(g, rom, warp);
     } else {
@@ -507,7 +509,7 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
         enemies_touch(g);
         coins_touch(g);
         if (g->hp == 0) {
-            die(g);
+            if (!necklace_saves(g)) die(g);
             return;
         }
         enemies_struck(g, rom);

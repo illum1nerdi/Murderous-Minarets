@@ -108,6 +108,51 @@ static void check_pictures(void) {
     }
 }
 
+/* The Red Necklace: a deadly hit, then a second one, then a fall. */
+static void strike_dead(void) {
+    memset(g.enemy, 0, sizeof g.enemy);
+    g.enemy[0] = (Enemy){ .built = true, .twin = -1, .body = -1, .type = 0x00, .damage = 250, .hp = 1, .view_x = g.x, .view_y = g.y };
+    g.hurt = 0;
+}
+
+static void check_death_save(void) {
+    game_start(&g, &rom);
+    game_step(&g, &rom, 0);
+    g.hp_max = 180;
+    g.hp = 90;
+    item_take(&g, ITEM_RED_DRINK);
+    item_take(&g, ITEM_RED_NECKLACE);
+    check(!item_use(&g, &rom, 1) && carried_count(&g.inv) == 2, "the red necklace is not used by hand");
+    strike_dead();
+    game_step(&g, &rom, 0);
+    check(g.hp == 90 && g.leaving == LEAVE_NO && carried_count(&g.inv) == 1 && g.found_item == ITEM_RED_NECKLACE, "the red necklace saves him, and breaks");
+    while (g.found_clock) game_step(&g, &rom, 0);
+    int safe = 0;
+    while (g.leaving == LEAVE_NO && safe < 1000) {
+        strike_dead();
+        game_step(&g, &rom, 0);
+        safe++;
+    }
+    check(safe > 170 && safe < 210 && g.leaving == LEAVE_DEAD && g.hp == 0, "safe for 3 seconds, then no second time");
+
+    for (int with = 0; with < 2; with++) {
+        game_start(&g, &rom);
+        game_enter(&g, &rom, (Warp){ .mode = MODE_TALL, .room = 0x1C });
+        game_step(&g, &rom, 0);
+        const int x = g.x, y = g.y;
+        if (with) item_take(&g, ITEM_RED_NECKLACE);
+        g.x += 20;
+        g.leaving = LEAVE_PLUNGE;
+        for (int i = 0; i < 300 && g.leaving == LEAVE_PLUNGE; i++) game_step(&g, &rom, 0);
+        if (with) check(g.leaving == LEAVE_NO && g.room.id == 0x1C && g.x == x && g.y == y && g.hp == 50 && !carried_count(&g.inv), "saved from a fall, back where he came in");
+        else check(g.leaving == LEAVE_DEAD, "a fall is deadly without it");
+    }
+    g.undone = (uint64_t)1 << CHANGE_DEATH_SAVE;
+    item_take(&g, ITEM_RED_NECKLACE);
+    check(!necklace_saves(&g) && g.inv.carried[0] == ITEM_RED_NECKLACE, "no saving with the switch off");
+    g.undone = 0;
+}
+
 /* The necklaces and the defense against a hit of 20. */
 static int loss(int item) {
     game_start(&g, &rom);
@@ -233,6 +278,7 @@ int main(int argc, char **argv) {
     check_using();
     check_crystal();
     check_pictures();
+    check_death_save();
     check(loss(ITEM_NONE) == 20 && loss(ITEM_BLUE_NECKLACE) == 0 && loss(ITEM_GREEN_NECKLACE) == 12 && loss(ITEM_AGATE_NECKLACE) == 19, "the necklaces");
     check_cells();
     check_red_scroll();

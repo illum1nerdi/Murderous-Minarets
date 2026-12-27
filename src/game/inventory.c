@@ -1,6 +1,7 @@
 #include "inventory.h"
 
 #include "bells.h"
+#include "finds.h"
 #include "game.h"
 #include "world.h"
 
@@ -107,12 +108,27 @@ bool item_use(Game *g, const Rom *rom, int slot) {
     const int item = g->inv.carried[slot], place = worn_place(item);
     /* These two do nothing; the original lets him waste them. */
     if (change_on(g, CHANGE_NO_WASTE) && (item == ITEM_EVIL_BELL || item == ITEM_RED_NECKLACE)) return false;
+    if (change_on(g, CHANGE_DEATH_SAVE) && item == ITEM_RED_NECKLACE) return false; /* it works by itself */
     if (change_on(g, CHANGE_BLUE_CRYSTAL) && item == ITEM_BLUE_CRYSTAL && !enemies_in_crystals_reach(g)) return false;
     item_drop(g, slot);
     if (place >= 0) g->inv.worn[place] = (uint8_t)item;
     else take_effect(g, rom, item);
     const uint8_t *worn = g->inv.worn;
     g->inv.defense = (uint8_t)(item_defense(rom, worn[WORN_HELMET], worn[WORN_SHIELD], worn[WORN_ARMOR]) + g->inv.agate);
+    return true;
+}
+
+bool necklace_saves(Game *g) {
+    enum { SAFE = 48 }; /* 3 seconds, as spells count */
+    int slot = 0;
+    while (slot < CARRY_MAX && g->inv.carried[slot] != ITEM_RED_NECKLACE) slot++;
+    if (slot == CARRY_MAX || !change_on(g, CHANGE_DEATH_SAVE)) return false;
+    item_drop(g, slot);
+    g->hp = g->hp_max / 2;
+    g->hurt = 0;
+    g->inv.spell[SPELL_BLUE_NECKLACE] = (uint8_t)(spell_length[SPELL_BLUE_NECKLACE] - SAFE);
+    g->effect = SOUND_USE;
+    finds_show_item(g, ITEM_RED_NECKLACE);
     return true;
 }
 

@@ -41,7 +41,7 @@ typedef enum {
     ITEM_BLUE_NECKLACE,  /* nothing hurts him for 13 s */
     ITEM_GREEN_NECKLACE, /* hits take 8 less for 8 s */
     ITEM_AGATE_NECKLACE, /* defense up by 1; meant to be a timed one, by the look of the code */
-    ITEM_RED_NECKLACE,   /* nothing when used */
+    ITEM_RED_NECKLACE,   /* nothing when used; here it saves him from death once, if he carries it */
 
     ITEM_BLUE_DRINK,   /* full health */
     ITEM_GREEN_DRINK,  /* 200 health */

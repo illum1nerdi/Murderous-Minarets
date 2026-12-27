@@ -101,6 +101,7 @@ typedef struct Game {
     uint8_t leave_clock, fade; /* fade: 0 (full color) to FADE_STEPS (black) */
     bool through_doorway, on_ring, arriving;
     Warp warp;
+    Warp entered; /* how he came into this room */
 
     uint8_t found, found_item, found_clock; /* the DungeonFind or ItemId he is holding up, and for how many more steps */
     bool hands_full; /* he stands on a treasure and can't take it */

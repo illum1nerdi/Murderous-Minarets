@@ -175,12 +175,14 @@ What an item does is in `src/game/inventory.c`, from the original's code: buying
 using and dropping. The status screen shows what he carries and wears, and it and the
 merchants' screen explain the highlighted item (`item_help` in `src/game/names.c`).
 `build/items_check` with the ROM's path tests the rules, and `tests/compare_items.py`
-uses every item in the original and here and compares what follows. Four things differ
+uses every item in the original and here and compares what follows. Five things differ
 on purpose: the Blue Crystal strikes up to four enemies in sight as he goes back to the room, and
 can't be used up with none there (the original has a routine for it but never calls it),
 the sword still flies while the Green Crystal holds the enemies, the Green Necklace no
-longer turns a weak hit into a deadly one, and the Evil Bell and the Red Necklace, which
-do nothing, cannot be used up.
+longer turns a weak hit into a deadly one, and the Evil Bell cannot be used up. The Red
+Necklace, which does nothing in the original, saves him from death once while he carries
+it: it breaks, and he has half his health back. If he fell off an edge, he is back where he came
+into the room (`deathsave`).
 
 Thirteen items lie about in the towers' side rooms, on the ledges and in the last tower,
 where the original has them, and each can be taken once. He holds up what he takes, and

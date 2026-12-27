@@ -42,6 +42,10 @@ bool item_take(struct Game *game, int item);
 bool item_use(struct Game *game, const Rom *rom, int slot);
 void item_drop(struct Game *game, int slot);
 
+/* He would die now. True if a Red Necklace he carries breaks instead: he has half his
+ * health back, holds the necklace up, and nothing hurts him for 3 seconds after. */
+bool necklace_saves(struct Game *game);
+
 /* The shop he is in, 0-7, or -1. */
 int shop_here(const struct Game *game);
 ShopGood shop_offer(const struct Game *game, const Rom *rom, int place);
