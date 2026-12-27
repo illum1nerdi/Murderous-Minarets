@@ -8,10 +8,14 @@
 #define SHOW_ALL_DUNGEONS 0
 #endif
 
-enum { SHOWN = 24, HIDDEN = 12, NAME_ROW = 2, NAME_MAX = 18 };
+enum { SHOWN = 24, HIDDEN = 12, NAME_ROW = 2, NAME_MAX = 18, SCROLL_SPEED = 3, ARROW_UP = 39, ARROW_DOWN = 40, ARROW_COL = 28 };
+enum { PANEL_H = WORLDMAP_PANEL_ROWS * 8, WINDOW_H = VIEW_H - PANEL_H, SCROLL_MAX = WORLDMAP_ROWS * 8 - WINDOW_H, PANEL_PALETTE = 3 };
 
 /* As drawn by tools/art/worldmap.py. */
-enum { CASTLE_X = 80, HALL_Y = 216, FLOOR = 12, COURT_ROW = 9, COURT_Y = 104, TOWER_PITCH = 32, TOWER_FOOT = 112, ROOF = 32, MOON_X = 28, MOON_TOP = 22 };
+enum {
+    CASTLE_X = 56, ROOM_W = 24, HALL_Y = 432, FLOOR = 24, COURT_ROW = 9, COURT_Y = 200,
+    TOWER_PITCH = 32, TOWER_FOOT = 208, TOWER_STEP = 16, BELL_Y = 73, MOON_X = 28, MOON_TOP = 16
+};
 
 /* The helmet: a sprite of four tiles with one palette. */
 static const char HELMET[16][17] = {
@@ -37,27 +41,31 @@ static const uint8_t HELMET_COLORS[4] = { 0, 0x0F, 0x11, 0x30 };
 WorldmapSpot worldmap_spot(const Map *map, int room, int screen) {
     static const uint8_t court_x[8] = { 32, 48, 64, 96, 128, 160, 192, 224 }; /* the way in lies between two towers */
     if (room == ROOM_MAZE || room == ROOM_MAZE_SHOP)
-        return (WorldmapSpot){ worldmap_cave[map->dungeon][0] + 12, worldmap_cave[map->dungeon][1] + 8 };
+        return (WorldmapSpot){ worldmap_cave[map->dungeon].x, worldmap_cave[map->dungeon].y };
     /* The final tower is not in the picture: he sits on top of the moon. */
     if (world_area(room) == AREA_TOWER_8) return (WorldmapSpot){ MOON_X, MOON_TOP - 6 };
     const MapPlace at = map_place(map, room, screen);
     if (at.sheet < 0) return (WorldmapSpot){ -1, -1 };
     if (at.sheet == SHEET_CASTLE) {
         if (at.row == COURT_ROW) return (WorldmapSpot){ court_x[(at.col - 1) & 7], COURT_Y };
-        return (WorldmapSpot){ CASTLE_X + at.col * 16 + 8, HALL_Y - at.row * FLOOR + FLOOR / 2 - 1 };
+        return (WorldmapSpot){ CASTLE_X + at.col * ROOM_W + ROOM_W / 2, HALL_Y - at.row * FLOOR + FLOOR / 2 + 1 };
     }
-    const int body = worldmap_tower_top[at.sheet - 1] + ROOF, x = at.sheet * TOWER_PITCH + at.col * 8;
-    if (at.row == 8) return (WorldmapSpot){ x, body - 6 }; /* beside the bell */
-    return (WorldmapSpot){ x, TOWER_FOOT - (at.row * 2 + 1) * (TOWER_FOOT - body) / 16 };
+    return (WorldmapSpot){ at.sheet * TOWER_PITCH + at.col * 12, at.row == 8 ? BELL_Y : TOWER_FOOT - TOWER_STEP * at.row - 8 };
 }
 
-static void draw_tile(int cell, int tile, uint8_t out[VIEW_H][VIEW_W]) {
+/* Draws a tile with its corner at x, y; lines above the given one are left alone. */
+static void draw_tile(int x, int y, int tile, int palette, int first, uint8_t out[VIEW_H][VIEW_W]) {
+    const uint8_t *colors = &worldmap_palette[palette * 4], *planes = worldmap_tile[tile];
+    for (int j = 0; j < 8; j++) {
+        if (y + j < first || y + j >= VIEW_H) continue;
+        for (int i = 0; i < 8; i++)
+            out[y + j][x + i] = colors[(planes[j] >> (7 - i) & 1) | (planes[j + 8] >> (7 - i) & 1) << 1];
+    }
+}
+
+static void draw_cell(int cell, int tile, int scroll, uint8_t out[VIEW_H][VIEW_W]) {
     const int row = cell / 32, col = cell % 32;
-    const uint8_t *colors = &worldmap_palette[worldmap_block[row / 2 * 16 + col / 2] * 4];
-    const uint8_t *planes = worldmap_tile[tile];
-    for (int y = 0; y < 8; y++)
-        for (int x = 0; x < 8; x++)
-            out[row * 8 + y][col * 8 + x] = colors[(planes[y] >> (7 - x) & 1) | (planes[y + 8] >> (7 - x) & 1) << 1];
+    draw_tile(col * 8, row * 8 - scroll + PANEL_H, tile, worldmap_block[row / 2 * 16 + col / 2], PANEL_H, out);
 }
 
 static int letter(char c) {
@@ -70,7 +78,7 @@ static int letter(char c) {
 static void draw_name(const char *name, uint8_t out[VIEW_H][VIEW_W]) {
     int length = 0;
     while (name[length] && length < NAME_MAX) length++;
-    for (int i = 0; i < length; i++) draw_tile(NAME_ROW * 32 + 16 - length / 2 + i, letter(name[i]), out);
+    for (int i = 0; i < length; i++) draw_tile((16 - length / 2 + i) * 8, NAME_ROW * 8, letter(name[i]), PANEL_PALETTE, 0, out);
 }
 
 static void draw_marker(WorldmapSpot at, uint8_t out[VIEW_H][VIEW_W]) {
@@ -78,17 +86,48 @@ static void draw_marker(WorldmapSpot at, uint8_t out[VIEW_H][VIEW_W]) {
         for (int x = 0; x < 16; x++) {
             const char c = HELMET[y][x];
             const int px = at.x - 8 + x, py = at.y - 8 + y;
-            if (c >= '1' && c <= '3' && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = HELMET_COLORS[c - '0'];
+            if (c >= '1' && c <= '3' && px >= 0 && px < VIEW_W && py >= PANEL_H && py < VIEW_H) out[py][px] = HELMET_COLORS[c - '0'];
         }
     }
 }
 
-void render_worldmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
-    for (int cell = 0; cell < 30 * 32; cell++) draw_tile(cell, worldmap_name[cell], out);
+/* The screen under the middle of his feet, as on the minimap. */
+static WorldmapSpot here(const Game *g) {
+    const int foot = g->y + 8 < VIEW_H ? g->y + 8 : VIEW_H - 1;
+    return worldmap_spot(&g->map, g->room.id, game_cell(g, g->x + 8, foot).col / SCREEN_COLS);
+}
+
+static int clamp_scroll(int scroll) {
+    return scroll < 0 ? 0 : scroll > SCROLL_MAX ? SCROLL_MAX : scroll;
+}
+
+void worldmap_open(WorldmapView *view, const Game *g) {
+    const WorldmapSpot at = here(g);
+    *view = (WorldmapView){ .scroll = at.x < 0 ? SCROLL_MAX : clamp_scroll(at.y - WINDOW_H / 2) };
+}
+
+void worldmap_step(WorldmapView *view, uint8_t buttons) {
+    view->clock++;
+    if (buttons & BTN_UP) view->scroll = clamp_scroll(view->scroll - SCROLL_SPEED);
+    if (buttons & BTN_DOWN) view->scroll = clamp_scroll(view->scroll + SCROLL_SPEED);
+}
+
+void render_worldmap(const Game *g, const WorldmapView *view, uint8_t out[VIEW_H][VIEW_W]) {
+    for (int cell = 0; cell < WORLDMAP_ROWS * 32; cell++) draw_cell(cell, worldmap_name[cell], view->scroll, out);
     for (int i = 0; i < worldmap_patch_count; i++) {
         const WorldmapPatch *patch = &worldmap_patch[i];
-        if (SHOW_ALL_DUNGEONS || g->map.entrances >> patch->dungeon & 1) draw_tile(patch->cell, patch->tile, out);
+        if (SHOW_ALL_DUNGEONS || g->map.entrances >> patch->dungeon & 1) draw_cell(patch->cell, patch->tile, view->scroll, out);
     }
+    WorldmapSpot at = here(g);
+    at.y += PANEL_H - view->scroll;
+    /* It blinks, so that the map under it can be seen. */
+    if (at.x >= 0 && view->clock % (SHOWN + HIDDEN) < SHOWN) draw_marker(at, out);
+
+    for (int cell = 0; cell < WORLDMAP_PANEL_ROWS * 32; cell++)
+        draw_tile(cell % 32 * 8, cell / 32 * 8, worldmap_panel[cell], PANEL_PALETTE, 0, out);
+    /* Arrows while there is more to see that way. */
+    if (view->scroll > 0) draw_tile(ARROW_COL * 8, 12, ARROW_UP, PANEL_PALETTE, 0, out);
+    if (view->scroll < SCROLL_MAX) draw_tile(ARROW_COL * 8, 20, ARROW_DOWN, PANEL_PALETTE, 0, out);
 
     const int room = g->room.id;
     int area = world_area(room);
@@ -97,9 +136,4 @@ void render_worldmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W])
     else if (area >= AREA_TOWER_1 && area <= AREA_TOWER_7 && g->map.sheet >= 1 && g->map.sheet <= 7)
         area = AREA_TOWER_1 + g->map.sheet - 1;
     draw_name(area_name[area], out);
-
-    /* The screen under the middle of his feet, as on the minimap. */
-    const int foot = g->y + 8 < VIEW_H ? g->y + 8 : VIEW_H - 1;
-    const WorldmapSpot at = worldmap_spot(&g->map, room, game_cell(g, g->x + 8, foot).col / SCREEN_COLS);
-    if (at.x >= 0 && clock % (SHOWN + HIDDEN) < SHOWN) draw_marker(at, out); /* the gaps let the map under it be seen */
 }

@@ -2,18 +2,27 @@
 #pragma once
 #include "world.h"
 
-/* A dungeon's cave and the way to it are tiles laid over the picture. */
+/* The picture is two screens tall. The panel with the name stays still over it. */
+enum { WORLDMAP_ROWS = 60, WORLDMAP_PANEL_ROWS = 4 };
+
+/* A dungeon's cave, the way to it and the mark where it lets him out are tiles laid over the picture. */
 typedef struct {
     uint8_t dungeon;
     uint16_t cell; /* row * 32 + column */
     uint8_t tile;
 } WorldmapPatch;
 
+typedef struct {
+    uint8_t x;
+    uint16_t y; /* its middle */
+} WorldmapCave;
+
 extern const uint8_t worldmap_palette[16];
-extern const uint8_t worldmap_block[15 * 16]; /* a palette for each 16x16 block */
-extern const uint8_t worldmap_name[30 * 32];
-extern const uint8_t worldmap_tile[][16]; /* the letters first: space ' - 0 to 9, A to Z */
+extern const uint8_t worldmap_block[WORLDMAP_ROWS / 2 * 16]; /* a palette for each 16x16 block */
+extern const uint8_t worldmap_panel[WORLDMAP_PANEL_ROWS * 32]; /* all in the last palette */
+extern const uint8_t worldmap_name[WORLDMAP_ROWS * 32];
+extern const uint8_t worldmap_tile[][16]; /* the letters first: space ' - 0 to 9, A to Z, up and down arrows */
 extern const WorldmapPatch worldmap_patch[];
 extern const int worldmap_patch_count;
-extern const uint8_t worldmap_cave[DUNGEON_COUNT][2]; /* upper left corner, 24 by 16 dots */
-extern const uint8_t worldmap_tower_top[7];           /* the line its roof starts on */
+extern const WorldmapCave worldmap_cave[DUNGEON_COUNT];
+extern const uint8_t worldmap_exit[DUNGEON_COUNT][2]; /* the room and screen marked as the way out */

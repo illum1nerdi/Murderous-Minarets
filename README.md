@@ -17,7 +17,7 @@ SDL3 is taken from the system when installed, else downloaded and built.
 | Move | D-pad or left stick | Arrows or WASD |
 | Throw sword | Bottom or left face button | Z or Space |
 | Pause | Start | Enter |
-| World map | Back (Select) | M or Backspace |
+| World map (up and down scroll it) | Back (Select) | M or Backspace |
 | CRT filter on or off | | F10 |
 | Full screen | | F11 or Alt+Enter |
 | Quit | | Escape |
@@ -41,10 +41,12 @@ every place name is in `src/game/names.c`. `build/world` with the ROM's path che
 them against the original's data and lists them. The dungeons are not stored: each is
 worked out from a starting number, as in the original.
 
-The world map shows the whole palace in cutaway. The white ladders are the real ways up
+The world map shows the whole palace in cutaway, two screens tall. Up and down scroll it. The white ladders are the real ways up
 from floor to floor, the upright walls are the ones that cut a floor in two, and the
 white passage in the courtyard's wall shows where the castle comes out. Each dungeon is
-joined by an orange line to the place that drops you in. The flashing helmet is where you
+joined by an orange line to the place that drops you in, and its number under a small arrow
+marks where it lets you out. The passage between the first and fifth towers and the side
+rooms are drawn too, but not the hidden doubles. The flashing helmet is where you
 are, and the name at the top says the same. In the final tower, it sits on the moon.
 Dungeons are drawn once you have fallen into them;
 `SHOW_ALL_DUNGEONS` in `src/game/worldmap.c` draws all ten from the start. The picture is

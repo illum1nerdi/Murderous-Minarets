@@ -17,7 +17,7 @@ static uint8_t view[VIEW_H][VIEW_W];
 
 /* The world map: the game waits while it is open. */
 static bool map_open;
-static unsigned map_clock;
+static WorldmapView map_view;
 
 static bool try_rom(const char *path, const char **error) {
     size_t size = 0;
@@ -76,6 +76,7 @@ typedef struct {
     SDL_Joystick *stick;
     int start_x, stick_x;
     bool threw;
+    int map_scroll;
 } SelfTest;
 
 static bool selftest_begin(SelfTest *t) {
@@ -109,7 +110,15 @@ static int selftest_step(SelfTest *t) {
     }
     case 110: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, true); break;
     case 115: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, false); break;
-    case 125: SDL_Log("selftest: map %s", map_open ? "open" : "missing"); return map_open ? 0 : 1;
+    case 125:
+        t->map_scroll = map_view.scroll;
+        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, true);
+        break;
+    case 160: {
+        const bool ok = map_open && map_view.scroll < t->map_scroll;
+        SDL_Log("selftest: map %s, scrolled %d", map_open ? "open" : "missing", t->map_scroll - map_view.scroll);
+        return ok ? 0 : 1;
+    }
     default: break;
     }
     return -1;
@@ -193,11 +202,11 @@ int main(int argc, char **argv) {
             const uint8_t fresh = buttons & (uint8_t)~before;
             before = buttons;
             if (map_open) {
-                map_clock++;
+                worldmap_step(&map_view, buttons);
                 if (fresh & (BTN_SELECT | BTN_START | BTN_B)) map_open = false;
             } else if (fresh & BTN_SELECT) {
                 map_open = true;
-                map_clock = 0;
+                worldmap_open(&map_view, &game);
             } else if (fresh & BTN_START) {
                 paused = !paused;
             }
@@ -205,7 +214,7 @@ int main(int argc, char **argv) {
             if (test.on && (result = selftest_step(&test)) >= 0) running = false;
         }
         if (map_open) {
-            render_worldmap(&game, map_clock, view);
+            render_worldmap(&game, &map_view, view);
         } else {
             render_game(&game, &rom, view);
             render_minimap(&game, view);
