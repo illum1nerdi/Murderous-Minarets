@@ -126,13 +126,28 @@ shops (red houses), items, chests and the exit (a green arrow), visited or not. 
 the minimap and on the dungeon's full-screen map. `build/finds_check` with the ROM's path
 slays enemies in every dungeon, checks the odds, takes both and checks what the maps show.
 
+## Camera
+
+The camera keeps the prince a third of the way in from the edge behind him, so two thirds
+of the picture lie ahead. When he turns around it waits a moment, so that taps don't sway
+it, and then glides over in about half a second. It does the same up and down in the
+towers, where it waits longer. It stops at the ends of a room. The numbers are at the top
+of `src/game/camera.h`. It moves at most 4 pixels a frame. The original loads at most one
+column of 30 tiles in a frame, which would allow 8.
+
+As in the original, enemies wake when they come into the picture, so those ahead wake
+sooner and those behind are left sooner. Swords fly as far as the picture goes, so they
+reach farther ahead. With the switch `lookahead` off, he pushes the camera along as in the
+original. `build/camera_check` with the ROM's path checks all this, and
+`build/status_check` that every exit still leads the same way with either camera.
+
 ## Status bar
 
 The bottom 32 lines show health, the sword in use, Ludder (the coins) and seven bells,
 one for each tower in order: an outline while it is still in the tower, solid once it is
 carried, a flame once it is burned. The picture is made by `tools/art/status.py` within
 the NES's limits: 93 tiles and three palettes. To make way for it, the camera moves
-sooner on the way down a tower than in the original. `build/status_check` with the ROM's
+sooner on the way down a tower than in the original, also with `lookahead` off. `build/status_check` with the ROM's
 path plays both versions side by side to check that every exit still leads the same way.
 With its switch off, his health stands at the top as in the original, dot for dot.
 

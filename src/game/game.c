@@ -51,6 +51,11 @@ Cell game_cell(const Game *g, int x, int y) {
     return (Cell){ y >> 3, (screen & (ROOM_SCREENS - 1)) * SCREEN_COLS + (x >> 3) };
 }
 
+int game_screen_under(const Game *g) {
+    const int foot = g->y + 8 < SCREEN_ROWS * 8 ? g->y + 8 : SCREEN_ROWS * 8 - 1;
+    return game_cell(g, g->x + 8, foot).col / SCREEN_COLS;
+}
+
 int game_tile_under(const Game *g, int corner) {
     const Cell cell = game_cell(g, g->x + (corner >= UPPER_RIGHT ? 12 : 4), (uint8_t)(g->y + 8) + (corner & 1) * 8);
     return cell.row < SCREEN_ROWS ? g->room.tile[cell.row][cell.col] : -1;
@@ -122,51 +127,30 @@ static bool corner_open(Game *g, const Rom *rom, int corner) {
     return g->room.id >= 0x0F && g->y >= 0xC0 ? past_edge(g, rom) : true;
 }
 
+/* The original's camera, pushed along by the prince. */
 static void scroll_right(Game *g) {
-    if (g->scroll_lag == 0) {
-        if (g->sword.active) g->sword.x--;
-        if (g->second.active) g->second.x--;
-        if (++g->scroll == 0) g->screen = (g->screen + 1) & (ROOM_SCREENS - 1);
-    }
+    if (g->scroll_lag == 0) view_right(g);
     g->scroll_lag = 0;
 }
 
 static void scroll_left(Game *g) {
-    if (g->scroll_lag != 0) {
-        if (g->sword.active) g->sword.x++;
-        if (g->second.active) g->second.x++;
-        if (g->scroll-- == 0) g->screen = (g->screen - 1) & (ROOM_SCREENS - 1);
-    }
+    if (g->scroll_lag != 0) view_left(g);
     g->scroll_lag = 1;
 }
 
 static void scroll_down(Game *g) {
-    if (g->scroll_lag == 0) {
-        if (++g->scroll == SCREEN_ROWS * 8) {
-            g->scroll = 0;
-            g->screen--;
-        }
-        if (g->sword.active) g->sword.y--;
-        if (g->second.active) g->second.y--;
-    }
+    if (g->scroll_lag == 0) view_down(g);
     g->scroll_lag = 0;
 }
 
 static void scroll_up(Game *g) {
-    if (g->scroll_lag != 0) {
-        if (g->scroll == 0) {
-            g->scroll = SCREEN_ROWS * 8;
-            g->screen++;
-        }
-        g->scroll--;
-        if (g->sword.active) g->sword.y++;
-        if (g->second.active) g->second.y++;
-    }
+    if (g->scroll_lag != 0) view_up(g);
     g->scroll_lag = 1;
 }
 
 static bool pixel(Game *g, Facing way) {
-    const RoomMode mode = g->room.mode;
+    /* The camera that looks ahead moves by itself, after him. */
+    const RoomMode mode = change_on(g, CHANGE_LOOK_AHEAD) ? MODE_SINGLE : g->room.mode;
     const bool sooner = change_on(g, CHANGE_CAMERA);
     switch (way) {
     case FACE_RIGHT:
@@ -223,8 +207,7 @@ static void note_visit(Game *g) {
         map_visit(&g->map, ROOM_MAZE, g->map.cell);
         return;
     }
-    const int foot = g->y + 8 < SCREEN_ROWS * 8 ? g->y + 8 : SCREEN_ROWS * 8 - 1;
-    map_visit(&g->map, g->room.id, game_cell(g, g->x + 8, foot).col / SCREEN_COLS);
+    map_visit(&g->map, g->room.id, game_screen_under(g));
 }
 
 /* Three blocked corners mean the prince is wedged: push him toward the open one. */
@@ -464,6 +447,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     }
     g->screen = warp.screen;
     g->scroll = g->scroll_lag = 0;
+    camera_enter(g);
     note_visit(g);
     if (warp.room != ROOM_MAZE || warp.face_out) { /* walking on into a maze he keeps his stride */
         g->frame_bottom = 0x2C;
@@ -541,6 +525,7 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
         return;
     }
     move_prince(g, rom, buttons);
+    if (change_on(g, CHANGE_LOOK_AHEAD)) camera_step(g);
     finds_take(g);
     enemies_settle(g, rom);
     coins_move(g);

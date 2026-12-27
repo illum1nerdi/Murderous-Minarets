@@ -18,6 +18,12 @@ void link_arrival(const Rom *rom, int spawn, uint8_t *x, uint8_t *y) {
     *x = rom_byte(rom, BANK, ARRIVALS + (unsigned)spawn * 2 + 1);
 }
 
+/* The original asks which screen the camera is on. The one that looks ahead may be on
+ * another, so there it is the prince's own, which gives the same answers. */
+static int camera_screen(const Game *g) {
+    return change_on(g, CHANGE_LOOK_AHEAD) ? game_screen_under(g) : g->screen;
+}
+
 /* The original decides with a small routine per room; -1 means not built yet. */
 static int exit_number(const Game *g, int kind) {
     /* Rooms with a single way out, by room number. */
@@ -29,7 +35,7 @@ static int exit_number(const Game *g, int kind) {
         [0x27] = 0x25, [0x30] = 0x49, [0x31] = 0x4A, [0x32] = 0x4B, [0x33] = 0x4C, [0x34] = 0x4D, [0x35] = 0x4E,
         [0x36] = 0x4F, [0x37] = 0x50, [0x39] = 0x52, [0x3A] = 0x53, [0x3B] = 0x54,
     };
-    const int screen = g->screen;
+    const int screen = camera_screen(g);
     const bool side = kind == 5, marked = kind == 6, upper = g->y < 0x80, high = g->y < 0x90;
     if (g->room.id >= 0x28 && g->room.id <= 0x2F && kind == 7) {
         /* Two of these open on the castle until the seven bells are burned. */
@@ -72,7 +78,7 @@ bool link_exit(const Game *g, const Rom *rom, int kind, Warp *warp) {
 
 /* Outside the castle, falling drops to the ledge below or back to the ground. */
 bool link_fall(const Game *g, Warp *warp) {
-    const int room = g->room.id, screen = g->screen;
+    const int room = g->room.id, screen = camera_screen(g);
     if (room == 0) {
         static const struct { uint8_t line, above, below; } drop[8] = {
             { 0, 1, 1 }, { 0, 2, 2 }, { 0x80, 2, 3 }, { 0x80, 4, 3 }, { 0x80, 4, 5 }, { 0x90, 6, 5 }, { 0x60, 7, 6 }, { 0, 1, 1 },
