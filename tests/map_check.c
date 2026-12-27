@@ -1,0 +1,32 @@
+/* Checks the map tables: no two screens share a square, and doors open both ways. */
+#include "game/map.h"
+
+#include <stdio.h>
+
+int main(void) {
+    int squares = 0, doors = 0, bad = 0;
+    for (int room = 0; room < ROOM_COUNT; room++) {
+        if (map_original(room) != room || room == 0x31 || room == 0x36) continue; /* these share a square on purpose */
+        for (int sheet = 0; sheet <= SHEET_LAST_TOWER; sheet++) {
+            const Map map = { .sheet = (uint8_t)sheet };
+            for (int screen = 0; screen < ROOM_SCREENS; screen++) {
+                const MapPlace at = map_place(&map, room, screen);
+                if (at.sheet != sheet) continue;
+                const MapSquare back = map_square(at);
+                if (back.room != room) bad++, printf("room %02X screen %d is covered by room %02X\n", room, screen, back.room);
+                if (back.screen != screen) continue; /* past the room's last screen */
+                squares++;
+                for (int side = 0; side < SIDES; side++) {
+                    if (!map_door(at, side)) continue;
+                    doors++;
+                    const MapPlace next = map_beside(at, side);
+                    if (!map_wall(at, side)) bad++, printf("room %02X screen %d: door in open floor\n", room, screen);
+                    if (map_square(next).room >= 0 && !map_door(next, (side + 2) % SIDES))
+                        bad++, printf("room %02X screen %d: the door on side %d is missing from the other room\n", room, screen, side);
+                }
+            }
+        }
+    }
+    printf("%d squares, %d doors, %d problems\n", squares, doors, bad);
+    return bad != 0;
+}

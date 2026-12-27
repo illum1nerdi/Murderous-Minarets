@@ -298,6 +298,7 @@ static void step_leaving(Game *g, const Rom *rom) {
 
 void game_enter(Game *g, const Rom *rom, Warp warp) {
     room_load(&g->room, rom, warp.room, (RoomMode)warp.mode, warp.fixed_screen);
+    map_enter(&g->map, warp.room);
     link_arrival(rom, warp.spawn, &g->x, &g->y);
     g->screen = warp.screen;
     g->scroll = g->scroll_lag = 0;

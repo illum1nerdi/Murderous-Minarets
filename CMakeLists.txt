@@ -28,6 +28,7 @@ endif()
 # The game rules: plain C with no platform code.
 add_library(game STATIC src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/render.c)
 target_include_directories(game PUBLIC src)
+target_sources(game PRIVATE src/game/map.c src/game/minimap.c)
 
 add_executable(MurderousMinarets WIN32 src/main.c src/platform/input.c src/platform/screen.c src/platform/signal.c)
 target_link_libraries(MurderousMinarets PRIVATE game SDL3::SDL3)
@@ -48,3 +49,6 @@ endif()
 # Steps the rules without a window; tests/compare_reference.py drives it.
 add_executable(sim tests/sim.c)
 target_link_libraries(sim PRIVATE game)
+
+add_executable(map_check tests/map_check.c)
+target_link_libraries(map_check PRIVATE game)

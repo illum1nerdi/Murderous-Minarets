@@ -1,7 +1,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
-#include "game/render.h"
+#include "game/minimap.h"
 #include "platform/input.h"
 #include "platform/screen.h"
 
@@ -187,6 +187,7 @@ int main(int argc, char **argv) {
             if (test.on && (result = selftest_step(&test)) >= 0) running = false;
         }
         render_game(&game, &rom, view);
+        render_minimap(&game, view);
         screen_draw(&screen, view, game.clock, paused ? 0.44f : 1.0f);
         if (!running && screenshot) {
             SDL_Surface *shot = SDL_RenderReadPixels(renderer, NULL);
