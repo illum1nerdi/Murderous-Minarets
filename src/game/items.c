@@ -1,5 +1,13 @@
 #include "items.h"
 
+int item_defense(const Rom *rom, int helmet, int shield, int armor) {
+    enum { BANK = 0, DEFENSE = 0xF07C };
+    const unsigned h = helmet ? (unsigned)(helmet - ITEM_CHAIN_HELMET + 1) : 0;
+    const unsigned s = shield && shield != ITEM_CURSED_SHIELD ? (unsigned)(shield - ITEM_SHIELD + 1) : 0;
+    const unsigned a = armor ? (unsigned)(armor - ITEM_LEATHER_ARMOR + 1) : 0;
+    return rom_byte(rom, BANK, DEFENSE + h * 16 + s * 4 + a);
+}
+
 int shop_stage(int bells_burned) {
     return bells_burned < 3 ? 0 : bells_burned < 5 ? 1 : 2;
 }
