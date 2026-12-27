@@ -1,0 +1,35 @@
+#include "chests.h"
+
+#include "art.h"
+#include "world.h"
+
+enum { SMOKE_LENGTH = 16, SMOKE_FRAMES = 0x9F67 };
+
+bool chest_here(const Game *g) {
+    return g->room.id == ROOM_MAZE && map_chest(&g->map, g->map.cell);
+}
+
+static bool hits(const Sword *s) {
+    enum { REACH = 12 };
+    const int dx = s->x - CHEST_X, dy = s->y - CHEST_Y;
+    return s->active && dx > -REACH && dx < REACH && dy > -REACH && dy < REACH;
+}
+
+void chest_struck(Game *g) {
+    if (g->chest_smoke && ++g->chest_smoke == SMOKE_LENGTH) g->chest_smoke = 0;
+    Sword *sword = hits(&g->sword) ? &g->sword : hits(&g->second) ? &g->second : 0;
+    if (!sword || !chest_here(g)) return;
+    *sword = (Sword){ 0 };
+    g->map.chests_broken[g->map.dungeon][g->map.cell / 8] |= (uint8_t)(1 << g->map.cell % 8);
+    g->chest_smoke = 1;
+    coins_shower(g, CHEST_X, CHEST_Y, &chest_shower);
+}
+
+void render_chest(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+    if (chest_here(g)) {
+        art_chest(g, CHEST_X, CHEST_Y, out);
+    } else if (g->chest_smoke) {
+        const int frame = rom_byte(rom, 0, SMOKE_FRAMES + (g->chest_smoke >> 2 & 3u));
+        if (!g->new_art || !art_smoke(g, frame, CHEST_X, CHEST_Y, out)) render_sprite(&g->room, rom, frame, CHEST_X, CHEST_Y, out);
+    }
+}

@@ -79,8 +79,9 @@ are repainted while the game runs, from the pictures in your ROM, so nothing of 
 original's is stored here. His walk has a picture between each two steps, made the same
 way; the original's graphics keep their walk of two pictures. How each enemy is painted
 is in `src/game/enemy_paint.c`. The rest is made by
-`tools/art/sprites.py`. The rooms are repainted from your ROM as well, in
-`src/game/scenery.c`; `build/scenery_check` checks that they keep to the NES's colors.
+`tools/art/sprites.py`. The rooms keep the shapes they have in your ROM, and
+`src/game/scenery.c` lays new stonework, firelight and furniture over them, drawn by
+`tools/art/scenery.py`; `build/scenery_check` checks that they keep to the NES's colors.
 `build/art_check` with the ROM's path plays the same game both
 ways to check that only the picture differs.
 
@@ -130,11 +131,20 @@ sooner on the way down a tower than in the original. `build/status_check` with t
 path plays both versions side by side to check that every exit still leads the same way.
 With its switch off, his health stands at the top as in the original, dot for dot.
 
+## The ball chain
+
+The chain of balls that rises from a dungeon's floor lies right by the doorways, and in the
+original throws the prince back out as he comes in. Here it stays down, and can't hurt
+him, until he is clear of the doorway or strikes it. `build/chain_check` with the ROM's
+path walks him in at every door of every reachable room that has one.
+
 ## Coins
 
 Slain enemies leave coins as often as in the original, but stronger ones leave dearer
 coins: 10, 25 and 50 besides the original's 1 and 5. A beaten boss leaves a shower of
-them. The rules are in `src/game/coins.c`, and `build/coins_check` with the ROM's path
+them. A chest stands in every dead end of the dungeons that holds nothing else; a sword
+breaks it for good, and 5 to 15 coins of one value fly out. How likely each value is stands
+at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
 tests them.
 
 ## Items
@@ -192,10 +202,22 @@ A beaten boss stays away; in the original it comes back, without a bell.
 `tests/compare_enemies.py` with `--beat` or `--burn` compares the fights and the flame
 with the original.
 
+## Sound
+
+All the original's music and effects, read from your ROM and played through an imitation
+of the NES sound chip. `src/game/sound.c` reads the notes, `src/platform/apu.c` makes the
+sound, and the rules only say which piece to start (`music`, `jingle` and `effect` in
+`src/game/game.h`). The shops and the status screen are silent but for effects, as in the
+original.
+
+`tests/compare_sound.py` plays every piece in the original and here, and compares each
+note; `tests/compare_enemies.py` also compares when each sound starts. `build/sound_check`
+with the ROM's path tests how the music follows the prince from room to room.
+
 ## Layout
 
 - `src/game`: the rules, in integer arithmetic with no platform code, so they can go back to the NES later
-- `src/platform`, `src/main.c`: window, controllers and timing
+- `src/platform`, `src/main.c`: window, controllers, sound and timing
 - `tests`: compares the rules, every link between rooms, and the enemies with the original
 - `tools/re`: tools for reading the original
 - `reference`: the original recompiled for Windows, for comparison only

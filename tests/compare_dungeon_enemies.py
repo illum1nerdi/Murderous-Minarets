@@ -14,7 +14,7 @@ import random
 import subprocess
 import tempfile
 
-from compare_enemies import difference, enemy, excuse, prince
+from compare_enemies import asked, difference, enemy, excuse, pieces_of, prince
 from compare_mazes import MAZE_ROOM, START, frames, in_maze, poke
 
 LENGTH, HEALTH, IN_MAZE, SETTLED = 900, 500, 0x0C, 3
@@ -87,8 +87,10 @@ def compare(ref, sim, rom, seed, dungeon, cell, kind, sword, peace, item, rng, s
     if item:
         at, bit, clock = SPELLS[item]
         start.update({at: start.get(at, 0) | bit, clock: 1})
-    steps, want, prev, first, count = [], [], None, None, 0
+    steps, want, prev, first, count, sounds, pieces = [], [], None, None, 0, [0, 0], pieces_of(rom)
     for n, ram, _ in play(ref, rom, poke(START, start) + schedule(rng, peace)):
+        if first:
+            sounds = [asked(ram, prev, at, pieces) or sounds[at == 0] for at in (16, 0)]
         if ram[0x50] != IN_MAZE or ram[0x55] != MAZE_ROOM:
             if first:
                 break
@@ -100,7 +102,7 @@ def compare(ref, sim, rom, seed, dungeon, cell, kind, sword, peace, item, rng, s
             count += 1
             steps.append(f"{prev[0x0A]:x} {prev[0x08]:x}")
             if want or count > SETTLED:
-                want.append((n, prince(ram), (ram[0x99] * 256 + ram[0x9A], ram[0x1B2] * 256 + ram[0x1B3], ram[0x9B], ram[0xA2]), ram))
+                want.append((n, prince(ram), (ram[0x99] * 256 + ram[0x9A], ram[0x1B2] * 256 + ram[0x1B3], ram[0x9B], ram[0xA2], *sounds), ram))
             elif count == SETTLED:
                 if ram[FLYING] or ram[0x0C] or ram[0xA2]:
                     return True, "the fight began too soon to compare", 0
@@ -110,6 +112,7 @@ def compare(ref, sim, rom, seed, dungeon, cell, kind, sword, peace, item, rng, s
                     steps.append(f"enemy {i:x} {e[7]:x} {e[8]:x} {e[10]:x} {e[11]:x} {e[12]:x} {e[5]:x} {e[3]:x}")
                 steps.append(f"shot {ram[0x56E]:x} {ram[0x56D]:x}")
                 head = len(steps)
+            sounds = [0, 0]
         prev = ram
     if not want:
         return True, "he left at once", 0

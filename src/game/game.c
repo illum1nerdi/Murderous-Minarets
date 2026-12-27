@@ -1,7 +1,7 @@
 #include "game.h"
 
 #include "bells.h"
-#include "coins.h"
+#include "chests.h"
 #include "ending.h"
 #include "finds.h"
 #include "links.h"
@@ -378,6 +378,7 @@ static void forget(Game *g, const Rom *rom) {
     g->coins = g->bells_taken ? 0 : FIRST_COINS;
     g->hearts_taken = 0;
     g->maze_treasures_taken = 0;
+    memset(g->map.chests_broken, 0, sizeof g->map.chests_broken);
 }
 
 /* After dying he is back in the first room, with what he has found so far. */
@@ -470,6 +471,8 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     g->flash = 0;
     inventory_enter(g);
     enemies_enter(g, rom);
+    for (int i = 0; i < SHOWER_MOST; i++) g->coin[i].value = 0;
+    g->chest_smoke = 0;
     g->hands_full = false;
     treasure_place(g, rom, treasure_here(g, rom));
     game_music(g, rom);
@@ -505,11 +508,13 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
     g->arriving = false;
     if (!arriving) {
         enemies_touch(g);
+        coins_touch(g);
         if (g->hp == 0) {
             die(g);
             return;
         }
         enemies_struck(g, rom);
+        chest_struck(g);
         if (bells_watch(g) || ending_watch(g) || boss_opens_way(g, rom)) {
             step_sword(g, buttons);
             return;
@@ -525,6 +530,7 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
     move_prince(g, rom, buttons);
     finds_take(g);
     enemies_settle(g, rom);
+    coins_move(g);
     inventory_tick(g);
 }
 

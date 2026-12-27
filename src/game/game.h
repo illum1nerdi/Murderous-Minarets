@@ -3,6 +3,7 @@
 #pragma once
 #include "bosses.h"
 #include "changes.h"
+#include "coins.h"
 #include "enemies.h"
 #include "inventory.h"
 #include "room.h"
@@ -78,6 +79,8 @@ typedef struct Game {
 
     Enemy enemy[ENEMY_MAX];
     Shot shot;
+    Coin coin[SHOWER_MOST];
+    uint8_t chest_smoke; /* counts up while a broken chest goes up in smoke */
     Boss boss;
     uint8_t bell_scene, bell_clock; /* see bells.h */
     uint8_t ending;                /* see ending.h */

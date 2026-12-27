@@ -1,0 +1,48 @@
+/* Made by tools/art/scenery.py, which says what the letters mean. */
+#pragma once
+
+#include <stdint.h>
+
+typedef struct { uint8_t w, h; const char *dots; } Picture;
+
+extern const Picture courses_art;
+extern const Picture side_wall_art;
+extern const Picture big_side_wall_art;
+extern const Picture foundation_art;
+extern const Picture tower_wall_art;
+extern const Picture tower_side_art;
+extern const Picture yard_wall_art;
+extern const Picture cliff_art;
+extern const Picture small_rubble_art;
+extern const Picture slabs_art;
+extern const Picture flagstones_art;
+extern const Picture grass_art;
+extern const Picture water_art;
+extern const Picture panel_art;
+extern const Picture door_art;
+extern const Picture low_door_art;
+extern const Picture torch_art[4];
+extern const Picture window_art;
+extern const Picture slit_art;
+extern const Picture low_slit_art;
+extern const Picture left_window_art;
+extern const Picture right_window_art;
+extern const Picture demon_art;
+extern const Picture framed_face_art;
+extern const Picture gateway_art;
+extern const Picture barred_gateway_art;
+extern const Picture hall_column_art;
+extern const Picture foot_art;
+extern const Picture armor_art;
+extern const Picture pillar_art;
+extern const Picture pillar_foot_art;
+extern const Picture frieze_art;
+extern const Picture boulder_art;
+extern const Picture cross_art;
+extern const Picture hole_art;
+extern const Picture grate_art;
+extern const Picture roots_art;
+extern const Picture ladder_art;
+extern const Picture parapet_art;
+extern const Picture parapet_post_art;
+extern const Picture holy_flame_art[4];

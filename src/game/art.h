@@ -17,9 +17,13 @@ void art_flame(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
  * out from any floor. */
 void art_item(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 
-/* The coins worth 10, 25 and 50, which the original doesn't have: with its graphics they
- * take its colors and don't spin. */
-void art_dear_coin(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]);
+/* A coin of any value, and a chest. The original has no chests and no coins above 5: with
+ * its graphics these take its colors, and don't spin. */
+void art_coin(const Game *g, int value, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+void art_chest(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+
+/* The original's sprite of smoke, redrawn. False if this is another sprite. */
+bool art_smoke(const Game *g, int frame, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 
 /* Whatever is in an enemy's slot. False if it has no new picture yet: then the
  * original's is drawn. */
