@@ -4,7 +4,7 @@
  * Each input line is a button byte in hex, optionally followed by the step's random
  * number (needed to match the original's enemies) and by "shot FILE" to write the
  * picture after that step as raw NES color numbers. "clock HH" sets the step
- * counter, "strength HH" the sword's, and "peace"
+ * counter, "sword N" the kind of sword he has, and "peace"
  * takes the enemies out of the room. "where ROOM SCREEN X Y KIND"
  * takes the exit of that kind (or "fall") from that spot, and "carry ..." sets
  * what the original carries over from the room before. "maze DUNGEON CELL X Y" puts
@@ -31,6 +31,7 @@ int main(int argc, char **argv) {
     fclose(f);
     const char *error;
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
+    game.original = true;
     game_start(&game, &rom);
 
     const bool list_enemies = argc > 2 && strcmp(argv[2], "--enemies") == 0;
@@ -45,8 +46,8 @@ int main(int argc, char **argv) {
             for (int i = 0; i < ENEMY_MAX; i++) game.enemy[i].built = false;
             continue;
         }
-        if (sscanf(line, "strength %x", &value) == 1) {
-            game.strength = (uint8_t)value;
+        if (sscanf(line, "sword %x", &value) == 1) {
+            game.sword_kind = (uint8_t)value;
             continue;
         }
         unsigned v[12];

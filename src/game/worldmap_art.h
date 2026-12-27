@@ -5,7 +5,7 @@
 /* The picture is taller than the screen and scrolls. The panel with the name stays still over it. */
 enum { WORLDMAP_ROWS = 50, WORLDMAP_PANEL_ROWS = 4 };
 
-/* A dungeon's cave, the way to it and the mark where it lets him out are tiles laid over the picture. */
+/* A dungeon's cave and the way to it are tiles laid over the picture. */
 typedef struct {
     uint8_t dungeon;
     uint16_t cell; /* row * 32 + column */
@@ -25,4 +25,3 @@ extern const uint8_t worldmap_tile[][16]; /* the letters first: space ' - 0 to 9
 extern const WorldmapPatch worldmap_patch[];
 extern const int worldmap_patch_count;
 extern const WorldmapCave worldmap_cave[DUNGEON_COUNT];
-extern const uint8_t worldmap_exit[DUNGEON_COUNT][2]; /* the room and screen marked as the way out */

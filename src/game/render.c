@@ -29,10 +29,6 @@ static void sprite_16x16(const Room *room, const Rom *rom, int number, int blink
     sprite_8x16(room, rom_byte(rom, 0, TILE_RIGHT + number), rom_byte(rom, 0, FLAGS_RIGHT + number) + (blink & 3), x + 8, y, out);
 }
 
-static void number(const Room *room, int value, int x, uint8_t out[VIEW_H][VIEW_W]) {
-    for (int div = 100; div; div /= 10, x += 8) sprite_8x16(room, 0xE8 + value / div % 10 * 2, 0, x, 0x11, out);
-}
-
 void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     const Room *room = &g->room;
     for (int y = 0; y < VIEW_H; y++) {
@@ -53,9 +49,6 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), 0, g->sword.x, g->sword.y, out);
     sprite_16x16(room, rom, g->frame_top, reel, g->x, g->y - 16, out);
     sprite_16x16(room, rom, g->frame_bottom, reel, g->x, g->y, out);
-    number(room, g->hp, 0x60, out);
-    sprite_8x16(room, 0xFC, 0, 0x78, 0x11, out);
-    number(room, g->hp_max, 0x80, out);
 
     /* Each fade step takes one level of brightness off every NES color. */
     if (g->fade)

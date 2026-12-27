@@ -25,6 +25,9 @@ typedef struct {
 /* Leaving a room: walk through the doorway or fade out, then arrive. */
 typedef enum { LEAVE_NO, LEAVE_START, LEAVE_WALK_UP, LEAVE_WALK_DOWN, LEAVE_FADE, LEAVE_ARRIVE, LEAVE_DEAD } Leaving;
 
+/* The status bar covers the picture from this line down. */
+enum { STATUS_TOP = 208 };
+
 enum { FADE_STEPS = 5, HURT_LENGTH = 0x20 };
 
 typedef struct {
@@ -55,7 +58,12 @@ typedef struct Game {
     uint8_t sword_button;
 
     uint16_t hp, hp_max;
-    uint8_t strength, coins;
+    uint8_t coins;           /* the game calls them Ludder */
+    uint8_t sword_kind;      /* 0 Short Sword, 1 Normal Sword, 2 Dragon Slayer, 3 Splendor */
+    uint8_t bells_taken, bells_burned; /* bit 0 is Tower 1's, as in world_bells */
+    /* Set before game_start to move exactly as the original does, which has no
+     * status bar to keep clear of. For the tests. */
+    bool original;
     uint8_t hurt; /* counts up after a hit: he is pushed back and can't be hit again */
     uint8_t buttons, hurt_buttons;
 

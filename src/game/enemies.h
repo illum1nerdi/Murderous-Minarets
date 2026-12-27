@@ -34,6 +34,6 @@ void enemies_enter(struct Game *game, const Rom *rom);
 /* The parts of a step, in the original's order. Touching goes first, then sword
  * hits, moves, and after the prince has moved, the places on the screen. */
 void enemies_touch(struct Game *game);
-void enemies_struck(struct Game *game);
+void enemies_struck(struct Game *game, const Rom *rom);
 void enemies_move(struct Game *game, const Rom *rom);
 void enemies_settle(struct Game *game, const Rom *rom);

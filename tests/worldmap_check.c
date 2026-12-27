@@ -1,7 +1,6 @@
 /* Checks the world map against the tables of the world: every screen has a place,
  * no two in the castle or courtyard share one, and each dungeon's line starts at
- * its entrance. Usage: worldmap_check [ROM], which
- * also checks the dungeons' ways out, or worldmap_check [room screen file.ppm [scroll [all]]] */
+ * its entrance. Usage: worldmap_check [room screen file.ppm [scroll [all]]] */
 #include "game/worldmap.h"
 #include "game/worldmap_art.h"
 
@@ -83,21 +82,6 @@ int main(int argc, char **argv) {
         const Map map = { 0 };
         const WorldmapSpot from = worldmap_spot(&map, way->room, way->screen), to = worldmap_spot(&map, way->to, way->to_screen);
         if (from.x != to.x || from.y <= to.y) bad++, printf("room %02X screen %d: its ladder does not lead to room %02X\n", way->room, way->screen, way->to);
-    }
-    if (argc == 2) {
-        static uint8_t data[1 << 20];
-        static Rom rom;
-        const char *error = "it could not be opened";
-        FILE *f = fopen(argv[1], "rb");
-        const size_t size = f ? fread(data, 1, sizeof data, f) : 0;
-        if (f) fclose(f);
-        if (!rom_load(&rom, data, size, &error)) return printf("ROM: %s\n", error), 1;
-        for (int i = 0; i < DUNGEON_COUNT; i++) {
-            Dungeon dungeon;
-            dungeon_load(&dungeon, &rom, i);
-            if (dungeon.out.room != worldmap_exit[i][0] || dungeon.out.screen != worldmap_exit[i][1])
-                bad++, printf("dungeon %d lets him out in room %02X screen %d\n", i + 1, dungeon.out.room, dungeon.out.screen);
-        }
     }
     printf("%d places, %d dungeons, %d problems\n", places, DUNGEON_COUNT, bad);
     return bad != 0;

@@ -6,7 +6,7 @@
 enum {
     BANK_CODE = 0, BANK_PLACES = 1, BANK_KINDS = 2,
     ROOM_KINDS = 0xE0B3, KIND_DAMAGE = 0xDFA2, KIND_HP = 0xDFF7, ROOM_PLACES = 0xD15F,
-    FIRST_FRAME = 0x17, KIND_NONE = 0x19, LIST_END = 0xFF, PLACES_END = 0x63
+    FIRST_FRAME = 0x17, KIND_NONE = 0x19, SWORD_STRENGTH = 0xD257, LIST_END = 0xFF, PLACES_END = 0x63
 };
 
 /* Motion paths and animation frames, all in the code bank. */
@@ -18,7 +18,7 @@ enum {
 enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, HIT_SIZE = 16, COINS_MAX = 250 };
 enum { HEART_FRAME = 0xCE, HEART_HP = 10, HEARTS_UNTIL_HP = 200, FIRST_HEART_ROOM = 0x27, LAST_HEART_ROOM = 0x2F };
 
-typedef enum { GO_RIGHT, GO_LEFT, GO_UP, GO_DOWN } Way;
+typedef enum { GO_RIGHT, GO_LEFT, GO_UP, GO_DOWN } Move;
 
 /* Slots 0 and 1 of the original are the swords, and its random rolls add the
  * slot number, so enemy i counts as i + 2. */
@@ -122,7 +122,8 @@ void enemies_touch(Game *g) {
 
 /* The sword hurts everything it touches. (The original means to as well, but after
  * the first hit it takes the damage from the wrong enemy.) */
-void enemies_struck(Game *g) {
+void enemies_struck(Game *g, const Rom *rom) {
+    const uint8_t strength = rom_byte(rom, BANK_PLACES, SWORD_STRENGTH + g->sword_kind);
     for (int i = 0; i < ENEMY_MAX; i++)
         if (g->enemy[i].stun && ++g->enemy[i].stun == STUN_LENGTH) g->enemy[i].stun = 0;
     if (!g->sword.active) return;
@@ -132,14 +133,14 @@ void enemies_struck(Game *g) {
         if (!e->built || e->type == KIND_HEART || e->slain || e->hidden || e->drop || !near(e->view_y, y) || !near(e->view_x, x)) continue;
         g->sword.active = false;
         g->sword.age = 0;
-        if (e->hp < g->strength) e->slain = true;
+        if (e->hp < strength) e->slain = true;
         else e->stun = 1;
-        e->hp -= g->strength;
+        e->hp -= strength;
     }
 }
 
 /* Flying: nothing is in the way. */
-static void fly(Enemy *e, Way way, int pixels) {
+static void fly(Enemy *e, Move way, int pixels) {
     while (pixels-- > 0) {
         if (way == GO_RIGHT && ++e->x == 0) e->screen = (e->screen + 1) & (ROOM_SCREENS - 1);
         if (way == GO_LEFT && e->x-- == 0) e->screen = (e->screen - 1) & (ROOM_SCREENS - 1);
@@ -149,7 +150,12 @@ static void fly(Enemy *e, Way way, int pixels) {
 }
 
 /* Walking: both corners on the leading side must be on open floor. */
-static void walk(const Game *g, Enemy *e, Way way, int pixels) {
+static void walk(const Game *g, Enemy *e, Move way, int pixels) {
+    /* The status bar is a wall too. */
+    if (!g->original && way == GO_DOWN && e->view_y + 16 + pixels > STATUS_TOP) {
+        e->bumped = true;
+        return;
+    }
     static const uint8_t corners[4][2] = { { 2, 3 }, { 0, 1 }, { 0, 2 }, { 1, 3 } };
     for (int i = 0; i < 2; i++) {
         const int corner = corners[way][i];
@@ -240,7 +246,7 @@ static void move_walker(Game *g, const Rom *rom, Enemy *e) {
         if (roll == 0) e->timer = prince_is_right(g, e) ? GO_RIGHT : GO_LEFT;
         else if (roll == 2) e->timer = prince_is_below(g, e) ? GO_DOWN : GO_UP;
         else if (((g->clock + slot(g, e)) & 7) == 0) e->timer++;
-        walk(g, e, (Way)(e->timer & 3), 1);
+        walk(g, e, (Move)(e->timer & 3), 1);
     }
     e->frame = table(rom, 0xADB9, medium(g));
 }
@@ -249,7 +255,7 @@ static void move_walker(Game *g, const Rom *rom, Enemy *e) {
 static void move_hopper(Game *g, const Rom *rom, Enemy *e, int speed) {
     if (g->clock & 1) {
         if (e->hidden) return;
-        Way way = (Way)((g->roll + slot(g, e)) & 3);
+        Move way = (Move)((g->roll + slot(g, e)) & 3);
         if ((g->clock & 7) == 1) way = prince_is_right(g, e) ? GO_RIGHT : GO_LEFT;
         if ((g->clock & 7) == 5) way = prince_is_below(g, e) ? GO_DOWN : GO_UP;
         walk(g, e, way, speed);
@@ -304,15 +310,15 @@ static void move_bouncer(Game *g, const Rom *rom, Enemy *e, int frames, const ui
     const int c = e->hidden ? 0 : e->timer & 3;
     if (!e->hidden) {
         const bool sideways = (g->clock & 1) == 0;
-        walk(g, e, (Way)(sideways ? course[c].h : course[c].v), 1);
+        walk(g, e, (Move)(sideways ? course[c].h : course[c].v), 1);
         if (sideways && c == 3) walk(g, e, GO_DOWN, 1);
         if (e->bumped) {
             if (!sideways) {
-                walk(g, e, (Way)course[c].back_v, 1);
+                walk(g, e, (Move)course[c].back_v, 1);
                 e->frame = turning[c];
             }
             if (c == 3) walk(g, e, GO_UP, 1);
-            walk(g, e, (Way)course[c].back_h, 1);
+            walk(g, e, (Move)course[c].back_h, 1);
             e->timer = course[c].turn;
             return;
         }

@@ -80,7 +80,7 @@ def compare(sim, rom, log, source, seen):
                 if ram[0x55] not in ROOMS:
                     return None
                 first = ram
-                steps = [f"where {room:x} {screen:x} {x:x} {y:x} {'fall' if kind is None else f'{kind:x}'}", f"clock {ram[9]:x}", f"strength {ram[0x98]:x}",
+                steps = [f"where {room:x} {screen:x} {x:x} {y:x} {'fall' if kind is None else f'{kind:x}'}", f"clock {ram[9]:x}", f"sword {ram[0x1B7] >> 6:x}",
                          "carry " + " ".join(f"{ram[a]:x}" for a in (0x569, 0x56A, 0x4B4, 0x4BB, 0x4B5, 0x4A8, 0x4A6))]
         elif not playing:
             break
