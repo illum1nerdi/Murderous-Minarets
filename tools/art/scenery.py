@@ -300,6 +300,24 @@ def holy_flame(frame):
 for i in range(4): pictures['holy_flame%d' % i] = holy_flame(i)
 
 # the throne room of the ending
+def lion():
+    """A lion's head in a frame, for the throne room: the left half of its face, and a mane of locks all around."""
+    face = ["........", "022330..", "021122000", "021022233", ".00222333", "..0222333", "..0002233", "..0300223", "..0230023", "..0222023", "..0122233", "...012233",
+            "...012333", "...023000", "...022300", "..0233330", "..0233230", "..0123330", "...003000", "...003000", "...001000", "....01222", "....01112", ".....0000"]
+    out = blank(32, 32)
+    for y, x in np.ndindex(32, 32):
+        e = min(x, y, 31 - x, 31 - y); out[y][x] = '0' if e != 1 else '3' if x + y < 31 else '1'
+        dx, dy = abs(x - 15.5), y - 14.6; d = np.hypot(dx, dy * .95); lock = np.cos(np.arctan2(dx, -dy) * 11 + .35 * np.sin(d * .8))
+        if e < 3 or d > 13 + 1.1 * lock: continue
+        v = (1 if lock < .3 else 2) if d < 9 else 3 if lock > .3 else 2 if lock > -.55 else 0 if lock < -.8 and d > 11 else 1
+        if x > 15 and (y > 6 or v == 3) or x < 16 and y > 21: v = max(v - 1, min(v, 1))
+        out[y][x] = str(v)
+    for y, row in enumerate(face):
+        for x, v in enumerate(row):
+            if v == '.': continue
+            out[y + 4][x + 7] = v; out[y + 4][24 - x] = '2' if v == '3' and y < 18 and x < 7 else v
+    return out
+pictures['lion'] = lion()
 out = blank(64, 96)                                        # curtains, drawn aside from the throne
 for y, x in np.ndindex(96, 64):
     dx = abs(x - 31.5); top = 9 + 14 * (dx / 17) ** 1.6 if dx < 17 else 24 + (dx - 17) ** 1.5 * .6 if dx < 25 else 99

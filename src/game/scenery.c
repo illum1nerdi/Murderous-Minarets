@@ -772,7 +772,7 @@ static void paint_throne(Canvas *c) {
         const int left = side ? RIGHT_X : 0;
         for (int i = 0; i < 6; i++) {
             const int x = left + i % 2 * 32, y = i / 2 * 32;
-            if (i == (side ? 2 : 3)) furnish(c, x, y, COLD, &framed_face_art);
+            if (i == (side ? 2 : 3)) furnish(c, x, y, COLD, &lion_art);
             else {
                 furnish(c, x, y, ROYAL, &panel_art);
                 for (int k = 0; k < 32 * 32; k++) { /* the light hardly reaches them */

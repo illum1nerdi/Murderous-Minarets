@@ -61,6 +61,7 @@ extern const Picture ladder_art;
 extern const Picture parapet_art;
 extern const Picture parapet_post_art;
 extern const Picture holy_flame_art[4];
+extern const Picture lion_art;
 extern const Picture curtain_art;
 extern const Picture curtain_rod_art;
 extern const Picture throne_art;
