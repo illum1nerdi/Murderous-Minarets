@@ -29,6 +29,9 @@ void inventory_start(Inventory *inventory);
 /* The strength of his sword: 0 Short Sword, 1 Normal Sword, 2 Dragon Slayer, 3 Splendor. */
 int sword_kind(const struct Game *game);
 
+/* The Worn place an item goes to, or -1 if it is not worn. */
+int worn_place(int item);
+
 int carried_count(const Inventory *inventory);
 
 /* False when his hands are full. */

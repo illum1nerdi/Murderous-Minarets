@@ -8,7 +8,7 @@
 enum {
     BANK_CODE = 0, BANK_PLACES = 1, BANK_KINDS = 2,
     ROOM_KINDS = 0xE0B3, KIND_DAMAGE = 0xDFA2, KIND_HP = 0xDFF7, KIND_GROUP = 0xE04C, GROUP_SIZE = 0xE0A1, LAST_LEDGE_DAMAGE = 0xDF92, LAST_LEDGE_HP = 0xDF9A, ROOM_PLACES = 0xD15F,
-    FIRST_FRAME = 0x17, KIND_NONE = 0x19, KIND_TOWERTOP = 0x06, SWORD_STRENGTH = 0xD257, LIST_END = 0xFF, PLACES_END = 0x63
+    FIRST_FRAME = 0x17, KIND_NONE = 0x19, KIND_TOWERTOP = 0x06, LIST_END = 0xFF, PLACES_END = 0x63
 };
 
 /* Motion paths and animation frames, all in the code bank. */
@@ -108,7 +108,11 @@ void enemies_enter(Game *g, const Rom *rom) {
         enter_maze(g, rom);
         return;
     }
-    if (g->room.mode == MODE_SINGLE && !is_ledge(g->room.id)) return; /* shops, and the bosses for now */
+    if (shop_here(g) >= 0) { /* only the merchant's pictures */
+        room_load_kinds(&g->room, rom, rom_word(rom, BANK_KINDS, ROOM_KINDS + (unsigned)g->room.id * 2));
+        return;
+    }
+    if (g->room.mode == MODE_SINGLE && !is_ledge(g->room.id)) return; /* the bosses for now */
     /* Worse creatures move in as the bells are burned. */
     static const uint16_t lists[3] = { ROOM_KINDS, 0xE3DB, 0xE611 };
     const int bells = bells_burned(g);
@@ -280,7 +284,7 @@ static void crystal_strikes(Game *g, uint8_t strength) {
 }
 
 void enemies_struck(Game *g, const Rom *rom) {
-    const uint8_t strength = rom_byte(rom, BANK_PLACES, SWORD_STRENGTH + (unsigned)sword_kind(g));
+    const uint8_t strength = (uint8_t)sword_strength(rom, sword_kind(g));
     for (int i = 0; i < ENEMY_MAX; i++)
         if (g->enemy[i].stun && ++g->enemy[i].stun == STUN_LENGTH) g->enemy[i].stun = 0;
     sword_strikes(g, &g->sword, strength);

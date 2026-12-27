@@ -1,0 +1,158 @@
+#include "menu.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+enum { REPEAT_AFTER = 20, REPEAT_EVERY = 8, DIRECTIONS = BTN_UP | BTN_DOWN | BTN_LEFT | BTN_RIGHT };
+
+static void open(Menu *m, const Game *g, MenuKind kind) {
+    if (g->leaving != LEAVE_NO || g->arriving || g->found_clock || g->hp == 0) return;
+    m->open = kind;
+    m->place = 0;
+    m->say = SAY_NOTHING;
+    m->before = 0xFF;
+    m->held = 0;
+    m->clock = 0;
+}
+
+void menu_open_status(Menu *m, const Game *g) { open(m, g, MENU_STATUS); }
+
+void menu_open_shop(Menu *m, const Game *g) {
+    if (shop_here(g) >= 0) open(m, g, MENU_SHOP);
+}
+
+int menu_item_at(const Menu *m, const Game *g, const Rom *rom, int place) {
+    if (m->open == MENU_SHOP) return shop_offer(g, rom, place).item;
+    return place < MENU_WORN ? g->inv.carried[place] : g->inv.worn[place - MENU_WORN];
+}
+
+int menu_item(const Menu *m, const Game *g, const Rom *rom) {
+    return menu_item_at(m, g, rom, m->place);
+}
+
+/* To the nearest item that way: being off to the side counts more. Sideways it must be more
+ * that way than up or down, so that a row stays a row. */
+static void move(Menu *m, uint8_t way) {
+    const bool shop = m->open == MENU_SHOP, across = way & (BTN_LEFT | BTN_RIGHT);
+    const MenuSpot *spot = shop ? m->look->shop_spot : m->look->status_spot, from = spot[m->place];
+    int best = -1, best_cost = 0;
+    for (int i = 0; i < (shop ? SHOP_GOODS : MENU_PLACES); i++) {
+        const int dx = spot[i].x - from.x, dy = spot[i].y - from.y;
+        const int ahead = way & BTN_RIGHT ? dx : way & BTN_LEFT ? -dx : way & BTN_DOWN ? dy : -dy, aside = abs(across ? dy : dx);
+        if (ahead <= 0 || aside > (across ? ahead : ahead * 2)) continue;
+        const int cost = ahead + aside * (across ? 3 : 2);
+        if (best < 0 || cost < best_cost) best = i, best_cost = cost;
+    }
+    if (best < 0) return;
+    m->place = (uint8_t)best;
+    m->say = SAY_NOTHING;
+}
+
+/* These act on the room, so he goes back to it. */
+static bool acts_at_once(int item) {
+    switch (item) {
+    case ITEM_FIRE_MAGIC: case ITEM_FIGURE: case ITEM_BLUE_CRYSTAL: case ITEM_GREEN_CRYSTAL: case ITEM_ORANGE_CRYSTAL: case ITEM_RED_CRYSTAL:
+    case ITEM_BLUE_SCROLL: case ITEM_GREEN_SCROLL: case ITEM_ORANGE_SCROLL: case ITEM_RED_SCROLL:
+    case ITEM_BLUE_NECKLACE: case ITEM_GREEN_NECKLACE: case ITEM_MAGIC_MACE:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static void step_status(Menu *m, Game *g, const Rom *rom, uint8_t fresh) {
+    const int item = menu_item(m, g, rom);
+    if (fresh & BTN_START) {
+        m->open = MENU_CLOSED;
+    } else if (m->place >= MENU_WORN || !item) {
+        return;
+    } else if (fresh & BTN_B) { /* the second time it is gone for good */
+        if (m->say == SAY_DROP) item_drop(g, m->place);
+        m->say = m->say == SAY_DROP ? SAY_NOTHING : SAY_DROP;
+    } else if (fresh & BTN_A) {
+        if (m->say == SAY_DROP) {
+            m->say = SAY_NOTHING;
+        } else if (!item_use(g, rom, m->place)) {
+            m->say = SAY_USELESS;
+        } else {
+            m->say = SAY_USED;
+            if (acts_at_once(item)) m->open = MENU_CLOSED;
+        }
+    }
+}
+
+static void step_shop(Menu *m, Game *g, const Rom *rom, uint8_t fresh) {
+    static const uint8_t say[] = {
+        [BUY_DONE] = SAY_SOLD, [BUY_NO_SHOP] = SAY_NOTHING, [BUY_ONE_ONLY] = SAY_ONE_ONLY, [BUY_FULL] = SAY_FULL, [BUY_TOO_DEAR] = SAY_TOO_DEAR,
+    };
+    if (fresh & (BTN_B | BTN_START)) m->open = MENU_CLOSED;
+    else if (fresh & BTN_A) m->say = say[shop_buy(g, rom, m->place)];
+}
+
+void menu_step(Menu *m, Game *g, const Rom *rom, uint8_t buttons) {
+    if (m->open == MENU_CLOSED) return;
+    const uint8_t fresh = buttons & (uint8_t)~m->before, way = buttons & DIRECTIONS;
+    m->held = way && way == (m->before & DIRECTIONS) ? (uint8_t)(m->held + 1) : 0;
+    if (m->held == REPEAT_AFTER + REPEAT_EVERY) m->held = REPEAT_AFTER;
+    m->before = buttons;
+    m->clock++;
+    if (fresh & DIRECTIONS) move(m, fresh & DIRECTIONS);
+    else if (m->held == REPEAT_AFTER) move(m, way);
+    if (m->open == MENU_STATUS) step_status(m, g, rom, fresh);
+    else step_shop(m, g, rom, fresh);
+}
+
+const char *menu_line(const Menu *m, const Game *g, const Rom *rom) {
+    switch (m->say) {
+    case SAY_DROP: return "B Drop it for good   A Keep";
+    case SAY_USELESS: return "Nothing happens.";
+    case SAY_SOLD: return "Sold! May it serve you well.";
+    case SAY_ONE_ONLY: return "Only one thing a visit.";
+    case SAY_FULL: return "Your hands are full.";
+    case SAY_TOO_DEAR: return "You can't afford that.";
+    default: break;
+    }
+    if (m->open == MENU_SHOP) return g->inv.bought ? "B Leave" : "A Buy    B Leave";
+    const int item = menu_item(m, g, rom);
+    if (!item) return m->say == SAY_USED ? "Done." : "";
+    if (m->place >= MENU_WORN) return "In use";
+    return worn_place(item) >= 0 ? "A Wear   B Drop" : "A Use    B Drop";
+}
+
+static char *put(char *at, const char *text) {
+    while (*text) *at++ = *text++;
+    return at;
+}
+
+static char *put_number(char *at, int value) {
+    if (value >= 10) *at++ = (char)('0' + value / 10 % 10);
+    *at++ = (char)('0' + value % 10);
+    return at;
+}
+
+void menu_change(const Game *g, const Rom *rom, int item, char text[MENU_CHANGE_MAX]) {
+    const int place = worn_place(item);
+    uint8_t worn[WORN_COUNT];
+    memcpy(worn, g->inv.worn, sizeof worn);
+    text[0] = 0;
+    if (place < 0 || item == ITEM_CURSED_SHIELD || worn[place] == item) return;
+    int before, after;
+    if (place == WORN_SWORD) {
+        before = sword_strength(rom, sword_kind(g));
+        after = sword_strength(rom, item - ITEM_SHORT_SWORD);
+    } else if (place <= WORN_ARMOR) {
+        worn[place] = (uint8_t)item;
+        before = g->inv.defense;
+        after = item_defense(rom, worn[WORN_HELMET], worn[WORN_SHIELD], worn[WORN_ARMOR]) + g->inv.agate;
+    } else {
+        return;
+    }
+    char *at = put_number(put(text, place == WORN_SWORD ? "ATK " : "DEF "), before);
+    *put_number(put(at, ">"), after) = 0;
+}
+
+void render_menu(const Menu *m, const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+    if (m->open == MENU_STATUS) m->look->draw_status(m, g, rom, out);
+    else if (m->open == MENU_SHOP) m->look->draw_shop(m, g, rom, out);
+    else if (shop_here(g) >= 0) m->look->draw_shop_room(g, rom, out);
+}
