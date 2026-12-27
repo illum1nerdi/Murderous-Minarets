@@ -239,10 +239,6 @@ void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIE
     draw(&g->room, letters[0], W, H, reel, g->x, g->y - 16, out);
 }
 
-void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]) {
-    draw(&g->room, sword_art[sword_kind(g)][s->dir & 7][0], ART_ROW, 16, 0, s->x, s->y, out);
-}
-
 /* One of the original's sprites, 16x16, with a new color for each of its three. */
 static void draw_recolored(const Game *g, const Rom *rom, int frame, const uint8_t colors[4], int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
     for (int y = 0; y < 16; y++)
@@ -277,6 +273,35 @@ static void draw_edged(const ItemPicture p, bool beyond, int left, int top, uint
             const int px = left + x, py = top + y;
             if (c != ART_CLEAR && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = c;
         }
+}
+
+/* A sword in flight: the original's sprite, its blade lit along the upper or left edge. */
+void art_sword(const Game *g, const Rom *rom, const Sword *s, int frame, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { WHITE = 2 /* in the original's palette */ };
+    static const struct { uint8_t blade[3], hilt, pommel; } colors[4] = { /* by sword_kind */
+        { { 0x37, 0x2C, 0x1C }, 0x2C, 0x1C }, { { 0x37, 0x37, 0x2C }, 0x27, 0x16 },
+        { { 0x37, 0x27, 0x16 }, 0x16, 0x27 }, { { 0x37, 0x37, 0x27 }, 0x27, 0x37 },
+    };
+    const int kind = sword_kind(g), dir = s->dir & 7; /* right, left, up, down, then up-right, up-left, down-right, down-left */
+    ItemPicture p;
+    for (int y = 0; y < ITEM_ART; y++)
+        for (int x = 0; x < ITEM_ART; x++) {
+            const int c = sprite_pixel(&g->room, rom, frame, x, y);
+            const int over = dir & 1 ? 15 - x : x; /* as if it flew to the right */
+            int across, along; /* from the middle of the blade, and from the pommel's end */
+            if (dir < 2) across = y - 7, along = over;
+            else if (dir < 4) across = x - 8, along = dir == 2 ? 15 - y : y;
+            else {
+                const int down = dir < 6 ? y : 15 - y, edge = over + down; /* 14 to 17 in the blade */
+                across = edge < 15 ? -1 : edge > 16;
+                if (dir >= 6) across = -across;
+                along = (over - down + 13) / 2;
+            }
+            if (!c) p[y][x] = ART_CLEAR;
+            else if (c == WHITE) p[y][x] = colors[kind].blade[across < 0 ? 0 : across > 0 ? 2 : 1];
+            else p[y][x] = along <= 1 ? colors[kind].pommel : colors[kind].hilt;
+        }
+    draw_edged(p, false, s->x, s->y, out);
 }
 
 void art_item(const Rom *rom, int item, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {

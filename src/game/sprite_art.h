@@ -7,6 +7,5 @@ extern const char coin_art[4][4][16][ART_ROW];     /* worth 1, 5, 10 and 25; tur
 extern const char chest_art[CHEST_ART][CHEST_ART + 1];
 extern const char big_coin_art[4][BIG_ART][BIG_ART + 1]; /* worth 50 */
 extern const char smoke_art[4][16][ART_ROW];        /* a slain enemy's */
-extern const char sword_art[4][8][16][ART_ROW];    /* by sword_kind and Facing - 1 */
 /* Bronze, lion and king's, as he faces right, up, down, up and right, down and right. */
 extern const char shield_art[3][5][SHIELD_ART_H][SHIELD_ART_W + 1];

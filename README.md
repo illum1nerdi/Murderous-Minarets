@@ -78,8 +78,8 @@ for an options menu to use as well, and `src/game/art.c` draws. The prince and t
 are repainted while the game runs, from the pictures in your ROM, so nothing of the
 original's is stored here. His walk has a picture between each two steps, made the same
 way; the original's graphics keep their walk of two pictures. How each enemy is painted
-is in `src/game/enemy_paint.c`, and each item in `src/game/item_art.c`. The swords and the
-icons of Double Shot and Parallel Shot are drawings of our own, from `tools/art/menus.py`.
+is in `src/game/enemy_paint.c`, and each item in `src/game/item_art.c`. The icons of the
+swords, Double Shot and Parallel Shot are drawings of our own, from `tools/art/menus.py`.
 The rest is made by `tools/art/sprites.py`. The rooms keep the shapes they have in your ROM, and
 `src/game/scenery.c` lays new stonework, firelight and furniture over them, drawn by
 `tools/art/scenery.py`; `build/scenery_check` checks that they keep to the NES's colors.

@@ -1,4 +1,4 @@
-"""Draws the new sprites that are not made from the player's ROM: swords, coins,
+"""Draws the new sprites that are not made from the player's ROM: coins,
 chests, smoke and raised shields. Writes src/game/sprite_art.c. One letter per pixel, as src/game/art.c explains.
 Light comes from the upper left, so a turned picture is drawn again, not mirrored."""
 import math
@@ -83,38 +83,6 @@ def metal(w, size, signs, ring=False):
 
 COINS = [metal(10, 16, CENT), metal(12, 16, BRONZE), metal(14, 16, DOLLAR), metal(16, 16, DOLLAR)]
 BIG_COIN = metal(20, 24, BIG_DOLLAR, ring=True)  # it needs a third sprite each way
-
-
-def sword(kind, way):
-    """kind as in sword_kind; way is right, left, up, down, up-right, up-left, down-right,
-    down-left. Every part is measured from the middle line, so both edges meet at the tip."""
-    shade = ["clb", "clb", "cgr", "ccl"][kind]
-    grip = "g" if kind == 2 else "r"
-    flip_x, flip_y = way in (1, 5, 7), way in (3, 6, 7)
-    dim = -1 if way in (6, 7) else 1                       # which edge the light falls on
-    def side(d): return shade[1] if d == 0 else shade[0] if d*dim < 0 else shade[2]
-    def straight(x, y):
-        wide, arms, tip = [(1, 2, 12), (1, 3, 13), (1, 4, 14), (1, 4, 14)][kind]
-        start, d = 6 if kind == 0 else 5, y-7
-        if start <= x <= tip and abs(d) <= min(wide, tip-x): return side(d)
-        if x == start-1 and abs(d) <= arms: return "c" if d < 0 else "g"
-        if x == 1 and abs(d) <= (kind < 2): return "c" if d < 0 else "g"
-        if 2 <= x < start-1 and d == 0: return grip
-    def slanted(x, y):
-        wide, arms = [(1, 3), (1, 4), (1, 5), (1, 5)][kind]
-        tip, guard, end = [(8, -3, -10), (11, -3, -11), (13, -5, -13), (13, -5, -13)][kind]
-        s, d = x-y, x+y-15
-        if s > guard+1 and abs(d) <= min(wide, tip-s, 2): return side(d)
-        if s in (guard, guard+1) and abs(d) <= arms: return "c" if d*dim < -1 else "g"
-        if end+2 < s < guard and abs(d) <= 1: return grip
-        if end <= s <= end+2 and abs(d) <= 1: return "c" if d*dim < 0 else "g"
-    def what(x, y):
-        if not (0 <= x < 16 and 0 <= y < 16): return None
-        if way >= 4: return slanted(15-x if flip_x else x, 15-y if flip_y else y)
-        if way >= 2: return straight(y if flip_y else 15-y, x)
-        return straight(15-x if flip_x else x, y)
-    near = ((1, 0), (-1, 0), (0, 1), (0, -1))
-    return ["".join(what(x, y) or ("k" if any(what(x+a, y+b) for a, b in near) else ".") for x in range(16)) for y in range(16)]
 
 
 def edged(what, corners=False):
@@ -328,7 +296,6 @@ def main():
         f.write(f"const char big_coin_art[4][BIG_ART][BIG_ART + 1] = {group([picture(p, 4, 24) for p in BIG_COIN], 0)};\n\n")
         for name, pictures in (("smoke", [smoke(i) for i in range(4)]),):
             f.write(f"const char {name}_art[{len(pictures)}][16][ART_ROW] = {group([picture(p, 4) for p in pictures], 0)};\n\n")
-        f.write(f"const char sword_art[4][8][16][ART_ROW] = {group([group([picture(sword(k, w), 8) for w in range(8)], 4) for k in range(4)], 0)};\n\n")
         f.write(f"const char shield_art[3][5][SHIELD_ART_H][SHIELD_ART_W + 1] = {group([group([shield_picture(p, 8) for p in raised(k)], 4) for k in range(3)], 0)};\n")
 
 

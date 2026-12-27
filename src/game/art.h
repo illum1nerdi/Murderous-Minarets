@@ -8,7 +8,7 @@
  * also in the original's graphics, for which only that calls this. */
 void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]);
 
-void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]);
+void art_sword(const Game *g, const Rom *rom, const Sword *s, int frame, uint8_t out[VIEW_H][VIEW_W]);
 
 /* The Magic Mace as it circles him, and a flame of the Fire Magic: the original's sprite
  * frame in new colors. */

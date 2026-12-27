@@ -139,9 +139,9 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     render_burning(g, rom, out);
     draw_fires(g, rom, out);
     if (g->new_art) {
-        if (g->second.active) art_sword(g, &g->second, out);
+        if (g->second.active) art_sword(g, rom, &g->second, rom_byte(rom, 0, SWORD_FRAMES + g->second.dir), out);
         if (g->sword.active && g->inv.spell[SPELL_MACE]) art_mace(g, rom, rom_byte(rom, 0, MACE_FRAMES + (g->clock >> 4 & 3u)), out);
-        else if (g->sword.active) art_sword(g, &g->sword, out);
+        else if (g->sword.active) art_sword(g, rom, &g->sword, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), out);
     } else if (g->second.active) sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->second.dir), 0, g->second.x, g->second.y, out);
     if (g->sword.active && !g->new_art) {
         const int frame = g->inv.spell[SPELL_MACE] ? MACE_FRAMES + (g->clock >> 4 & 3) : SWORD_FRAMES + g->sword.dir;
