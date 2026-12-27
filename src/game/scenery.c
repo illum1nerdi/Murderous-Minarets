@@ -1,67 +1,194 @@
 #include "scenery.h"
 
+#include "colors.h"
+#include "scenery_art.h"
 #include "world.h"
 
 #include <string.h>
 
-/* A screen is painted in three steps. Its dots, 0 to 3 as in the original's tiles, are
- * copied with a margin from the screens beside it. Each dot gets a kind: what it is a
- * part of. Then every kind is painted with a palette and a level, 0 (black) to 3. */
-enum { W = VIEW_W, H = SCREEN_ROWS * 8, EDGE = 24, FRAMES = 4, NO_PALETTE = -1 };
+/* A whole room is painted at once, laid out as the prince walks it. Every dot of the
+ * original's picture first gets a kind: which part of the room it belongs to. New
+ * stonework is laid over each kind, then come shadows, firelight and furniture. Until
+ * the last step a dot is a palette and a level, 0 (black) to 3. Then every 8x8 tile
+ * keeps the one palette that changes it least, or the one that was asked for. */
+enum { SCREEN_H = SCREEN_ROWS * 8, DOTS = ROOM_SCREENS * VIEW_W * SCREEN_H, FRAMES = 4, ANY = -1, NEVER = 0xFF };
 
-typedef enum {
-    FLOOR, WALL, LEFT, RIGHT, FRONT, FRONT_LEFT, FRONT_RIGHT, BROKEN, DOOR, GLASS,
-    FACE, STAIRS, STAIRS_EDGE, FIXTURE, PLANT, LADDER, LIP,
-    WATER, SHORE, WINDOW, IDOL, DEMON, FRAME,
-    LOW_WALL, BARK, FLAME, ARCH, RING
-} Kind;
+typedef enum { FLOOR, WALL, LEFT, RIGHT, FRONT, FRONT_LEFT, FRONT_RIGHT, BROKEN, LOW_WALL, WATER, STAIRS, STAIRS_EDGE } Kind;
 #define BIT(kind) (1u << (kind))
 
-typedef uint8_t Plane[H + EDGE * 2][W + EDGE * 2];
 typedef struct {
     const Room *room;
-    int screen, frame;
-    Plane dots, tiles, kinds;
-    uint8_t level[H][W], palette[H][W];
-    int8_t use[SCREEN_ROWS][SCREEN_COLS]; /* the palette a tile must use */
-    uint8_t colors[4][3];
+    int w, h, frame;
+    uint8_t dot[DOTS], tile[DOTS / 64], kind[DOTS], palette[DOTS], level[DOTS], depth[DOTS];
+    int8_t use[DOTS / 64]; /* the palette a tile must take, or ANY */
+    uint8_t colors[4][4];
 } Canvas;
 
-static int dot(const Canvas *c, int x, int y) { return c->dots[y + EDGE][x + EDGE]; }
-static int tile(const Canvas *c, int x, int y) { return c->tiles[y + EDGE][x + EDGE]; }
-static int kind(const Canvas *c, int x, int y) { return c->kinds[y + EDGE][x + EDGE]; }
+#define AT(plane, x, y) c->plane[(y) * c->w + (x)]
+#define EACH_DOT for (int y = 0; y < c->h; y++) for (int x = 0; x < c->w; x++)
+
+static bool is(const Canvas *c, int x, int y, unsigned kinds) { return kinds >> AT(kind, x, y) & 1; }
+static int tile_at(const Canvas *c, int x, int y) { return c->tile[y / 8 * (c->w / 8) + x / 8]; }
 
 static void put(Canvas *c, int x, int y, int palette, int level) {
-    c->palette[y][x] = (uint8_t)palette;
-    c->level[y][x] = (uint8_t)(level < 0 ? 0 : level > 3 ? 3 : level);
+    AT(palette, x, y) = (uint8_t)palette;
+    AT(level, x, y) = (uint8_t)level;
 }
 
-/* The whole tile takes this palette, whatever else is in it. */
-static void own(Canvas *c, int x, int y, int palette) { c->use[y / 8][x / 8] = (int8_t)palette; }
+static void dim(Canvas *c, int x, int y, int lowest) {
+    if (AT(level, x, y) > lowest) AT(level, x, y)--;
+}
 
-/* How far below something else a dot lies, when that is at most `most` lines; else 0. */
-static int under(const Canvas *c, int x, int y, unsigned these, unsigned above, int most) {
-    for (int i = 1; i <= most; i++) {
-        const unsigned up = BIT(kind(c, x, y - i));
-        if (up & above) return i;
-        if (!(up & these)) return 0;
+/* Half a shade is every other line: the television turns a checkerboard into stripes. */
+static void dim_half(Canvas *c, int x, int y, int lowest) {
+    if (y % 2 == 0) dim(c, x, y, lowest);
+}
+
+/* Makes every tile that the rectangle touches take this palette. */
+static void own(Canvas *c, int x, int y, int w, int h, int palette) {
+    for (int row = (y < 0 ? 0 : y) / 8; row * 8 < y + h && row * 8 < c->h; row++)
+        for (int col = (x < 0 ? 0 : x) / 8; col * 8 < x + w && col * 8 < c->w; col++) c->use[row * (c->w / 8) + col] = (int8_t)palette;
+}
+
+/* The same for every tile with a dot of these kinds, and of those too if any are given. */
+static void own_kinds(Canvas *c, unsigned kinds, unsigned also, int palette) {
+    for (int row = 0; row < c->h; row += 8)
+        for (int col = 0; col < c->w; col += 8) {
+            unsigned seen = 0;
+            for (int i = 0; i < 64; i++) seen |= BIT(AT(kind, col + i % 8, row + i / 8));
+            if (seen & kinds && (!also || seen & also)) own(c, col, row, 8, 8, palette);
+        }
+}
+
+/* ---- stonework ---- */
+
+/* Lays a repeating picture over these kinds. shear 1 or -1 makes its courses climb at
+ * 45 degrees; slant leans its upright joints instead. */
+static void lay(Canvas *c, unsigned kinds, int palette, const Picture *art, int shear, int slant) {
+    EACH_DOT if (is(c, x, y, kinds)) {
+        const int px = x + slant * y + c->h * 8, py = y + shear * x + c->w * 8;
+        put(c, x, y, palette, art->dots[py % art->h * art->w + px % art->w] - '0');
     }
-    return 0;
 }
 
-/* Stones between lines: lit along the top and left, dark along the bottom and right. */
-static int stone(const Canvas *c, int x, int y, int line, int body) {
-    if (dot(c, x, y) == line) return 0;
-    if (dot(c, x, y + 1) == line) return body - 1;
-    if (dot(c, x, y - 1) == line) return body + 1;
-    if (dot(c, x + 1, y) == line) return body - 1;
-    return dot(c, x - 1, y) == line ? body + 1 : body;
+static void dim_kinds(Canvas *c, unsigned kinds, int lowest) {
+    EACH_DOT if (is(c, x, y, kinds)) dim(c, x, y, lowest);
 }
 
-/* Ground: the original's black dots become small pits with a soft rim. */
-static int ground(const Canvas *c, int x, int y, int body, int rim) {
-    if (dot(c, x, y) == 0) return 1;
-    return dot(c, x - 1, y) == 0 || dot(c, x, y - 1) == 0 ? rim : body;
+/* ---- shadows ---- */
+
+/* Sets each dot's depth: how many lines these kinds have run on since the kinds above
+ * them ended, from 1. Elsewhere it is NEVER. */
+static void measure(Canvas *c, unsigned kinds, unsigned above) {
+    for (int x = 0; x < c->w; x++) {
+        int d = NEVER;
+        for (int y = 0; y < c->h; y++) {
+            if (!is(c, x, y, kinds)) d = NEVER;
+            else if (y && !is(c, x, y - 1, kinds)) d = is(c, x, y - 1, above) ? 1 : NEVER;
+            else if (d < NEVER - 1) d++;
+            AT(depth, x, y) = (uint8_t)d;
+        }
+    }
+}
+
+/* The shadow of the walls on the floor below and to the right of them. */
+static void shade_floor(Canvas *c, int deep, int soft, int lowest) {
+    measure(c, BIT(FLOOR), ~BIT(FLOOR));
+    for (int y = 0; y < c->h; y++)
+        for (int x = 0, left = NEVER; x < c->w; x++) {
+            if (!is(c, x, y, BIT(FLOOR))) { left = 0; continue; }
+            if (left < NEVER) left++;
+            const int d = left + 1 < AT(depth, x, y) ? left + 1 : AT(depth, x, y);
+            if (d <= deep) dim(c, x, y, lowest);
+            else if (d <= soft) dim_half(c, x, y, lowest);
+        }
+}
+
+/* The dark under the ceiling: whole down to the line `full`, half down to `half`. */
+static void shade_ceiling(Canvas *c, unsigned kinds, int full, int half) {
+    EACH_DOT if (y % SCREEN_H < half && is(c, x, y, kinds)) {
+        if (y < full) dim(c, x, y, 0);
+        else dim_half(c, x, y, 0);
+    }
+}
+
+/* The thick stone edge where the floor ends above a front wall. */
+static void edge_floor(Canvas *c, unsigned fronts, int palette) {
+    static const uint8_t level[7] = { 0, 3, 3, 2, 1, 0, 0 };
+    measure(c, fronts, BIT(FLOOR));
+    EACH_DOT {
+        const int d = AT(depth, x, y);
+        if (d <= 6) put(c, x, y, palette, d >= 2 && d <= 4 && x % 16 == 15 ? 0 : level[d]);
+        else if (d < 11) dim_half(c, x, y, 0);
+    }
+}
+
+/* ---- furniture ---- */
+
+static void draw(Canvas *c, int x0, int y0, int palette, const Picture *art) {
+    for (int j = 0; j < art->h; j++)
+        for (int i = 0; i < art->w; i++) {
+            const char dot = art->dots[j * art->w + i];
+            const int x = x0 + i, y = y0 + j;
+            if (dot == '.' || x < 0 || y < 0 || x >= c->w || y >= c->h) continue;
+            put(c, x, y, palette, dot != 'd' ? dot - '0' : AT(level, x, y) > 1 ? 1 : AT(level, x, y));
+        }
+}
+
+static void furnish(Canvas *c, int x, int y, int palette, const Picture *art) {
+    draw(c, x, y, palette, art);
+    own(c, x, y, art->w, art->h, palette);
+}
+
+/* Goes through the places of a tile, which marks a piece of furniture's upper left. */
+static bool find(const Canvas *c, int tile, int *x, int *y) {
+    const int cols = c->w / 8;
+    for (int i = *y < 0 ? 0 : *y / 8 * cols + *x / 8 + 1; i < cols * c->h / 8; i++)
+        if (c->tile[i] == tile) return *x = i % cols * 8, *y = i / cols * 8, true;
+    return false;
+}
+#define EACH_PLACE(tile) for (int x = -1, y = -1; find(c, tile, &x, &y);)
+
+static void furnish_all(Canvas *c, int tile, int palette, const Picture *art) {
+    EACH_PLACE(tile) furnish(c, x, y, palette, art);
+}
+
+/* ---- firelight ---- */
+typedef struct { int count; int16_t x[24], y[24]; } Fires;
+
+static void add_fire(Fires *f, int x, int y) {
+    if (f->count == 24) return;
+    f->x[f->count] = (int16_t)x;
+    f->y[f->count++] = (int16_t)y;
+}
+
+/* Is the nearest fire further off than this many hundredths of `reach` dots? */
+static int fire_distance(const Fires *f, int x, int y) {
+    int best = 1 << 28;
+    for (int i = 0; i < f->count; i++) {
+        const int dx = x - f->x[i], dy = y - f->y[i], d = dx * dx * 100 + dy * dy * 121;
+        if (d < best) best = d;
+    }
+    return best;
+}
+static bool beyond(int distance, int hundredths, int reach) { return distance > hundredths * reach / 100 * (hundredths * reach / 100) * 100; }
+
+static bool all_kind(const Canvas *c, int x0, int y0, int w, int h, unsigned kinds) {
+    if (x0 < 0 || y0 < 0 || x0 + w > c->w || y0 + h > c->h) return false;
+    for (int y = y0; y < y0 + h; y++)
+        for (int x = x0; x < x0 + w; x++) if (!is(c, x, y, kinds)) return false;
+    return true;
+}
+
+/* Cold walls get darker away from the fires, and take on the fire's color near them. */
+static void light_walls(Canvas *c, const Fires *f, unsigned walls, int warm, int reach) {
+    EACH_DOT if (is(c, x, y, walls)) {
+        const int d = fire_distance(f, x, y);
+        if (beyond(d, 100, reach)) dim(c, x, y, 0);
+        else if (beyond(d, 80, reach)) dim_half(c, x, y, 0);
+        if (beyond(d, 190, reach)) dim_half(c, x, y, 0);
+        if (!beyond(fire_distance(f, x / 8 * 8 + 4, y / 8 * 8 + 4), 92, reach)) AT(palette, x, y) = (uint8_t)warm;
+    }
 }
 
 /* What each tile's four dots are parts of. Later lines go over earlier ones. */
@@ -69,12 +196,12 @@ typedef struct { uint8_t from, to, kind[4]; } Part;
 #define ALL(k) { k, k, k, k }
 
 /* ---- the castle's rooms (28-2F), and the shops with the same tiles ---- */
-enum { STONE_COLORS, FLOOR_COLORS, GLASS_COLORS, WOOD_COLORS };
+enum { COLD, GROUND, WARM, GLASS };
 
 static const Part castle_parts[] = {
     { 0x00, 0xFF, ALL(WALL) },
     { 0x5C, 0x5F, ALL(FLOOR) }, { 0x60, 0x63, ALL(FLOOR) }, { 0x65, 0x65, ALL(FLOOR) }, { 0x67, 0x67, ALL(FLOOR) }, { 0xB1, 0xB1, ALL(FLOOR) },
-    { 0x3C, 0x3F, { BROKEN, BROKEN, BROKEN, FLOOR } },
+    { 0x3C, 0x3F, ALL(BROKEN) },
     { 0xCC, 0xCD, ALL(FRONT) }, { 0xB4, 0xB7, ALL(FRONT) }, { 0xD4, 0xD7, ALL(FRONT) }, { 0xEC, 0xEF, { FRONT, FRONT, FRONT, FLOOR } },
     { 0xD0, 0xD1, ALL(FRONT_LEFT) }, { 0xF2, 0xF3, { FRONT_LEFT, FRONT_LEFT, FRONT_LEFT, FLOOR } },
     { 0xCE, 0xCF, ALL(FRONT_RIGHT) }, { 0xF0, 0xF1, { FRONT_RIGHT, FRONT_RIGHT, FRONT_RIGHT, FLOOR } },
@@ -83,324 +210,407 @@ static const Part castle_parts[] = {
     { 0x80, 0x80, ALL(RIGHT) }, { 0x84, 0x84, ALL(RIGHT) }, { 0xBC, 0xBF, ALL(RIGHT) }, { 0xDC, 0xDF, ALL(RIGHT) },
     { 0x81, 0x81, { RIGHT, RIGHT, RIGHT, FLOOR } }, { 0x85, 0x85, { RIGHT, RIGHT, RIGHT, FLOOR } }, { 0xF7, 0xF7, { RIGHT, RIGHT, RIGHT, FLOOR } },
     { 0x9B, 0x9B, { WALL, WALL, WALL, FLOOR } }, { 0x9D, 0x9D, { WALL, WALL, WALL, FLOOR } },
-    { 0xC0, 0xC7, ALL(DOOR) }, { 0xE0, 0xE7, ALL(DOOR) },
-    { 0xE3, 0xE3, { DOOR, DOOR, DOOR, FLOOR } }, { 0xE5, 0xE5, { DOOR, DOOR, DOOR, FLOOR } }
+    { 0xE3, 0xE3, { WALL, WALL, WALL, FLOOR } }, { 0xE5, 0xE5, { WALL, WALL, WALL, FLOOR } },
+    { 0x89, 0x89, { WALL, WALL, WALL, FLOOR } }, { 0x8B, 0x8B, { WALL, WALL, WALL, FLOOR } }
 };
 
-/* Tiles with a window in them, by its frame. */
-static bool has_glass(int t) {
-    return t == 0x6D || t == 0x6F || (t >= 0x8C && t <= 0x8F) || (t >= 0x70 && t <= 0x73) || t == 0x90 || t == 0x92 ||
-           (t >= 0xD8 && t <= 0xDF) || (t >= 0xF8 && t <= 0xFB) || (t >= 0xBC && t <= 0xBF);
+/* A thin column or a corner post: eight levels from left to right, for 8 lines. */
+static void post(Canvas *c, int x, int y, int palette, const char *levels) {
+    for (int j = 0; j < 8; j++)
+        for (int i = 0; i < 8; i++) put(c, x + i, y + j, palette, levels[i] - '0');
 }
 
-/* Black with the frame on both sides. */
-static bool is_pane(const Canvas *c, int x, int y) {
-    int left = 1, right = 1;
-    if (dot(c, x, y)) return false;
-    while (left < EDGE && !dot(c, x - left, y)) left++;
-    while (right < EDGE && !dot(c, x + right, y)) right++;
-    return dot(c, x - left, y) == 1 && dot(c, x + right, y) == 1;
+static bool bare_wall(const Canvas *c, int x0, int y0, int w, int h) {
+    if (!all_kind(c, x0, y0, w, h, BIT(WALL))) return false;
+    for (int y = y0; y < y0 + h; y += 8)
+        for (int x = x0; x < x0 + w; x += 8) if ((tile_at(c, x, y) & 0xDC) != 0xC8) return false;
+    return true;
 }
 
-static void paint_glass(Canvas *c, int col, int row) {
-    bool any = false;
-    for (int y = row * 8; y < row * 8 + 8; y++)
-        for (int x = col * 8; x < col * 8 + 8; x++) any = any || is_pane(c, x, y);
-    if (!any) return;
-    own(c, col * 8, row * 8, GLASS_COLORS);
-    for (int y = row * 8; y < row * 8 + 8; y++)
-        for (int x = col * 8; x < col * 8 + 8; x++) {
-            const int d = dot(c, x, y);
-            if (is_pane(c, x, y)) c->level[y][x] = dot(c, x, y - 1) == 1 || dot(c, x - 1, y) == 1 ? 0 : 2; /* in the frame's shadow */
-            else c->level[y][x] = d == 1 ? 3 : d ? 1 : 0;
+static void paint_castle(Canvas *c) {
+    enum { REACH = 60 };
+    const unsigned walls = BIT(WALL) | BIT(LEFT) | BIT(RIGHT), fronts = BIT(FRONT) | BIT(FRONT_LEFT) | BIT(FRONT_RIGHT) | BIT(BROKEN);
+    lay(c, BIT(WALL), COLD, &courses_art, 0, 0);
+    lay(c, BIT(LEFT), COLD, &side_wall_art, 1, 0);
+    dim_kinds(c, BIT(LEFT), 0);
+    lay(c, BIT(RIGHT), COLD, &side_wall_art, -1, 0);
+    lay(c, BIT(FRONT), COLD, &foundation_art, 0, 0);
+    lay(c, BIT(FRONT_LEFT), COLD, &foundation_art, -1, 0);
+    dim_kinds(c, BIT(FRONT_LEFT), 0);
+    lay(c, BIT(FRONT_RIGHT), COLD, &foundation_art, 1, 0);
+    lay(c, BIT(FLOOR), GROUND, &slabs_art, 0, 0);
+
+    /* torches hang on both sides of a door, where there is room */
+    Fires torches = { 0 }, fires = { 0 };
+    EACH_PLACE(0xC0)
+        for (int side = 0; side < 2; side++) {
+            const int tx = side ? x + 40 : x - 16;
+            if (!bare_wall(c, tx, y - 8, 8, 32)) continue;
+            add_fire(&torches, tx, (y - 2) & ~7);
+            add_fire(&fires, tx + 4, ((y - 2) & ~7) + 6);
+        }
+    /* and along the bare wall wherever the next one is far away */
+    for (int x = 8; x < c->w - 8; x += 8) {
+        int y = 0, near = c->w;
+        while (y < c->h && is(c, x, y, BIT(WALL))) y++;
+        y = (y - 40) & ~7;
+        for (int i = 0; i < torches.count; i++) {
+            const int d = x > torches.x[i] ? x - torches.x[i] : torches.x[i] - x;
+            if (d < near) near = d;
+        }
+        if (near < 120 || !bare_wall(c, x - 8, y - 8, 24, 40)) continue;
+        add_fire(&torches, x, y);
+        add_fire(&fires, x + 4, y + 6);
+    }
+    light_walls(c, &fires, walls, WARM, REACH);
+    shade_ceiling(c, walls, 16, 40);
+    shade_floor(c, 3, 7, 0);
+    edge_floor(c, fronts, COLD);
+
+    /* a broken edge: loose floor stones over a black drop */
+    static const uint8_t teeth[16] = { 5, 3, 1, 4, 6, 2, 1, 3, 5, 6, 3, 1, 2, 4, 1, 3 };
+    measure(c, BIT(BROKEN), ~BIT(BROKEN));
+    EACH_DOT if (is(c, x, y, BIT(BROKEN))) {
+        const int d = AT(depth, x, y), long_ = teeth[x / 2 % 16], loose = x % 11 == 3;
+        int v = d < long_ - 1 || (d == long_ - 1 && x % 2) ? 2 : d <= long_ ? 1 : 0;
+        if (loose && (d == 7 || d == 8)) v = 9 - d;
+        put(c, x, y, GROUND, v);
+    }
+    own_kinds(c, BIT(BROKEN), 0, GROUND);
+    own_kinds(c, BIT(FLOOR), BIT(FRONT_LEFT) | BIT(FRONT_RIGHT), GROUND);
+    EACH_DOT if ((tile_at(c, x, y) & 0xFC) == 0xEC && !is(c, x, y, BIT(FLOOR))) AT(level, x, y) = 0; /* a path's shadow */
+
+    EACH_PLACE(0x82) post(c, x, y, COLD, "01123210");
+    EACH_PLACE(0x80) post(c, x, y, COLD, "01232210");
+    EACH_PLACE(0x91) {
+        post(c, x, y, COLD, "02332210");
+        if (y % 64 == 56) { /* a ring around the column */
+            static const char ring[6][9] = { "02332210", "13333330", "12322110", "10000000", "12322110", "11111110" };
+            for (int i = 0; i < 48; i++) AT(level, x + i % 8, y + i / 8) = (uint8_t)(ring[i / 8][i % 8] - '0');
+        }
+    }
+    EACH_PLACE(0xB1) draw(c, x - 1, y - 4, COLD, &foot_art);
+    furnish_all(c, 0x6C, COLD, &frieze_art);
+    furnish_all(c, 0x6E, COLD, &frieze_art);
+    furnish_all(c, 0x88, COLD, &pillar_art);
+    EACH_PLACE(0x89) draw(c, x, y, COLD, &pillar_foot_art);
+    furnish_all(c, 0xC0, WARM, &door_art);
+    for (int i = 0; i < torches.count; i++) {
+        draw(c, torches.x[i], torches.y[i], WARM, &torch_art[c->frame]);
+        own(c, torches.x[i], torches.y[i], 8, 8, WARM);
+    }
+    furnish_all(c, 0x78, COLD, &armor_art);
+    furnish_all(c, 0x6D, GLASS, &window_art);
+    furnish_all(c, 0x70, GLASS, &slit_art);
+    furnish_all(c, 0xB4, GLASS, &window_art);
+    for (int side = 0; side < 2; side++)
+        EACH_PLACE(side ? 0xBC : 0xD8) {
+            draw(c, x, y - 4, GLASS, side ? &right_window_art : &left_window_art);
+            own(c, x, y, 16, 32, GLASS);
         }
 }
 
-/* Planks that share a tile with the floor use its darkest color. */
-static void dim_planks(Canvas *c, int col, int row) {
-    for (int y = row * 8; y < row * 8 + 8; y++)
-        for (int x = col * 8; x < col * 8 + 8; x++) if (c->palette[y][x] == WOOD_COLORS) c->level[y][x] = c->level[y][x] > 1;
-}
-
-static void paint_castle(Canvas *c, int x, int y) {
-    const int d = dot(c, x, y), k = kind(c, x, y);
-    const unsigned floor = BIT(FLOOR);
-    const bool shop = c->room->palette[1] == 0x11;
-    int v;
-    switch (k) {
-    case WALL:
-        v = d == 0 ? 0 : d == 1 ? (dot(c, x, y - 1) == 1 ? 2 : 3) : dot(c, x, y + 1) == 0 ? 1 : 2;
-        put(c, x, y, STONE_COLORS, y < 28 || (y < 44 && y % 4 < 2) ? v - 1 : v); /* dark toward the ceiling */
-        break;
-    case LEFT:
-    case RIGHT: { /* planks, each one rounded */
-        const int side = k == RIGHT;
-        v = d == 0 ? 0 : d == 1 ? 3 : dot(c, x - 1, y) == 0 ? 2 + side : dot(c, x + 1, y) == 0 ? 1 : 1 + side;
-        put(c, x, y, WOOD_COLORS, side && y < 32 && v > 1 ? v - 1 : v);
-        break;
-    }
-    case FLOOR:
-        v = tile(c, x, y) >= 0x3C && tile(c, x, y) <= 0x3F ? 3 : ground(c, x, y, 3, 2);
-        if (under(c, x, y, floor, ~floor, 2)) v = 1;
-        else if (under(c, x, y, floor, ~floor, 4) && v > 2) v = 2;
-        put(c, x, y, FLOOR_COLORS, v);
-        break;
-    case DOOR: /* a gilded frame */
-        put(c, x, y, FLOOR_COLORS, d == 1 ? ((tile(c, x, y) & ~0x21) == 0xC0 && x % 8 < 3 ? 3 : 2) : d == 2 ? 1 : d);
-        own(c, x, y, FLOOR_COLORS);
-        break;
-    default: { /* the front: d is already lit from the upper left */
-        static const uint8_t level[4] = { 0, 2, 1, 3 };
-        v = d == 1 && (dot(c, x, y - 1) == 0 || dot(c, x - 1, y) == 0) ? 3 : level[d];
-        if (k == FRONT_LEFT) v = d == 2 ? 1 : v - 1;
-        put(c, x, y, shop ? GLASS_COLORS : FLOOR_COLORS, v);
-    }
-    }
-}
-
 /* ---- the hall where the game begins (26) ---- */
-enum { PANEL_COLORS, LAWN_COLORS, WATER_COLORS, ROCK_COLORS };
+enum { PANELS, LAWN, POOL, CURB };
+enum { POOL_TOP = 96, POOL_BOTTOM = 128, CURB_END = 136, HALL_FLOOR_END = 192 };
 
 static const Part hall_parts[] = {
     { 0x00, 0xFF, ALL(WALL) },
     { 0xA4, 0xA7, ALL(FRONT) }, { 0xC4, 0xCB, ALL(LEFT) },
     { 0xE4, 0xE4, { LEFT, LEFT, LEFT, FLOOR } }, { 0xE7, 0xE7, { LEFT, LEFT, LEFT, FLOOR } }, { 0xE9, 0xEA, { LEFT, LEFT, LEFT, FLOOR } },
-    { 0x89, 0x89, ALL(STAIRS) }, { 0xC1, 0xC1, ALL(SHORE) }, { 0xC3, 0xC3, ALL(SHORE) },
-    { 0xB0, 0xBF, ALL(DEMON) }, { 0xD0, 0xD7, ALL(IDOL) }, { 0xF0, 0xF7, ALL(IDOL) },
-    { 0xCC, 0xCF, ALL(WINDOW) }, { 0xEC, 0xEF, ALL(WINDOW) },
-    { 0x97, 0x97, ALL(FRAME) }, { 0xE5, 0xE6, ALL(FRAME) }, { 0xE8, 0xE8, ALL(FRAME) }, { 0xEB, 0xEB, ALL(FRAME) }
+    { 0x89, 0x89, ALL(STAIRS) }, { 0xC1, 0xC1, { STAIRS_EDGE, STAIRS, STAIRS, WATER } }, { 0xC3, 0xC3, { STAIRS_EDGE, STAIRS, STAIRS, WATER } }
 };
 
-enum { POOL_TOP = 96, POOL_BOTTOM = 128, HALL_FLOOR_END = 192 };
-
 /* The pool and the floor share their tiles, so the line tells them apart. */
-static int hall_kind(int k, int y) {
-    if (k == WALL && y >= POOL_TOP && y < HALL_FLOOR_END) k = FLOOR;
-    return k == FLOOR && y < POOL_BOTTOM ? WATER : k;
-}
-
-static void paint_hall(Canvas *c, int x, int y) {
-    static const int8_t glint[FRAMES][2] = { { 0, 1 }, { 1, 1 }, { 1, 0 }, { -1, 1 } };
-    const int d = dot(c, x, y);
-    const unsigned pool = BIT(WATER) | BIT(SHORE);
-    int v;
-    switch (kind(c, x, y)) {
-    case WALL:
-    case LEFT:
-        v = d == 1 ? stone(c, x, y, 0, 2) : d == 2 ? 1 : d;
-        if (d == 1 && dot(c, x - 1, y) == 0 && v == 1) v = 1;
-        put(c, x, y, PANEL_COLORS, kind(c, x, y) == WALL && y < 32 && v > 1 ? v - 1 : v);
-        break;
-    case FLOOR:
-        put(c, x, y, LAWN_COLORS, y == POOL_BOTTOM ? 2 : ground(c, x, y, 3, 2));
-        own(c, x, y, LAWN_COLORS);
-        break;
-    case WATER: {
-        const int8_t *g = glint[c->frame], deep = (int8_t)under(c, x, y, pool, ~pool, 4);
-        v = deep ? (deep <= 2 ? 0 : 1) : d == 0 ? 1 : dot(c, x - g[0], y - g[1]) == 0 ? 3 : 2;
-        put(c, x, y, WATER_COLORS, v);
-        break;
-    }
-    case SHORE: /* the stairs' slanting edge */
-        put(c, x, y, ROCK_COLORS, d == 1 ? 2 : d == 2 || (d && y < POOL_TOP + 4) ? 1 : d);
-        own(c, x, y, ROCK_COLORS);
-        break;
-    case STAIRS:
-        put(c, x, y, LAWN_COLORS, d == 2 ? 1 : dot(c, x, y - 1) == 2 ? 3 : 2);
-        break;
-    case IDOL:
-        v = d == 1 ? 2 : d == 2 ? 1 : d;
-        if (d == 2 && ((dot(c, x, y - 1) == 0 && y % 32 < 6) || (dot(c, x - 1, y) == 0 && x % 32 < 6))) v = 3;
-        put(c, x, y, ROCK_COLORS, v);
-        own(c, x, y, ROCK_COLORS);
-        break;
-    case DEMON: put(c, x, y, PANEL_COLORS, d == 1 ? 2 : d == 2 ? 3 : d); break;
-    case FRAME: put(c, x, y, LAWN_COLORS, d == 2 ? 1 : d); own(c, x, y, LAWN_COLORS); break;
-    case WINDOW: put(c, x, y, WATER_COLORS, d == 3 ? ((x + y) % 32 > 13 ? 2 : 3) : d ? 1 : 0); own(c, x, y, WATER_COLORS); break;
-    default: /* boulders: 1 is the lit rim */
-        v = d == 1 ? (dot(c, x, y - 1) == 2 ? 0 : dot(c, x - 1, y) == 0 && dot(c, x, y + 1) != 0 ? 3 : 2) : d == 2 ? 1 : d;
-        put(c, x, y, ROCK_COLORS, y == HALL_FLOOR_END ? 0 : v);
+static void sort_hall(Canvas *c) {
+    EACH_DOT {
+        uint8_t *k = &AT(kind, x, y);
+        if (*k == WALL && y >= POOL_TOP && y < HALL_FLOOR_END) *k = FLOOR;
+        if (*k == FLOOR && y < POOL_BOTTOM) *k = WATER;
+        if (*k == LEFT && x >= c->w / 2) *k = RIGHT;
     }
 }
 
-/* ---- the courtyard (00) ---- */
-enum { MOSS_COLORS, GRASS_COLORS, EARTH_COLORS, FIRE_COLORS };
+static void paint_hall(Canvas *c) {
+    enum { REACH = 74 };
+    const unsigned walls = BIT(WALL) | BIT(LEFT) | BIT(RIGHT);
+    sort_hall(c);
+    lay(c, BIT(WALL), PANELS, &panel_art, 0, 0);
+    lay(c, BIT(LEFT), PANELS, &big_side_wall_art, 1, 0);
+    dim_kinds(c, BIT(LEFT), 0);
+    lay(c, BIT(RIGHT), PANELS, &big_side_wall_art, -1, 0);
+    lay(c, BIT(FRONT), CURB, &foundation_art, 0, 0);
+
+    static const uint8_t drift[FRAMES] = { 0, 2, 4, 2 }, step[8] = { 3, 2, 2, 2, 1, 1, 0, 0 };
+    measure(c, BIT(WATER), ~BIT(WATER));
+    for (int y = 0; y < c->h; y++)
+        for (int x = 0, left = NEVER; x < c->w; x++) {
+            if (!is(c, x, y, BIT(FLOOR))) left = 0;
+            else if (left < NEVER) left++;
+            if (is(c, x, y, BIT(FLOOR)) && y < CURB_END) { /* a stone rim along the pool */
+                put(c, x, y, CURB, x % 16 == 0 && y > POOL_BOTTOM ? 0 : y < POOL_BOTTOM + 2 ? 3 : y < POOL_BOTTOM + 4 ? 2 : y < POOL_BOTTOM + 6 ? 1 : 0);
+            } else if (is(c, x, y, BIT(FLOOR))) { /* polished squares in two tones, some with a cut diamond */
+                const int cx = x % 32, cy = y % 16, light = (x / 32 + y / 16) % 2 == 0;
+                const int off = (cx > 16 ? cx - 16 : 16 - cx) + (cy * 2 > 15 ? cy * 2 - 15 : 15 - cy * 2);
+                put(c, x, y, LAWN, off < 7 ? 2 - light : cx == 0 || cy == 15 ? 0 : 1 + light + (cy == 0));
+                if (left <= 3) dim(c, x, y, 0);
+            } else if (is(c, x, y, BIT(WATER))) {
+                const int px = x + (y / 4 % 2 ? -1 : 1) * drift[c->frame] + 64, d = AT(depth, x, y);
+                put(c, x, y, POOL, water_art.dots[y % 32 * 64 + px % 64] - '0');
+                if (d <= 5) dim(c, x, y, 0);
+                else if (d <= 9) dim_half(c, x, y, 0);
+            } else if (is(c, x, y, BIT(STAIRS))) put(c, x, y, PANELS, step[y % 8]);
+            else if (is(c, x, y, BIT(STAIRS_EDGE))) put(c, x, y, PANELS, 0);
+        }
+    for (int x = 0; x < c->w; x += 8) if (is(c, x, POOL_BOTTOM + 7, BIT(FLOOR))) own(c, x, POOL_BOTTOM, 8, 8, CURB);
+    shade_ceiling(c, walls, 10, 28);
+    edge_floor(c, BIT(FRONT), CURB);
+
+    Fires glow = { 0 };
+    EACH_PLACE(0xE0) if (y == 0) furnish(c, x, y, CURB, &hall_column_art);
+    furnish_all(c, 0xD0, CURB, &framed_face_art);
+    for (int barred = 0; barred < 2; barred++)
+        EACH_PLACE(barred ? 0xB8 : 0xB0) {
+            furnish(c, x, y, CURB, barred ? &barred_gateway_art : &gateway_art);
+            add_fire(&glow, x + 16, y + 28);
+        }
+    EACH_PLACE(0xCC) {
+        furnish(c, x, y, POOL, &window_art);
+        add_fire(&glow, x + 8, y + 16);
+    }
+    EACH_DOT if (is(c, x, y, walls) && AT(palette, x, y) == PANELS) {
+        const int d = fire_distance(&glow, x, y);
+        if (beyond(d, 105, REACH)) dim(c, x, y, 0);
+        else if (beyond(d, 75, REACH)) dim_half(c, x, y, 0);
+    }
+}
+
+/* ---- the courtyard (00, 16) ---- */
+enum { MASONRY, GRASS, CLIFF, FIRE };
 
 static const Part yard_parts[] = {
     { 0x00, 0xFF, ALL(FRONT) },
-    { 0x64, 0x77, ALL(WALL) }, { 0x4C, 0x53, ALL(BARK) }, { 0x5D, 0x5D, ALL(BARK) }, { 0x5F, 0x5F, ALL(BARK) }, { 0x61, 0x61, ALL(BARK) }, { 0x63, 0x63, ALL(BARK) },
+    { 0x64, 0x77, ALL(WALL) }, { 0x4C, 0x53, ALL(WALL) }, { 0x5D, 0x5D, ALL(WALL) }, { 0x5F, 0x5F, ALL(WALL) }, { 0x61, 0x61, ALL(WALL) }, { 0x63, 0x63, ALL(WALL) },
     { 0x2C, 0x30, ALL(LOW_WALL) }, { 0x32, 0x32, ALL(LOW_WALL) }, { 0x60, 0x60, { LOW_WALL, LOW_WALL, FLOOR, LOW_WALL } },
     { 0x28, 0x2B, ALL(RIGHT) }, { 0x84, 0x87, ALL(LEFT) },
     { 0x44, 0x47, ALL(FLOOR) }, { 0x9C, 0x9F, ALL(FLOOR) }, { 0x54, 0x54, ALL(FLOOR) }, { 0x56, 0x56, ALL(FLOOR) }, { 0x58, 0x58, ALL(FLOOR) }, { 0x5A, 0x5A, ALL(FLOOR) },
     { 0x88, 0x88, { LEFT, LEFT, FLOOR, LEFT } }, { 0x8B, 0x8B, { LEFT, LEFT, FLOOR, LEFT } }, { 0x90, 0x90, { LEFT, LEFT, FLOOR, LEFT } },
     { 0x93, 0x93, { LEFT, LEFT, FLOOR, LEFT } }, { 0xA1, 0xA1, { LEFT, LEFT, FLOOR, LEFT } },
     { 0x8D, 0x8E, { RIGHT, RIGHT, FLOOR, RIGHT } }, { 0x95, 0x96, { RIGHT, RIGHT, FLOOR, RIGHT } }, { 0xA3, 0xA3, { RIGHT, RIGHT, FLOOR, RIGHT } },
-    { 0x78, 0x83, ALL(FLAME) }
+    { 0x78, 0x83, ALL(FLOOR) }
 };
 
-/* The Holy Flame's ring keeps its picture, and light pulses inside it. */
-static void paint_ring(Canvas *c, int x, int y) {
-    enum { FIRST = 0x78, WIDE = 48, TALL = 16 };
-    static const uint8_t reach[FRAMES] = { 13, 15, 17, 15 }, eye[FRAMES] = { 1, 2, 3, 2 };
-    const int t = tile(c, x, y) - FIRST, rx = t / 2 * 8 + x % 8, ry = t % 2 * 8 + y % 8, d = dot(c, x, y);
-    const int far = (rx * 2 - WIDE + 1) * (rx * 2 - WIDE + 1) / 5 + (ry * 2 - 13) * (ry * 2 - 13);
-    bool left = false, right = false;
-    for (int i = 0; i < WIDE; i++)
-        if (dot(c, x - rx + i, y) == 0) *(i < rx ? &left : &right) = true;
-    int v = d == 0 ? 0 : d == 1 ? 1 : d == 3 ? eye[c->frame] : 2;
-    if (d == 2 && far < 23) v = c->frame ? 3 : 2;
-    else if (d == 2 && left && right && ry > 0 && ry < TALL - 3 && far < reach[c->frame] * reach[c->frame]) v = 3;
-    put(c, x, y, FIRE_COLORS, v);
-    own(c, x, y, FIRE_COLORS);
+static void paint_trunk(Canvas *c, int x0, int y0, int lines, bool foot) {
+    static const char bark[] = "01233232212212111010";
+    for (int j = 0; j < lines; j++) {
+        const int y = y0 + j, half = 10 + (foot ? j / 2 : 0), wave = y % 57, bend = wave >= 4 && wave <= 24 ? 1 : wave >= 32 && wave <= 53 ? -1 : 0;
+        for (int i = 0; i < 32; i++) {
+            const int off = 2 * i - 31, far = off < 0 ? -off : off; /* twice the distance from the middle */
+            if (far > half * 2 + 3) continue;
+            if (far > half * 2) { AT(level, x0 + i, y) = 0; continue; }
+            int k = (off + half * 2) * 20 / (half * 4);
+            if (k > 2 && k < 17) k += bend;
+            int v = bark[k > 19 ? 19 : k] - '0';
+            if (v >= 2 && (i * 5 + y / 6 * 3) % 7 == 0 && y % 6 < 5) v--;
+            put(c, x0 + i, y, CLIFF, v);
+        }
+    }
+    own(c, x0, y0, 32, lines, CLIFF);
 }
 
-static void paint_yard(Canvas *c, int x, int y) {
-    static const uint8_t level[4] = { 0, 1, 3, 2 };
-    const int d = dot(c, x, y), k = kind(c, x, y);
-    const unsigned floor = BIT(FLOOR) | BIT(FLAME);
-    int v = level[d];
-    switch (k) {
-    case FLOOR: {
-        v = ground(c, x, y, 2, 3);
-        if (under(c, x, y, floor, ~floor, 3)) v = 1;
-        else if (!(BIT(kind(c, x, y + 1)) & floor)) v = 3; /* the edge of a drop */
-        put(c, x, y, GRASS_COLORS, v);
-        own(c, x, y, GRASS_COLORS);
-        break;
-    }
-    case FLAME: paint_ring(c, x, y); break;
-    case BARK:
-        put(c, x, y, EARTH_COLORS, d == 0 ? 0 : d == 1 ? 1 : dot(c, x - 1, y) == 1 ? 3 : 2);
-        own(c, x, y, EARTH_COLORS);
-        break;
-    case LEFT:
-    case RIGHT:
-        if (d != 3) v = k == RIGHT;
-        else v = dot(c, x, y + 1) != 3 ? 1 : dot(c, x, y - 1) != 3 ? 2 + (k == RIGHT) : 2;
-        put(c, x, y, EARTH_COLORS, v);
-        break;
-    default: /* 1 is stone and 3 the lit top of the one below */
-        if (d == 1 && dot(c, x, y + 1) == 3) v = 0;
-        if (d == 3 && dot(c, x + 1, y) == 1 && dot(c, x, y + 1) == 1) v = 3;
-        if (k == WALL && y < 16 && v > 1) v--;
-        put(c, x, y, k == FRONT ? EARTH_COLORS : MOSS_COLORS, v);
+/* Ivy hangs from the top of the far wall. */
+static void paint_ivy(Canvas *c, int x0) {
+    static const uint8_t length[4] = { 24, 48, 40, 16 };
+    static const char leaf[4][5] = { "2320", "2210", "1210", "0100" };
+    if (!all_kind(c, x0, 0, 32, 64, BIT(WALL))) return;
+    for (int y = 0; y < 64; y += 8)
+        for (int x = x0; x < x0 + 32; x += 8) if (tile_at(c, x, y) < 0x64) return; /* a tree */
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < length[i]; j++)
+            for (int a = 0; a < 8; a++) {
+                const int x = x0 + i * 8 + a, off = a < 4 ? 7 - 2 * a : 2 * a - 7;
+                if (j > length[i] - 9 && off > length[i] - j) AT(level, x, j) = 0;
+                else put(c, x, j, GRASS, (x * 37 + j * 91 + x * j * 7) % 11 ? leaf[j % 4][(a + j / 4 % 2 * 2) % 4] - '0' : 0);
+            }
+        own(c, x0 + i * 8, 0, 8, length[i], GRASS);
     }
 }
 
-/* ---- putting a screen together ---- */
+static void paint_yard(Canvas *c) {
+    static const uint8_t blade[16] = { 3, 4, 5, 3, 2, 4, 6, 4, 3, 5, 4, 2, 3, 5, 3, 4 };
+    lay(c, BIT(WALL), MASONRY, &yard_wall_art, 0, 0);
+    dim_kinds(c, BIT(WALL), 0);
+    lay(c, BIT(FRONT), CLIFF, &cliff_art, 0, 0);
+    lay(c, BIT(LEFT), CLIFF, &cliff_art, -1, 0);
+    dim_kinds(c, BIT(LEFT), 0);
+    lay(c, BIT(RIGHT), CLIFF, &cliff_art, 1, 0);
+    lay(c, BIT(LOW_WALL), MASONRY, &foundation_art, 0, 0);
+    lay(c, BIT(FLOOR), GRASS, &grass_art, 0, 0);
+    shade_floor(c, 2, 5, 1);
+    own_kinds(c, BIT(FLOOR), ~BIT(FLOOR), GRASS);
+
+    /* grass hangs over every drop */
+    measure(c, BIT(FRONT) | BIT(LEFT) | BIT(RIGHT) | BIT(LOW_WALL), BIT(FLOOR));
+    EACH_DOT {
+        const int d = AT(depth, x, y), hang = blade[x % 16];
+        if (d <= hang) put(c, x, y, GRASS, d == 1 ? 3 : d >= hang - 1 ? 1 : 2);
+        else if (d <= 8) AT(level, x, y) = 0;
+        else if (d <= 13) dim_half(c, x, y, 0);
+        if (d <= 6) own(c, x, y, 1, 1, GRASS);
+    }
+    for (int x = 24; x < c->w; x += 96) paint_ivy(c, (x + x * 7 % 41) / 8 * 8);
+    EACH_PLACE(0x4C) paint_trunk(c, x, y, 16, false);
+    EACH_PLACE(0x4D) paint_trunk(c, x, y, 8, true);
+    EACH_PLACE(0x54) {
+        draw(c, x, y, CLIFF, &roots_art);
+        for (int i = 0; i < 256; i++) {
+            const int px = x + i % 32, py = y + i / 32;
+            if (AT(palette, px, py) == GRASS && AT(level, px, py) == 3) AT(level, px, py) = 2;
+        }
+    }
+    furnish_all(c, 0x37, CLIFF, &ladder_art);
+    furnish_all(c, 0x68, MASONRY, &low_door_art);
+    furnish_all(c, 0x34, MASONRY, &low_door_art);
+    furnish_all(c, 0x33, MASONRY, &parapet_art);
+    furnish_all(c, 0x35, MASONRY, &parapet_post_art);
+    furnish_all(c, 0x31, MASONRY, &parapet_post_art);
+    EACH_PLACE(0x78) {
+        furnish(c, x, y, FIRE, &holy_flame_art[c->frame]);
+        for (int i = 0; i < 128; i++) AT(palette, x + i % 8, y + i / 8) = AT(palette, x + 40 + i % 8, y + i / 8) = MASONRY;
+        own(c, x, y, 8, 16, MASONRY);
+        own(c, x + 40, y, 8, 16, MASONRY);
+    }
+}
+
+/* ---- which room is painted how ---- */
+typedef struct { uint8_t first, colors[4][3]; } Theme; /* for rooms whose first color is `first` */
 typedef struct {
     const Part *parts;
     int count;
-    void (*paint)(Canvas *c, int x, int y);
+    void (*paint)(Canvas *c);
+    const Theme *themes; /* the last one ends with a 0 and serves every other room */
 } Style;
-#define STYLE(name) { name##_parts, sizeof name##_parts / sizeof *name##_parts, paint_##name }
+
+static const Theme castle_themes[] = {
+    { 0x2A, { { 0x0C, 0x00, 0x10 }, { 0x0B, 0x0A, 0x19 }, { 0x0B, 0x19, 0x28 }, { 0x01, 0x21, 0x31 } } },
+    { 0x2B, { { 0x0C, 0x00, 0x10 }, { 0x0C, 0x1B, 0x3B }, { 0x0B, 0x1B, 0x2B }, { 0x01, 0x21, 0x31 } } },
+    { 0x20, { { 0x0C, 0x00, 0x10 }, { 0x07, 0x00, 0x37 }, { 0x06, 0x16, 0x27 }, { 0x01, 0x21, 0x31 } } },
+    { 0x00, { { 0x0C, 0x00, 0x10 }, { 0x07, 0x17, 0x37 }, { 0x07, 0x17, 0x27 }, { 0x01, 0x21, 0x31 } } }
+};
+static const Theme hall_themes[] = { { 0, { { 0x0C, 0x0B, 0x1B }, { 0x0B, 0x1B, 0x2B }, { 0x01, 0x11, 0x21 }, { 0x0C, 0x00, 0x10 } } } };
+static const Theme yard_themes[] = { { 0, { { 0x0C, 0x00, 0x10 }, { 0x0C, 0x1B, 0x2B }, { 0x07, 0x08, 0x18 }, { 0x16, 0x27, 0x38 } } } };
+
+#define STYLE(name) { name##_parts, sizeof name##_parts / sizeof *name##_parts, paint_##name, name##_themes }
 static const Style castle = STYLE(castle), hall = STYLE(hall), yard = STYLE(yard);
 
 static const Style *style_of(int id) {
-    if (id == 0 || id == 0x16 || id == 0x25) return &yard;
-    if (id == ROOM_START || id == 0x27) return &hall;
-    if ((id >= 0x28 && id <= 0x37) || id == ROOM_MAZE_SHOP) return &castle;
+    if (id == 0 || id == 0x16) return &yard;
+    if (id == ROOM_START) return &hall;
+    if (id >= 0x28 && id <= 0x2F) return &castle;
     return 0;
 }
 
-/* New palettes by the first color of the original's, which tells its rooms apart. */
-typedef struct { uint8_t first, colors[4][3]; } Theme;
-static const Theme yard_theme = { 0x08, { { 0x08, 0x18, 0x28 }, { 0x18, 0x28, 0x38 }, { 0x07, 0x17, 0x28 }, { 0x16, 0x28, 0x38 } } };
-static const Theme hall_theme = { 0x2B, { { 0x0C, 0x1B, 0x2B }, { 0x1B, 0x2B, 0x3B }, { 0x1C, 0x2C, 0x3C }, { 0x1C, 0x2B, 0x2C } } };
-static const Theme castle_themes[] = {
-    { 0x27, { { 0x07, 0x17, 0x27 }, { 0x17, 0x27, 0x37 }, { 0x07, 0x01, 0x27 }, { 0x07, 0x06, 0x17 } } },
-    { 0x2A, { { 0x0B, 0x1B, 0x2A }, { 0x1B, 0x2A, 0x38 }, { 0x08, 0x01, 0x2A }, { 0x08, 0x07, 0x18 } } },
-    { 0x2B, { { 0x0C, 0x1C, 0x2B }, { 0x1C, 0x2B, 0x3B }, { 0x0C, 0x01, 0x2B }, { 0x0C, 0x0B, 0x1B } } },
-    { 0x20, { { 0x0C, 0x00, 0x10 }, { 0x00, 0x10, 0x37 }, { 0x07, 0x01, 0x10 }, { 0x07, 0x06, 0x17 } } },
-    { 0x11, { { 0x0C, 0x1B, 0x2B }, { 0x08, 0x18, 0x28 }, { 0x01, 0x11, 0x21 }, { 0x0C, 0x0B, 0x1B } } },
-    { 0 }
-};
-
-static const Theme *theme_of(const Style *s, const Room *room) {
-    if (s == &yard) return &yard_theme;
-    if (s == &hall) return &hall_theme;
-    const Theme *t = castle_themes;
-    while (t[1].first && t->first != room->palette[1]) t++;
-    return t;
+static void choose_colors(Canvas *c, const Style *style) {
+    const Theme *t = style->themes;
+    while (t->first && t->first != c->room->palette[1]) t++;
+    for (int p = 0; p < 4; p++) {
+        c->colors[p][0] = 0x0F;
+        memcpy(c->colors[p] + 1, t->colors[p], 3);
+    }
 }
 
-/* Copies the dots and tiles, reaching into the screens next to this one. */
-static void copy_dots(Canvas *c) {
-    const Room *room = c->room;
-    for (int y = -EDGE; y < H + EDGE; y++)
-        for (int x = -EDGE; x < W + EDGE; x++) {
-            int s = c->screen, px = x, py = y;
-            if (room->mode == MODE_TALL && y < 0) s++, py += H;
-            else if (room->mode == MODE_TALL && y >= H) s--, py -= H;
-            else if (room->mode == MODE_WIDE) s += (x + W) / W - 1, px = (x + W) % W;
-            px = px < 0 ? 0 : px >= W ? W - 1 : px;
-            py = py < 0 ? 0 : py >= H ? H - 1 : py;
-            const int t = room->tile[py / 8][(s & (ROOM_SCREENS - 1)) * SCREEN_COLS + px / 8];
-            const uint8_t *row = room->chr + 0x1000 + t * 16 + py % 8;
-            c->tiles[y + EDGE][x + EDGE] = (uint8_t)t;
-            c->dots[y + EDGE][x + EDGE] = (uint8_t)((row[0] >> (7 - px % 8) & 1) | (row[8] >> (7 - px % 8) & 1) << 1);
+/* ---- putting a room together ---- */
+
+/* Screens of a tall room lie on top of each other, from the bottom up. */
+static int screen_top(const Canvas *c, int screen) { return c->h > SCREEN_H ? c->h - (screen + 1) * SCREEN_H : 0; }
+static int screen_left(const Canvas *c, int screen) { return c->h > SCREEN_H ? 0 : screen * VIEW_W; }
+
+static void read_room(Canvas *c, const Style *style) {
+    uint8_t kinds[256][4];
+    for (int i = 0; i < style->count; i++)
+        for (int t = style->parts[i].from; t <= style->parts[i].to; t++) memcpy(kinds[t], style->parts[i].kind, 4);
+    const int screens = c->w / VIEW_W * (c->h / SCREEN_H);
+    for (int s = 0; s < screens; s++)
+        for (int i = 0; i < SCREEN_ROWS * SCREEN_COLS * 64; i++) {
+            const int px = i % VIEW_W, py = i / VIEW_W, x = screen_left(c, s) + px, y = screen_top(c, s) + py;
+            const int t = c->room->tile[py / 8][s * SCREEN_COLS + px / 8];
+            const uint8_t *row = c->room->chr + 0x1000 + t * 16 + py % 8;
+            const int dot = (row[0] >> (7 - px % 8) & 1) | (row[8] >> (7 - px % 8) & 1) << 1;
+            c->tile[y / 8 * (c->w / 8) + x / 8] = (uint8_t)t;
+            AT(dot, x, y) = (uint8_t)dot;
+            AT(kind, x, y) = kinds[t][dot];
         }
 }
 
-static void set_kinds(Canvas *c, const Style *s) {
-    uint8_t of[256][4];
-    for (int i = 0; i < s->count; i++)
-        for (int t = s->parts[i].from; t <= s->parts[i].to; t++) memcpy(of[t], s->parts[i].kind, 4);
-    for (int y = 0; y < H + EDGE * 2; y++)
-        for (int x = 0; x < W + EDGE * 2; x++) {
-            const int k = of[c->tiles[y][x]][c->dots[y][x]];
-            c->kinds[y][x] = (uint8_t)(s == &hall ? hall_kind(k, y - EDGE) : k);
-        }
+/* How different two colors look, weighing brightness more than hue. */
+static int difference(int a, int b) {
+    static const int gray[3] = { 30, 59, 11 };
+    int sum = 0, light = 0;
+    for (int i = 0; i < 3; i++) {
+        const int d = (int)(nes_color[a] >> (16 - i * 8) & 0xFF) - (int)(nes_color[b] >> (16 - i * 8) & 0xFF);
+        sum += d * d * 30;
+        light += d * gray[i];
+    }
+    return sum + light / 10 * (light / 10) / 100 * 169;
 }
 
-/* The palette most of a tile's dots ask for. */
-static int most_used(const Canvas *c, int col, int row) {
-    int count[4] = { 0 }, best = 0;
-    if (c->use[row][col] != NO_PALETTE) return c->use[row][col];
-    for (int y = row * 8; y < row * 8 + 8; y++)
-        for (int x = col * 8; x < col * 8 + 8; x++) if (c->level[y][x]) count[c->palette[y][x]]++;
-    for (int i = 1; i < 4; i++) if (count[i] > count[best]) best = i;
-    return best;
-}
-
-static void paint(Canvas *c, const Style *s, const Theme *theme, SceneryScreen out) {
-    copy_dots(c);
-    set_kinds(c, s);
-    memset(c->use, NO_PALETTE, sizeof c->use);
-    memcpy(c->colors, theme->colors, sizeof c->colors);
-    for (int y = 0; y < H; y++)
-        for (int x = 0; x < W; x++) s->paint(c, x, y);
-    for (int row = 0; row < SCREEN_ROWS; row++)
-        for (int col = 0; col < SCREEN_COLS; col++) {
-            if (s == &castle && has_glass(tile(c, col * 8, row * 8))) paint_glass(c, col, row);
-            const int used = most_used(c, col, row);
-            const uint8_t *colors = c->colors[used];
-            if (s == &castle && used == FLOOR_COLORS) dim_planks(c, col, row);
-            for (int y = row * 8; y < row * 8 + 8; y++)
-                for (int x = col * 8; x < col * 8 + 8; x++) out[y][x] = c->level[y][x] ? colors[c->level[y][x] - 1] : 0x0F;
+static void choose_palettes(const Canvas *c, SceneryScreen *out) {
+    int miss[4][4][4]; /* a palette's and level's color, shown with another palette */
+    uint8_t best[4][4][4];
+    for (int p = 0; p < 4; p++)
+        for (int v = 0; v < 4; v++)
+            for (int other = 0; other < 4; other++) {
+                miss[p][v][other] = 1 << 30;
+                for (int i = 0; i < 4; i++) {
+                    const int d = difference(c->colors[p][v], c->colors[other][i]);
+                    if (d < miss[p][v][other]) miss[p][v][other] = d, best[p][v][other] = c->colors[other][i];
+                }
+            }
+    for (int row = 0; row < c->h / 8; row++)
+        for (int col = 0; col < c->w / 8; col++) {
+            int palette = c->use[row * (c->w / 8) + col], count[4][4] = { { 0 } };
+            for (int i = 0; i < 64; i++) count[AT(palette, col * 8 + i % 8, row * 8 + i / 8)][AT(level, col * 8 + i % 8, row * 8 + i / 8)]++;
+            if (palette == ANY) {
+                int64_t least = INT64_MAX;
+                for (int other = 0; other < 4; other++) {
+                    int64_t sum = 0;
+                    for (int i = 0; i < 16; i++) sum += (int64_t)count[i / 4][i % 4] * miss[i / 4][i % 4][other];
+                    if (sum < least) least = sum, palette = other;
+                }
+            }
+            const int screen = c->h > SCREEN_H ? c->h / SCREEN_H - 1 - row / SCREEN_ROWS : col / SCREEN_COLS;
+            for (int i = 0; i < 64; i++) {
+                const int x = col * 8 + i % 8, y = row * 8 + i / 8;
+                out[screen][y % SCREEN_H][x % VIEW_W] = best[AT(palette, x, y)][AT(level, x, y)][palette];
+            }
         }
 }
 
 const SceneryScreen *scenery_screen(const Room *room, int screen, uint8_t clock) {
     static Room kept;
     static SceneryScreen picture[FRAMES][ROOM_SCREENS];
-    static bool done[FRAMES][ROOM_SCREENS];
+    static bool done[FRAMES];
     static Canvas canvas;
     const Style *style = style_of(room->id);
+    const int screens = room->mode == MODE_SINGLE ? 1 : world_screens(room->id);
     if (!style) return 0;
     if (kept.id != room->id || kept.mode != room->mode || memcmp(kept.tile, room->tile, sizeof kept.tile) ||
         memcmp(kept.palette, room->palette, 16) || memcmp(kept.chr + 0x1000, room->chr + 0x1000, 0x1000)) {
         kept = *room;
         memset(done, 0, sizeof done);
     }
-    const int frame = style == &hall || style == &yard ? clock >> 3 & (FRAMES - 1) : 0;
-    screen &= ROOM_SCREENS - 1;
-    if (!done[frame][screen]) {
+    const int frame = clock >> 3 & (FRAMES - 1);
+    if (!done[frame]) {
         canvas.room = room;
-        canvas.screen = screen;
         canvas.frame = frame;
-        paint(&canvas, style, theme_of(style, room), picture[frame][screen]);
-        done[frame][screen] = true;
+        canvas.w = room->mode == MODE_WIDE ? screens * VIEW_W : VIEW_W;
+        canvas.h = room->mode == MODE_TALL ? screens * SCREEN_H : SCREEN_H;
+        memset(canvas.use, ANY, sizeof canvas.use);
+        choose_colors(&canvas, style);
+        read_room(&canvas, style);
+        style->paint(&canvas);
+        choose_palettes(&canvas, picture[frame]);
+        done[frame] = true;
     }
-    return &picture[frame][screen];
+    return screen < screens ? &picture[frame][screen] : 0;
 }

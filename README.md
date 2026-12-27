@@ -43,8 +43,9 @@ did. `new_art` in `src/game/game.h` is the switch, for an options menu to use as
 and `src/game/art.c` draws. The prince is repainted while the game runs, from the picture
 in your ROM, so nothing of the original's is stored here. His walk has a picture between
 each two steps, made the same way; the original's graphics keep their walk of two pictures. The rest is made by
-`tools/art/sprites.py`. The rooms are repainted from your ROM as well, in `src/game/scenery.c`;
-`build/scenery_check` checks that they keep to the NES's colors. `build/art_check` with the ROM's path plays the same game both
+`tools/art/sprites.py`. The rooms keep the shapes they have in your ROM, and
+`src/game/scenery.c` lays new stonework, firelight and furniture over them, drawn by
+`tools/art/scenery.py`. `build/scenery_check` checks that they keep to the NES's colors. `build/art_check` with the ROM's path plays the same game both
 ways to check that only the picture differs.
 
 ## Map
