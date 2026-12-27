@@ -1,4 +1,5 @@
 #include "bells.h"
+#include "coins.h"
 #include "game.h"
 #include "treasures.h"
 #include "items.h"
@@ -1000,6 +1001,10 @@ static void place(const Game *g, Enemy *e) {
 
 /* A slain enemy goes up in smoke, and may leave something to pick up. */
 static void decay(Game *g, const Rom *rom, Enemy *e) {
+    if (e->type == KIND_COIN) {
+        coins_step(g, (int)(e - g->enemy));
+        return;
+    }
     if (e->remains < REMAINS_FADE) {
         if (e->type == 0x0B) g->coins = 0;
         e->remains++;
@@ -1007,6 +1012,11 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
         return;
     }
     if (e->remains == REMAINS_FADE) {
+        if (change_on(g, CHANGE_SHOWER) && e == g->enemy && is_boss(e->type)) { /* its other parts make way for the coins */
+            remove(e);
+            coins_from_boss(g);
+            return;
+        }
         const int drop = table(rom, DROP_ROLL, (g->roll + slot(g, e)) & 15);
         if (g->room.id >= 0x3A || drop == 0) {
             remove(e);
@@ -1014,6 +1024,7 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
         }
         e->drop = table(rom, DROP_VALUE, drop);
         e->frame = table(rom, DROP_FRAME, drop);
+        if (change_on(g, CHANGE_COINS) && e->drop != DROP_HEART) e->drop = coin_of_enemy(g, rom, (int)(e - g->enemy), e->drop > coin_value[0]);
     }
     if (e->remains == REMAINS_END) remove(e);
     else e->remains++;

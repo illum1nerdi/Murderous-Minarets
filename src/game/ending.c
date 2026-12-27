@@ -1,5 +1,6 @@
 #include "ending.h"
 
+#include "coins.h"
 #include "worldmap.h"
 
 /* Tables in the original's code bank. */
@@ -23,7 +24,7 @@ static void clear(Game *g) {
 }
 
 bool ending_watch(Game *g) {
-    if (g->room.id != ROOM_LAST || !g->enemy[0].gone) return false;
+    if (g->room.id != ROOM_LAST || !g->enemy[0].gone || coins_lie_about(g)) return false;
     clear(g);
     next(g, ENDING_FLASH);
     return true;

@@ -1,5 +1,6 @@
 #include "bells.h"
 
+#include "coins.h"
 #include "world.h"
 
 enum { BELL_FRAME = 0x8A, BELL_Y = 0x48, FLASH_COLORS = 0xF76E, BELL_X = 0xF4D1, CLOSED_SCREENS = 0x835D, GATE_SCREENS = 0x8372, FLAMES_BELOW = 0xB56C, FLAME_TOPS = 0xB570 };
@@ -49,7 +50,9 @@ void bells_offer(Game *g) {
 /* The boss is gone, and its bell hangs in the room. */
 static void show_bell(Game *g, const Rom *rom) {
     static const uint8_t colors[3] = { 0x10, 0x30, 0x00 };
-    for (int i = 0; i < ENEMY_MAX; i++) g->enemy[i].built = false;
+    if (!change_on(g, CHANGE_SHOWER)) enemies_clear(g);
+    else coins_from_boss(g);
+    g->enemy[0].built = false;
     g->enemy[HEART_SLOT] = (Enemy){ .type = KIND_BELL, .built = true, .x = rom_byte(rom, 0, BELL_X + (unsigned)g->room.id - 0x0F),
                                     .y = BELL_Y, .view_y = 0xF0, .hidden = true, .frame = BELL_FRAME, .twin = -1, .body = -1 };
     for (int i = 0; i < 3; i++) g->room.palette[16 + 5 + i] = colors[i];
