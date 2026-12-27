@@ -1,5 +1,6 @@
 #include "art.h"
 
+#include "bells.h"
 #include "menu_art.h"
 #include "sprite_art.h"
 
@@ -184,16 +185,17 @@ void art_item(int item, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
 }
 
 bool art_enemy(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { FIVE = 5 };
+    enum { FIVE = 5, SMOKE_FRAME = 0x9F, BELL_FRAME = 0x8A }; /* the original's sprites; four of smoke */
     const char (*picture)[ART_ROW] = 0;
     if (e->type == KIND_TREASURE) {
         art_item(e->timer, e->view_x, e->view_y, out);
         return true;
     }
-    if (e->slain && e->drop == DROP_HEART) picture = heart_art;
+    if (e->type == KIND_BELL || (g->bell_scene == BELL_OFFERED && e->frame == BELL_FRAME)) picture = bell_art;
+    else if (e->slain && e->drop == DROP_HEART) picture = heart_art;
     else if (e->slain && e->drop != DROP_NONE) picture = coin_art[e->drop >= FIVE][g->clock >> 3 & 3];
     else if (!e->slain && e->type == KIND_HEART) picture = heart_ring_art;
-    else if (e->slain && !e->gone) picture = smoke_art[e->remains >> 2 & 3];
+    else if (e->slain && e->frame >= SMOKE_FRAME && e->frame < SMOKE_FRAME + 4) picture = smoke_art[e->frame - SMOKE_FRAME];
     if (!picture) return false;
     draw(&g->room, picture[0], ART_ROW, 16, 0, e->view_x, e->view_y, out);
     return true;

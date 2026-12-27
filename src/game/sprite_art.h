@@ -5,7 +5,7 @@ enum { ART_ROW = 17 };
 
 extern const char heart_art[16][ART_ROW];
 extern const char heart_ring_art[16][ART_ROW];     /* the hidden heart */
-extern const char bell_art[16][ART_ROW];           /* a tower's bell; for when the bosses leave them */
+extern const char bell_art[16][ART_ROW];           /* a tower's bell */
 extern const char coin_art[2][4][16][ART_ROW];     /* worth one, worth five; spinning */
 extern const char smoke_art[4][16][ART_ROW];        /* a slain enemy's */
 extern const char mace_art[2][16][ART_ROW];         /* the Magic Mace */
