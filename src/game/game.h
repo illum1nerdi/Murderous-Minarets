@@ -2,6 +2,7 @@
  * platform calls, so the same rules can later go back to the NES. */
 #pragma once
 #include "bosses.h"
+#include "camera.h"
 #include "changes.h"
 #include "coins.h"
 #include "enemies.h"
@@ -52,7 +53,8 @@ typedef struct Game {
     /* The view starts on this screen, offset by scroll: pixels to the right in
      * a wide room, pixels down (toward the screen below) in a tall one. */
     uint8_t screen, scroll;
-    uint8_t scroll_lag; /* turning the camera around costs one step */
+    uint8_t scroll_lag; /* turning the original's camera around costs one step */
+    CameraAxis camera_h, camera_v; /* and what the one that looks ahead remembers */
 
     uint8_t x, y; /* the prince's lower half, relative to the view */
     uint8_t dir;  /* Facing this step */
@@ -132,6 +134,9 @@ uint16_t coins_most(const Game *game);
 /* The background cell at a view position. */
 typedef struct { int row, col; } Cell;
 Cell game_cell(const Game *game, int x, int y);
+
+/* The screen of the room that the prince's feet are on. */
+int game_screen_under(const Game *game);
 
 /* The tile under one of the prince's four corners. */
 int game_tile_under(const Game *game, int corner);
