@@ -30,7 +30,6 @@ enum {
 
     SPRITE_LISTS = 0x8041,
     SPRITES_PRINCE = 0x4A,
-    ROOM_KINDS = 0xE0B3, /* by room: the kinds of its objects, starting with the sword */
     KINDS_END = 0xFF,
 
     ITEM_TILES = 9, /* list with the pictures of all items */
@@ -61,7 +60,9 @@ static void load_tiles(Room *room, const Rom *rom) {
     for (int i = 0; set[i] >= 0; i++)
         rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + set[i] * 2), room->chr);
     load_sprites(room, rom, SPRITES_PRINCE);
-    unsigned kinds = rom_word(rom, BANK_SPRITES, ROOM_KINDS + (unsigned)room->id * 2);
+}
+
+void room_load_kinds(Room *room, const Rom *rom, unsigned kinds) {
     for (int kind; (kind = rom_byte(rom, BANK_SPRITES, kinds)) != KINDS_END; kinds++) load_sprites(room, rom, kind);
 }
 

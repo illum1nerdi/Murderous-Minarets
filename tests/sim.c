@@ -4,7 +4,8 @@
  * Each input line is a button byte in hex, optionally followed by the step's random
  * number (needed to match the original's enemies) and by "shot FILE" to write the
  * picture after that step as raw NES color numbers. "clock HH" sets the step
- * counter, "sword N" the kind of sword he has, and "peace"
+ * counter, "sword N" the kind of sword he has, "bells HH" those he has burned (given
+ * before "where"), "shot SPEED STEP" what enemies' shots carry over, and "peace"
  * keeps enemies out from then on. "where ROOM SCREEN X Y KIND"
  * takes the exit of that kind (or "fall") from that spot, and "carry ..." sets
  * what the original carries over from the room before. "maze DUNGEON CELL X Y" puts
@@ -43,13 +44,22 @@ int main(int argc, char **argv) {
             game.clock = (uint8_t)value;
             continue;
         }
+        unsigned v[12];
         if (strncmp(line, "peace", 5) == 0) peace = true;
         for (int i = 0; peace && i < ENEMY_MAX; i++) game.enemy[i].built = false;
+        if (sscanf(line, "shot %x %x", v, v + 1) == 2) {
+            game.shot.speed = (uint8_t)v[0];
+            game.shot.diagonal_step = (uint8_t)v[1];
+            continue;
+        }
+        if (sscanf(line, "bells %x", &value) == 1) {
+            game.bells_burned = (uint8_t)value;
+            continue;
+        }
         if (sscanf(line, "sword %x", &value) == 1) {
             game.sword_kind = (uint8_t)value;
             continue;
         }
-        unsigned v[12];
         char kind[8];
         if (sscanf(line, "where %x %x %x %x %7s", v, v + 1, v + 2, v + 3, kind) == 5) {
             Warp warp;
@@ -102,8 +112,8 @@ int main(int argc, char **argv) {
             for (int i = 0; i < ENEMY_MAX; i++) {
                 const Enemy *e = &game.enemy[i];
                 if (e->built)
-                    printf(" | %d %02X %d %d %d %d %d %d %d %d %d %d %d %d", i, e->type, e->hidden, e->hidden ? 0 : e->view_x,
-                           e->hidden ? 0 : e->view_y, e->frame, e->stun, e->hp, e->drop, e->screen, e->x, e->y, e->timer, e->heading);
+                    printf(" | %d %02X %d %d %d %d %d %d %d %d %d %d %d %d %d", i, e->type, e->hidden, e->hidden ? 0 : e->view_x,
+                           e->hidden ? 0 : e->view_y, e->frame, e->stun, e->hp, e->drop, e->screen, e->x, e->page, e->y, e->timer, e->heading);
             }
             puts("");
         }

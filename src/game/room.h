@@ -38,3 +38,6 @@ typedef struct Room {
 
 /* fixed_screen is the screen to show in a MODE_SINGLE room. */
 void room_load(Room *room, const Rom *rom, int id, RoomMode mode, int fixed_screen);
+
+/* Adds the sprites for a list of kinds, which starts with the sword. */
+void room_load_kinds(Room *room, const Rom *rom, unsigned kinds);

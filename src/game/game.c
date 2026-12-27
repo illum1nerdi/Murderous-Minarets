@@ -405,6 +405,7 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
             return;
         }
         enemies_struck(g, rom);
+        enemies_shot(g, rom);
     }
     step_sword(g, buttons);
     if (arriving && g->room.id == ROOM_MAZE) g->sword.y = 0xF0; /* no sword lasts past the first step in a cell */

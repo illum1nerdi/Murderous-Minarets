@@ -15,7 +15,7 @@ from compare_links import START, exits, schedule
 from compare_reference import frames
 
 LENGTH = 1500
-ROOMS = [0x00, *range(0x26, 0x30)]
+ROOMS = [*range(0x0F), *range(0x16, 0x26), *range(0x26, 0x30)]
 
 
 def main():
@@ -26,7 +26,9 @@ def main():
     ap.add_argument("names", nargs="*")
     ap.add_argument("-n", type=int, default=1, help="runs for each link, with different input")
     ap.add_argument("--sword", type=int, default=0, help="0 to 3; with a better sword more enemies die")
+    ap.add_argument("--bells", type=int, default=0, help="how many are burned; at 3 and at 5 other enemies move in")
     a = ap.parse_args()
+    burned = (1 << a.bells) - 1
     ref, sim, rom = map(os.path.abspath, (a.reference, a.sim, a.rom))
     tmp = tempfile.mkdtemp()
     log, route = os.path.join(tmp, "log.bin"), os.path.join(tmp, "route.txt")
@@ -37,7 +39,8 @@ def main():
         if a.names and name not in a.names:
             continue
         for run in range(a.n):
-            pokes = {0x55: room, 0x700: y, 0x704: y - 16, 0x703: x, 0x707: x, 0x52: screen, 0x31F: kind or 0, 0x1B7: a.sword << 6}
+            pokes = {0x55: room, 0x700: y, 0x704: y - 16, 0x703: x, 0x707: x, 0x52: screen, 0x31F: kind or 0, 0x1B7: a.sword << 6,
+                     0x97: a.bells, 0xA9: 0 if a.bells < 3 else 1 if a.bells < 5 else 2}
             lines = ["300 START", "310 -", "500 START", "510 -"]
             lines += [f"{START} POKE {at:04X} {v:02X}" for at, v in pokes.items()]
             lines += [f"{START} POKE 0050 {4 if kind is None else 9:02X}", *schedule(number * 100 + run, LENGTH)]
@@ -45,7 +48,7 @@ def main():
             subprocess.run([ref, rom, "--headless", "--frames", str(START + LENGTH), "--input", route, "--frame-log", log,
                             "--frame-log-frames", f"{START}:{START + LENGTH - 1}", "--frame-log-at", "vblank"],
                            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            result = compare(sim, rom, log, (room, y, x, screen, kind), seen)
+            result = compare(sim, rom, log, (room, y, x, screen, kind), burned, seen)
             if result is None:
                 break
             ok, text, count = result
@@ -64,13 +67,13 @@ def prince(ram):
 
 
 def enemy(ram, i):
-    """hidden, view x, view y, frame, stun, health, drop, screen, x, y, timer, heading"""
+    """hidden, view x, view y, frame, stun, health, drop, screen, x, page, y, timer, heading"""
     at, hidden = 0x710 + i * 4, ram[0x382 + i] != 0
     return (int(hidden), 0 if hidden else ram[at + 3], 0 if hidden else ram[at], ram[at + 1], ram[at + 2], ram[0x521 + i], ram[0x542 + i],
-            ram[0x302 + i], ram[0x322 + i], ram[0x362 + i], ram[0x4C2 + i], ram[0x4E2 + i])
+            ram[0x302 + i], ram[0x322 + i], ram[0x342 + i], ram[0x362 + i], ram[0x4C2 + i], ram[0x4E2 + i])
 
 
-def compare(sim, rom, log, source, seen):
+def compare(sim, rom, log, source, burned, seen):
     room, y, x, screen, kind = source
     steps, want, prev, first = [], [], None, None
     for n, ram, _ in frames(log):
@@ -80,7 +83,7 @@ def compare(sim, rom, log, source, seen):
                 if ram[0x55] not in ROOMS:
                     return None
                 first = ram
-                steps = [f"where {room:x} {screen:x} {x:x} {y:x} {'fall' if kind is None else f'{kind:x}'}", f"clock {ram[9]:x}", f"sword {ram[0x1B7] >> 6:x}",
+                steps = [f"bells {burned:x}", f"where {room:x} {screen:x} {x:x} {y:x} {'fall' if kind is None else f'{kind:x}'}", f"clock {ram[9]:x}", f"sword {ram[0x1B7] >> 6:x}", f"shot {ram[0x56E]:x} {ram[0x56D]:x}",
                          "carry " + " ".join(f"{ram[a]:x}" for a in (0x569, 0x56A, 0x4B4, 0x4BB, 0x4B5, 0x4A8, 0x4A6))]
         elif not playing:
             break
@@ -103,15 +106,15 @@ def compare(sim, rom, log, source, seen):
             break
         i, text = bad
         n, ram = want[i][0], want[i][3]
-        pad, roll = steps[4 + i].split()[:2]
+        pad, roll = steps[6 + i].split()[:2]
         end = excuse(want[i - 1][3] if i else first, ram, out[2 + i * 2])
         if end:
             want = want[:i]
             here += f" (up to {end})"
             break
-        if steps[4 + i].endswith("+"):
+        if steps[6 + i].endswith("+"):
             return False, f"{here}: step {i} of {len(want)} (frame {n}, clock {(ram[9] - 1) & 255:02X}, input {pad}, roll {roll}), {text}", i
-        steps[4 + i] = f"{pad} {(int(roll, 16) + 1) & 255:x} +"
+        steps[6 + i] = f"{pad} {(int(roll, 16) + 1) & 255:x} +"
         nudged += 1
     for (_, _, _, before), (_, _, state, ram) in zip(want, want[1:]):
         seen["hits taken"] += state[3] == 1
@@ -144,8 +147,12 @@ def difference(out, want):
         for part in parts[1:]:
             f = part.split()
             got, ref = tuple(map(int, f[2:])), enemy(ram, int(f[0]))
-            if f[1] == "FF" and got[0] == ref[0] == 1:
-                continue  # a heart taken or off the screen
+            if got[0] == ref[0] == 1:
+                if f[1] in ("FE", "FF"):
+                    continue  # no shot in the air, or a heart taken or off the screen
+                got, ref = got[:3] + got[4:], ref[:3] + ref[4:]  # which picture doesn't matter
+            if f[1] == "06":
+                got, ref = got[:4], ref[:4]  # scenery
             if got != ref:
                 return i, f"enemy {f[0]} of kind {f[1]}: original {ref}, new {got}"
         mine = tuple(map(int, out[1 + i * 2].split()))[:9]

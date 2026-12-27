@@ -1,22 +1,24 @@
 #include "game.h"
+#include "items.h"
 #include "world.h"
 
 /* Tables in the original: a room's list of kinds and starting places, and each
  * kind's damage and health. */
 enum {
     BANK_CODE = 0, BANK_PLACES = 1, BANK_KINDS = 2,
-    ROOM_KINDS = 0xE0B3, KIND_DAMAGE = 0xDFA2, KIND_HP = 0xDFF7, ROOM_PLACES = 0xD15F,
-    FIRST_FRAME = 0x17, KIND_NONE = 0x19, SWORD_STRENGTH = 0xD257, LIST_END = 0xFF, PLACES_END = 0x63
+    ROOM_KINDS = 0xE0B3, KIND_DAMAGE = 0xDFA2, KIND_HP = 0xDFF7, KIND_GROUP = 0xE04C, GROUP_SIZE = 0xE0A1, LAST_LEDGE_DAMAGE = 0xDF92, LAST_LEDGE_HP = 0xDF9A, ROOM_PLACES = 0xD15F,
+    FIRST_FRAME = 0x17, KIND_NONE = 0x19, KIND_TOWERTOP = 0x06, SWORD_STRENGTH = 0xD257, LIST_END = 0xFF, PLACES_END = 0x63
 };
 
 /* Motion paths and animation frames, all in the code bank. */
 enum {
-    WAVE = 0xA9A2, WAVE_LENGTH = 0x36, ARC = 0xAB6A, ARC_LENGTH = 0x40, DRIFT = 0xAC4E,
+    WAVE = 0xA9A2, WAVE_LENGTH = 0x36, HANGER_SWAY = 0xAE1E, ARC = 0xAB6A, ARC_LENGTH = 0x40, DRIFT = 0xAC4E,
     REMAINS = 0x9F67, DROP_ROLL = 0x9FA2, DROP_VALUE = 0x9FB2, DROP_FRAME = 0x9FB6
 };
 
 enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, HIT_SIZE = 16, COINS_MAX = 250 };
-enum { HEART_FRAME = 0xCE, HEART_HP = 10, HEARTS_UNTIL_HP = 200, FIRST_HEART_ROOM = 0x27, LAST_HEART_ROOM = 0x2F };
+enum { HEART_FRAME = 0xCE, HEART_HP = 10, HP_LIMIT = 299 };
+enum { SHOT_DAMAGE = 0x20, TWIN_APART = 11, BODY_PARTS = 4, STRIKABLE = 18 };
 
 typedef enum { GO_RIGHT, GO_LEFT, GO_UP, GO_DOWN } Move;
 
@@ -31,46 +33,97 @@ static uint8_t table(const Rom *rom, int at, int i) {
 }
 
 static bool is_built(int type) {
-    switch (type) {
-    case 0x00: case 0x01: case 0x02: case 0x03: case 0x04: case 0x05: case 0x07:
-    case 0x0B: case 0x14: case 0x21: case 0x22: case 0x3D: case 0x3F: case 0x46:
-        return true;
-    default:
-        return false;
-    }
+    static const uint8_t kinds[] = {
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x14, 0x15,
+        0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2E, 0x2F, 0x3D, 0x3F, 0x42, 0x46, 0x47, 0x48, 0x49, 0x4A,
+        0x4C, 0x52, 0x53, 0x28, 0x29, 0x2A, 0x2B,
+    };
+    for (size_t i = 0; i < sizeof kinds; i++) if (kinds[i] == type) return true;
+    return false;
+}
+
+/* Two halves, side by side or one above the other; the second is TWIN_APART slots on. */
+static bool is_twin(int type) {
+    return type == 0x0C || type == 0x24 || type == 0x26 || type == 0x27 || (type >= 0x47 && type <= 0x4A);
 }
 
 static bool has_heart(const Game *g) {
-    return g->room.id >= FIRST_HEART_ROOM && g->room.id <= LAST_HEART_ROOM && g->hp_max < HEARTS_UNTIL_HP
-        && !(g->hearts_taken >> g->room.id & 1);
+    const int room = g->room.id;
+    if (g->hearts_taken >> room & 1) return false;
+    if (room >= 0x27 && room <= 0x2F) return g->hp_max < 200;
+    if (room >= 0x01 && room <= 0x07) return g->hp_max < 256;
+    return room >= 0x08 && room <= 0x0E;
+}
+
+static int bells_burned(const Game *g) {
+    int count = 0;
+    for (int bits = g->bells_burned; bits; bits &= bits - 1) count++;
+    return count;
 }
 
 void enemies_enter(Game *g, const Rom *rom) {
-    const unsigned kinds = rom_word(rom, BANK_KINDS, ROOM_KINDS + (unsigned)g->room.id * 2);
+    /* Worse creatures move in as the bells are burned. */
+    static const uint16_t lists[3] = { ROOM_KINDS, 0xE3DB, 0xE611 };
+    const int bells = bells_burned(g);
+    const unsigned kinds = rom_word(rom, BANK_KINDS, lists[g->room.id < 0x30 ? shop_stage(bells) : 0] + (unsigned)g->room.id * 2);
     const unsigned places = rom_word(rom, BANK_PLACES, ROOM_PLACES + (unsigned)g->room.id * 2);
+    room_load_kinds(&g->room, rom, kinds);
     bool more_kinds = true, more_places = true;
+    g->shot.straight = false;
+    g->shot.lobbed = 0;
+    for (int i = 0; i < ENEMY_MAX; i++)
+        g->enemy[i] = (Enemy){ .type = KIND_NONE, .frame = i < 4 ? FIRST_FRAME : 0, .screen = OFF_SCREEN, .page = OFF_SCREEN, .view_y = OFF_SCREEN, .hidden = true, .twin = -1, .body = -1 };
+    if (g->room.mode == MODE_SINGLE) return; /* the bosses' rooms, shops and mazes */
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
-        *e = (Enemy){ .type = KIND_NONE, .frame = FIRST_FRAME, .screen = OFF_SCREEN, .view_y = OFF_SCREEN, .hidden = true };
         /* The list of kinds starts with the sword, and places with both slots of it. */
         const uint8_t type = more_kinds ? rom_byte(rom, BANK_KINDS, kinds + 1 + (unsigned)i) : LIST_END;
         const unsigned place = places + (unsigned)(i + 2) * 5;
         more_kinds = type != LIST_END;
         more_places = more_places && rom_byte(rom, BANK_PLACES, place) != PLACES_END;
-        const bool heart = i == HEART_SLOT && has_heart(g);
-        if (!more_places || !(more_kinds || heart)) continue;
-        e->type = heart ? KIND_HEART : type;
-        e->built = (heart || is_built(type)) && g->room.mode == MODE_WIDE && g->room.id != ROOM_MAZE; /* tall rooms and mazes place them differently */
+        if (!more_places) break;
         e->screen = rom_byte(rom, BANK_PLACES, place);
         e->x = rom_byte(rom, BANK_PLACES, place + 1);
+        e->page = rom_byte(rom, BANK_PLACES, place + 2);
         e->y = rom_byte(rom, BANK_PLACES, place + 3);
         e->timer = rom_byte(rom, BANK_PLACES, place + 4);
-        if (heart) {
-            e->built = e->timer == KIND_HEART;
+        if (i == HEART_SLOT && e->timer == KIND_HEART) {
+            e->type = KIND_HEART;
+            e->built = has_heart(g);
             continue;
         }
+        if (!more_kinds) continue;
+        e->type = type;
+        if (type == KIND_NONE) continue; /* empty, or part of a creature that comes earlier */
+        e->built = is_built(type);
         e->damage = rom_byte(rom, BANK_KINDS, KIND_DAMAGE + type);
         e->hp = rom_byte(rom, BANK_KINDS, KIND_HP + type);
+        if (i == 0 && g->room.id == 0x0E) {
+            e->damage = rom_byte(rom, BANK_KINDS, LAST_LEDGE_DAMAGE + bells);
+            e->hp = rom_byte(rom, BANK_KINDS, LAST_LEDGE_HP + bells);
+        }
+        const uint8_t group = rom_byte(rom, BANK_KINDS, KIND_GROUP + type);
+        if (is_twin(type)) {
+            Enemy *half = &g->enemy[i + TWIN_APART];
+            e->twin = (uint8_t)(i + TWIN_APART);
+            half->twin = (int8_t)i;
+            half->built = true;
+            half->damage = e->damage;
+            half->hp = e->hp;
+        } else if (group != 0) {
+            for (int part = 0; part < rom_byte(rom, BANK_KINDS, GROUP_SIZE + group); part++) {
+                e[part].body = (int8_t)i;
+                e[part].built = true;
+                e[part].damage = e->damage;
+            }
+        } else if (type == KIND_TOWERTOP) {
+            e->built = e[1].built = g->room.id == 0;
+        }
+    }
+    if (g->room.id != 0) {
+        Enemy *shot = &g->enemy[SHOT_SLOT];
+        *shot = (Enemy){ .type = KIND_SHOT, .built = true, .screen = OFF_SCREEN, .page = OFF_SCREEN, .view_y = OFF_SCREEN, .hidden = true,
+                         .damage = SHOT_DAMAGE, .twin = -1, .body = -1, .frame = shot->frame };
     }
 }
 
@@ -81,7 +134,7 @@ static bool near(uint8_t a, uint8_t b) {
 
 static void remove(Enemy *e) {
     e->gone = true;
-    e->screen = OFF_SCREEN;
+    e->screen = e->page = OFF_SCREEN;
     e->remains = 0;
     e->drop = DROP_NONE;
 }
@@ -97,7 +150,7 @@ static void pick_up(Game *g, Enemy *e) {
 }
 
 static void take_heart(Game *g, Enemy *e) {
-    g->hp_max += HEART_HP;
+    g->hp_max = g->hp_max + HEART_HP < HP_LIMIT ? g->hp_max + HEART_HP : HP_LIMIT;
     g->hearts_taken |= (uint64_t)1 << g->room.id;
     remove(e);
 }
@@ -114,11 +167,15 @@ void enemies_touch(Game *g) {
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
         if (!e->built || e->hidden || !near(e->view_y, g->y) || !near(e->view_x, g->x) || g->hurt) continue;
+        if (e->type == KIND_TOWERTOP) continue;
         if (e->type == KIND_HEART) take_heart(g, e);
         else if (e->drop) pick_up(g, e);
         else hurt(g, e->damage);
     }
 }
+
+/* The gate posts can't be broken. */
+static bool is_gate(int type) { return type == 0x29 || type == 0x2A; }
 
 /* The sword hurts everything it touches. (The original means to as well, but after
  * the first hit it takes the damage from the wrong enemy.) */
@@ -128,14 +185,25 @@ void enemies_struck(Game *g, const Rom *rom) {
         if (g->enemy[i].stun && ++g->enemy[i].stun == STUN_LENGTH) g->enemy[i].stun = 0;
     if (!g->sword.active) return;
     const uint8_t x = g->sword.x, y = g->sword.y;
-    for (int i = 0; i < ENEMY_MAX; i++) {
+    int struck_body = -1;
+    for (int i = 0; i < STRIKABLE; i++) {
         Enemy *e = &g->enemy[i];
-        if (!e->built || e->type == KIND_HEART || e->slain || e->hidden || e->drop || !near(e->view_y, y) || !near(e->view_x, x)) continue;
+        if (!e->built || e->slain || e->hidden || e->drop || !near(e->view_y, y) || !near(e->view_x, x)) continue;
         g->sword.active = false;
         g->sword.age = 0;
-        if (e->hp < strength) e->slain = true;
-        else e->stun = 1;
-        e->hp -= strength;
+        if (e->body >= 0) { /* the parts share their health */
+            if (struck_body == e->body) continue;
+            struck_body = e->body;
+        }
+        Enemy *life = e->body >= 0 ? &g->enemy[e->body] : e;
+        const bool dies = life->hp < strength && !is_gate(life->type);
+        if (!is_gate(life->type)) life->hp -= strength;
+        for (int k = 0; k < STRIKABLE; k++) {
+            Enemy *part = &g->enemy[k];
+            if (k != i && k != e->twin && (e->body < 0 || part->body != e->body)) continue;
+            if (dies) part->slain = true;
+            else if (k != e->twin || k > i) part->stun = 1; /* a blow to the second half doesn't stop the first */
+        }
     }
 }
 
@@ -144,15 +212,15 @@ static void fly(Enemy *e, Move way, int pixels) {
     while (pixels-- > 0) {
         if (way == GO_RIGHT && ++e->x == 0) e->screen = (e->screen + 1) & (ROOM_SCREENS - 1);
         if (way == GO_LEFT && e->x-- == 0) e->screen = (e->screen - 1) & (ROOM_SCREENS - 1);
-        if (way == GO_UP) e->y--;
-        if (way == GO_DOWN) e->y++;
+        if (way == GO_UP && e->y-- == 0) e->page++;
+        if (way == GO_DOWN && ++e->y == 0) e->page--;
     }
 }
 
 /* Walking: both corners on the leading side must be on open floor. */
 static void walk(const Game *g, Enemy *e, Move way, int pixels) {
     /* The status bar is a wall too. */
-    if (!g->original && way == GO_DOWN && e->view_y + 16 + pixels > STATUS_TOP) {
+    if (!g->original && g->room.mode == MODE_WIDE && way == GO_DOWN && e->view_y + 16 + pixels > STATUS_TOP) {
         e->bumped = true;
         return;
     }
@@ -181,6 +249,9 @@ static int next(uint8_t *counter, int length) {
 static bool prince_is_right(const Game *g, const Enemy *e) { return e->view_x < g->x; }
 static bool prince_is_below(const Game *g, const Enemy *e) { return e->view_y < g->y; }
 
+static Move toward_x(const Game *g, const Enemy *e) { return prince_is_right(g, e) ? GO_RIGHT : GO_LEFT; }
+static Move toward_y(const Game *g, const Enemy *e) { return prince_is_below(g, e) ? GO_DOWN : GO_UP; }
+
 /* Bobs up and down in place. */
 static void move_bobber(Game *g, const Rom *rom, Enemy *e) {
     if ((g->clock & 3) == 0) e->timer++;
@@ -201,12 +272,15 @@ static void move_sweeper(Game *g, const Rom *rom, Enemy *e, int speed) {
     e->frame = table(rom, 0xAA56, fast(g));
 }
 
+static void sway(Enemy *e, uint8_t by) {
+    if (by >= 0xFD) fly(e, GO_LEFT, 0x100 - by);
+    else fly(e, GO_RIGHT, by < 2 ? by : 2);
+}
+
 /* Streams upward, swaying. */
 static void move_riser(Game *g, const Rom *rom, Enemy *e) {
     if ((g->clock & 1) == 0) {
-        const uint8_t sway = table(rom, WAVE, next(&e->timer, WAVE_LENGTH));
-        if (sway >= 0xFD) fly(e, GO_LEFT, 0x100 - sway);
-        else fly(e, GO_RIGHT, sway < 2 ? sway : 2);
+        sway(e, table(rom, WAVE, next(&e->timer, WAVE_LENGTH)));
         e->y -= 3;
     }
     e->frame = table(rom, 0xAAC5, fast(g));
@@ -327,6 +401,345 @@ static void move_bouncer(Game *g, const Rom *rom, Enemy *e, int frames, const ui
     if (((g->roll + slot(g, e)) & 0x1F) == 0) e->timer = g->clock & 3;
 }
 
+/* Hangs swaying, and rises or sinks toward a line above or below the prince. */
+static void move_hanger(Game *g, const Rom *rom, Enemy *e) {
+    const int at = next(&e->timer, WAVE_LENGTH);
+    sway(e, table(rom, HANGER_SWAY, at ? at : slot(g, e))); /* the original starts each round from its own number */
+    if (((g->roll + slot(g, e)) & 7) == 0) {
+        const uint8_t line = (uint8_t)(g->y + (g->clock & 1 ? -0x18 : 0x18));
+        fly(e, line < e->y ? GO_UP : GO_DOWN, 1);
+    }
+    e->frame = table(rom, 0xAAC5, fast(g));
+}
+
+/* Shoots up out of sight, waits, and comes down again. */
+static void move_leaper(Game *g, const Rom *rom, Enemy *e, int up, int wait, int down, int frames) {
+    if (e->timer == 0) {
+        if (e->y == 0) e->timer = 1;
+        else e->y -= (uint8_t)up;
+    }
+    if (e->timer != 0 && e->timer < wait) e->timer++;
+    if (e->timer >= wait) {
+        if (e->y < 0xF0) e->y += (uint8_t)down;
+        else e->timer = 0;
+    }
+    e->frame = table(rom, frames, fast(g));
+}
+
+/* Runs at the prince, or off to one side. */
+static void move_runner(Game *g, const Rom *rom, Enemy *e) {
+    if (!e->hidden) {
+        const int roll = (g->roll + slot(g, e)) & 15;
+        if (roll == 0) e->timer = toward_x(g, e);
+        if (roll == 1) e->timer = toward_y(g, e);
+        if (roll > 1 && (g->roll & 7) == 0) {
+            e->timer++;
+        } else if (roll <= 1 || (g->clock & 1)) {
+            walk(g, e, (Move)(e->timer & 3), 2);
+            if (e->bumped) e->timer++;
+        }
+    }
+    e->frame = table(rom, 0xB05A, medium(g));
+}
+
+/* Rises and falls in long waves, resting at the bottom. */
+static void move_floater(Game *g, const Rom *rom, Enemy *e) {
+    if (e->timer == WAVE_LENGTH) {
+        e->timer = 0;
+    } else if (e->timer == 0x1C) {
+        if (((g->roll + slot(g, e)) & 0x3F) == 0) e->timer++;
+    } else {
+        const int8_t dy = (int8_t)table(rom, WAVE, e->timer);
+        fly(e, dy < 0 ? GO_UP : GO_DOWN, dy < 0 ? -dy : dy);
+        if ((g->clock & 7) == 0) e->timer++;
+    }
+    e->frame = table(rom, 0xAAC5, medium(g));
+}
+
+/* Waits, then swoops down and back up. */
+static void move_swooper(Game *g, const Rom *rom, Enemy *e) {
+    if (e->timer & 0x80) {
+        if ((g->clock & 3) == 0) {
+            e->timer++;
+            const bool back = e->timer & 0x20;
+            fly(e, back ? GO_UP : GO_DOWN, 2);
+            if (g->room.id < 8) fly(e, back ? GO_LEFT : GO_RIGHT, 2);
+        }
+    } else if ((uint8_t)(g->roll + slot(g, e)) == 0) {
+        e->timer = 0x80;
+        e->screen = 0;
+    }
+    e->frame = table(rom, 0xB126, medium(g));
+}
+
+/* Darts about at a slant, and every so often turns on the prince. The heading holds
+ * the course in its top two bits, up or down in the next, and a count below. */
+static void move_darter(Game *g, const Rom *rom, Enemy *e, int speed) {
+    if ((g->roll & 0x1F) == slot(g, e)) e->heading += 0x40;
+    if (!e->hidden && (g->clock & 0x1F) == 0) {
+        e->heading = prince_is_right(g, e) ? 0 : 0x80;
+        if (!prince_is_below(g, e)) e->heading |= 0x20;
+    }
+    e->heading++;
+    const bool left = e->heading & 0x80;
+    if (!(e->heading & 0x40)) {
+        fly(e, e->heading & 0x20 ? GO_UP : GO_DOWN, speed);
+        if (left ? e->x >= 9 : e->x < 0xF7) fly(e, left ? GO_LEFT : GO_RIGHT, speed);
+    }
+    e->frame = table(rom, left ? 0xAC85 : 0xAC89, fast(g));
+}
+
+/* Throws whatever is not already in the air, now and then. */
+static void throw_shot(Game *g, const Enemy *e, int way, bool lob) {
+    Shot *s = &g->shot;
+    Enemy *flying = &g->enemy[SHOT_SLOT];
+    if (s->straight || s->lobbed || (g->roll & 0x1E)) return;
+    flying->screen = e->screen;
+    flying->x = e->x;
+    flying->page = e->page;
+    flying->y = (uint8_t)(e->y + (lob ? 8 : 0));
+    flying->frame = 0;
+    s->way = (uint8_t)(lob ? g->clock & 7 : way);
+    s->straight = !lob;
+    s->lobbed = lob;
+}
+
+typedef enum { ALL_WAYS, UP_AND_DOWN, SIDE_TO_SIDE } Paths;
+
+/* A creature in two halves that march together. The first two in a room throw things. */
+static void move_marcher(Game *g, const Rom *rom, Enemy *e, bool keeps_in, Paths paths) {
+    if (e->hidden) return;
+    Enemy *half = &g->enemy[e->twin];
+    if (keeps_in && (g->clock & 1)) {
+        if (e->view_x < 0x08) e->timer = 0;
+        else if (e->view_x >= 0xE8) e->timer = 1;
+    } else {
+        const Move way = paths == ALL_WAYS ? (Move)(e->timer & 3) : (Move)((e->timer & 1) + (paths == UP_AND_DOWN ? GO_UP : GO_RIGHT));
+        walk(g, e, way, 1);
+        if (e->bumped) {
+            e->timer++;
+        } else {
+            fly(half, way, 1);
+            const int roll = (g->roll + slot(g, e)) & 0x3F;
+            if (roll == 0x01) e->timer = toward_x(g, e);
+            if (roll == 0x1F) e->timer = prince_is_below(g, e) ? GO_UP : GO_DOWN; /* away from him */
+        }
+    }
+    const int faces = paths == ALL_WAYS ? e->timer & 3 : (e->timer & 1) + (paths == UP_AND_DOWN ? 2 : 0);
+    e->frame = table(rom, 0xB3EB, faces * 4 + slow(g));
+    half->frame = table(rom, 0xB3FB, faces * 4 + slow(g));
+    if ((g->clock & 3) == slot(g, e)) {
+        g->shot.speed = 4;
+        throw_shot(g, e, e->timer & 3, false);
+    }
+}
+
+/* Clings to a side wall, and at times rushes across to the other. */
+static void move_clinger(Game *g, const Rom *rom, Enemy *e, int speed) {
+    const bool at_left = e->x < 0x18, at_right = e->x >= 0xD8;
+    if (at_left || at_right) {
+        if ((g->roll & 0x3F) != slot(g, e)) {
+            if ((g->clock & 3) == 0) {
+                e->timer += 4;
+                fly(e, e->timer & 0x80 ? GO_UP : GO_DOWN, 1);
+            }
+            e->frame = table(rom, at_left ? 0xB4B5 : 0xB4B9, slow(g));
+            return;
+        }
+        e->heading++;
+    }
+    fly(e, e->heading & 1 ? GO_LEFT : GO_RIGHT, speed);
+    e->frame = table(rom, 0xB4BD, fast(g));
+}
+
+/* Drifts up and down the shaft, swaying. */
+static void move_shaft_drifter(Game *g, const Rom *rom, Enemy *e) {
+    e->heading++;
+    if ((g->clock & 3) == 0) next(&e->timer, WAVE_LENGTH);
+    if ((g->clock & 1) == 0) {
+        const uint8_t dx = table(rom, WAVE, e->timer);
+        if (dx == 1 || dx == 2) fly(e, GO_RIGHT, dx);
+        if (dx == 0xFF || dx == 0xFE) fly(e, GO_LEFT, 0x100 - dx);
+    }
+    fly(e, e->heading & 0x40 ? GO_DOWN : GO_UP, 1);
+    e->frame = table(rom, 0xB534, slow(g));
+}
+
+/* Not a creature: what stands on the castle roof, in two pieces. */
+static void move_towertop(Game *g, const Rom *rom, Enemy *e) {
+    e[0].frame = table(rom, 0xB56C, slow(g));
+    e[1].frame = table(rom, 0xB570, slow(g));
+}
+
+/* Crosses the shaft from side to side, dipping now and then. */
+static void move_crosser(Game *g, const Rom *rom, Enemy *e, int speed) {
+    enum { DIPPING = 0x40 };
+    const int me = slot(g, e);
+    if (!(e->heading & DIPPING)) {
+        if ((g->roll & 0x3F) == me) {
+            /* The original means to turn toward the prince, but looks at the wrong number. */
+            if (!e->hidden) e->timer = e->frame < g->x;
+        } else if ((g->clock & 0x3F) == me) {
+            e->timer++;
+        }
+        if (!(g->clock & 1) && (g->roll & 0x7F) == me) e->heading = DIPPING;
+    }
+    if (e->heading & DIPPING) {
+        if ((e->heading & 0x3E) == 0x3E) {
+            e->heading = 0;
+        } else {
+            e->heading++;
+            fly(e, e->heading & 0x20 ? GO_UP : GO_DOWN, 2);
+        }
+    }
+    const bool right = e->timer & 1;
+    if (right ? e->x < 0xF0 : e->x >= 0x10) fly(e, right ? GO_RIGHT : GO_LEFT, speed);
+    e->frame = table(rom, right ? 0xAC89 : 0xAC85, fast(g));
+}
+
+/* Hovers through walls after the prince. One kind is made of four parts. */
+static void move_hoverer(Game *g, const Rom *rom, Enemy *e, int parts, int speed, int frames) {
+    if (!e->hidden) {
+        const int roll = (g->roll + slot(g, e)) & 0x1F;
+        if (roll == 0) {
+            e->timer = g->x < e->view_x;
+        } else if (roll == 1) {
+            e->timer = g->y < e->view_y ? 2 : 3;
+        } else {
+            for (int i = 0; i < parts; i++) fly(&e[i], (Move)(e->timer & 3), speed);
+            if (e->view_x < 0x20) e->timer = 0;
+            else if (e->view_x >= 0xD0) e->timer = 1;
+        }
+    }
+    for (int i = 0; i < parts; i++) e[i].frame = table(rom, frames, i * 16 + (g->clock & 15));
+}
+
+/* Stands still and throws things in all directions. */
+static void move_turret(Game *g, const Rom *rom, Enemy *e) {
+    g->shot.speed = 6;
+    if (((g->clock + slot(g, e)) & 3) == 0) throw_shot(g, e, g->clock & 7, false);
+    e->frame = table(rom, 0xBDB0, slow(g));
+}
+
+/* Walks about throwing things. */
+static void move_thrower(Game *g, const Rom *rom, Enemy *e, bool lobs) {
+    static const uint8_t ways[4] = { GO_RIGHT, GO_LEFT, GO_DOWN, GO_UP };
+    if (!e->hidden) {
+        const int beat = (g->clock + slot(g, e)) & 7, roll = (g->roll + slot(g, e)) & 7;
+        if ((beat & 3) == 0) {
+            g->shot.speed = 4;
+            throw_shot(g, e, g->clock & 7, lobs);
+        }
+        if (beat == 0) e->timer++;
+        if (roll == 0) e->timer = prince_is_right(g, e) ? 0 : 1;
+        if (roll == 1) e->timer = prince_is_below(g, e) ? 2 : 3;
+        walk(g, e, (Move)ways[e->timer & 3], 1);
+    }
+    e->frame = table(rom, 0xBE64, slow(g));
+}
+
+/* Flutters after the prince half of the time, and at random the other half. */
+static void move_flutterer(Game *g, const Rom *rom, Enemy *e) {
+    if (((g->clock + slot(g, e)) & 0x20) || e->hidden) {
+        if (((g->roll + slot(g, e)) & 0x2F) == 0) e->heading++;
+    } else {
+        e->heading = prince_is_right(g, e) ? 0 : 2;
+    }
+    const int mode = e->heading & 3;
+    if ((mode & 1) == 0) fly(e, mode ? GO_LEFT : GO_RIGHT, 2);
+    const uint8_t y = (uint8_t)(e->y + table(rom, 0xBF11, g->clock & 7 ? e->timer & 7 : 0));
+    if (y >= 0x20 && y < 0xB0) e->y = y;
+    if ((g->roll & 7) == 0) e->timer++;
+    e->frame = table(rom, mode >= 2 ? 0xBF19 : 0xBF1D, fast(g));
+}
+
+/* A head that circles above its body and spits. */
+static void move_head(Game *g, const Rom *rom, Enemy *e) {
+    enum { CIRCLE = 0x40, ACROSS = 0xC08E, ALONG = 0xC0CE, FRAMES = 0xC10E, WAYS = 0xC196 };
+    if ((g->clock & 3) == 0) {
+        const int across = table(rom, ACROSS, e->timer);
+        next(&e->timer, CIRCLE);
+        const int along = table(rom, ALONG, next(&e->heading, CIRCLE));
+        if (across) fly(e, across == 1 ? GO_RIGHT : GO_LEFT, 1);
+        if (along) fly(e, along == 1 ? GO_DOWN : GO_UP, 1);
+    }
+    const int quarter = e->heading >> 4 & 3;
+    e[0].frame = table(rom, FRAMES, quarter);
+    g->shot.speed = 2;
+    throw_shot(g, e, table(rom, WAYS, quarter), false);
+    const bool braced = e->heading >= 0x1C && e->heading < 0x28;
+    e[1].frame = 0x72;
+    e[2].frame = 0x73;
+    e[3].frame = braced ? 0x7A : 0x74;
+    e[4].frame = braced ? 0x7B : 0x75;
+}
+
+/* One of a pair of posts that close in from the sides as the prince comes up. */
+static void move_gate(Game *g, const Rom *rom, Enemy *e, Move way) {
+    enum { WATCHING, READY, CLOSING, CLOSED = 0x1A, WATCH_AT = 0x90, CLOSE_AT = 0x78 };
+    if (e->hidden) return;
+    if (e->timer == WATCHING) {
+        if (g->y < WATCH_AT) e->timer = READY;
+        else e[0].frame = 0x04, e[1].frame = 0x03;
+    }
+    if (e->timer == READY) {
+        if (g->y < CLOSE_AT) e->timer = CLOSING;
+        else e[0].frame = 0x05, e[1].frame = 0x03;
+    }
+    if (e->timer < CLOSING) return;
+    e[0].frame = 0x05;
+    if (e->timer < CLOSED) {
+        e->timer++;
+        fly(&e[0], way, 1);
+        fly(&e[1], way, 1);
+        e[0].frame = table(rom, 0xC260, fast(g));
+    }
+    e[1].frame = 0x03;
+}
+
+/* Sits in place, closed or gaping, and lobs things. */
+static void move_mortar(Game *g, const Rom *rom, Enemy *e) {
+    g->shot.speed = 0xFF;
+    throw_shot(g, e, 0, true);
+    if ((g->roll & 0x3F) == 0) e->heading++;
+    static const uint8_t closed[4] = { 0x80, 0x81, 0x86, 0x87 };
+    for (int i = 0; i < 4; i++) e[i].frame = e->heading & 4 ? table(rom, 0xC3AB, i * 4 + slow(g)) : closed[i];
+}
+
+/* Carries the shot along until it leaves the screen. */
+void enemies_shot(Game *g, const Rom *rom) {
+    static const uint8_t across[8] = { GO_RIGHT, GO_LEFT, 0, 0, GO_RIGHT, GO_LEFT, GO_RIGHT, GO_LEFT };
+    static const uint8_t along[8] = { 0, 0, GO_UP, GO_DOWN, GO_UP, GO_UP, GO_DOWN, GO_DOWN };
+    /* How far a lobbed shot drifts to the side: which way, and for how long. */
+    static const struct { uint8_t way, until; } drift[8] = {
+        { GO_LEFT, 0x10 }, { GO_LEFT, 0x20 }, { 0, 0 }, { GO_RIGHT, 0x10 }, { GO_RIGHT, 0x20 }, { GO_RIGHT, 0x30 }, { GO_LEFT, 0x30 }, { GO_RIGHT, 0x40 },
+    };
+    enum { LOB_HEIGHT = 0xBB95, DIAGONAL = 0xB3 };
+    Shot *s = &g->shot;
+    Enemy *e = &g->enemy[SHOT_SLOT];
+    if (!s->straight && !s->lobbed) return;
+    if (e->view_y < 0x08 || e->view_y >= 0xE8 || e->view_x < 0x08 || e->view_x >= 0xF0) {
+        e->screen = e->page = OFF_SCREEN;
+        s->straight = false;
+        s->lobbed = 0;
+        return;
+    }
+    if (s->lobbed) {
+        if ((g->clock & 1) == 0) s->lobbed++;
+        fly(e, s->lobbed < 8 ? GO_UP : GO_DOWN, table(rom, LOB_HEIGHT, s->lobbed));
+        if (s->lobbed < drift[s->way].until) fly(e, (Move)drift[s->way].way, 1);
+    } else if (s->way < 4) {
+        fly(e, (Move)s->way, s->speed);
+    } else {
+        s->diagonal_step += DIAGONAL;
+        if (s->diagonal_step < DIAGONAL) {
+            fly(e, (Move)across[s->way], s->speed);
+            fly(e, (Move)along[s->way], s->speed);
+        }
+    }
+    e->frame = table(rom, 0xBD1E, fast(g));
+}
+
 static void move(Game *g, const Rom *rom, Enemy *e) {
     static const uint8_t turn_a[4] = { 0xC4, 0xB0, 0xC2, 0xC4 }, turn_b[4] = { 0xD5, 0xD5, 0xD3, 0xD5 };
     switch (e->type) {
@@ -345,6 +758,35 @@ static void move(Game *g, const Rom *rom, Enemy *e) {
     case 0x3F: move_pacer(g, rom, e); break;
     case KIND_HEART: e->frame = HEART_FRAME; break;
     case 0x46: move_bouncer(g, rom, e, 0xB826, turn_b); break;
+    case 0x06: move_towertop(g, rom, e); break;
+    case 0x08: case 0x52: move_floater(g, rom, e); break;
+    case 0x09: move_swooper(g, rom, e); break;
+    case 0x0A: move_darter(g, rom, e, 2); break;
+    case 0x23: move_darter(g, rom, e, 3); break;
+    case 0x0C: case 0x47: case 0x48: case 0x49: move_marcher(g, rom, e, true, ALL_WAYS); break;
+    case 0x24: case 0x4A: move_marcher(g, rom, e, false, ALL_WAYS); break;
+    case 0x26: move_marcher(g, rom, e, true, UP_AND_DOWN); break;
+    case 0x27: move_marcher(g, rom, e, true, SIDE_TO_SIDE); break;
+    case 0x0D: move_hoverer(g, rom, e, BODY_PARTS, 1, 0xBA4D); break;
+    case 0x42: move_hoverer(g, rom, e, 1, 1, 0xBA8D); break;
+    case 0x4C: move_hoverer(g, rom, e, 1, 2, 0xBA9D); break;
+    case 0x0E: move_crosser(g, rom, e, 2); break;
+    case 0x2F: move_crosser(g, rom, e, 4); break;
+    case 0x0F: move_clinger(g, rom, e, 3); break;
+    case 0x2E: move_clinger(g, rom, e, 7); break;
+    case 0x10: move_shaft_drifter(g, rom, e); break;
+    case 0x11: case 0x53: move_runner(g, rom, e); break;
+    case 0x12: move_hanger(g, rom, e); break;
+    case 0x15: move_leaper(g, rom, e, 2, 0x50, 5, 0xAAC5); break;
+    case 0x20: move_leaper(g, rom, e, 7, 0x30, 3, 0xBF95); break;
+    case 0x1D: move_turret(g, rom, e); break;
+    case 0x1E: move_thrower(g, rom, e, false); break;
+    case 0x25: move_thrower(g, rom, e, true); break;
+    case 0x28: move_head(g, rom, e); break;
+    case 0x29: move_gate(g, rom, e, GO_RIGHT); break;
+    case 0x2A: move_gate(g, rom, e, GO_LEFT); break;
+    case 0x2B: move_mortar(g, rom, e); break;
+    case 0x1F: move_flutterer(g, rom, e); break;
     default: break;
     }
 }
@@ -357,9 +799,18 @@ void enemies_move(Game *g, const Rom *rom) {
 }
 
 static void place(const Game *g, Enemy *e) {
+    e->bumped = false;
+    if (g->room.mode == MODE_TALL) {
+        /* The picture's top, in 256-pixel pages counted upward from the foot of the room. */
+        const int up = g->screen * SCREEN_ROWS * 8 - g->scroll;
+        const uint8_t top = (uint8_t)-up, page = (uint8_t)((up + 255) >> 8), y = e->y - top;
+        e->hidden = e->screen != 0 || e->page != (e->y >= top ? page : (uint8_t)(page - 1)) || y >= OFF_SCREEN;
+        if (!e->hidden) e->view_x = e->x;
+        e->view_y = e->hidden ? OFF_SCREEN : y;
+        return;
+    }
     const uint8_t x = e->x - g->scroll;
     const int screen = e->x >= g->scroll ? g->screen : (g->screen + 1) & (ROOM_SCREENS - 1);
-    e->bumped = false;
     e->hidden = e->y < 0x08 || e->screen != screen;
     if (!e->hidden) {
         e->view_x = x;

@@ -70,6 +70,7 @@ typedef struct Game {
     uint8_t buttons, hurt_buttons;
 
     Enemy enemy[ENEMY_MAX];
+    Shot shot;
     uint8_t roll;  /* this step's random number */
     uint32_t seed;
     uint64_t hearts_taken; /* one bit for each room */
