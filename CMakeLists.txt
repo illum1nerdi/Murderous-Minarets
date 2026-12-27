@@ -28,7 +28,7 @@ endif()
 # The game rules: plain C with no platform code.
 add_library(game STATIC src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/render.c)
 target_include_directories(game PUBLIC src)
-target_sources(game PRIVATE src/game/map.c src/game/minimap.c)
+target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c)
 
 add_executable(MurderousMinarets WIN32 src/main.c src/platform/input.c src/platform/screen.c src/platform/signal.c)
 target_link_libraries(MurderousMinarets PRIVATE game SDL3::SDL3)
@@ -52,3 +52,7 @@ target_link_libraries(sim PRIVATE game)
 
 add_executable(map_check tests/map_check.c)
 target_link_libraries(map_check PRIVATE game)
+
+# The map of the world against the ROM; tests/compare_mazes.py uses it too.
+add_executable(world tests/world.c)
+target_link_libraries(world PRIVATE game)
