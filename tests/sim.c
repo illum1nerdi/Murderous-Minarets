@@ -4,7 +4,8 @@
  * Each input line is a button byte in hex, optionally followed by the step's random
  * number (needed to match the original's enemies) and by "shot FILE" to write the
  * picture after that step as raw NES color numbers. "clock HH" sets the step
- * counter and "strength HH" the sword's. "where ROOM SCREEN X Y KIND"
+ * counter "strength HH" the sword's, and "peace"
+ * takes the enemies out of the room. "where ROOM SCREEN X Y KIND"
  * takes the exit of that kind (or "fall") from that spot, and "carry ..." sets
  * what the original carries over from the room before. Prints one state line per
  * step, and with --enemies another for them. */
@@ -35,6 +36,10 @@ int main(int argc, char **argv) {
     while (fgets(line, sizeof line, stdin)) {
         if (sscanf(line, "clock %x", &value) == 1) {
             game.clock = (uint8_t)value;
+            continue;
+        }
+        if (strncmp(line, "peace", 5) == 0) {
+            for (int i = 0; i < ENEMY_MAX; i++) game.enemy[i].built = false;
             continue;
         }
         if (sscanf(line, "strength %x", &value) == 1) {

@@ -47,10 +47,16 @@ The dungeon mazes are not built yet, so their doors stay shut. The right-hand do
 in room 1C leads out to the ledge; in the original a bug sends you back into the
 same room.
 
+## Enemies
+
+The wide rooms of the castle have their enemies, except the large creatures made of
+several parts. The towers, the ledges and the bosses are still empty. Dying starts
+the game over.
+
 ## Layout
 
 - `src/game`: the rules, in integer arithmetic with no platform code, so they can go back to the NES later
 - `src/platform`, `src/main.c`: window, controllers and timing
-- `tests`: compares the rules, and every link between rooms, with the original
+- `tests`: compares the rules, every link between rooms, and the enemies with the original
 - `tools/re`: tools for reading the original
 - `reference`: the original recompiled for Windows, for comparison only

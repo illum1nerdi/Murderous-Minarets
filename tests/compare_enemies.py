@@ -15,7 +15,7 @@ from compare_links import START, exits, schedule
 from compare_reference import frames
 
 LENGTH = 1500
-CASTLE = range(0x26, 0x30)
+ROOMS = [0x00, *range(0x26, 0x30)]
 
 
 def main():
@@ -77,7 +77,7 @@ def compare(sim, rom, log, source, seen):
         playing = ram[0x50] == 3
         if not first:
             if playing and prev and prev[0x50] != 3:
-                if ram[0x55] not in CASTLE:
+                if ram[0x55] not in ROOMS:
                     return None
                 first = ram
                 steps = [f"where {room:x} {screen:x} {x:x} {y:x} {'fall' if kind is None else f'{kind:x}'}", f"clock {ram[9]:x}", f"strength {ram[0x98]:x}",

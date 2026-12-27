@@ -52,7 +52,7 @@ void enemies_enter(Game *g, const Rom *rom) {
         more_places = more_places && rom_byte(rom, BANK_PLACES, place) != PLACES_END;
         if (!more_kinds || !more_places) continue;
         e->type = type;
-        e->built = is_built(type);
+        e->built = is_built(type) && g->room.mode == MODE_WIDE; /* tall rooms place them differently */
         e->screen = rom_byte(rom, BANK_PLACES, place);
         e->x = rom_byte(rom, BANK_PLACES, place + 1);
         e->y = rom_byte(rom, BANK_PLACES, place + 3);

@@ -108,7 +108,7 @@ def compare(sim, rom, log, tmp, source):
         elif not first:
             if playing and prev and prev[0x50] != 3:
                 first = ram
-                steps = [ask, f"clock {ram[9]:x}", "carry " + " ".join(f"{ram[a]:x}" for a in (0x569, 0x56A, 0x4B4, 0x4BB, 0x4B5, 0x4A8, 0x4A6))]
+                steps = [ask, "peace", f"clock {ram[9]:x}", "carry " + " ".join(f"{ram[a]:x}" for a in (0x569, 0x56A, 0x4B4, 0x4BB, 0x4B5, 0x4A8, 0x4A6))]
         elif playing:
             if ram[0xA2]:
                 break
