@@ -18,7 +18,7 @@ typedef struct {
     bool built; /* its behavior exists; otherwise it stays out of the game */
 
     uint8_t screen, x;       /* place in the room; */
-    uint8_t page, y;         /* in tall rooms page counts 256 pixels upward */
+    uint8_t above, y;        /* above counts 256 pixels upward, in tall rooms and dungeons */
     int8_t twin;             /* the other half of a creature made of two, or -1 */
     int8_t body;             /* the first slot of a creature of four parts, or -1 */
     uint8_t view_x, view_y;  /* place on the screen, as of the last step */
@@ -27,6 +27,8 @@ typedef struct {
     uint8_t frame;           /* sprite number */
     uint8_t stun;            /* counts up after a hit; it blinks and holds still */
     uint8_t timer, heading;  /* each kind uses these its own way */
+    uint8_t stage;           /* so does the worm this, */
+    int8_t swing_x, swing_y; /* and these for its head */
     uint8_t hp, damage;
     bool slain, gone;        /* gone follows slain once the remains are over */
     uint8_t remains, drop;
@@ -42,9 +44,8 @@ typedef struct {
 void enemies_enter(struct Game *game, const Rom *rom);
 
 /* The parts of a step, in the original's order. Touching goes first, then sword
- * hits, the shot in the air, moves, and after the prince has moved, the places on the screen. */
+ * hits, moves, and after the prince has moved, the places on the screen. */
 void enemies_touch(struct Game *game);
 void enemies_struck(struct Game *game, const Rom *rom);
-void enemies_shot(struct Game *game, const Rom *rom);
 void enemies_move(struct Game *game, const Rom *rom);
 void enemies_settle(struct Game *game, const Rom *rom);
