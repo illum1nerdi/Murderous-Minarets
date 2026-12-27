@@ -29,7 +29,7 @@ uint8_t coin_of_enemy(const Game *g, const Rom *rom, int slot, bool dear) {
     return coin_value[class + dear];
 }
 
-enum { FLIGHT = 48, LAST_STEPS = 240 };
+enum { FLIGHT = 48, LAST_STEPS = 240, VERY_FAR = 1 << 20 };
 
 static unsigned next(uint32_t *seed) {
     *seed = *seed * 1103515245u + 12345u;
@@ -100,6 +100,21 @@ static void pick_ground(Game *g, const Ground *ground, int i, int x, int y, uint
         c->to_y = (uint8_t)(row * 8);
         if (!is_taken(g, i, c->to_x, c->to_y)) return;
     }
+}
+
+void coins_ground(const Game *g, int *x, int *y) {
+    const Ground ground = find_ground(g);
+    int best = VERY_FAR, to_x = g->x, to_y = g->y;
+    for (int row = 0; row < SCREEN_ROWS; row++)
+        for (int col = 0; col < SCREEN_COLS; col++) {
+            const int dx = col * 8 - *x, dy = row * 8 - *y, far = dx * dx + dy * dy;
+            if (!(ground.row[row] >> col & 1) || far >= best) continue;
+            best = far;
+            to_x = col * 8;
+            to_y = row * 8;
+        }
+    *x = to_x;
+    *y = to_y;
 }
 
 static uint8_t roll_value(const Shower *shower, uint32_t *seed) {

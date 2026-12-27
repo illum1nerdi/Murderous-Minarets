@@ -101,16 +101,18 @@ MapSeen map_seen(const Map *map, int room, int screen) {
 }
 
 int map_find(const Map *map, int cell) {
-    const DungeonFind item = dungeon_find(map->dungeon, cell);
-    if (item == FIND_NONE || dungeon_bit(item == FIND_MAP ? map->dungeon_maps : map->compasses, map)) return FIND_NONE;
-    return item;
+    if (map->no_finds) return FIND_NONE;
+    for (int item = FIND_MAP; item <= FIND_COMPASS; item++) {
+        const Dropped *drop = &map->dropped[map->dungeon][item - 1];
+        if (drop->lies && drop->cell == cell) return item;
+    }
+    return FIND_NONE;
 }
 
 bool map_chest(const Map *map, int cell) {
     if (map->no_chests || !can_reach(map, cell) || map->chests_broken[map->dungeon][cell / 8] >> cell % 8 & 1) return false;
     const MazeCell here = maze_cell(map->seed, (uint8_t)cell);
-    return here.open[0] + here.open[1] + here.open[2] + here.open[3] == 1 && here.ring == RING_NONE &&
-           dungeon_find(map->dungeon, cell) == FIND_NONE;
+    return here.open[0] + here.open[1] + here.open[2] + here.open[3] == 1 && here.ring == RING_NONE;
 }
 
 MapMark map_mark(const Map *map, MapSquare square) {

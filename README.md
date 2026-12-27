@@ -113,13 +113,18 @@ limits: 256 tiles and four palettes. Run it again when the rooms or their ways c
 
 ## Dungeon Map and Compass
 
-Each dungeon hides a Map and a Compass, which the original does not have. They work for
-that dungeon only and are kept when you leave it, until a new game. The Map lies three to six cells from where you
-fall in and the Compass seven to eleven, both in dead ends. The Map adds every cell you
-can walk to, in grey until you visit it. The Compass marks shops (red houses), items and
-the exit (a green arrow), visited or not. Both work on the minimap and on the dungeon's
-full-screen map. Their places are in `dungeon_find` in `src/game/world.c`. `build/finds_check`
-with the ROM's path walks to all twenty, takes them and checks what the maps then show.
+Each dungeon has a Map and a Compass, which the original does not have. They work for that
+dungeon only and are kept until a new game. Its enemies drop them: the first one slain
+there has a chance of 1 in 200 to leave the Map, and the same again for the Compass. Each
+enemy slain in that dungeon takes one off the 200, so either comes with the 200th at the
+latest and after 100 on average. Every dungeon counts for itself, and keeps its count when
+you leave. What was dropped stays where it fell until you take it. The odds are at the top
+of `src/game/finds.h`.
+
+The Map adds every cell you can walk to, in grey until you visit it. The Compass marks
+shops (red houses), items, chests and the exit (a green arrow), visited or not. Both work on
+the minimap and on the dungeon's full-screen map. `build/finds_check` with the ROM's path
+slays enemies in every dungeon, checks the odds, takes both and checks what the maps show.
 
 ## Status bar
 
@@ -143,7 +148,7 @@ path walks him in at every door of every reachable room that has one.
 Slain enemies leave coins as often as in the original, but stronger ones leave dearer
 coins: silver 10s, gold 25s and platinum 50s besides the original's 1 and 5, which are a
 penny and bronze. A beaten boss leaves a shower of
-them. A chest stands in every dead end of the dungeons that holds nothing else; a sword
+them. A chest stands in every dead end of the dungeons without a ring; a sword
 breaks it for good, and 5 to 15 coins of one value fly out. How likely each value is stands
 at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
 tests them.

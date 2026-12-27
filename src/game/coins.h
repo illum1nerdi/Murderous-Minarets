@@ -37,6 +37,9 @@ void coins_shower(struct Game *game, int x, int y, const Shower *shower);
 /* The same, from the middle of the boss, which is gone then with all it has thrown. */
 void coins_from_boss(struct Game *game);
 
+/* Moves a place on the screen to the nearest one where the prince can walk to. */
+void coins_ground(const struct Game *game, int *x, int *y);
+
 /* The parts of a step: picking them up, and their flight. */
 void coins_touch(struct Game *game);
 void coins_move(struct Game *game);

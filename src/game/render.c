@@ -118,10 +118,10 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         }
     }
     render_entrances(g, out);
-    render_find(g, out);
     const bool behind_chest = chest_here(g) && chest_hides_prince(g);
     if (behind_chest) draw_prince(g, rom, out);
     render_chest(g, rom, out);
+    render_find(g, out);
     for (int i = ENEMY_MAX - 1; i >= 0; i--) {
         const Enemy *e = &g->enemy[i];
         if (!e->built || e->hidden) continue;
