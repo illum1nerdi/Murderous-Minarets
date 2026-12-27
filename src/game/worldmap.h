@@ -1,4 +1,4 @@
-/* The full-screen map of the palace, two screens tall, with a flashing marker where the prince is. */
+/* The full-screen map of the palace, which scrolls up and down, with a flashing marker where the prince is. */
 #pragma once
 #include "render.h"
 

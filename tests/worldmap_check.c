@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
         const Way *way = dungeon_entrance(i);
         const Map map = { .dungeon = (uint8_t)i };
         WorldmapSpot at = worldmap_spot(&map, way->room, way->screen);
-        if (way->room == 0) at.y = 228; /* it starts in the courtyard's wall, below the marker */
+        if (way->room == 0) at.y = 148; /* it starts in the courtyard's wall, below the marker */
         if (!patched(i, at)) bad++, printf("dungeon %d: its line does not start at room %02X screen %d\n", i + 1, way->room, way->screen);
         if (!patched(i, worldmap_spot(&map, ROOM_MAZE, 0))) bad++, printf("dungeon %d: the marker misses its cave\n", i + 1);
     }

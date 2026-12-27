@@ -2,8 +2,8 @@
 #pragma once
 #include "world.h"
 
-/* The picture is two screens tall. The panel with the name stays still over it. */
-enum { WORLDMAP_ROWS = 60, WORLDMAP_PANEL_ROWS = 4 };
+/* The picture is taller than the screen and scrolls. The panel with the name stays still over it. */
+enum { WORLDMAP_ROWS = 50, WORLDMAP_PANEL_ROWS = 4 };
 
 /* A dungeon's cave, the way to it and the mark where it lets him out are tiles laid over the picture. */
 typedef struct {

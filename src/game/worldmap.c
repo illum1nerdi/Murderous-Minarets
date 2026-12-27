@@ -13,8 +13,8 @@ enum { PANEL_H = WORLDMAP_PANEL_ROWS * 8, WINDOW_H = VIEW_H - PANEL_H, SCROLL_MA
 
 /* As drawn by tools/art/worldmap.py. */
 enum {
-    CASTLE_X = 56, ROOM_W = 24, HALL_Y = 432, FLOOR = 24, COURT_ROW = 9, COURT_Y = 200,
-    TOWER_PITCH = 32, TOWER_FOOT = 208, TOWER_STEP = 16, BELL_Y = 73, MOON_X = 28, MOON_Y = 30
+    CASTLE_X = 56, ROOM_W = 24, HALL_Y = 352, FLOOR = 24, COURT_ROW = 9, COURT_Y = 120,
+    TOWER_PITCH = 32, TOWER_FOOT = 128, TOWER_FRONT = 48, TOWER_BACK = 64, MOON_X = 28, MOON_Y = 30
 };
 
 /* The helmet: a sprite of four tiles with one palette. */
@@ -50,7 +50,9 @@ WorldmapSpot worldmap_spot(const Map *map, int room, int screen) {
         if (at.row == COURT_ROW) return (WorldmapSpot){ court_x[(at.col - 1) & 7], COURT_Y };
         return (WorldmapSpot){ CASTLE_X + at.col * ROOM_W + ROOM_W / 2, HALL_Y - at.row * FLOOR + FLOOR / 2 + 1 };
     }
-    return (WorldmapSpot){ at.sheet * TOWER_PITCH + at.col * 12, at.row == 8 ? BELL_Y : TOWER_FOOT - TOWER_STEP * at.row - 8 };
+    /* The odd towers stand in front and are shorter. Eight screens, then the bell. */
+    const int body = at.sheet & 1 ? TOWER_FRONT : TOWER_BACK, x = at.sheet * TOWER_PITCH + at.col * 12;
+    return (WorldmapSpot){ x, TOWER_FOOT - (at.row == 8 ? body + 6 : (at.row * 2 + 1) * body / 16) };
 }
 
 /* Draws a tile with its corner at x, y; lines above the given one are left alone. */

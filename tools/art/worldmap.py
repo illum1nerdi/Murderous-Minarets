@@ -2,7 +2,7 @@
 
     python tools/art/worldmap.py [preview.png]
 
-The picture is two screens tall and keeps to what the NES can show: one bank of 256
+The picture scrolls: it is 400 lines tall. It keeps to what the NES can show: one bank of 256
 background tiles, font included, and four palettes of three colors over a shared
 black, chosen for each 16x16 block. Rooms, doors, walls and dungeons are read from the
 game's own tables in map.c and ways.c. Each dungeon is a patch of tiles over
@@ -14,7 +14,7 @@ import os
 import re
 import sys
 
-W, H = 256, 480
+W, H = 256, 400
 STONE, ROOF, CASTLE, GOLD = range(4)
 PALETTES = [
     [0x0F, 0x01, 0x00, 0x10],
@@ -75,30 +75,32 @@ def stamp(x, y, art):
 
 
 # Heights in the picture.
-TOWER_TOP, STEP, BASE = 80, 16, 208  # a tower's eight screens, under its belfry
-CASTLE_X, ROOM_W, FLOOR, HALL_Y = 56, 24, 24, 432  # a castle screen is three tiles square
+BASE = 128  # the courtyard, where the towers stand
+CASTLE_X, ROOM_W, FLOOR, HALL_Y = 56, 24, 24, 352  # a castle screen is three tiles square
 
 
 # ---- sky, moon and far mountains ----
 
 def sky():
-    for x, y in [(76, 12), (124, 20), (172, 4), (212, 20), (244, 12), (148, 28), (92, 4)]:
+    for x, y in [(60, 12), (92, 4), (132, 4), (204, 12), (236, 20), (244, 52), (4, 60), (180, 4)]:
         dot(x, y, 3)
-    for y in range(112, BASE):
+    for y in range(80, 128):
         for x in range(W):
-            shade = (y - 112) // 16
-            on = [x % 8 == 0 and y % 8 == 0 or x % 8 == 4 and y % 8 == 4, x % 4 == 0 and y % 4 == 0 or x % 4 == 2 and y % 4 == 2,
+            shade = (y - 80) // 8
+            on = [x % 8 == 0 and y % 8 == 4 or x % 8 == 4 and y % 8 == 0, x % 4 == 0 and y % 4 == 0 or x % 4 == 2 and y % 4 == 2,
                   (x + y) % 2 == 0, (x + y) % 2 == 0 or y % 2 == 0, True, True][shade]
             if on:
                 px[y][x] = 1
     # Black peaks against the glow, snow on the side the moon lights.
     for x in range(W):
-        peak = min((16, 80, 144, 208), key=lambda p: abs(x - p))
-        top = 160 + abs(x - peak)
-        for y in range(top, BASE):
+        top = min(96 + abs(x - 4) * 3 // 4, 104 + abs(x - 48), 98 + abs(x - 112), 104 + abs(x - 176), 92 + abs(x - 250) * 3 // 4)
+        for y in range(top, 128):
             px[y][x] = 0
-        if x <= peak and peak - x < 24:
-            dot(x, top, 3 if peak - x < 12 else 2)
+        peak = min((4, 48, 112, 176, 250), key=lambda p: abs(x - p))
+        if x <= peak:
+            dot(x, top, 3 if abs(x - peak) < 9 else 2)
+            if abs(x - peak) < 7:
+                dot(x, top + 1, 2)
 
 
 def moon(cx, cy, r):
@@ -114,6 +116,9 @@ def moon(cx, cy, r):
 
 # ---- the seven towers ----
 
+# Height of the roof's tip and whether the tower stands in front.
+TOWERS = [(48, True), (32, False), (48, True), (32, False), (48, True), (32, False), (48, True)]
+
 BELL = [
     "..33..",
     ".3332.",
@@ -124,74 +129,64 @@ BELL = [
 
 
 def tower(number):
-    cx = 32 * number
-    tall = number % 2 == 0
-    paint(cx - 16, 32, 32, 48, ROOF)
-    tip = 32 if tall else 48
-    eaves = TOWER_TOP - 14
-    for y in range(tip, eaves):
-        half = 1 + (y - tip) * 13 // (eaves - tip)
+    top, front = TOWERS[number]
+    cx = 32 + number * 32
+    paint(cx - 16, top, 32, 32, ROOF)
+    # The spire, lit from the left.
+    for y in range(18):
+        half = 1 + y * 13 // 18
         for x in range(-half, half):
             edge = (x + half) / (2 * half)
-            c = 3 if edge < .16 and y > tip + 3 else 2 if edge < .58 else 1
+            c = 3 if edge < .16 and y > 3 else 2 if edge < .58 else 1
             if y % 4 == 3 and c == 2 and (x + y // 4 * 2) % 4 == 0:
                 c = 1
-            dot(cx + x, y, c)
-    box(cx - 14, eaves, 28, 1, 3)
-    box(cx - 14, eaves + 1, 28, 1, 1)
+            dot(cx + x, top + y, c)
+    box(cx - 14, top + 18, 28, 1, 3)
+    box(cx - 14, top + 19, 28, 1, 1)
     # The belfry and its bell.
-    box(cx - 10, eaves + 2, 20, 12, 1)
-    box(cx - 10, eaves + 2, 2, 12, 2)
-    box(cx - 6, eaves + 3, 12, 11, 0)
-    stamp(cx - 3, eaves + 5, BELL)
-    # The body in cutaway: eight screens, with a stair up through each.
-    box(cx - 8, TOWER_TOP, 16, BASE - TOWER_TOP, 0)
-    box(cx - 8, TOWER_TOP, 2, BASE - TOWER_TOP, 3)
-    box(cx + 6, TOWER_TOP, 2, BASE - TOWER_TOP, 2)
-    for screen in range(8):
-        y = BASE - STEP * (screen + 1)
-        for i in range(4):
-            x = cx - 5 + i * 3 if screen % 2 == 0 else cx + 3 - i * 3
-            box(x, y + 13 - i * 4, 3 if x < cx + 3 else 2, 1, 3)
-            box(x, y + 14 - i * 4, 3 if x < cx + 3 else 2, 1, 2)
-    # A floor with a ladder through it where one room ends and the next begins.
-    for room, plan in PLANS.items():
-        if plan[0] == number and plan[1] == 0 and plan[2] in (4, 8):
-            assert any(w[8] == room and w[5] == "WAY_CLIMB" for w in WAYS)
-            y = BASE - STEP * plan[2]
-            box(cx - 8, y, 16, 2, 3)
-            box(cx - 3, y, 6, 6, 0)
-            ladder(cx - 2, y, y + 6)
+    box(cx - 10, top + 20, 20, 12, 1)
+    box(cx - 10, top + 20, 2, 12, 2)
+    box(cx - 6, top + 22, 12, 10, 0)
+    box(cx - 5, top + 21, 10, 1, 0)
+    stamp(cx - 3, top + 23, BELL)
+    box(cx - 6, top + 30, 12, 1, 2)
+    # The body.
+    half = 11 if front else 9
+    y0 = top + 32
+    box(cx - half - 2, y0, half * 2 + 4, 2, 3)
+    box(cx - half - 2, y0 + 2, half * 2 + 4, 1, 2)
+    box(cx - half - 1, y0 + 3, half * 2 + 2, 1, 1)
+    for y in range(y0 + 4, BASE):
+        for x in range(-half, half):
+            edge = (x + half) / (2 * half)
+            light, mid, dark = (3, 2, 1) if front else (2, 1, 1)
+            c = light if edge < .28 else mid if edge < .75 else dark
+            course = y // 4
+            if y % 4 == 3 and edge < .75:
+                c = mid if c == light else 1 if front else 0
+            elif (x + (course % 2) * 4) % 8 == 0 and edge < .75:
+                c = mid if c == light else 1 if front else 0
+            if x == half - 1 or (not front and edge > .75 and (x + y) % 2):
+                c = 0
+            dot(cx + x, y, c)
+    for y in range(y0 + 10, BASE - 14, 16):
+        box(cx - 1, y, 3, 6, 0)
+        dot(cx - 1, y, 2)
+        dot(cx + 1, y, 2)
+        box(cx - 2, y + 6, 5, 1, 3)
     # The way in from the courtyard.
-    box(cx - 4, BASE - 9, 8, 9, 3)
-    box(cx - 3, BASE - 8, 6, 8, 0)
+    box(cx - 4, BASE - 10, 8, 10, 3 if front else 2)
+    box(cx - 3, BASE - 9, 6, 9, 0)
+    dot(cx - 3, BASE - 9, 2)
+    dot(cx + 2, BASE - 9, 2)
 
 
-def side_rooms():
-    """The small rooms off the towers, and the passage from the first to the fifth."""
-    for room, (sheet, col, row, width, height, _) in PLANS.items():
-        if not 1 <= sheet <= 7 or col == 0:
-            continue
-        cx, y = 32 * sheet, BASE - STEP * row - 8
-        assert any(w[0] == room and w[5] == "WAY_DOOR" for w in WAYS)
-        if room == BRIDGE:
-            far = 32 * (world_tower(next(w[8] for w in WAYS if w[0] == BRIDGE and w[4] == "SIDE_RIGHT")))
-            for x in range(cx + 8, far - 8):
-                if (x + 8) % 32 >= 16:  # it runs behind the towers between
-                    for j in range(8):
-                        px[y + j][x] = 3 if j in (0, 7) else 0
-            for wall in (cx + 6, far - 8):
-                box(wall, y + 2, 2, 5, 0)
-            continue
-        side = 1 if col > 0 else -1
-        near = cx + 8 + 7 * (abs(col) - 1) if side > 0 else cx - 8 - 7 * abs(col)
-        box(near, y, 7, 8, 3)
-        box(near + (0 if side > 0 else 1), y + 1, 6, 6, 0)
-        # The doorway toward the tower.
-        box(near - 2 if side > 0 else near + 7, y + 2, 2, 5, 0)
-        if abs(col) == 1:
-            continue
-        box(near + 7, y + 2, 1, 5, 0)
+def bridge():
+    """The passage between the first and fifth towers, behind the ones between."""
+    left, right = (world_tower(next(w[8] for w in WAYS if w[0] == BRIDGE and w[4] == side)) for side in ("SIDE_LEFT", "SIDE_RIGHT"))
+    for x in range(32 * left, 32 * right):
+        for y in range(104, 112):
+            px[y][x] = 3 if y == 104 else 1 if y > 109 else 0 if 106 <= y < 109 and x % 4 < 2 else 2
 
 
 def world_tower(room):
@@ -320,7 +315,7 @@ def castle():
 # The tile column of each cave. It lies level with the entrance, except the last,
 # whose way runs along the courtyard's wall and down.
 CAVES = [27, 1, 22, 27, 1, 6, 1, 27, 1, 26]
-LAST_CAVE_ROW = 29
+LAST_CAVE_ROW = 19
 
 # Three tiles high: its left end, one digit's width of middle, and its right end.
 CAVE = [
@@ -398,7 +393,7 @@ def dungeon(number):
         x, y = (screen_col(out, at_screen) + next(t for t in (1, 2, 0) if t not in used)) * 8, floor_y(out)
     else:
         assert PLANS[out][:3] == (1, 0, 0)  # the foot of the first tower
-        x, y = 16, BASE - 16
+        x, y = 16, BASE + 8
     color = 2 if block[y // 16][x // 16] == CASTLE else 3
     box(x, y + 1, 8, 15, 0)
     letter_at(x, y + 1, '^', color)
@@ -538,9 +533,9 @@ def main():
     box(0, 0, W, 32, 0)
 
     sky()
-    for n in range(1, 8):
+    bridge()
+    for n in sorted(range(7), key=lambda n: TOWERS[n][1]):  # the towers behind first
         tower(n)
-    side_rooms()
     moon(28, 30, 14)
     castle()
     bare = tiles_of()
