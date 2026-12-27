@@ -131,6 +131,13 @@ sooner on the way down a tower than in the original. `build/status_check` with t
 path plays both versions side by side to check that every exit still leads the same way.
 With its switch off, his health stands at the top as in the original, dot for dot.
 
+## The ball chain
+
+The chain of balls that rises from a dungeon's floor lies right by the doorways, and in the
+original throws the prince back out as he comes in. Here it stays down, and can't hurt
+him, until he is clear of the doorway or strikes it. `build/chain_check` with the ROM's
+path walks him in at every door of every reachable room that has one.
+
 ## Coins
 
 Slain enemies leave coins as often as in the original, but stronger ones leave dearer
@@ -159,7 +166,7 @@ are, and can put one in any room or in a dungeon, though no dungeon has any yet.
 `tests/compare_treasures.py` takes each of them in the original and here.
 
 What the buttons do on the two screens is in `src/game/menu.c`, and how they look is
-apart, in a `MenuLook` that `src/main.c` picks: `src/game/menu_armory.c` is the first. Its
+apart, in a `MenuLook` that `src/main.c` picks: `src/game/menu_ledger.c` is the one in use. Its
 pictures are made by `tools/art/menus.py` and need the MMC5 for a palette on each 8x8
 tile. The merchant keeps the original's shape, which is read from the ROM, in new colors
 from `tools/art/merchant.py`. `build/menu_check` with the ROM's path plays both screens.

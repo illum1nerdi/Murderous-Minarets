@@ -28,7 +28,7 @@ endif()
 # The game rules: plain C with no platform code.
 add_library(game STATIC src/game/changes.c src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/enemies.c src/game/bosses.c src/game/bells.c src/game/coins.c src/game/chests.c src/game/ending.c src/game/render.c)
 target_include_directories(game PUBLIC src)
-target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c src/game/items.c src/game/inventory.c src/game/treasures.c src/game/menu.c src/game/menu_armory.c src/game/menu_art.c src/game/merchant_art.c)
+target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c src/game/items.c src/game/inventory.c src/game/treasures.c src/game/menu.c src/game/menu_ledger.c src/game/menu_art.c src/game/merchant_art.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/worldmap_art.c)
 target_sources(game PRIVATE src/game/status.c src/game/status_art.c)
 target_sources(game PRIVATE src/game/art.c src/game/enemy_art.c src/game/enemy_paint.c src/game/sprite_art.c src/game/scenery.c src/game/scenery_art.c src/game/colors.c)
@@ -111,3 +111,7 @@ target_link_libraries(console_check PRIVATE console)
 # The repainted rooms must stay within the NES's colors.
 add_executable(scenery_check tests/scenery_check.c)
 target_link_libraries(scenery_check PRIVATE game)
+
+# The ball chain of the dungeons must not throw the prince back out of the door.
+add_executable(chain_check tests/chain_check.c)
+target_link_libraries(chain_check PRIVATE game)

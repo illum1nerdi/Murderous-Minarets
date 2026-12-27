@@ -21,7 +21,8 @@ enum {
 
 enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, HIT_SIZE = 16 };
 enum { HEART_FRAME = 0xCE, HEART_HP = 10, HP_LIMIT = 299 };
-enum { KIND_WORM = 0x1C, WORM_LENGTH = 9 };
+enum { KIND_WORM = 0x1C, WORM_LENGTH = 9, WORM_LOWEST = 0x90 };
+enum { WORM_WAITING, WORM_RISING, WORM_SWINGING, WORM_READY }; /* its stage; ready: waiting, but he is clear of the doorway */
 enum { SHOT_DAMAGE = 0x20, TWIN_APART = 11, BODY_PARTS = 4, STRIKABLE = 18, BOSS_TOUGHNESS = 4, STAGE_DAMAGE = 0x18, LAST_TOWER_DAMAGE = 0x2E };
 
 typedef enum { GO_RIGHT, GO_LEFT, GO_UP, GO_DOWN } Move;
@@ -78,6 +79,19 @@ static void enter_maze_enemy(Game *g, const Rom *rom, int i, int type, int kind,
                            .hp = rom_byte(rom, BANK_KINDS, KIND_HP + (unsigned)kind), .twin = -1, .body = kind == KIND_WORM ? 0 : -1 };
 }
 
+/* In the original the worm lies right by the doorways above and below, and throws the
+ * prince back out as he comes in. Here it keeps still, and can't hurt him, until he is
+ * clear of the doorway or strikes it. Its first piece remembers where he came in. */
+static bool worm_waits(const Game *g) { return change_on(g, CHANGE_BALL_CHAIN); }
+
+/* Whether it still lies on the floor. A blow stuns it, so it may be awake and not up yet. */
+static bool worm_lies(const Game *g, const Enemy *e) {
+    if (e->type != KIND_WORM && e->type != KIND_NONE) return false;
+    if (e->body < 0 || g->enemy[e->body].type != KIND_WORM) return false;
+    const Enemy *worm = &g->enemy[e->body];
+    return worm->stage != WORM_SWINGING && worm[WORM_LENGTH - 1].y == WORM_LOWEST;
+}
+
 static void enter_maze(Game *g, const Rom *rom) {
     const MazeEnemies all = maze_enemies(rom, g->map.seed, g->map.cell);
     for (int i = 0; i < all.count; i++) enter_maze_enemy(g, rom, i, all.type, all.type, all.at[i]);
@@ -88,6 +102,10 @@ static void enter_maze(Game *g, const Rom *rom) {
             g->enemy[i].twin = (int8_t)at;
             g->enemy[at].twin = (int8_t)i;
         }
+    }
+    if (all.type == KIND_WORM && worm_waits(g)) {
+        g->enemy[0].heading = g->x;
+        g->enemy[0].timer = g->y;
     }
     ready_shot(g);
     room_load_sprites(&g->room, rom, all.type);
@@ -240,7 +258,7 @@ void enemies_touch(Game *g) {
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
         if (!e->built || e->hidden || !near(e->view_y, g->y) || !near(e->view_x, g->x) || g->hurt) continue;
-        if (e->type == KIND_TOWERTOP) continue;
+        if (e->type == KIND_TOWERTOP || (worm_waits(g) && worm_lies(g, e) && !e->drop)) continue;
         if (e->type == KIND_HEART) take_heart(g, e);
         else if (e->type == KIND_TREASURE) treasure_take(g, e);
         else if (e->type == KIND_BELL) take_bell(e);
@@ -263,6 +281,7 @@ static void strike(Game *g, int i, uint8_t strength) {
     Enemy *life = e->body >= 0 ? &g->enemy[e->body] : second && shared ? &g->enemy[e->twin] : e;
     const bool dies = life->hp < strength && !is_gate(life->type);
     if (!is_gate(life->type)) life->hp -= strength;
+    if (worm_waits(g) && worm_lies(g, life)) life->stage = WORM_RISING;
     for (int k = 0; k < STRIKABLE; k++) {
         Enemy *part = &g->enemy[k];
         if (k != i && k != e->twin && (e->body < 0 || part->body != e->body)) continue;
@@ -886,19 +905,29 @@ static void move_shot(Game *g, const Rom *rom) {
     e->frame = table(rom, 0xBD1E, fast(g));
 }
 
+/* Farther from where he came in than a hit can throw him, and not on the spot where it
+ * comes up: one who walks in from below and on over it would be thrown out in two hits. */
+static bool clear_of_doorway(const Game *g, const Enemy *worm) {
+    enum { CLEAR = HURT_LENGTH };
+    if (near(worm->x, g->x) && g->y <= worm->y + HIT_SIZE / 2) return false;
+    const int dx = g->x - worm->heading, dy = g->y - worm->timer;
+    return dx >= CLEAR || dx <= -CLEAR || dy >= CLEAR || dy <= -CLEAR;
+}
+
 /* Lies in wait until the prince comes near, rises piece by piece, then swings. */
 static void move_worm(Game *g, Enemy *e) {
-    enum { WAITING, RISING, SWINGING, SWINGER = 7, LOWEST = 0x90, RISEN = 0x58 };
+    enum { SWINGER = 7, RISEN = 0x58 };
     for (int i = 0; i < WORM_LENGTH; i++) e[i].frame = 0;
-    if (e->stage == WAITING && g->x >= 0x60 && g->x < 0xA0 && g->y < 0xB0) e->stage = RISING;
-    if (e->stage == RISING) {
+    if (e->stage == WORM_WAITING && (!worm_waits(g) || clear_of_doorway(g, e))) e->stage = WORM_READY;
+    if (e->stage == WORM_READY && g->x >= 0x60 && g->x < 0xA0 && g->y < 0xB0) e->stage = WORM_RISING;
+    if (e->stage == WORM_RISING) {
         for (int i = 1; i < WORM_LENGTH; i++)
-            if (e[i].y >= LOWEST - i * 8) fly(&e[i], GO_UP, 1);
+            if (e[i].y >= WORM_LOWEST - i * 8) fly(&e[i], GO_UP, 1);
         if (e[WORM_LENGTH - 1].y < RISEN) {
-            e->stage = SWINGING;
+            e->stage = WORM_SWINGING;
             e->swing_x = e->swing_y = 40;
         }
-    } else if (e->stage == SWINGING) {
+    } else if (e->stage == WORM_SWINGING) {
         e->swing_x = (int8_t)(e->swing_x - (e->swing_y >> 3));
         e->swing_y = (int8_t)(e->swing_y + (e->swing_x >> 3));
         e[SWINGER].x = (uint8_t)(0x78 + e->swing_x);

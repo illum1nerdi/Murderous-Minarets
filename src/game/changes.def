@@ -30,6 +30,7 @@ CHANGE(BOSSES, "bosses", RULES, "A boss whose bell is taken stays away.")
 CHANGE(HOLD_UP, "holdup", RULES, "He holds up a treasure he finds, with its name, and is told when his hands are full.")
 CHANGE(CAMERA, "camera", RULES, "The camera moves sooner on the way down a tower, clear of the status bar.")
 CHANGE(BAR_WALL, "barwall", RULES, "Walking enemies and swords stop at the status bar.")
+CHANGE(BALL_CHAIN, "ballchain", RULES, "The ball chain waits to rise until he clears the doorway or attacks it.")
 
 CHANGE(DOOR, "door", FIXES, "The right-hand door of room 1C leads on, not back into the same room.")
 CHANGE(TWO_AT_ONCE, "twoatonce", FIXES, "A sword that touches two enemies hurts both. The original hurts a wrong one second.")

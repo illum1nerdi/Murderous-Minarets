@@ -51,7 +51,7 @@ static void begin(int room) {
         break;
     }
     for (int i = 0; i < 3; i++) game_step(&g, &rom, 0);
-    m = (Menu){ .look = &menu_look_armory };
+    m = (Menu){ .look = &menu_look_ledger };
 }
 
 static void open_status(void) {
@@ -85,6 +85,9 @@ static void check_status(void) {
     begin(-1);
     for (size_t i = 0; i < sizeof items; i++) item_take(&g, items[i]);
     g.hp = 30;
+    g.coins = 127;
+    g.bells_taken = 0x2D;
+    g.bells_burned = 0x05;
     open_status();
     check_moves(MENU_STATUS, MENU_PLACES);
     save("status-first");
@@ -117,12 +120,12 @@ static void check_status(void) {
     press(BTN_A);
     check(!m.open && g.inv.spell[SPELL_BLUE_NECKLACE] == 1, "a spell closes the screen");
     open_status();
-    press(BTN_UP);
-    check(m.place == MENU_WORN + WORN_ARMOR, "up goes to what he wears");
-    press(BTN_RIGHT);
-    press(BTN_UP);
-    press(BTN_UP);
-    check(m.place == MENU_WORN + WORN_SWORD, "and across to the sword");
+    press(BTN_LEFT);
+    check(m.place == MENU_WORN + WORN_ARMOR, "left goes to what he wears");
+    press(BTN_LEFT);
+    press(BTN_LEFT);
+    press(BTN_DOWN);
+    check(m.place == MENU_WORN + WORN_SWORD, "and on to the sword");
     save("status-sword");
     press(BTN_A);
     press(BTN_B);
@@ -205,7 +208,7 @@ static void check_texts(void) {
     m.open = MENU_STATUS;
     m.place = 0;
     for (int i = 0; i < 60; i++) menu_step(&m, &g, &rom, BTN_RIGHT);
-    check(m.place > 2 && m.place < CARRY_MAX, "holding a direction moves on");
+    check(m.place == 2, "holding a direction moves on, to the end of the row");
 }
 
 /* All the icons, nine at a time, and every shop's goods. */
@@ -216,7 +219,7 @@ static void draw_everything(void) {
             const int item = sheet * CARRY_MAX + i;
             g.inv.carried[i] = item < ITEM_COUNT && item_name[item] ? (uint8_t)item : ITEM_NONE;
         }
-        m = (Menu){ .look = &menu_look_armory, .open = MENU_STATUS, .place = 4 };
+        m = (Menu){ .look = &menu_look_ledger, .open = MENU_STATUS, .place = 4 };
         char name[20];
         snprintf(name, sizeof name, "icons-%d", sheet);
         save(name);
