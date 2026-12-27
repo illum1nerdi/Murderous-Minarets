@@ -51,6 +51,8 @@ static const RoomPlan PLANS[ROOM_COUNT] = {
     [0x2F] = { 0, 2, 8, 4, 1, 0 },
     [0x39] = { 8, 0, 0, 1, 4, 0 },
     [0x3A] = { 8, 0, 4, 1, 1, 0 },
+    [0x3B] = { 8, 0, 5, 1, 1, 0 },
+    [0x3C] = { 8, 0, 6, 1, 1, 0 },
 };
 
 /* This side room joins the first and fifth towers, so it is on both sheets. */
@@ -172,8 +174,8 @@ bool map_wall(MapPlace at, int side) {
 }
 
 /* Whether this way is a door on that side of the square, seen from either end. */
-static bool door_here(const Way *way, MapSquare here, int side) {
-    if (way->kind == WAY_DUNGEON || way->when == WHEN_BELLS_BURNED) return false;
+static bool door_here(const Map *map, const Way *way, MapSquare here, int side) {
+    if (way->kind == WAY_DUNGEON || (way->when == WHEN_BELLS_BURNED && !map->gate_open)) return false;
     if (map_original(way->room) != way->room || map_original(way->to) != way->to) return false; /* doubles are a secret */
     if (way->room == here.room && way->screen == here.screen) return way->side == side;
     return way->to == here.room && way->to_screen == here.screen && (way->side + 2) % SIDES == side;
@@ -192,7 +194,7 @@ bool map_door(const Map *map, MapPlace at, int side) {
     /* The shared room shows only the door to the tower whose sheet this is. */
     if (here.room == SHARED_ROOM && side != (at.sheet == SHARED_AGAIN.sheet ? SIDE_RIGHT : SIDE_LEFT)) return false;
     for (int i = 0; i < world_way_count; i++)
-        if (door_here(&world_ways[i], here, side)) return true;
+        if (door_here(map, &world_ways[i], here, side)) return true;
     return false;
 }
 

@@ -294,17 +294,23 @@ def castle():
         letter_at(32 * number - 4, BASE + 8, str(number), 3)
     for room in CASTLE_ROOMS:
         storey(room)
-    # The gate to the final tower, shut until the bells are burned.
+    final_gate(False)
+    ladders()
+
+
+def final_gate(is_open):
+    """The gate to the final tower, shut until the bells are burned."""
     gate = next(w for w in WAYS if w[6] == "WHEN_BELLS_BURNED")
     x, y = (screen_col(gate[0], gate[1]) + 1) * 8, floor_y(gate[0])
     box(x, y + 4, 16, 18, 2)
     box(x + 1, y + 3, 14, 1, 2)
     box(x + 2, y + 6, 12, 16, 0)
+    if is_open:
+        return
     for at in range(x + 4, x + 13, 3):
         box(at, y + 6, 1, 16, 2)
     for at in range(y + 9, y + 22, 4):
         box(x + 2, at, 12, 1, 2)
-    ladders()
 
 
 # ---- the dungeons ----
@@ -519,14 +525,17 @@ def main():
     bare = tiles_of()
     names = [bank.number(t) for t in bare]
     patches, taken, clean = [], {}, [row[:] for row in px]
-    for d in range(len(CAVES)):
+    for d in range(len(CAVES) + 1):
         for y in range(H):
             px[y][:] = clean[y]
-        dungeon(d)
+        if d < len(CAVES):
+            dungeon(d)
+        else:
+            final_gate(True)
         tiles = tiles_of()
         changed = [cell for cell in range(len(bare)) if bare[cell] != tiles[cell]]
         for cell in changed:
-            assert cell not in taken, "dungeons %d and %d share a tile" % (taken[cell] + 1, d + 1)
+            assert cell not in taken, "patches %d and %d share a tile" % (taken[cell] + 1, d + 1)
             taken[cell] = d
         patches.append([(cell, bank.number(tiles[cell])) for cell in changed])
     print(len(bank.tiles), "tiles")

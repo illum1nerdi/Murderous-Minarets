@@ -110,6 +110,7 @@ bool bells_hold(Game *g, const Rom *rom) {
         } else {
             const uint8_t carried = g->bells_taken & (uint8_t)~g->bells_burned;
             g->bells_burned |= carried & (uint8_t)-carried;
+            g->map.gate_open = bells_burned(g) == BELL_COUNT;
             g->hp = g->hp_max;
             g->bell_scene = BELL_NONE;
         }

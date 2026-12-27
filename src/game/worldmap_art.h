@@ -5,9 +5,11 @@
 /* The picture is taller than the screen and scrolls. The panel with the name stays still over it. */
 enum { WORLDMAP_ROWS = 50, WORLDMAP_PANEL_ROWS = 4 };
 
-/* A dungeon's cave and the way to it are tiles laid over the picture. */
+/* A dungeon's cave and the way to it are tiles laid over the picture, and so is the
+ * final tower's gate once it is open. */
+enum { WORLDMAP_OPEN_GATE = DUNGEON_COUNT };
 typedef struct {
-    uint8_t dungeon;
+    uint8_t dungeon; /* or WORLDMAP_OPEN_GATE */
     uint16_t cell; /* row * 32 + column */
     uint8_t tile;
 } WorldmapPatch;

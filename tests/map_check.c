@@ -1,4 +1,5 @@
-/* Checks the map tables: no two screens share a square, and doors open both ways. */
+/* Checks the map tables: no two screens share a square, and doors open both ways.
+ * The last tower's gate is a door only once it is open. */
 #include "game/map.h"
 
 #include <stdio.h>
@@ -26,6 +27,11 @@ int main(void) {
                 }
             }
         }
+    }
+    for (int open = 0; open < 2; open++) {
+        const Map map = { .sheet = SHEET_LAST_TOWER, .gate_open = open };
+        if (map_door(&map, map_place(&map, 0x26, 2), SIDE_UP) != open || map_door(&map, map_place(&map, 0x39, 0), SIDE_DOWN) != open)
+            bad++, printf("the gate to the last tower is wrong when %s\n", open ? "open" : "shut");
     }
     printf("%d squares, %d doors, %d problems\n", squares, doors, bad);
     return bad != 0;
