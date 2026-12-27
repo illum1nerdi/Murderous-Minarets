@@ -8,6 +8,10 @@ void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIE
 
 void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]);
 
+/* The Magic Mace as it circles him, and a flame of the Fire Magic. */
+void art_mace(const Game *g, uint8_t out[VIEW_H][VIEW_W]);
+void art_flame(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+
 /* An item lying about or held up: its picture from the menus, with a dark edge to stand
  * out from any floor. */
 void art_item(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]);

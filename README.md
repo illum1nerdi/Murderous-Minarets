@@ -36,7 +36,8 @@ cable. `--no-crt` starts with plain pixels instead. The defaults are in
 
 New graphics are being drawn to the standard of the NES's last years. F9 flips between
 them and the original's at any time, and `--old-art` starts with the original's. So far
-they cover the prince, the merchants, the swords, coins, hearts and items lying about; everything else looks as it
+they cover the prince, the merchants, the swords, coins, hearts and items lying about,
+the smoke of slain enemies, the Magic Mace and the flames of the Fire Magic; everything else looks as it
 did. `new_art` in `src/game/game.h` is the switch, for an options menu to use as well,
 and `src/game/art.c` draws. The prince is repainted while the game runs, from the picture
 in your ROM, so nothing of the original's is stored here. The rest is made by

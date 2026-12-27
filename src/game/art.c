@@ -146,6 +146,14 @@ void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]) {
     draw(&g->room, sword_art[sword_kind(g)][s->dir & 7][0], ART_ROW, 16, 0, s->x, s->y, out);
 }
 
+void art_mace(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
+    draw(&g->room, mace_art[g->clock >> 3 & 1][0], ART_ROW, 16, 0, g->sword.x, g->sword.y, out);
+}
+
+void art_flame(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    draw(&g->room, flame_art[g->clock >> 3 & 3][0], ART_ROW, 16, 0, x, y, out);
+}
+
 void art_item(int item, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
     enum { SIZE = 18 }; /* with room for the edge all around */
     const MenuIcon *icon = &menu_icon[item];
@@ -185,6 +193,7 @@ bool art_enemy(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
     if (e->slain && e->drop == DROP_HEART) picture = heart_art;
     else if (e->slain && e->drop != DROP_NONE) picture = coin_art[e->drop >= FIVE][g->clock >> 3 & 3];
     else if (!e->slain && e->type == KIND_HEART) picture = heart_ring_art;
+    else if (e->slain && !e->gone) picture = smoke_art[e->remains >> 2 & 3];
     if (!picture) return false;
     draw(&g->room, picture[0], ART_ROW, 16, 0, e->view_x, e->view_y, out);
     return true;

@@ -1,6 +1,7 @@
-"""Draws the new sprites that are not made from the player's ROM: swords, hearts and
-coins. Writes src/game/sprite_art.c. One letter per pixel, as src/game/art.c explains.
+"""Draws the new sprites that are not made from the player's ROM: swords, hearts, coins,
+smoke, the mace and flames. Writes src/game/sprite_art.c. One letter per pixel, as src/game/art.c explains.
 Light comes from the upper left, so a turned picture is drawn again, not mirrored."""
+import math
 import os
 
 HEART = """
@@ -97,6 +98,128 @@ def sword(kind, way):
     return ["".join(what(x, y) or ("k" if any(what(x+a, y+b) for a, b in near) else ".") for x in range(16)) for y in range(16)]
 
 
+def edged(what, corners=False):
+    """what(x, y) gives a letter or None; everything gets a black edge."""
+    near = [(1, 0), (-1, 0), (0, 1), (0, -1)]+([(1, 1), (1, -1), (-1, 1), (-1, -1)] if corners else [])
+    inside = lambda x, y: what(x, y) if 0 <= x < 16 and 0 <= y < 16 else None
+    return ["".join(inside(x, y) or ("k" if any(inside(x+a, y+b) for a, b in near) else ".") for x in range(16)) for y in range(16)]
+
+
+def smoke(step):
+    """A slain enemy: a fireball bursts into puffs, which drift apart and thin out."""
+    if step == 0:
+        def what(x, y):
+            u, v = x-7.5, y-7.5
+            r, reach = math.hypot(u, v), 6.1+.9*math.cos(8*math.atan2(v, u))
+            return None if r > reach else "c" if r < 3.2 else "g" if r < 5 else "r"
+        return edged(what)
+    if step == 3:
+        dots = [(7, 1), (12, 4), (12, 10), (7, 13), (2, 10), (2, 4)]
+        return edged(lambda x, y: "c" if (x, y) in dots else "g" if (x-1, y) in dots or (x, y-1) in dots else "r" if (x-1, y-1) in dots else None)
+    apart, size = [(4.4, 2.7), (5.4, 1.9)][step-1]
+    puffs = [(7.5+apart*math.sin((i+(step == 2)/2)*math.tau/6), 7.5-apart*math.cos((i+(step == 2)/2)*math.tau/6)) for i in range(6)]
+    def what(x, y):
+        near = sorted((math.hypot(x-px, y-py), px, py) for px, py in puffs)
+        d, px, py = near[0]
+        if d > size: return None
+        if near[1][0]-d < .9 and near[1][0] < size+.6: return "k"  # a line between two puffs
+        light = (x-px)+(y-py)
+        return "c" if light < -.3 else "g" if light < size*.75 else "r"
+    return edged(what)
+
+
+# An iron ball with gold spikes, which turn an eighth from one picture to the next.
+MACE = ["""
+.......kk.......
+......kcgk......
+..kk..kcgk..kk..
+..kckkkkkkkkgk..
+...kkkllllkkk...
+...kklccllbkk...
+.kkkllccllbbkkk.
+kccklllllbbbkggk
+kggkllllbbbbkggk
+.kkklllbbbbbkkk.
+...kklbbbbbkk...
+...kkkbbbbkkk...
+..kgkkkkkkkkgk..
+..kk..kcgk..kk..
+......kcgk......
+.......kk.......""".split(), """
+................
+.kkk........kkk.
+.kcckk.kk.kkggk.
+.kccckkkkkkgggk.
+..kckkllllkkgk..
+...kklccllbkk...
+..kkllccllbbkk..
+.kcklllllbbbkgk.
+.kgkllllbbbbkgk.
+..kklllbbbbbkk..
+...kklbbbbbkk...
+..kckkbbbbkkgk..
+.kccckkkkkkgggk.
+.kcckk.kk.kkggk.
+.kkk........kkk.
+................""".split()]
+
+# A tower's bell.
+BELL = """
+................
+.......kk.......
+......kcgk......
+.....kkkkkk.....
+....kcccggrk....
+....kccgggrk....
+....kccgggrk....
+...kcccggggrk...
+...kccgggggrk...
+...krrrrrrrrk...
+..kcccggggggrk..
+..kccggggggrrk..
+.kcccggggggggrk.
+.kkkkkkkkkkkkkk.
+......kcgrk.....
+.......kkk......""".split()
+
+FLAMES = ["""
+................
+.......k........
+......krk.......
+......krrk......
+.....krrrk..k...
+..k..krggrkkrk..
+.krkkrrggrrkrk..
+.krrkrgggrrrrk..
+.krrrrggggrrrk..
+.krrrggccggrrrk.
+krrrggccccggrrk.
+krrggcccccggrrk.
+krrggcccccggrk..
+.krrggccccggrk..
+..krrrgggggrk...
+...kkkkkkkkk....""".split(), """
+................
+.........k......
+........krk.....
+....k..krrk.....
+...krkkrrrk.....
+...krrkrggrk.k..
+..krrrrrggrrkrk.
+..krrgrrgggrrrk.
+.krrrggggggrrrk.
+.krrggggccggrrk.
+krrrggccccggrrk.
+krrggcccccgggrk.
+.krrgcccccggrrk.
+.krrggccccggrk..
+..krrgggggrrk...
+...kkkkkkkkk....""".split()]
+
+
+def flame(step): return [r[::-1] for r in FLAMES[step & 1]] if step & 2 else FLAMES[step & 1]
+
+
 def picture(rows, indent):
     assert len(rows) == 16 and all(len(r) == 16 and set(r) <= set(".klbrgc") for r in rows)
     pad = " "*indent
@@ -114,7 +237,10 @@ def main():
         f.write('/* Made by tools/art/sprites.py: change the drawing there, not here. */\n#include "sprite_art.h"\n\n')
         f.write(f"const char heart_art[16][ART_ROW] = {picture(HEART, 0)};\n\n")
         f.write(f"const char heart_ring_art[16][ART_ROW] = {picture(RING, 0)};\n\n")
+        f.write(f"const char bell_art[16][ART_ROW] = {picture(BELL, 0)};\n\n")
         f.write(f"const char coin_art[2][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in COINS], 0)};\n\n")
+        for name, pictures in (("smoke", [smoke(i) for i in range(4)]), ("mace", MACE), ("flame", [flame(i) for i in range(4)])):
+            f.write(f"const char {name}_art[{len(pictures)}][16][ART_ROW] = {group([picture(p, 4) for p in pictures], 0)};\n\n")
         f.write(f"const char sword_art[4][8][16][ART_ROW] = {group([group([picture(sword(k, w), 8) for w in range(8)], 4) for k in range(4)], 0)};\n")
 
 
