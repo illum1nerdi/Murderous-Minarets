@@ -3,9 +3,12 @@
  *
  * usage: items_check ROM */
 #include "game/game.h"
+#include "game/render.h"
+#include "game/treasures.h"
 #include "game/world.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static uint8_t image[16 + ROM_PRG_SIZE + 1];
@@ -124,6 +127,68 @@ static void check_red_scroll(void) {
     check(before > 0 && after == 0 && g.hp == g.hp_max, "the red scroll empties the room");
 }
 
+/* Goes to every treasure in play, takes it, and comes back. */
+static void check_treasures(void) {
+    int count = 0;
+    for (int room = 0; room < 0x3E; room++) {
+        if (room == ROOM_MAZE) continue;
+        const Warp in = { .mode = (uint8_t)world_mode(room), .room = (uint8_t)room };
+        game_start(&g, &rom);
+        game_enter(&g, &rom, in);
+        const Treasure t = treasure_here(&g, &rom);
+        if (!t.item) continue;
+        count++;
+        enemies_clear(&g); /* leaves the treasure */
+        Enemy *e = &g.enemy[HEART_SLOT];
+        bool seen = false;
+        for (int screen = 0; screen < world_screens(room) && !seen; screen++)
+            for (int scroll = 0; scroll < 240 && !seen; scroll += 8) {
+                g.screen = (uint8_t)screen;
+                g.scroll = (uint8_t)scroll;
+                enemies_settle(&g, &rom);
+                seen = !e->hidden && e->view_y > 48 && e->view_y < 200;
+            }
+        check(seen, "a treasure is never in the picture");
+        g.x = e->view_x;
+        g.y = e->view_y;
+        while (item_take(&g, ITEM_RED_DRINK)) {}
+        enemies_touch(&g);
+        check(g.hands_full && e->built, "a treasure stays when his hands are full");
+        item_drop(&g, 0);
+        enemies_touch(&g);
+        check(!g.hands_full && !e->built && g.found_item == t.item && g.inv.carried[CARRY_MAX - 1] == t.item, "he takes a treasure");
+        if (getenv("PICTURES")) {
+            static uint8_t view[VIEW_H][VIEW_W];
+            char path[300];
+            for (int i = 0; i < 2; i++) {
+                if (i) game_enter(&g, &rom, in), g.found_item = 0, g.hearts_taken = 0;
+                if (i) treasure_place(&g, &rom, t), enemies_settle(&g, &rom), g.x = 0x20, g.y = 0x80;
+                render_game(&g, &rom, view);
+                snprintf(path, sizeof path, "%s/treasure%02X-%d.raw", getenv("PICTURES"), (unsigned)room, i);
+                FILE *out = fopen(path, "wb");
+                if (out) fwrite(view, 1, sizeof view, out), fclose(out);
+            }
+            continue;
+        }
+        game_enter(&g, &rom, in);
+        check(e->type != KIND_TREASURE || !e->built, "a treasure can be taken once");
+    }
+    check(count == 13, "13 treasures");
+    /* The same works in a dungeon, though none has any so far; its enemies leave the slot free. */
+    for (int cell = 0; cell < 256; cell++) {
+        game_start(&g, &rom);
+        game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = (uint8_t)cell, .x = 0x78, .y = 0x87 });
+        check(!g.enemy[HEART_SLOT].built, "the slot for a treasure is free in a dungeon");
+    }
+    const Treasure t = { .item = ITEM_RED_DRINK, .x = 0x78, .y = 0x87 };
+    treasure_place(&g, &rom, t);
+    enemies_settle(&g, &rom);
+    enemies_touch(&g);
+    check(g.inv.carried[0] == ITEM_RED_DRINK, "he takes a treasure in a dungeon");
+    treasure_place(&g, &rom, t);
+    check(!g.enemy[HEART_SLOT].built, "a dungeon's treasure can be taken once");
+}
+
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: items_check ROM\n"), 2;
@@ -137,6 +202,7 @@ int main(int argc, char **argv) {
     check(loss(ITEM_NONE) == 20 && loss(ITEM_BLUE_NECKLACE) == 0 && loss(ITEM_GREEN_NECKLACE) == 12 && loss(ITEM_AGATE_NECKLACE) == 19, "the necklaces");
     check_cells();
     check_red_scroll();
+    check_treasures();
     printf("%d problems\n", problems);
     return problems > 0;
 }

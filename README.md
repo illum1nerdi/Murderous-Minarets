@@ -85,6 +85,12 @@ the sword still flies while the Green Crystal holds the enemies, the Green Neckl
 longer turns a weak hit into a deadly one, and the Evil Bell and the Red Necklace, which
 do nothing, cannot be used up.
 
+Thirteen items lie about in the towers' side rooms, on the ledges and in the last tower,
+where the original has them, and each can be taken once. He holds up what he takes, and
+with nine things in his hands he has to leave it. `src/game/treasures.c` says where they
+are, and can put one in any room or in a dungeon, though no dungeon has any yet.
+`tests/compare_treasures.py` takes each of them in the original and here.
+
 ## Rooms
 
 The castle, its towers and the ledges outside are connected as in the original.

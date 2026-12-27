@@ -44,3 +44,6 @@ void room_load_sprites(Room *room, const Rom *rom, int kind);
 
 /* Adds those for a list of kinds, which starts with the sword. */
 void room_load_kinds(Room *room, const Rom *rom, unsigned kinds);
+
+/* The picture of an ItemId lying in the room; one at a time. */
+void room_load_item(Room *room, const Rom *rom, int item);

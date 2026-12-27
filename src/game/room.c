@@ -41,7 +41,7 @@ enum {
 };
 
 /* The room's item, copied to where its sprite looks for it. */
-static void load_item(Room *room, const Rom *rom, int item) {
+void room_load_item(Room *room, const Rom *rom, int item) {
     uint8_t all[CHR_SIZE] = { 0 };
     rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + ITEM_TILES * 2), all);
     memcpy(room->chr + ITEM_PLACE, all + 0x1000 + rom_byte(rom, BANK_CODE, ITEM_PICTURES + (unsigned)item * 2) * 16, 64);
@@ -69,7 +69,7 @@ static void load_tiles(Room *room, const Rom *rom) {
     const int8_t *set = sets[rom_byte(rom, BANK_CODE, ROOM_TILESET + room->id)];
     for (int i = 0; set[i] >= 0; i++)
         rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + set[i] * 2), room->chr);
-    load_item(room, rom, ITEM_HEART);
+    room_load_item(room, rom, ITEM_HEART);
     room_load_sprites(room, rom, SPRITES_PRINCE);
 }
 

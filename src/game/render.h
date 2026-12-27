@@ -4,4 +4,7 @@
 
 enum { VIEW_W = 256, VIEW_H = 240 };
 
+/* One of the original's 16x16 sprites. */
+void render_sprite(const Room *room, const Rom *rom, int number, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+
 void render_game(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);

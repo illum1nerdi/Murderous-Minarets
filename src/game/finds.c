@@ -1,5 +1,6 @@
 #include "finds.h"
 
+#include "treasures.h"
 #include "world.h"
 #include "worldmap.h"
 
@@ -53,13 +54,7 @@ static int item_here(const Game *g) {
     return g->room.id == ROOM_MAZE && !g->original ? map_find(&g->map, g->map.cell) : FIND_NONE;
 }
 
-void finds_take(Game *g) {
-    const int item = item_here(g), dx = g->x - ITEM_X, dy = g->y - ITEM_Y;
-    if (item == FIND_NONE || g->leaving != LEAVE_NO || dx <= -REACH || dx >= REACH || dy <= -REACH || dy >= REACH) return;
-    const uint16_t bit = (uint16_t)(1u << g->map.dungeon);
-    if (item == FIND_MAP) g->map.dungeon_maps |= bit;
-    else g->map.compasses |= bit;
-    g->found = (uint8_t)item;
+static void hold_up(Game *g) {
     g->found_clock = HOLD_STEPS;
     g->sword = g->second = (Sword){ 0 };
     g->shown_dir = FACE_DOWN;
@@ -67,9 +62,24 @@ void finds_take(Game *g) {
     g->frame_top = FRONT_TOP;
 }
 
+void finds_take(Game *g) {
+    const int item = item_here(g), dx = g->x - ITEM_X, dy = g->y - ITEM_Y;
+    if (item == FIND_NONE || g->leaving != LEAVE_NO || dx <= -REACH || dx >= REACH || dy <= -REACH || dy >= REACH) return;
+    const uint16_t bit = (uint16_t)(1u << g->map.dungeon);
+    if (item == FIND_MAP) g->map.dungeon_maps |= bit;
+    else g->map.compasses |= bit;
+    g->found = (uint8_t)item;
+    hold_up(g);
+}
+
+void finds_show_item(Game *g, int item) {
+    g->found_item = (uint8_t)item;
+    hold_up(g);
+}
+
 bool finds_hold(Game *g) {
     if (!g->found_clock) return false;
-    if (--g->found_clock == 0) g->found = FIND_NONE;
+    if (--g->found_clock == 0) g->found = g->found_item = 0;
     return true;
 }
 
@@ -86,12 +96,14 @@ void render_find(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     if (item != FIND_NONE) draw_find(item, ITEM_X, ITEM_Y, out);
 }
 
-void render_found(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
-    if (!g->found) return;
-    draw_find(g->found, g->x, g->y - 33, out);
+void render_found(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+    if (!g->found && !g->found_item && !g->hands_full) return;
+    if (g->found) draw_find(g->found, g->x, g->y - 33, out);
+    if (g->found_item) render_sprite(&g->room, rom, TREASURE_FRAME, g->x, g->y - 33, out);
 
     enum { TOP = 40, HEIGHT = 24 };
-    const char *text = g->found == FIND_MAP ? "DUNGEON MAP" : "COMPASS";
+    const char *text = g->found == FIND_MAP ? "DUNGEON MAP" : g->found ? "COMPASS"
+                     : g->found_item ? item_name[g->found_item] : "YOUR HANDS ARE FULL";
     int length = 0;
     while (text[length]) length++;
     const int width = length * 8 + 16, left = (VIEW_W - width) / 2;

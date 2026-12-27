@@ -14,9 +14,11 @@
  * moves an enemy. "found HHHH" sets the dungeon entrances he knows. Prints one state
  * line per step, and with --enemies another for them. With --items there is a third
  * for the second sword, the spells and the defense; "item HH" gives him an item and
- * uses it, and "mace X Y" sets where the mace is. */
+ * uses it, and "mace X Y" sets where the mace is. "fill HH" fills his hands, and
+ * "treasure" brings the room's treasure to him and prints what comes of it. */
 #include "game/links.h"
 #include "game/render.h"
+#include "game/treasures.h"
 #include "game/world.h"
 
 #include <stdio.h>
@@ -45,6 +47,23 @@ int main(int argc, char **argv) {
     while (fgets(line, sizeof line, stdin)) {
         if (sscanf(line, "clock %x", &value) == 1) {
             game.clock = (uint8_t)value;
+            continue;
+        }
+        if (sscanf(line, "fill %x", &value) == 1) {
+            while (item_take(&game, (int)value)) {}
+            continue;
+        }
+        if (strncmp(line, "treasure", 8) == 0) {
+            const Treasure t = treasure_here(&game, &rom);
+            Enemy *e = &game.enemy[HEART_SLOT];
+            e->view_x = (uint8_t)game.x;
+            e->view_y = (uint8_t)game.y;
+            e->hidden = false;
+            enemies_touch(&game);
+            treasure_place(&game, &rom, t); /* it only comes back if it was not taken */
+            printf("room %02X lies %d %d %d %d item %02X taken %d hands", game.room.id, t.screen, t.x, t.above, t.y, t.item, !e->built);
+            for (int i = 0; i < CARRY_MAX && game.inv.carried[i]; i++) printf(" %02X", game.inv.carried[i]);
+            puts("");
             continue;
         }
         unsigned v[12];

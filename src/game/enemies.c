@@ -1,4 +1,5 @@
 #include "game.h"
+#include "treasures.h"
 #include "items.h"
 #include "world.h"
 
@@ -165,7 +166,8 @@ void enemies_enter(Game *g, const Rom *rom) {
 }
 
 void enemies_clear(Game *g) {
-    for (int i = 0; i < ENEMY_MAX; i++) g->enemy[i].built = false;
+    for (int i = 0; i < ENEMY_MAX; i++)
+        if (g->enemy[i].type != KIND_TREASURE) g->enemy[i].built = false;
 }
 
 /* Whether two sprites are close enough to hit: within 8 pixels up or left, 7 down or right. */
@@ -209,12 +211,14 @@ static void hurt(Game *g, int damage) {
 }
 
 void enemies_touch(Game *g) {
+    g->hands_full = false;
     if (g->hurt && ++g->hurt == HURT_LENGTH) g->hurt = 0;
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
         if (!e->built || e->hidden || !near(e->view_y, g->y) || !near(e->view_x, g->x) || g->hurt) continue;
         if (e->type == KIND_TOWERTOP) continue;
         if (e->type == KIND_HEART) take_heart(g, e);
+        else if (e->type == KIND_TREASURE) treasure_take(g, e);
         else if (e->drop) pick_up(g, e);
         else hurt(g, e->damage);
     }

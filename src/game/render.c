@@ -31,6 +31,10 @@ static void sprite_16x16(const Room *room, const Rom *rom, int number, int blink
     sprite_8x16(room, rom_byte(rom, 0, TILE_RIGHT + number), rom_byte(rom, 0, FLAGS_RIGHT + number) + (blink & 3), x + 8, y, out);
 }
 
+void render_sprite(const Room *room, const Rom *rom, int number, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    sprite_16x16(room, rom, number, 0, x, y, out);
+}
+
 /* The Fire Magic burns in the last row and the last column of a dungeon. */
 static void draw_fires(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     enum { FIRES = 4, FIRE_FRAME = 0x17, LAST = 15 };
@@ -69,7 +73,7 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     }
     sprite_16x16(room, rom, g->frame_top, reel, g->x, g->y - 16, out);
     sprite_16x16(room, rom, g->frame_bottom, reel, g->x, g->y, out);
-    render_found(g, out);
+    render_found(g, rom, out);
 
     /* Each fade step takes one level of brightness off every NES color. */
     if (g->fade)

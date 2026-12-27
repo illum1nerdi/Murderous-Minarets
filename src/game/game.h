@@ -74,13 +74,15 @@ typedef struct Game {
     Shot shot;
     uint8_t roll;  /* this step's random number */
     uint32_t seed;
-    uint64_t hearts_taken; /* one bit for each room */
+    uint64_t hearts_taken; /* one bit for each room, for its heart or its treasure */
+    uint16_t maze_treasures_taken; /* and for each dungeon */
     Leaving leaving;
     uint8_t leave_clock, fade; /* fade: 0 (full color) to FADE_STEPS (black) */
     bool through_doorway, on_ring, arriving;
     Warp warp;
 
-    uint8_t found, found_clock; /* the DungeonFind he is holding up, and for how many more steps */
+    uint8_t found, found_item, found_clock; /* the DungeonFind or ItemId he is holding up, and for how many more steps */
+    bool hands_full; /* he stands on a treasure and can't take it */
 
     Map map;
 } Game;

@@ -1,0 +1,53 @@
+#include "treasures.h"
+
+#include "finds.h"
+#include "game.h"
+#include "world.h"
+
+enum {
+    BANK = 1, ROOM_PLACES = 0xD15F, SLOTS_BEFORE = 20, PLACE_SIZE = 5,
+    TOWER_ITEMS = 0xD12D, FIRST_TOWER_ROOM = 0x17, LAST_TOWER_ROOM = 0x1B, /* in the heart's place */
+    LEDGE_ITEMS = 0xD132, FIRST_LEDGE_ROOM = 0x1C, LAST_LEDGE_ROOM = 0x24, /* x, y and the item */
+    SPLENDOR_ROOM = 0x39 /* in the heart's place too, with its item beside it */
+};
+
+/* A dungeon has its cells for rooms, and may hold one treasure in all. (None does so far;
+ * treasure_here is the place to add them.) */
+static bool taken(const Game *g) {
+    return g->room.id == ROOM_MAZE ? g->maze_treasures_taken >> g->map.dungeon & 1 : g->hearts_taken >> g->room.id & 1;
+}
+
+static void mark_taken(Game *g) {
+    if (g->room.id == ROOM_MAZE) g->maze_treasures_taken |= (uint16_t)(1u << g->map.dungeon);
+    else g->hearts_taken |= (uint64_t)1 << g->room.id;
+}
+
+Treasure treasure_here(const Game *g, const Rom *rom) {
+    const unsigned room = (unsigned)g->room.id;
+    if (room >= FIRST_LEDGE_ROOM && room <= LAST_LEDGE_ROOM) {
+        const unsigned at = rom_word(rom, BANK, LEDGE_ITEMS + (room - FIRST_LEDGE_ROOM) * 2);
+        return (Treasure){ .item = rom_byte(rom, BANK, at + 2), .x = rom_byte(rom, BANK, at), .y = rom_byte(rom, BANK, at + 1) };
+    }
+    if ((room < FIRST_TOWER_ROOM || room > LAST_TOWER_ROOM) && room != SPLENDOR_ROOM) return (Treasure){ 0 };
+    const unsigned at = rom_word(rom, BANK, ROOM_PLACES + room * 2) + SLOTS_BEFORE * PLACE_SIZE;
+    return (Treasure){ .item = rom_byte(rom, BANK, room == SPLENDOR_ROOM ? at + 4 : TOWER_ITEMS + room - FIRST_TOWER_ROOM),
+                       .screen = rom_byte(rom, BANK, at), .x = rom_byte(rom, BANK, at + 1),
+                       .above = rom_byte(rom, BANK, at + 2), .y = rom_byte(rom, BANK, at + 3) };
+}
+
+void treasure_place(Game *g, const Rom *rom, Treasure t) {
+    if (t.item == ITEM_NONE || taken(g)) return;
+    room_load_item(&g->room, rom, t.item);
+    g->enemy[HEART_SLOT] = (Enemy){ .type = KIND_TREASURE, .built = true, .screen = t.screen, .x = t.x, .above = t.above, .y = t.y,
+                                    .twin = -1, .body = -1, .view_y = 0xF0, .hidden = true, .frame = TREASURE_FRAME, .timer = t.item };
+}
+
+void treasure_take(Game *g, Enemy *e) {
+    if (!item_take(g, e->timer)) {
+        g->hands_full = !g->original;
+        return;
+    }
+    mark_taken(g);
+    if (!g->original) finds_show_item(g, e->timer);
+    e->built = false;
+}

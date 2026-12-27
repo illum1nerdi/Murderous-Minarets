@@ -3,6 +3,7 @@
 #include "finds.h"
 #include "links.h"
 #include "maze.h"
+#include "treasures.h"
 #include "world.h"
 
 #include <string.h>
@@ -432,6 +433,8 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     g->hurt = 0;
     inventory_enter(g);
     enemies_enter(g, rom);
+    g->hands_full = false;
+    treasure_place(g, rom, treasure_here(g, rom));
 }
 
 void game_start(Game *g, const Rom *rom) {
