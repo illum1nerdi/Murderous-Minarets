@@ -14,7 +14,7 @@ enum { PANEL_H = WORLDMAP_PANEL_ROWS * 8, WINDOW_H = VIEW_H - PANEL_H, SCROLL_MA
 /* As drawn by tools/art/worldmap.py. */
 enum {
     CASTLE_X = 56, ROOM_W = 24, HALL_Y = 432, FLOOR = 24, COURT_ROW = 9, COURT_Y = 200,
-    TOWER_PITCH = 32, TOWER_FOOT = 208, TOWER_STEP = 16, BELL_Y = 73, MOON_X = 28, MOON_TOP = 16
+    TOWER_PITCH = 32, TOWER_FOOT = 208, TOWER_STEP = 16, BELL_Y = 73, MOON_X = 28, MOON_Y = 30
 };
 
 /* The helmet: a sprite of four tiles with one palette. */
@@ -42,8 +42,8 @@ WorldmapSpot worldmap_spot(const Map *map, int room, int screen) {
     static const uint8_t court_x[8] = { 32, 48, 64, 96, 128, 160, 192, 224 }; /* the way in lies between two towers */
     if (room == ROOM_MAZE || room == ROOM_MAZE_SHOP)
         return (WorldmapSpot){ worldmap_cave[map->dungeon].x, worldmap_cave[map->dungeon].y };
-    /* The final tower is not in the picture: he sits on top of the moon. */
-    if (world_area(room) == AREA_TOWER_8) return (WorldmapSpot){ MOON_X, MOON_TOP - 6 };
+    /* The final tower is not in the picture: he is in the middle of the moon. */
+    if (world_area(room) == AREA_TOWER_8) return (WorldmapSpot){ MOON_X, MOON_Y };
     const MapPlace at = map_place(map, room, screen);
     if (at.sheet < 0) return (WorldmapSpot){ -1, -1 };
     if (at.sheet == SHEET_CASTLE) {

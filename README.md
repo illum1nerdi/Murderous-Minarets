@@ -47,7 +47,7 @@ white passage in the courtyard's wall shows where the castle comes out. Each dun
 joined by an orange line to the place that drops you in, and its number under a small arrow
 marks where it lets you out. The passage between the first and fifth towers and the side
 rooms are drawn too, but not the hidden doubles. The flashing helmet is where you
-are, and the name at the top says the same. In the final tower, it sits on the moon.
+are, and the name at the top says the same. In the final tower, it is in the middle of the moon.
 Dungeons are drawn once you have fallen into them;
 `SHOW_ALL_DUNGEONS` in `src/game/worldmap.c` draws all ten from the start. The picture is
 made by `tools/art/worldmap.py` from the same tables as the minimap, within the NES's
