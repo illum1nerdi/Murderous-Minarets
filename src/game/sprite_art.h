@@ -7,12 +7,9 @@ extern const char heart_art[16][ART_ROW];
 extern const char heart_ring_art[16][ART_ROW];     /* the hidden heart */
 extern const char bell_art[16][ART_ROW];           /* a tower's bell */
 extern const char coin_art[2][4][16][ART_ROW];     /* worth one, worth five; spinning */
-<<<<<<< mine
 extern const char dear_coin_art[2][4][16][ART_ROW]; /* worth 10, worth 25 */
 extern const char big_coin_art[4][BIG_ART][BIG_ART + 1]; /* worth 50 */
-=======
 extern const char smoke_art[4][16][ART_ROW];        /* a slain enemy's */
 extern const char mace_art[2][16][ART_ROW];         /* the Magic Mace */
 extern const char flame_art[4][16][ART_ROW];        /* the Fire Magic's */
->>>>>>> main
 extern const char sword_art[4][8][16][ART_ROW];    /* by sword_kind and Facing - 1 */

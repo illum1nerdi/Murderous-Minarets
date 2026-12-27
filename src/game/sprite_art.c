@@ -209,7 +209,6 @@ const char coin_art[2][4][16][ART_ROW] = {
     },
 };
 
-<<<<<<< mine
 const char dear_coin_art[2][4][16][ART_ROW] = {
     {
         {
@@ -465,7 +464,9 @@ const char big_coin_art[4][BIG_ART][BIG_ART + 1] = {
         ".........kkkkkk.........",
         "........................",
         "........................",
-=======
+    },
+};
+
 const char smoke_art[4][16][ART_ROW] = {
     {
         ".......kk.......",
@@ -652,7 +653,6 @@ const char flame_art[4][16][ART_ROW] = {
         "..krggccccggrrk.",
         "...krrgggggrrk..",
         "....kkkkkkkkk...",
->>>>>>> main
     },
 };
 

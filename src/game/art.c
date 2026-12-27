@@ -1,10 +1,7 @@
 #include "art.h"
 
-<<<<<<< mine
-#include "coins.h"
-=======
 #include "bells.h"
->>>>>>> main
+#include "coins.h"
 #include "menu_art.h"
 #include "sprite_art.h"
 

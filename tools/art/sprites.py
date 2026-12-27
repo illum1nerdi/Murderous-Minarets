@@ -116,10 +116,6 @@ def sword(kind, way):
     return ["".join(what(x, y) or ("k" if any(what(x+a, y+b) for a, b in near) else ".") for x in range(16)) for y in range(16)]
 
 
-<<<<<<< mine
-def picture(rows, indent, size=16):
-    assert len(rows) == size and all(len(r) == size and set(r) <= set(".klbrgc") for r in rows)
-=======
 def edged(what, corners=False):
     """what(x, y) gives a letter or None; everything gets a black edge."""
     near = [(1, 0), (-1, 0), (0, 1), (0, -1)]+([(1, 1), (1, -1), (-1, 1), (-1, -1)] if corners else [])
@@ -242,9 +238,8 @@ krrggcccccgggrk.
 def flame(step): return [r[::-1] for r in FLAMES[step & 1]] if step & 2 else FLAMES[step & 1]
 
 
-def picture(rows, indent):
-    assert len(rows) == 16 and all(len(r) == 16 and set(r) <= set(".klbrgc") for r in rows)
->>>>>>> main
+def picture(rows, indent, size=16):
+    assert len(rows) == size and all(len(r) == size and set(r) <= set(".klbrgc") for r in rows)
     pad = " "*indent
     return "{\n" + "".join(f'{pad}    "{r}",\n' for r in rows) + pad + "}"
 
@@ -262,13 +257,10 @@ def main():
         f.write(f"const char heart_ring_art[16][ART_ROW] = {picture(RING, 0)};\n\n")
         f.write(f"const char bell_art[16][ART_ROW] = {picture(BELL, 0)};\n\n")
         f.write(f"const char coin_art[2][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in COINS], 0)};\n\n")
-<<<<<<< mine
         f.write(f"const char dear_coin_art[2][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in DEAR[:2]], 0)};\n\n")
         f.write(f"const char big_coin_art[4][BIG_ART][BIG_ART + 1] = {group([picture(p, 4, 24) for p in DEAR[2]], 0)};\n\n")
-=======
         for name, pictures in (("smoke", [smoke(i) for i in range(4)]), ("mace", MACE), ("flame", [flame(i) for i in range(4)])):
             f.write(f"const char {name}_art[{len(pictures)}][16][ART_ROW] = {group([picture(p, 4) for p in pictures], 0)};\n\n")
->>>>>>> main
         f.write(f"const char sword_art[4][8][16][ART_ROW] = {group([group([picture(sword(k, w), 8) for w in range(8)], 4) for k in range(4)], 0)};\n")
 
 
