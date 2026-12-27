@@ -1,5 +1,7 @@
 #include "game.h"
 
+#include "bells.h"
+#include "ending.h"
 #include "finds.h"
 #include "links.h"
 #include "maze.h"
@@ -101,7 +103,8 @@ static bool corner_open(Game *g, const Rom *rom, int corner) {
             if (g->leaving == LEAVE_NO) g->leaving = LEAVE_PLUNGE;
             return true;
         }
-        if (t == 10 || t == 11) return true; /* 10 needs bells that do not exist yet */
+        if (t == TERRAIN_FLAME) bells_offer(g);
+        if (t == TERRAIN_FLAME || t == 11) return true;
         return take_exit(g, rom, t);
     }
     g->through_doorway = false;
@@ -413,6 +416,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
         maze_enter(g, rom, warp);
     } else {
         room_load(&g->room, rom, warp.room, (RoomMode)warp.mode, warp.fixed_screen);
+        bells_change_room(g, rom);
         link_arrival(rom, warp.spawn, &g->x, &g->y);
     }
     g->screen = warp.screen;
@@ -431,6 +435,8 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     g->through_doorway = g->on_ring = false;
     g->arriving = true;
     g->hurt = 0;
+    g->bell_scene = BELL_NONE;
+    g->flash = 0;
     inventory_enter(g);
     enemies_enter(g, rom);
     g->hands_full = false;
@@ -451,6 +457,12 @@ void game_start(Game *g, const Rom *rom) {
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
 }
 
+/* The way on from the Final Tower's bosses opens once they are gone. */
+static bool boss_opens_way(Game *g, const Rom *rom) {
+    if (g->room.id < ROOM_LAST_BOSSES || g->room.id > ROOM_LAST || !g->enemy[0].gone) return false;
+    return g->room.id != ROOM_LAST && take_exit(g, rom, TERRAIN_EXIT);
+}
+
 static void play(Game *g, const Rom *rom, uint8_t buttons) {
     /* The step that ends a room's loading moves only the sword and the enemies. */
     const bool arriving = g->arriving;
@@ -463,6 +475,10 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
             return;
         }
         enemies_struck(g, rom);
+        if (bells_watch(g) || ending_watch(g) || boss_opens_way(g, rom)) {
+            step_sword(g, buttons);
+            return;
+        }
     }
     step_sword(g, buttons);
     if (arriving && g->room.id == ROOM_MAZE) g->sword.y = g->second.y = 0xF0; /* no sword lasts past the first step in a cell */
@@ -480,7 +496,7 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
 void game_step_with(Game *g, const Rom *rom, uint8_t buttons, uint8_t roll) {
     g->buttons = buttons;
     g->roll = roll;
-    if (finds_hold(g)) { /* all else waits */ }
+    if (finds_hold(g) || bells_hold(g, rom) || ending_hold(g, rom, buttons)) { /* all else waits */ }
     else if (g->leaving != LEAVE_NO) step_leaving(g, rom);
     else play(g, rom, buttons);
     g->clock++;

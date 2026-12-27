@@ -56,7 +56,8 @@ The areas, the ways between rooms and the ten dungeons are in `src/game/world.h`
 every place name is in `src/game/names.c`. `build/world` with the ROM's path checks
 them against the original's data and lists them. The dungeons are not stored: each is
 worked out from a starting number, as in the original. So are the enemies in each
-of its rooms. What the shops sell is in `src/game/items.h`.
+of its rooms. What the shops sell is in `src/game/items.h`. Prices are twice the original's,
+and he can hold 999 Ludder where the original stops at 250.
 
 The world map shows the whole palace, with the castle in cutaway. Up and down scroll it. The white ladders are the real ways up
 from floor to floor, the upright walls are the ones that cut a floor in two, and the
@@ -128,10 +129,21 @@ same room.
 
 The castle, the towers, the ledges and the dungeons have their enemies: small ones,
 some in two halves or four parts, and some that throw things. The hidden hearts that
-raise your most health are there too. As the bells are burned, worse creatures move
-into the castle and the towers, at the third bell and again at the fifth. The bosses
-are still missing. After dying you are back in the first room, with everything you
-have found.
+raise your most health are there too. As you take the bells, worse creatures move
+into the castle and the towers, at the third bell and again at the fifth. After dying
+you are back in the first room, with everything you have found.
+
+## Bosses and bells
+
+At the top of each of the seven towers a boss guards a bell. Beat it, take the bell,
+and step into the Holy Flame in the courtyard to burn it, which also heals you. A tower
+closes once you have its bell. After the seventh burns, a gate opens in the first room,
+and behind it wait the last three bosses and the ending. A then starts a new game.
+A beaten boss stays away; in the original it comes back, without a bell.
+
+`build/play_check` with the ROM's path plays from the first boss to the ending, and
+`tests/compare_enemies.py` with `--beat` or `--burn` compares the fights and the flame
+with the original.
 
 ## Layout
 

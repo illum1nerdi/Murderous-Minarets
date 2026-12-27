@@ -1,0 +1,128 @@
+#include "bells.h"
+
+#include "world.h"
+
+enum { BELL_FRAME = 0x8A, BELL_Y = 0x48, FLASH_COLORS = 0xF76E, BELL_X = 0xF4D1, CLOSED_SCREENS = 0x835D, GATE_SCREENS = 0x8372, FLAMES_BELOW = 0xB56C, FLAME_TOPS = 0xB570 };
+enum { FLASH_LENGTH = 0x80, HOLD_LENGTH = 0x30, OFFER_LENGTH = 0x40, BURN_LENGTH = 0xA0, JUST_NOW = 0xFF };
+enum { FLAME_BOTTOM = 18, FLAME_TOP = 19 }; /* slots of the Holy Flame */
+
+static int count(uint8_t bits) {
+    int n = 0;
+    for (; bits; bits &= bits - 1) n++;
+    return n;
+}
+
+int bells_taken(const Game *g) { return count(g->bells_taken); }
+int bells_burned(const Game *g) { return count(g->bells_burned); }
+
+int bell_tower(int room) {
+    for (int i = 0; i < BELL_COUNT; i++) if (world_bells[i].room == room) return i;
+    return -1;
+}
+
+void bells_change_room(Game *g, const Rom *rom) {
+    if (g->room.id == ROOM_START && bells_burned(g) == BELL_COUNT) {
+        for (int s = 0; s < 4; s++) room_show_screen(&g->room, rom, s, rom_byte(rom, 1, GATE_SCREENS + (unsigned)s));
+    } else if (g->room.id == 0) {
+        for (int i = 0; i < BELL_COUNT; i++)
+            for (int s = 0; s < ROOM_SCREENS; s++)
+                if (g->bells_taken >> i & 1 && world_bells[i].original >> s & 1)
+                    room_show_screen(&g->room, rom, s, rom_byte(rom, 1, CLOSED_SCREENS + (unsigned)s));
+    }
+}
+
+bool bells_watch(Game *g) {
+    if (!is_bell_room(g->room.id)) return false;
+    if (g->bell_scene == BELL_NONE && g->enemy[0].slain) g->bell_scene = BELL_FLASHES;
+    else if (g->bell_scene == BELL_HANGS && g->enemy[HEART_SLOT].slain) g->bell_scene = BELL_HELD;
+    else return false;
+    g->bell_clock = 0;
+    return true;
+}
+
+void bells_offer(Game *g) {
+    if (g->room.id != 0 || g->bell_scene != BELL_NONE || g->bells_taken == g->bells_burned) return;
+    g->bell_scene = BELL_OFFERED;
+    g->bell_clock = JUST_NOW;
+}
+
+/* The boss is gone, and its bell hangs in the room. */
+static void show_bell(Game *g, const Rom *rom) {
+    static const uint8_t colors[3] = { 0x10, 0x30, 0x00 };
+    for (int i = 0; i < ENEMY_MAX; i++) g->enemy[i].built = false;
+    g->enemy[HEART_SLOT] = (Enemy){ .type = KIND_BELL, .built = true, .x = rom_byte(rom, 0, BELL_X + (unsigned)g->room.id - 0x0F),
+                                    .y = BELL_Y, .view_y = 0xF0, .hidden = true, .frame = BELL_FRAME, .twin = -1, .body = -1 };
+    for (int i = 0; i < 3; i++) g->room.palette[16 + 5 + i] = colors[i];
+    g->bell_scene = BELL_HANGS;
+}
+
+static unsigned flicker(const Game *g) { return g->clock >> 1 & 3; }
+
+/* The background flashes in some color or other. */
+static void flash(Game *g, const Rom *rom, int which) {
+    g->flash = (uint8_t)which;
+    g->flash_color = rom_byte(rom, 0, FLASH_COLORS + (g->roll & 15u)) & 0x3F;
+}
+
+static void burn(Game *g, const Rom *rom) {
+    if (g->bell_clock == BURN_LENGTH) {
+        g->flash = 0;
+        return;
+    }
+    g->enemy[FLAME_TOP].frame = rom_byte(rom, 0, FLAME_TOPS + flicker(g));
+    flash(g, rom, 2);
+}
+
+bool bells_hold(Game *g, const Rom *rom) {
+    enum { PRINCE_BOTTOM = 0x2A, PRINCE_TOP = 0x3A };
+    const bool even = (g->clock & 1) == 0;
+    switch (g->bell_scene) {
+    case BELL_FLASHES:
+        if (g->bell_clock == FLASH_LENGTH) {
+            show_bell(g, rom);
+        } else if (even) {
+            if (++g->bell_clock == FLASH_LENGTH) g->flash = 0;
+            else flash(g, rom, 1);
+        }
+        return true;
+    case BELL_HELD:
+        if (g->bell_clock == 0 || even) g->bell_clock++;
+        g->frame_bottom = PRINCE_BOTTOM;
+        g->frame_top = PRINCE_TOP;
+        if (g->bell_clock < HOLD_LENGTH) return true;
+        g->bells_taken |= (uint8_t)(1 << bell_tower(g->room.id));
+        g->bell_scene = BELL_NONE;
+        g->enemy[0].slain = false;
+        return true;
+    case BELL_OFFERED:
+        g->enemy[FLAME_BOTTOM].hidden = true;
+        g->enemy[FLAME_TOP].frame = BELL_FRAME;
+        if (g->bell_clock == JUST_NOW) g->bell_clock = 0;
+        else if (even) g->bell_clock++;
+        if (g->bell_clock != OFFER_LENGTH) return true;
+        g->bell_scene = BELL_BURNS;
+        burn(g, rom);
+        return true;
+    case BELL_BURNS:
+        if (g->bell_clock < BURN_LENGTH) {
+            if (even) g->bell_clock++;
+            burn(g, rom);
+        } else {
+            const uint8_t carried = g->bells_taken & (uint8_t)~g->bells_burned;
+            g->bells_burned |= carried & (uint8_t)-carried;
+            g->hp = g->hp_max;
+            g->bell_scene = BELL_NONE;
+        }
+        return true;
+    default:
+        return false;
+    }
+}
+
+void render_burning(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { FLAMES = 4, APART = 8 };
+    if (g->bell_scene != BELL_BURNS) return;
+    const Enemy *top = &g->enemy[FLAME_TOP];
+    for (int i = 1; i <= FLAMES; i++)
+        render_sprite(&g->room, rom, rom_byte(rom, 0, FLAMES_BELOW + flicker(g)), top->view_x, top->view_y - i * APART, out);
+}

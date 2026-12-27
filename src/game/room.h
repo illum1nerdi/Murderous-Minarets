@@ -5,6 +5,8 @@
 
 enum {
     ROOM_START = 0x26, /* the castle hall where the game begins */
+    ROOM_LAST_BOSSES = 0x3A, ROOM_LAST = 0x3C, /* the top of the Final Tower */
+    ROOM_THRONE = 0x3E,
     ROOM_COUNT = 0x3E,
     ROOM_SCREENS = 8,
     SCREEN_COLS = 32,
@@ -23,7 +25,8 @@ enum {
     TERRAIN_PIT = 3,
     TERRAIN_SLOW = 4,
     TERRAIN_EXIT = 5, /* this and above: exits and other special tiles */
-    TERRAIN_DEADLY = 8 /* the broken edge of a castle floor */
+    TERRAIN_DEADLY = 8, /* the broken edge of a castle floor */
+    TERRAIN_FLAME = 10  /* the Holy Flame */
 };
 
 typedef struct Room {
@@ -41,6 +44,12 @@ void room_load(Room *room, const Rom *rom, int id, RoomMode mode, int fixed_scre
 
 /* Adds the pictures of a kind of enemy. */
 void room_load_sprites(Room *room, const Rom *rom, int kind);
+
+/* Puts another picture in place of one of its screens. */
+void room_show_screen(Room *room, const Rom *rom, int screen, int shown);
+
+/* Adds the pictures for the ending. */
+void room_load_ending(Room *room, const Rom *rom);
 
 /* Adds those for a list of kinds, which starts with the sword. */
 void room_load_kinds(Room *room, const Rom *rom, unsigned kinds);

@@ -1,0 +1,33 @@
+/* The seven bells: beating a boss, taking its bell, and burning it at the Holy Flame. */
+#pragma once
+#include "render.h"
+
+/* What is going on; all else waits, except while the bell hangs there. */
+typedef enum {
+    BELL_NONE,
+    BELL_FLASHES, /* the boss is beaten */
+    BELL_HANGS,   /* ready to be taken */
+    BELL_HELD,    /* he holds it up */
+    BELL_OFFERED, /* it lies in the flame, */
+    BELL_BURNS    /* and burns */
+} BellScene;
+
+int bells_taken(const Game *game);
+int bells_burned(const Game *game);
+
+/* The tower whose bell hangs in this room, counted from 0, or -1. */
+int bell_tower(int room);
+
+/* Closes the towers without a bell, and opens the gate once all are burned. */
+void bells_change_room(Game *game, const Rom *rom);
+
+/* Starts a scene if it is time for one, and says whether it did. */
+bool bells_watch(Game *game);
+
+/* The prince steps into the flame. */
+void bells_offer(Game *game);
+
+/* Whether a scene is on, which this then carries on. */
+bool bells_hold(Game *game, const Rom *rom);
+
+void render_burning(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);

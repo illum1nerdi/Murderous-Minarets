@@ -1,6 +1,7 @@
 /* Game rules, one call per 1/60 s step. Integer arithmetic only, and no
  * platform calls, so the same rules can later go back to the NES. */
 #pragma once
+#include "bosses.h"
 #include "enemies.h"
 #include "inventory.h"
 #include "room.h"
@@ -61,7 +62,7 @@ typedef struct Game {
     uint8_t sword_button, second_button;
 
     uint16_t hp, hp_max;
-    uint8_t coins;           /* the game calls them Ludder */
+    uint16_t coins;          /* the game calls them Ludder */
     Inventory inv;
     uint8_t bells_taken, bells_burned; /* bit 0 is Tower 1's, as in world_bells */
     /* Set before game_start to move exactly as the original does, which has no
@@ -73,6 +74,11 @@ typedef struct Game {
 
     Enemy enemy[ENEMY_MAX];
     Shot shot;
+    Boss boss;
+    uint8_t bell_scene, bell_clock; /* see bells.h */
+    uint8_t ending;                /* see ending.h */
+    uint16_t ending_clock;
+    uint8_t flash, flash_color;     /* this color of each background palette is another for now; 0: none */
     uint8_t roll;  /* this step's random number */
     uint32_t seed;
     uint64_t hearts_taken; /* one bit for each room, for its heart or its treasure */
@@ -101,6 +107,9 @@ void game_step(Game *game, const Rom *rom, uint8_t buttons);
 
 /* The same with the random number given, to replay a recorded run. */
 void game_step_with(Game *game, const Rom *rom, uint8_t buttons, uint8_t roll);
+
+/* As many coins as he can hold. */
+uint16_t coins_most(const Game *game);
 
 /* The background cell at a view position. */
 typedef struct { int row, col; } Cell;

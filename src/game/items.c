@@ -13,8 +13,8 @@ int sword_strength(const Rom *rom, int kind) {
     return rom_byte(rom, BANK, STRENGTH + (unsigned)kind);
 }
 
-int shop_stage(int bells_burned) {
-    return bells_burned < 3 ? 0 : bells_burned < 5 ? 1 : 2;
+int shop_stage(int bells_taken) {
+    return bells_taken < 3 ? 0 : bells_taken < 5 ? 1 : 2;
 }
 
 ShopGood shop_good(const Rom *rom, int shop, int stage, int place) {

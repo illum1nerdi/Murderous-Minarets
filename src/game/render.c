@@ -1,6 +1,8 @@
 #include "render.h"
 
 #include "art.h"
+#include "bells.h"
+#include "ending.h"
 #include "finds.h"
 #include "maze.h"
 #include "world.h"
@@ -69,7 +71,8 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
             const Cell at = game_cell(g, x, y);
             const int px = (room->mode == MODE_TALL ? x : x + g->scroll) & 7, py = (room->mode == MODE_TALL ? y + g->scroll : y) & 7;
             const int c = pattern(room, 0x1000u + room->tile[at.row][at.col] * 16u, px, py);
-            out[y][x] = room->palette[c ? room->palette_of[at.row / 2][at.col / 2] * 4 + c : 0];
+            if (c && c == g->flash) out[y][x] = g->flash_color;
+            else out[y][x] = room->palette[c ? room->palette_of[at.row / 2][at.col / 2] * 4 + c : 0];
         }
     }
     render_entrances(g, out);
@@ -79,6 +82,7 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         if (!e->built || e->hidden || (g->new_art && art_enemy(g, e, out))) continue;
         sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
     }
+    render_burning(g, rom, out);
     const int reel = g->hurt ? g->clock - 1 : 0;
     draw_fires(g, rom, out);
     if (g->new_art) {
@@ -90,12 +94,15 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         const int frame = g->inv.spell[SPELL_MACE] ? MACE_FRAMES + (g->clock >> 4 & 3) : SWORD_FRAMES + g->sword.dir;
         sprite_16x16(room, rom, rom_byte(rom, 0, (unsigned)frame), 0, g->sword.x, g->sword.y, out);
     }
-    if (g->new_art) {
+    if (in_throne_room(g)) {
+        /* he is among the figures there */
+    } else if (g->new_art) {
         art_prince(g, rom, reel, out);
     } else {
         sprite_16x16(room, rom, g->frame_top, reel, g->x, g->y - 16, out);
         sprite_16x16(room, rom, g->frame_bottom, reel, g->x, g->y, out);
     }
+    render_ending(g, out);
     render_found(g, rom, out);
 
     /* Each fade step takes one level of brightness off every NES color. */

@@ -4,18 +4,20 @@
  * Each input line is a button byte in hex, optionally followed by the step's random
  * number (needed to match the original's enemies) and by "shot FILE" to write the
  * picture after that step as raw NES color numbers. "clock HH" sets the step
- * counter, "sword N" the kind of sword he has, "bells HH" those he has burned (given
- * before "where"), "shot SPEED STEP" what enemies' shots carry over, and "peace"
+ * counter, "sword N" the kind of sword he has, "bells HH" those he has taken and "burned HH"
+ * those he has burned (given before "where"), "shot SPEED STEP" what enemies' shots carry over, and "peace"
  * keeps enemies out from then on. "where ROOM SCREEN X Y KIND"
  * takes the exit of that kind (or "fall") from that spot, and "carry ..." sets
  * what the original carries over from the room before. "maze DUNGEON CELL X Y" puts
  * the prince in a dungeon, and "arrive" steps until he is in the next room.
- * "health HP MOST" sets his health, and "enemy SLOT SCREEN X Y TIMER HEADING HP FRAME"
+ * "health HP MOST" sets his health, "defense HH" what he wears against blows,
+ * "homes" and 36 numbers where a boss's parts belong, and "enemy SLOT SCREEN X Y TIMER HEADING HP FRAME"
  * moves an enemy. "found HHHH" sets the dungeon entrances he knows. Prints one state
  * line per step, and with --enemies another for them. With --items there is a third
  * for the second sword, the spells and the defense; "item HH" gives him an item and
  * uses it, and "mace X Y" sets where the mace is. "fill HH" fills his hands, and
- * "treasure" brings the room's treasure to him and prints what comes of it. */
+ * "treasure" brings the room's treasure to him and prints what comes of it.
+ * A step may end in "at X Y life HP", which first moves him and sets the first enemy's health. */
 #include "game/links.h"
 #include "game/render.h"
 #include "game/treasures.h"
@@ -78,7 +80,23 @@ int main(int argc, char **argv) {
             continue;
         }
         if (sscanf(line, "bells %x", &value) == 1) {
+            game.bells_taken = (uint8_t)value;
+            continue;
+        }
+        if (sscanf(line, "burned %x", &value) == 1) {
             game.bells_burned = (uint8_t)value;
+            continue;
+        }
+        if (strncmp(line, "homes", 5) == 0) {
+            char *at = line + 5;
+            for (int i = 0; i < BOSS_PARTS * 2; i++) {
+                const uint8_t place = (uint8_t)strtol(at, &at, 16);
+                *(i < BOSS_PARTS ? &game.boss.home_x[i] : &game.boss.home_y[i - BOSS_PARTS]) = place;
+            }
+            continue;
+        }
+        if (sscanf(line, "defense %x", &value) == 1) {
+            game.inv.defense = (uint8_t)value;
             continue;
         }
         if (sscanf(line, "sword %x", &value) == 1) {
@@ -152,6 +170,12 @@ int main(int argc, char **argv) {
         unsigned roll;
         const int given = sscanf(line, "%x %x", &value, &roll);
         if (given < 1) continue;
+        const char *more = strstr(line, "at ");
+        if (more && sscanf(more, "at %x %x life %x", v, v + 1, v + 2) == 3) {
+            game.x = (uint8_t)v[0];
+            game.y = (uint8_t)v[1];
+            game.enemy[0].hp = (uint8_t)v[2];
+        }
         if (given == 2) game_step_with(&game, &rom, (uint8_t)value, (uint8_t)roll);
         else game_step(&game, &rom, (uint8_t)value);
         printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", game.screen * 256 + game.scroll, game.x, game.y, game.dir, game.frame_bottom,

@@ -49,7 +49,7 @@ typedef enum {
     ITEM_RED_DRINK,    /* 50 */
 
     ITEM_MAGIC_MACE,   /* for 16 s a mace circles him in place of his sword, which he cannot throw */
-    ITEM_FULL_CUP,     /* 250 coins */
+    ITEM_FULL_CUP,     /* as many coins as he can hold */
     ITEM_CURSED_SHIELD, /* takes the place of his shield, and counts as none */
     ITEM_EMPTY_CUP,    /* takes all his coins */
     ITEM_COUNT
@@ -68,13 +68,13 @@ int sword_strength(const Rom *rom, int kind);
 
 /* The eight shops: the two at the castle's dungeon entrances are 0 (room 31) and
  * 1 (room 36), and a dungeon's rooms lead to the one MazeCell.shop gives. Each
- * sells three things, and new ones after three bells are burned and after five. */
+ * sells three things, and new ones after three bells are taken and after five. */
 enum { SHOP_COUNT = 8, SHOP_STAGES = 3, SHOP_GOODS = 3 };
 
 typedef struct {
     uint8_t item;  /* ItemId */
-    uint8_t price; /* in coins */
+    uint16_t price; /* in coins */
 } ShopGood;
 
-int shop_stage(int bells_burned);
+int shop_stage(int bells_taken);
 ShopGood shop_good(const Rom *rom, int shop, int stage, int place); /* place 0 is on the left */
