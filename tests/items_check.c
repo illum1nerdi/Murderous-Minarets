@@ -112,6 +112,18 @@ static void check_cells(void) {
         }
 }
 
+static void check_red_scroll(void) {
+    game_start(&g, &rom);
+    game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = 0x35, .x = 0x78, .y = 0x87 });
+    int before = 0, after = 0;
+    for (int i = 0; i < ENEMY_MAX; i++) before += g.enemy[i].built;
+    item_take(&g, ITEM_RED_SCROLL);
+    item_use(&g, &rom, 0);
+    for (int i = 0; i < 60; i++) game_step(&g, &rom, 0);
+    for (int i = 0; i < ENEMY_MAX; i++) after += g.enemy[i].built;
+    check(before > 0 && after == 0 && g.hp == g.hp_max, "the red scroll empties the room");
+}
+
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: items_check ROM\n"), 2;
@@ -124,6 +136,7 @@ int main(int argc, char **argv) {
     check_crystal();
     check(loss(ITEM_NONE) == 20 && loss(ITEM_BLUE_NECKLACE) == 0 && loss(ITEM_GREEN_NECKLACE) == 12 && loss(ITEM_AGATE_NECKLACE) == 19, "the necklaces");
     check_cells();
+    check_red_scroll();
     printf("%d problems\n", problems);
     return problems > 0;
 }

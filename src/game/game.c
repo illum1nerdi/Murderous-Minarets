@@ -463,7 +463,10 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
     step_sword(g, buttons);
     if (arriving && g->room.id == ROOM_MAZE) g->sword.y = g->second.y = 0xF0; /* no sword lasts past the first step in a cell */
     enemies_move(g, rom);
-    if (arriving) return;
+    if (arriving) {
+        if (g->room.id == ROOM_MAZE) enemies_settle(g, rom);
+        return;
+    }
     move_prince(g, rom, buttons);
     finds_take(g);
     enemies_settle(g, rom);

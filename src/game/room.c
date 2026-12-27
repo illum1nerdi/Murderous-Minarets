@@ -60,9 +60,10 @@ void room_load_sprites(Room *room, const Rom *rom, int kind) {
 }
 
 static void load_tiles(Room *room, const Rom *rom) {
-    /* Compressed lists that make up each tile set; -1 ends a row. */
+    /* Compressed lists that make up each tile set; -1 ends a row. The 13 is the
+     * enemies' shot, which the original adds later in a dungeon. */
     static const int8_t sets[][6] = {
-        { 0, 1, 4, 10, 13, -1 }, { 0, 1, 5, 10, 13, -1 }, { 0, 1, 6, 10, -1 }, { 0, 1, 7, 10, -1 }, { 0, 1, 8, 10, -1 },
+        { 0, 1, 4, 10, 13, -1 }, { 0, 1, 5, 10, 13, -1 }, { 0, 1, 6, 10, -1 }, { 0, 1, 7, 10, -1 }, { 0, 1, 8, 10, 13, -1 },
     };
     memset(room->chr, 0, sizeof room->chr);
     load_item(room, rom, ITEM_HEART);

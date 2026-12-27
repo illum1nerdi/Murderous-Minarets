@@ -2,8 +2,8 @@
 #pragma once
 #include "rom.h"
 
-/* The original's numbers. tests/compare_items.py checks what each does, except for the
- * key, the figure and the red scroll, whose rooms are not built yet. */
+/* The original's numbers. tests/compare_items.py and compare_dungeon_enemies.py check
+ * what each does, except for the key, whose doors are not built yet. */
 typedef enum {
     ITEM_NONE,
     /* Worn. The original's table at F07C gives the defense for each combination of

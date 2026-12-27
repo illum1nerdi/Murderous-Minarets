@@ -9,7 +9,8 @@
  * takes the exit of that kind (or "fall") from that spot, and "carry ..." sets
  * what the original carries over from the room before. "maze DUNGEON CELL X Y" puts
  * the prince in a dungeon, and "arrive" steps until he is in the next room.
- * "found HHHH" sets the dungeon entrances he knows. Prints one state
+ * "health HP MOST" sets his health, and "enemy SLOT SCREEN X Y TIMER HEADING HP FRAME"
+ * moves an enemy. "found HHHH" sets the dungeon entrances he knows. Prints one state
  * line per step, and with --enemies another for them. With --items there is a third
  * for the second sword, the spells and the defense; "item HH" gives him an item and
  * uses it, and "mace X Y" sets where the mace is. */
@@ -98,6 +99,22 @@ int main(int argc, char **argv) {
             game.slow_step = (uint8_t)v[4];
             game.sword_button = (uint8_t)v[5];
             game.shown_dir = (uint8_t)v[6];
+            continue;
+        }
+        if (sscanf(line, "health %x %x", v, v + 1) == 2) {
+            game.hp = (uint16_t)v[0];
+            game.hp_max = (uint16_t)v[1];
+            continue;
+        }
+        if (sscanf(line, "enemy %x %x %x %x %x %x %x %x", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7) == 8 && v[0] < ENEMY_MAX) {
+            Enemy *e = &game.enemy[v[0]];
+            e->screen = (uint8_t)v[1];
+            e->x = e->view_x = (uint8_t)v[2];
+            e->y = e->view_y = (uint8_t)v[3];
+            e->timer = (uint8_t)v[4];
+            e->heading = (uint8_t)v[5];
+            e->hp = (uint8_t)v[6];
+            e->frame = (uint8_t)v[7];
             continue;
         }
         unsigned roll;

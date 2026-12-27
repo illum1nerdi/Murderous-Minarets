@@ -99,7 +99,8 @@ same room.
 ## Enemies
 
 The wide rooms of the castle have their enemies, except the large creatures made of
-several parts, and the hidden hearts that raise your most health. The towers, the ledges and the bosses are still empty. After dying you
+several parts, and the hidden hearts that raise your most health. So has every cell of the dungeons:
+all of one kind, and there again each time you come in. The towers, the ledges and the bosses are still empty. After dying you
 are back in the first room, with everything you have found.
 
 ## Layout
