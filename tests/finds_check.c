@@ -163,6 +163,8 @@ int main(int argc, char **argv) {
         game_enter(&game, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = dungeon.start,
                                         .x = 0x78, .y = 0xA0, .face_out = true });
         check(count_seen(SEEN_ON_MAP) == 0 && count_seen(SEEN_VISITED) == 1, d, "the map is not empty at first");
+        int chests = 0;
+        for (int i = 0; i < MAZE_CELLS; i++) chests += map_chest(&game.map, i);
         for (int item = FIND_MAP; item <= FIND_COMPASS; item++) {
             check(walk_cells((uint8_t)cell_of[item]), d, item == FIND_MAP ? "no way to the Map" : "no way to the Compass");
             save(d, item == FIND_MAP ? "map-room" : "compass-room", false);
@@ -180,14 +182,14 @@ int main(int argc, char **argv) {
                 check(count_seen(SEEN_VISITED) + count_seen(SEEN_ON_MAP) == reachable, d, "the Map shows the wrong cells");
                 check(count_marks(MARK_NONE) == MAZE_CELLS, d, "marks without the Compass");
             } else {
-                check(count_marks(MARK_SHOP) == shops && count_marks(MARK_EXIT) == 1 && count_marks(MARK_ITEM) == 0, d, "the Compass marks the wrong cells");
+                check(count_marks(MARK_SHOP) == shops && count_marks(MARK_EXIT) == 1 && count_marks(MARK_ITEM) == chests, d, "the Compass marks the wrong cells");
             }
         }
         save(d, "after", false);
         /* The Compass on its own, with the Map still to find. */
         const uint16_t maps = game.map.dungeon_maps;
         game.map.dungeon_maps = 0;
-        check(count_seen(SEEN_ON_MAP) == 0 && count_marks(MARK_ITEM) == 1, d, "the Compass alone does not mark the Map");
+        check(count_seen(SEEN_ON_MAP) == 0 && count_marks(MARK_ITEM) == chests + 1, d, "the Compass alone does not mark the Map");
         save(d, "compass-only", true);
         game.map.dungeon_maps = maps;
         const int tiles = count_tiles();

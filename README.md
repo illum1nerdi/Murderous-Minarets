@@ -134,7 +134,9 @@ With its switch off, his health stands at the top as in the original, dot for do
 
 Slain enemies leave coins as often as in the original, but stronger ones leave dearer
 coins: 10, 25 and 50 besides the original's 1 and 5. A beaten boss leaves a shower of
-them. The rules are in `src/game/coins.c`, and `build/coins_check` with the ROM's path
+them. A chest stands in every dead end of the dungeons that holds nothing else; a sword
+breaks it for good, and 5 to 15 coins of one value fly out. How likely each value is stands
+at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
 tests them.
 
 ## Items

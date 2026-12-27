@@ -175,7 +175,7 @@ static void slay(Console *c, Game *g, const Rom *rom, const char *rest) {
     int count = 0;
     for (int i = 0; i < HEART_SLOT; i++) {
         Enemy *e = &g->enemy[i];
-        if (!e->built || e->slain || e->type >= KIND_COIN || e->type == TOWERTOP || e->type == GATE_LEFT || e->type == GATE_RIGHT) continue;
+        if (!e->built || e->slain || e->type >= KIND_BELL || e->type == TOWERTOP || e->type == GATE_LEFT || e->type == GATE_RIGHT) continue;
         e->slain = true;
         count++;
     }

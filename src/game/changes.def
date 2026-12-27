@@ -23,6 +23,7 @@ CHANGE(HOLES, "holes", MAPS, "A black hole marks each dungeon entrance he has fo
 CHANGE(PURSE, "purse", RULES, "He can hold 999 Ludder, not 250.")
 CHANGE(COINS, "coins", RULES, "Coins of 10, 25 and 50 too, from stronger enemies.")
 CHANGE(SHOWER, "shower", RULES, "A beaten boss bursts into coins.")
+CHANGE(CHESTS, "chests", RULES, "Dead ends in the dungeons hold chests of coins, which a sword breaks.")
 CHANGE(PRICES, "prices", RULES, "Shops ask twice the original's prices.")
 CHANGE(KEEP, "keep", RULES, "Dying costs nothing he has found. In the original he keeps only what the password holds, and hearts and treasures lie there again.")
 CHANGE(BOSSES, "bosses", RULES, "A boss whose bell is taken stays away.")
