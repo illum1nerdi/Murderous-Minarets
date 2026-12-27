@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
         g.room.mode = world_mode(g.room.id);
         g.screen = (uint8_t)atoi(argv[2]);
         g.y = 0x80;
-        map_enter(&g.map, g.room.id);
+        map_visit(&g.map, g.room.id, g.screen);
         if (argc > 5) g.map.entrances = 0x3FF;
         render_worldmap(&g, argc > 4 ? (unsigned)atoi(argv[4]) : 0, view);
         return save(argv[3], view);
@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
         const AreaId area = world_area(room);
         if (area == AREA_UNUSED) continue;
         Map map = { 0 };
-        map_enter(&map, room);
+        map_visit(&map, room, 0);
         for (int screen = 0; screen < world_screens(room); screen++) {
             const WorldmapSpot at = worldmap_spot(&map, room, screen);
             places++;
