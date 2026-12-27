@@ -1,16 +1,17 @@
 /* Checks the new graphics: the same game played with and without them must stay the
- * same in every way, and the repainted prince must cover the original's pixels exactly,
- * except between two steps, where the original has no picture.
+ * same in every way, and the repainted prince and enemies must cover the original's pixels
+ * exactly, except between two of his steps, where the original has no picture.
  * With a file name, writes his 36 walking pictures as letters.
  * Usage: art_check ROM [FILE] */
 #include "game/art.h"
 #include "game/links.h"
+#include "game/world.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { RUNS = 2, STEPS = 1200, LINKS = 0x55, NONE = 0xFF, PICTURES = 18, BOTTOMS = 0x9363, TOPS = 0x9375 };
+enum { RUNS = 2, STEPS = 1200, LINKS = 0x55, TOPS_FROM = 0x0F, TOWERS = 7, DUNGEONS = 10, CELLS = 16, PLACES = LINKS + TOWERS + DUNGEONS * CELLS, NONE = 0xFF, PICTURES = 18, BOTTOMS = 0x9363, TOPS = 0x9375 };
 
 static uint8_t image[16 + ROM_PRG_SIZE + 1];
 static Rom rom;
@@ -29,6 +30,39 @@ static int prince_differs(const Game *g) {
             bad += there != (him[y][x] != NONE);
         }
     return bad;
+}
+
+static long plain_kind[256]; /* enemies without a new picture */
+
+/* A repainted enemy covers the original's dots and no others. */
+static int enemies_differ(const Game *g, long *painted) {
+    int bad = 0;
+    for (int i = 0; i < ENEMY_MAX; i++) {
+        const Enemy *e = &g->enemy[i];
+        if (!e->built || e->hidden) continue;
+        memset(him, NONE, sizeof him);
+        if (!art_creature(g, &rom, e, him)) {
+            if (e->type < KIND_BELL) plain_kind[e->type]++;
+            continue;
+        }
+        ++*painted;
+        for (int y = 0; y < VIEW_H; y++)
+            for (int x = 0; x < VIEW_W; x++) {
+                const int px = x - e->view_x, py = y - e->view_y;
+                const bool there = px >= 0 && px < 16 && py >= 0 && py < 16 && sprite_pixel(&g->room, &rom, e->frame, px, py);
+                bad += there != (him[y][x] != NONE);
+            }
+    }
+    return bad;
+}
+
+/* Behind every link, the tops of the towers, and some cells of each dungeon. */
+static Warp place(int i) {
+    if (i < LINKS) return link_record(&rom, i);
+    i -= LINKS;
+    if (i < TOWERS) return (Warp){ .mode = MODE_TALL, .room = (uint8_t)(TOPS_FROM + i) };
+    i -= TOWERS;
+    return (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)(i / CELLS), .cell = (uint8_t)(i % CELLS * 17), .face_out = true };
 }
 
 static void write_prince(const char *path) {
@@ -61,14 +95,14 @@ int main(int argc, char **argv) {
     const char *error;
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     static const uint8_t ways[] = { BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_UP | BTN_RIGHT, BTN_UP | BTN_LEFT, BTN_DOWN | BTN_RIGHT, BTN_DOWN | BTN_LEFT };
-    long steps = 0, outline = 0, rules = 0, differ = 0, between = 0;
+    long steps = 0, outline = 0, rules = 0, differ = 0, between = 0, off = 0, painted = 0;
     srand(1);
-    for (int link = 0; link < LINKS; link++) {
-        const Warp warp = link_record(&rom, link);
+    for (int from = 0; from < PLACES; from++) {
+        const Warp warp = place(from);
         if (warp.room >= ROOM_COUNT) continue;
         for (int run = 0; run < RUNS; run++) {
             memset(&plain, 0, sizeof plain);
-            plain.seed = (uint32_t)(link * RUNS + run + 1);
+            plain.seed = (uint32_t)(from * RUNS + run + 1);
             fancy = plain;
             fancy.new_art = true;
             game_start(&plain, &rom);
@@ -84,6 +118,7 @@ int main(int argc, char **argv) {
                 if (!fancy.frame_between) outline += prince_differs(&fancy);
                 else between++;
                 if (i % 8 == 0) {
+                    off += enemies_differ(&fancy, &painted);
                     render_game(&plain, &rom, view_plain);
                     render_game(&fancy, &rom, view_fancy);
                     differ += memcmp(view_plain, view_fancy, sizeof view_plain) != 0;
@@ -95,7 +130,9 @@ int main(int argc, char **argv) {
             }
         }
     }
+    for (int i = 0; i < 256; i++) if (plain_kind[i]) printf("kind %02X looks as it did %ld times\n", (unsigned)i, plain_kind[i]);
     if (argc == 3) write_prince(argv[2]);
     printf("%ld steps, %ld of them between his: %ld with different rules, %ld dots off the prince's outline, %ld pictures changed\n", steps, between, rules, outline, differ);
-    return rules || outline || !between || !differ;
+    printf("%ld enemies painted, %ld dots off their outlines\n", painted, off);
+    return rules || outline || off || !between || !painted || !differ;
 }

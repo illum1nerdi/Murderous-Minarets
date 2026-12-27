@@ -6,6 +6,7 @@
 #include "ending.h"
 #include "finds.h"
 #include "maze.h"
+#include "scenery.h"
 #include "world.h"
 
 /* Sprite tables in the original's code bank, by sprite number. */
@@ -35,6 +36,8 @@ int sprite_pixel(const Room *room, const Rom *rom, int number, int x, int y) {
     const int sy = flags & 0x80 ? 15 - y : y, sx = flags & 0x40 ? 7 - x % 8 : x % 8;
     return pattern(room, (tile & 1) * 0x1000u + (tile & 0xFE) * 16u + (sy & 8) * 2u, sx, sy & 7);
 }
+
+int sprite_palette(const Rom *rom, int number, int x) { return rom_byte(rom, 0, (unsigned)((x >= 8 ? FLAGS_RIGHT : FLAGS_LEFT) + number)) & 3; }
 
 /* The blink steps through the sprite palettes. */
 static void sprite_16x16(const Room *room, const Rom *rom, int number, int blink, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
@@ -85,12 +88,19 @@ void render_health(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
 
 void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     const Room *room = &g->room;
+    const SceneryScreen *new_room[ROOM_SCREENS] = { 0 };
+    if (g->new_art && change_on(g, CHANGE_ROOMS)) /* the two screens in view */
+        for (int i = 0; i < 2; i++) {
+            const int screen = game_cell(g, i * (VIEW_W - 1), i * (VIEW_H - 1)).col / SCREEN_COLS;
+            new_room[screen] = scenery_screen(room, screen, g->clock);
+        }
     for (int y = 0; y < VIEW_H; y++) {
         for (int x = 0; x < VIEW_W; x++) {
             const Cell at = game_cell(g, x, y);
             const int px = (room->mode == MODE_TALL ? x : x + g->scroll) & 7, py = (room->mode == MODE_TALL ? y + g->scroll : y) & 7;
             const int c = pattern(room, 0x1000u + room->tile[at.row][at.col] * 16u, px, py);
             if (c && c == g->flash) out[y][x] = g->flash_color;
+            else if (new_room[at.col / SCREEN_COLS]) out[y][x] = (*new_room[at.col / SCREEN_COLS])[at.row * 8 + py][at.col % SCREEN_COLS * 8 + px];
             else out[y][x] = room->palette[c ? room->palette_of[at.row / 2][at.col / 2] * 4 + c : 0];
         }
     }
@@ -103,7 +113,7 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
             art_dear_coin(g, e, out);
             continue;
         }
-        if (g->new_art && art_enemy(g, e, out)) continue;
+        if (g->new_art && change_on(g, CHANGE_ENEMIES) && art_enemy(g, rom, e, out)) continue;
         sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
     }
     render_burning(g, rom, out);
