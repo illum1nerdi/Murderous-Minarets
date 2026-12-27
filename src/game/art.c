@@ -32,6 +32,7 @@ static uint8_t color(const Room *room, char letter, int blink) {
     case 'k': c = 1; break;
     case 'l': c = 2; break;
     case 'b': c = 3; break;
+    case '1': case '2': case '3': return room->palette[16 + (blink & 3) * 4 + letter - '0']; /* the original's own */
     case 'r': c = 1; palette = GOLD_PALETTE; break;
     case 'g': c = 2; palette = GOLD_PALETTE; break;
     default: c = 3; palette = GOLD_PALETTE; break;
@@ -196,33 +197,46 @@ static void between_steps(const Game *g, const Rom *rom, int picture, Pixels p) 
         }
 }
 
-void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]) {
-    Pixels p;
-    char letters[H][W];
-    const int picture = g->frame_between && change_on(g, CHANGE_WALK) ? walking_picture(g, rom) : -1;
-    if (picture >= 0) between_steps(g, rom, picture, p);
-    else load_picture(g, rom, g->frame_top, g->frame_bottom, p);
-    repaint(p, letters);
-    draw(&g->room, letters[0], W, H, reel, g->x, g->y - 16, out);
-}
-
-void art_shield(const Game *g, const Rom *rom, bool before, uint8_t out[VIEW_H][VIEW_W]) {
+/* Puts the shield he holds up into his own picture, so that he takes no more sprites than
+ * without it. Where it is beyond him, the arm that holds it makes room. */
+static void raise_shield(const Game *g, int step, char letters[H][W]) {
+    enum { SHOULDER = 13, BELT_END = 23 };
     static const struct { uint8_t picture; bool mirrored; } look[FACE_DOORWAY - 1] = {
         { 0, false }, { 0, true }, { 1, false }, { 2, false }, { 3, false }, { 3, true }, { 4, false }, { 4, true },
     };
-    static const struct { int8_t left, top; bool behind; } place[5] = { { 12, 12, false }, { -4, 9, true }, { 4, 13, false }, { 9, 9, true }, { 7, 13, false } };
-    const int step = walking_picture(g, rom);
-    if (!g->shield || step < 0 || step / 2 >= FACE_DOORWAY - 1) return;
+    /* arm: the columns it gives up, and the one beside them, which becomes his edge. */
+    static const struct { uint8_t left, top; bool beyond; uint8_t arm, arm_end, edge; } place[5] = {
+        { 10, 12, false, 0, 0, 0 }, { 0, 9, true, 0, 4, 4 }, { 4, 13, false, 0, 0, 0 }, { 7, 9, true, 12, W, 11 }, { 7, 13, false, 0, 0, 0 },
+    };
+    if (step < 0 || step / 2 >= FACE_DOORWAY - 1) return;
     const int picture = look[step / 2].picture, kind = g->shield == SHIELD_CURSED ? 0 : g->shield - 1; /* the cursed one passes for bronze */
-    if (place[picture].behind != before) return;
+    const int flip = look[step / 2].mirrored ? W - 1 : 0; /* x ^ flip mirrors a column */
+    for (int y = SHOULDER; y < BELT_END && place[picture].beyond; y++) {
+        for (int x = place[picture].arm; x < place[picture].arm_end; x++) letters[y][x ^ flip] = '.';
+        if (letters[y][place[picture].edge ^ flip] != '.') letters[y][place[picture].edge ^ flip] = 'k';
+    }
     for (int y = 0; y < SHIELD_ART_H; y++)
-        for (int x = 0; x < SHIELD_ART_W; x++) {
-            char c = shield_art[kind][picture][y][x];
-            const int across = place[picture].left + x, px = g->x + (look[step / 2].mirrored ? W - 1 - across : across), py = g->y - 16 + place[picture].top + y;
-            if (c == '.' || px < 0 || px >= VIEW_W || py < 0 || py >= VIEW_H) continue;
-            if (c != 'k' && g->shield_rings > SHIELD_RINGS / 2) c = 'c'; /* it flashes as it stops a shot */
-            out[py][px] = color(&g->room, c, 0);
+        for (int x = 0; x < SHIELD_ART_W && place[picture].left + x < W; x++) {
+            char *at = &letters[place[picture].top + y][(place[picture].left + x) ^ flip], c = shield_art[kind][picture][y][x];
+            if (c == '.' || (place[picture].beyond && *at != '.')) continue;
+            *at = c != 'k' && g->shield_rings > SHIELD_RINGS / 2 ? 'c' : c; /* it flashes as it stops a shot */
         }
+}
+
+void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]) {
+    Pixels p;
+    char letters[H][W];
+    const int step = walking_picture(g, rom);
+    if (g->new_art && g->frame_between && step >= 0 && change_on(g, CHANGE_WALK)) between_steps(g, rom, step, p);
+    else load_picture(g, rom, g->frame_top, g->frame_bottom, p);
+    if (g->new_art) {
+        repaint(p, letters);
+    } else {
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) letters[y][x] = ".123"[p[y][x]];
+    }
+    if (g->shield) raise_shield(g, step, letters);
+    draw(&g->room, letters[0], W, H, reel, g->x, g->y - 16, out);
 }
 
 void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]) {

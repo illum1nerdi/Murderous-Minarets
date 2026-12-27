@@ -4,12 +4,9 @@
 #include "render.h"
 
 /* The original's picture of the prince, repainted inside its outline. Between two steps
- * he has one more, made from those two. */
+ * he has one more, made from those two. With his shield up it is part of the picture,
+ * also in the original's graphics, for which only that calls this. */
 void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]);
-
-/* The shield he holds up, in either graphics: call it before he is drawn, for when it is
- * behind him, and after. */
-void art_shield(const Game *g, const Rom *rom, bool before, uint8_t out[VIEW_H][VIEW_W]);
 
 void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]);
 

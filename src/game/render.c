@@ -89,14 +89,12 @@ void render_health(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
 static void draw_prince(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     const int reel = g->hurt ? g->clock - 1 : 0;
     if (in_throne_room(g)) return; /* he is among the figures there */
-    art_shield(g, rom, true, out);
-    if (g->new_art) {
+    if (g->new_art || g->shield) {
         art_prince(g, rom, reel, out);
     } else {
         sprite_16x16(&g->room, rom, g->frame_top, reel, g->x, g->y - 16, out);
         sprite_16x16(&g->room, rom, g->frame_bottom, reel, g->x, g->y, out);
     }
-    art_shield(g, rom, false, out);
 }
 
 void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {

@@ -186,8 +186,10 @@ walks at three quarters of his pace and can't throw. It stops every shot from th
 him back, but costs 20% less with the Shield, 40% with the Lion Shield and 60% with the
 Shield of the King, on top of what his armor takes off. The cursed shield goes up too, and
 stops nothing. He can't raise one at a merchant's or while the Magic Mace circles him. The rules are in
-`src/game/shield.c`, the pictures in `tools/art/sprites.py`, and `build/shield_check` with
-the ROM's path tests them. The switch is `raisedshield`.
+`src/game/shield.c`, the shields' pictures in `tools/art/sprites.py`, and `build/shield_check` with
+the ROM's path tests them. The switch is `raisedshield`. The shield is
+drawn into his own sprite, which is swapped, so on an NES he takes four sprites on a line,
+as without it. That is two with the original's graphics, and four while the shield is up.
 
 ## Rooms
 

@@ -1,6 +1,7 @@
 /* Checks the raised shield: his pace, throwing, shots, and what a hit costs from each side.
  *
- * usage: shield_check ROM [PICTURES] */
+ * usage: shield_check ROM [PICTURES [POSES]] */
+#include "game/art.h"
 #include "game/bosses.h"
 #include "game/game.h"
 #include "game/render.h"
@@ -116,6 +117,28 @@ int main(int argc, char **argv) {
     game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = 0x31 });
     for (int i = 0; i < 3; i++) game_step(&g, &rom, BTN_B);
     check(!g.shield, "not in a shop");
+    /* With the shield up he is one picture, no larger than without it. */
+    f = argc > 3 ? fopen(argv[3], "wb") : NULL;
+    for (int n = 0; n < 2 * 3 * 8 * 4; n++) {
+        const int way = n / 4 % 8, step = way * 2 + (n >> 1 & 1);
+        game_start(&g, &rom);
+        g.new_art = n < 3 * 8 * 4;
+        g.shield = (uint8_t)(n / 32 % 3 + 1);
+        g.frame_bottom = rom_byte(&rom, 0, 0x9363u + (unsigned)step);
+        g.frame_top = rom_byte(&rom, 0, 0x9375u + (unsigned)step);
+        g.frame_between = n & 1;
+        memset(view, 0xFF, sizeof view);
+        art_prince(&g, &rom, 0, view);
+        int outside = 0;
+        for (int y = 0; y < VIEW_H; y++)
+            for (int x = 0; x < VIEW_W; x++) {
+                const bool within = x >= g.x && x < g.x + 16 && y >= g.y - 16 && y < g.y + 16;
+                outside += !within && view[y][x] != 0xFF;
+                if (within && f && g.new_art) fputc(view[y][x], f);
+            }
+        check(!outside, "the shield is within his own sprite");
+    }
+    if (f) fclose(f);
     if (argc > 2 && (f = fopen(argv[2], "wb"))) {
         for (int n = 0; n < 40; n++) {
             ready(ITEM_SHIELD + n / 8 % 3, n % 8);
