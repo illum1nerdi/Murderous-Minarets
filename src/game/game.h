@@ -78,6 +78,8 @@ typedef struct Game {
     bool through_doorway, on_ring, arriving;
     Warp warp;
 
+    uint8_t found, found_clock; /* the DungeonFind he is holding up, and for how many more steps */
+
     Map map;
 } Game;
 

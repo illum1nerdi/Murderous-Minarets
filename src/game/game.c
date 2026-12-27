@@ -1,5 +1,6 @@
 #include "game.h"
 
+#include "finds.h"
 #include "links.h"
 #include "maze.h"
 #include "world.h"
@@ -410,13 +411,15 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
     enemies_move(g, rom);
     if (arriving) return;
     move_prince(g, rom, buttons);
+    finds_take(g);
     enemies_settle(g, rom);
 }
 
 void game_step_with(Game *g, const Rom *rom, uint8_t buttons, uint8_t roll) {
     g->buttons = buttons;
     g->roll = roll;
-    if (g->leaving != LEAVE_NO) step_leaving(g, rom);
+    if (finds_hold(g)) { /* all else waits */ }
+    else if (g->leaving != LEAVE_NO) step_leaving(g, rom);
     else play(g, rom, buttons);
     g->clock++;
 }

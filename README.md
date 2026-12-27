@@ -17,7 +17,8 @@ SDL3 is taken from the system when installed, else downloaded and built.
 | Move | D-pad or left stick | Arrows or WASD |
 | Throw sword | Bottom or left face button | Z or Space |
 | Pause | Start | Enter |
-| World map (up and down scroll it) | Back (Select) | M or Backspace |
+| Map: the dungeon's in a dungeon, else the world map (up and down scroll it) | Back (Select) | M or Backspace |
+| Dungeon map or world map, while a map is open in a dungeon | Bottom face button | Z or Space |
 | CRT filter on or off | | F10 |
 | Full screen | | F11 or Alt+Enter |
 | Quit | | Escape |
@@ -52,6 +53,16 @@ Dungeons are drawn once you have fallen into them;
 `SHOW_ALL_DUNGEONS` in `src/game/worldmap.c` draws all ten from the start. The picture is
 made by `tools/art/worldmap.py` from the same tables as the minimap, within the NES's
 limits: 256 tiles and four palettes. Run it again when the rooms or their ways change.
+
+## Dungeon Map and Compass
+
+Each dungeon hides a Map and a Compass, which the original does not have. They work for
+that dungeon only and are kept when you leave it, until a new game. The Map lies three to six cells from where you
+fall in and the Compass seven to eleven, both in dead ends. The Map adds every cell you
+can walk to, in grey until you visit it. The Compass marks shops (red houses), items and
+the exit (a green arrow), visited or not. Both work on the minimap and on the dungeon's
+full-screen map. Their places are in `dungeon_find` in `src/game/world.c`. `build/finds_check`
+with the ROM's path walks to all twenty, takes them and checks what the maps then show.
 
 ## Status bar
 

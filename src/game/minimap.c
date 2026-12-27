@@ -4,6 +4,8 @@ enum { COLS = 5, ROWS = 3, SIZE = 8, EDGE = 4, WIDTH = COLS * SIZE + EDGE * 2, H
 
 /* Colors the sprite palettes hold in every room, so the NES needs no new ones. */
 enum { BLACK = 0x0F, BLUE = 0x1C, RED = 0x17, WHITE = 0x30, ORANGE = 0x27 };
+/* These it does need, for a dungeon's Map and Compass. */
+enum { GREY = 0x00, SHOP_RED = 0x16, GREEN = 0x2A };
 
 typedef struct {
     uint8_t (*out)[VIEW_W];
@@ -26,13 +28,47 @@ static void side_line(Pen pen, int x, int y, int side, int from, int length, int
     }
 }
 
+/* A house with a red roof, a dot, and an arrow up. */
+static void draw_mark(Pen pen, int x, int y, MapMark mark) {
+    switch (mark) {
+    case MARK_SHOP:
+        box(pen, x + 2, y + 2, 4, 3, SHOP_RED);
+        box(pen, x + 2, y + 5, 4, 1, WHITE);
+        return;
+    case MARK_ITEM:
+        box(pen, x + 3, y + 3, 2, 2, WHITE);
+        return;
+    case MARK_EXIT:
+        box(pen, x + 3, y + 2, 2, 4, GREEN);
+        box(pen, x + 2, y + 3, 4, 1, GREEN);
+        return;
+    default: return;
+    }
+}
+
+/* A cell known only from the dungeon's Map: grey, with dark walls. */
+static void draw_unexplored(Pen pen, const Game *g, MapPlace at, int x, int y) {
+    box(pen, x, y, SIZE, SIZE, GREY);
+    for (int side = 0; side < SIDES; side++) {
+        side_line(pen, x, y, side, 0, SIZE, BLACK);
+    }
+    for (int side = 0; side < SIDES; side++)
+        if (map_door(&g->map, at, side)) side_line(pen, x, y, side, SIZE / 2 - 1, 2, GREY);
+}
+
 static void draw_square(Pen pen, const Game *g, MapPlace at, int x, int y, bool here) {
     const MapSquare square = map_square(at);
     if (square.room < 0) return;
     /* A hidden double takes the place of the room it copies, in its own color. */
     const int room = map_original(g->map.room) == square.room ? g->map.room : square.room;
     const bool doubled = room != square.room;
-    if (!map_visited(&g->map, room, square.screen)) return;
+    const MapMark mark = here ? MARK_NONE : map_mark(&g->map, square);
+    const MapSeen seen = map_seen(&g->map, room, square.screen);
+    if (seen != SEEN_VISITED) {
+        if (seen == SEEN_ON_MAP) draw_unexplored(pen, g, at, x, y);
+        draw_mark(pen, x, y, mark);
+        return;
+    }
 
     const int fill = doubled ? RED : BLUE;
     box(pen, x, y, SIZE, SIZE, fill);
@@ -50,6 +86,7 @@ static void draw_square(Pen pen, const Game *g, MapPlace at, int x, int y, bool 
         box(pen, x + 3, y + 2, 2, 4, BLACK);
         box(pen, x + 2, y + 3, 4, 2, BLACK);
     }
+    draw_mark(pen, x, y, mark);
 }
 
 static void draw_frame(Pen pen) {

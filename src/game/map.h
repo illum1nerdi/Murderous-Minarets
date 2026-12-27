@@ -17,6 +17,8 @@ typedef struct {
     uint8_t sheet;        /* and the sheet that is on */
     uint8_t dungeon;      /* the dungeon he fell into last: 0 is Dungeon 1 */
     uint8_t seed, cell;   /* its starting number, and the cell he is in */
+    uint8_t maze_reach[MAZE_CELLS / 8]; /* its cells that can be walked to: some are walled off */
+    uint16_t dungeon_maps, compasses;   /* found so far, one bit for each dungeon, as in entrances */
 } Map;
 
 typedef struct {
@@ -47,6 +49,21 @@ bool map_door(const Map *map, MapPlace place, int side);
 
 /* An entrance the player has found on this screen. */
 bool map_entrance(const Map *map, MapSquare square);
+
+/* How much of a screen the maps may show. */
+typedef enum {
+    SEEN_NO,
+    SEEN_ON_MAP, /* only on this dungeon's Map: drawn in grey */
+    SEEN_VISITED
+} MapSeen;
+MapSeen map_seen(const Map *map, int room, int screen);
+
+/* What this dungeon's Compass marks on a square, visited or not. */
+typedef enum { MARK_NONE, MARK_SHOP, MARK_ITEM, MARK_EXIT } MapMark;
+MapMark map_mark(const Map *map, MapSquare square);
+
+/* The Map or Compass still lying in a cell of the dungeon he is in; DungeonFind in world.h. */
+int map_find(const Map *map, int cell);
 
 /* The room that this one is a hidden double of, else the room itself. */
 int map_original(int room);

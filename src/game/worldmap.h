@@ -9,6 +9,9 @@ typedef struct {
 /* Where a screen of a room lies on the picture. */
 WorldmapSpot worldmap_spot(const Map *map, int room, int screen);
 
+/* Letters, digits, ' and - in the map's white lettering, 8x8 each, on black. */
+void worldmap_text(const char *text, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+
 /* The map while it is open. */
 typedef struct {
     int scroll;     /* the first line of the picture under the panel */

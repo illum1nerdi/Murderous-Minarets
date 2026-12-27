@@ -139,3 +139,30 @@ MazeEnemies maze_enemies(const Rom *rom, uint8_t seed, uint8_t cell) {
     for (unsigned i = 0; i < 3; i++) out.colors[i] = rom_byte(rom, BANK, COLORS + colors + i);
     return out;
 }
+
+void maze_reach(uint8_t seed, uint8_t start, uint8_t reach[MAZE_CELLS / 8]) {
+    uint8_t queue[MAZE_CELLS];
+    int head = 0, tail = 0;
+    for (int i = 0; i < MAZE_CELLS / 8; i++) reach[i] = 0;
+    reach[start / 8] |= (uint8_t)(1 << start % 8);
+    queue[tail++] = start;
+    while (head < tail) {
+        const uint8_t cell = queue[head++];
+        const MazeCell here = maze_cell(seed, cell);
+        for (int side = 0; side < 4; side++) {
+            const uint8_t next = maze_neighbor(cell, side);
+            if (!here.open[side] || reach[next / 8] >> next % 8 & 1) continue;
+            reach[next / 8] |= (uint8_t)(1 << next % 8);
+            queue[tail++] = next;
+        }
+    }
+}
+
+DungeonFind dungeon_find(int index, int cell) {
+    /* tests/finds_check.c checks these. */
+    static const struct { uint8_t map, compass; } places[DUNGEON_COUNT] = {
+        { 0x28, 0xCD }, { 0x1E, 0xBC }, { 0x06, 0xE8 }, { 0xED, 0x16 }, { 0xF3, 0x18 },
+        { 0x27, 0x1C }, { 0x20, 0x6E }, { 0x62, 0xA1 }, { 0xDB, 0xAE }, { 0xFE, 0x24 },
+    };
+    return cell == places[index].map ? FIND_MAP : cell == places[index].compass ? FIND_COMPASS : FIND_NONE;
+}

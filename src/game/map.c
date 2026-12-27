@@ -85,6 +85,35 @@ bool map_visited(const Map *map, int room, int screen) {
     return map->visited[room] >> screen & 1;
 }
 
+static bool dungeon_bit(uint16_t bits, const Map *map) {
+    return bits >> map->dungeon & 1;
+}
+
+static bool can_reach(const Map *map, int cell) {
+    return map->maze_reach[cell / 8] >> cell % 8 & 1;
+}
+
+MapSeen map_seen(const Map *map, int room, int screen) {
+    if (map_visited(map, room, screen)) return SEEN_VISITED;
+    return room == ROOM_MAZE && dungeon_bit(map->dungeon_maps, map) && can_reach(map, screen) ? SEEN_ON_MAP : SEEN_NO;
+}
+
+int map_find(const Map *map, int cell) {
+    const DungeonFind item = dungeon_find(map->dungeon, cell);
+    if (item == FIND_NONE || dungeon_bit(item == FIND_MAP ? map->dungeon_maps : map->compasses, map)) return FIND_NONE;
+    return item;
+}
+
+MapMark map_mark(const Map *map, MapSquare square) {
+    if (square.room != ROOM_MAZE || !dungeon_bit(map->compasses, map) || !can_reach(map, square.screen)) return MARK_NONE;
+    if (map_find(map, square.screen) != FIND_NONE) return MARK_ITEM;
+    switch (maze_cell(map->seed, (uint8_t)square.screen).ring) {
+    case RING_SHOP: return MARK_SHOP;
+    case RING_OUT: return MARK_EXIT;
+    default: return MARK_NONE;
+    }
+}
+
 static MapPlace cell_place(int sheet, int cell) {
     return (MapPlace){ sheet, cell % MAZE_SIZE, cell / MAZE_SIZE };
 }

@@ -120,3 +120,11 @@ typedef struct {
 } MazeEnemies;
 
 MazeEnemies maze_enemies(const Rom *rom, uint8_t seed, uint8_t cell);
+
+/* Marks the cells that can be walked to from the start, one bit for each. */
+void maze_reach(uint8_t seed, uint8_t start, uint8_t reach[MAZE_CELLS / 8]);
+
+/* Each dungeon hides its own Map and Compass, which the original does not have.
+ * They lie in dead ends: the Map a few cells from the start, the Compass farther. */
+typedef enum { FIND_NONE, FIND_MAP, FIND_COMPASS } DungeonFind;
+DungeonFind dungeon_find(int index, int cell);
