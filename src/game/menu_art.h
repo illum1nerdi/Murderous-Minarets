@@ -16,6 +16,7 @@ extern const uint16_t menu_font[2][96]; /* white, and gold for names; from the s
 extern const MenuIcon menu_icon[ITEM_COUNT];
 extern const uint16_t menu_gauge[3][9]; /* left end, middle, right end; by pixels lit; in palette 1 */
 extern const uint16_t menu_bell[3][3]; /* by state: a whole bell and the two halves of the next; in palette 1 */
+extern const uint16_t menu_flame[2][4]; /* a torch's flame, in palette 1; tiles as in MenuIcon */
 extern const uint16_t menu_bracket; /* the upper left corner of the highlight */
 extern const uint8_t menu_tile[][16];
 

@@ -145,9 +145,19 @@ static void draw_status(const Menu *m, const Game *g, const Rom *rom, uint8_t ou
     draw_help(item_help[item], HELP, 2, out);
 }
 
+/* The four torches don't flicker together. */
+static void draw_flames(unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
+    static const uint8_t torch_x[4] = { 24, 64, 176, 216 }, offset[4] = { 0, 5, 11, 3 };
+    enum { TORCH_Y = 56 };
+    for (int i = 0; i < 4; i++)
+        for (int part = 0; part < 4; part++)
+            draw_tile(menu_flame[(clock + offset[i]) >> 3 & 1][part], RED, torch_x[i] + part % 2 * 8, TORCH_Y + part / 2 * 8, false, false, false, out);
+}
+
 static void draw_shop(const Menu *m, const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     enum { MERCHANT_X = 120, MERCHANT_Y = 97, COUNTER = 128, PRICE = 20, NAME = 23, HELP = 25, LINE = 28 };
     draw_screen(menu_counter_name, menu_counter_block, out);
+    draw_flames(m->clock, out);
     draw_merchant(g, rom, m->clock, MERCHANT_X, MERCHANT_Y, COUNTER, out);
     draw_words("LUDDER", 2, 1, GOLD_TEXT, out);
     draw_number(g->coins, 6, 2, out);

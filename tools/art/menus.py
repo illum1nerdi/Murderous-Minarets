@@ -7,6 +7,7 @@ one of four palettes for each tile. menu_ledger.c puts the text, the items, the 
 and the highlight on top. The merchant himself is not here: his shape is in the ROM, and
 tools/art/merchant.py makes only what turns it into his new colors.
 """
+import math
 import os
 import sys
 
@@ -229,10 +230,6 @@ class Picture:
         """Around a place for a 16x16 picture."""
         for i in range(-2, 18):
             for X, Y in ((x+i, y-3), (x+i, y+18), (x-3, y+i), (x+18, y+i)): s.dot(X, Y, 1)
-    def icon(s, name, x, y):
-        art, p = ICON[name]
-        s.tiles(x//8, x//8+1, y//8, y//8+1, p)
-        s.art(x, y, art)
     def tile(s, c, r): return tuple(tuple(s.px[r*8+y][c*8:c*8+8]) for y in range(8))
 
 
@@ -278,8 +275,26 @@ def bricks(s, x0, y0, x1, y1):
             s.dot(x, y, 0 if j == 7 or k == 15 else 2 if (j == 0 or k == 0) and (x//16+y//8*3) % 4 else 1)
 
 
-STOCK = {(8, 48): ['Red Drink', 'Orange Scroll', 'Green Drink', 'Figure', 'Orange Drink'], (8, 96): ['Shield', 'Chain Helmet', 'Cup', 'Leather Armor', 'Gauntlets'],
-         (168, 48): ['Green Crystal', 'Red Drink', 'Orange Crystal', 'Green Scroll', 'Red Crystal'], (168, 96): ['Hyper Armor', 'Magic Key', 'Evil Bell', 'Hyper Boots', 'Green Drink']}
+FLAMES = [["........1.......", ".......11.......", ".......11..1....", "....1.1121......", "......1121.1....", "...1.11221.1....", "....1122211.....", "....11222111....",
+           "...112232211....", "...112332211....", "...1123332211...", "...1123333211...", "....112333211...", "....11233211....", ".....112211.....", "......1111......"],
+          ["................", "......1.........", "...1...11.......", "......1211......", "...1.11211.1....", ".....12211......", "....1122211.1...", "....11222211....",
+           "....112232211...", "....112332211...", "...1122333211...", "...1123333211...", "...112333211....", "....11233211....", ".....112211.....", "......1111......"]]
+HOLDER = ["..222222222222..", "..233333333332..", "...1222222221...", "....12222221....", ".....122221.....", "......1221......", "......1221......", "......1221......",
+          "......1221......", "......1221......", ".....122221.....", "......1221......", ".......11......."]
+TORCHES = [(24, 56), (64, 56), (176, 56), (216, 56)]       # also in menu_ledger.c
+
+
+def glow(s, x, y):
+    """Lights the bricks near a flame, by whole tiles in the gold palette; they shine only close to it."""
+    for r in range(16):
+        for c in range(32):
+            far = math.hypot(c*8+4-x, (r*8+4-y)*1.1)
+            if s.attr[r][c] != STONE or far >= 34: continue
+            s.attr[r][c] = 0
+            for j in range(8):
+                for i in range(8):
+                    if far > 21: s.px[r*8+j][c*8+i] = min(s.px[r*8+j][c*8+i], 1)
+
 
 def counter():
     """He stands in the opening at 120, 96, seen down to the counter at 128."""
@@ -296,10 +311,16 @@ def counter():
         d = min(x-99, 156-x)
         h = 14-min(d, 9) if d < 12 else 5+(x % 6 > 2)
         for y in range(h): s.dot(x, 66+y, 0 if (x-99) % 6 == 5 else 3 if y == h-2 else 2 if y == h-1 else 1)
-    for (x0, y), names in STOCK.items():                   # shelves
-        s.rect(x0-4, y-6, x0+83, y+15, 0)
-        for i, name in enumerate(names): s.icon(name, x0+i*16, y)
-        for j, c in enumerate((3, 2, 1, 1, 0)): s.rect(x0-6, y+16+j, x0+85, y+16+j, c)
+    for x, y in TORCHES: glow(s, x+8, y+10)
+    for x, y in TORCHES:
+        s.tiles(x//8, x//8+1, y//8, y//8+1, 1)
+        s.tiles(x//8, x//8+1, y//8+2, y//8+3, 0)
+        s.rect(x, y, x+15, y+15, 0)
+        s.art(x, y, FLAMES[0])
+        for j, row in enumerate(HOLDER):                   # with a dark edge against the bricks
+            for i, c in enumerate(row):
+                if c != '.': s.dot(x+i, y+16+j, int(c))
+                elif any(0 <= i+k < 16 and row[i+k] != '.' for k in (-1, 1)): s.dot(x+i, y+16+j, 0)
     s.tiles(0, 31, 16, 29, 0)
     for j, c in enumerate((3, 3, 2, 2, 2, 1)): s.rect(0, 128+j, 255, 128+j, c)
     s.rect(0, 134, 255, 135, 0)
@@ -351,6 +372,7 @@ def main():
         icons.append((p, [number(cut(grid(art), x, y)) for y in (0, 8) for x in (0, 8)]))
     gauges = [[number(gauge(part, lit)) for lit in range(9)] for part in range(3)]
     bell = [[number(t) for t in bells(state)] for state in range(3)]
+    flames = [[number(cut(grid(f), x, y)) for y in (0, 8) for x in (0, 8)] for f in FLAMES]
     bracket = number(cut(grid(BRACKET), 0, 0))
     byte = lambda v: f'0x{v:02X}'
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/game/menu_art.c')
@@ -364,6 +386,7 @@ def main():
         f.write('const MenuIcon menu_icon[ITEM_COUNT] = {\n' + ''.join(f'    {{ {p}, {{ ' + ', '.join(map(str, t)) + ' } },\n' for p, t in icons) + '};\n\n')
         f.write('const uint16_t menu_gauge[3][9] = {\n' + ''.join('    { ' + ', '.join(map(str, t)) + ' },\n' for t in gauges) + '};\n\n')
         f.write('const uint16_t menu_bell[3][3] = {\n' + ''.join('    { ' + ', '.join(map(str, t)) + ' },\n' for t in bell) + '};\n\n')
+        f.write('const uint16_t menu_flame[2][4] = {\n' + ''.join('    { ' + ', '.join(map(str, t)) + ' },\n' for t in flames) + '};\n\n')
         f.write(f'const uint16_t menu_bracket = {bracket};\n\n')
         f.write(f'const uint8_t menu_tile[{len(tiles)}][16] = {{\n' + ''.join('    { ' + ', '.join(map(byte, planes(t))) + ' },\n' for t in tiles) + '};\n')
     print(len(tiles), 'tiles in all')
