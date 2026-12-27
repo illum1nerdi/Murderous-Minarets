@@ -28,6 +28,7 @@ int main(int argc, char **argv) {
     fclose(f);
     const char *error;
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
+    game.original = true;
     game_start(&game, &rom);
 
     char line[1024], path[1000];

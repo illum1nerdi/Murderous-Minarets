@@ -1,0 +1,6 @@
+/* The status bar: health, the sword in use, Ludder and the seven bells. */
+#pragma once
+#include "render.h"
+
+/* Covers everything from STATUS_TOP down, so call it after render_game. */
+void render_status(const Game *game, uint8_t out[VIEW_H][VIEW_W]);

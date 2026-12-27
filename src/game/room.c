@@ -27,21 +27,11 @@ enum {
     ROOM_TILESET = 0x8231,
 
     TILE_LISTS = 0x811C,
-    DIGITS = 0xBAB0,
-    SLASH = 0xBBD0,
 
     SPRITE_LISTS = 0x8041,
     SPRITES_PRINCE = 0x4A,
     SPRITES_SWORD = 0x17
 };
-
-/* One-bit glyphs drawn in color 2, each in the lower half of an 8x16 sprite. */
-static void load_glyphs(Room *room, const Rom *rom, unsigned dest, unsigned src, int count) {
-    for (int i = 0; i < count; i++, dest += 32) {
-        memset(room->chr + dest, 0, 32);
-        for (int y = 0; y < 8; y++) room->chr[dest + 24 + y] = rom_byte(rom, BANK_TILES, src + i * 8 + y);
-    }
-}
 
 static void load_tiles(Room *room, const Rom *rom) {
     /* Compressed lists that make up each tile set; -1 ends a row. */
@@ -49,8 +39,6 @@ static void load_tiles(Room *room, const Rom *rom) {
         { 0, 1, 4, 10, 13, -1 }, { 0, 1, 5, 10, 13, -1 }, { 0, 1, 6, 10, -1 }, { 0, 1, 7, 10, -1 }, { 0, 1, 8, 10, -1 },
     };
     memset(room->chr, 0, sizeof room->chr);
-    load_glyphs(room, rom, 0x0E80, DIGITS, 10); /* hit points */
-    load_glyphs(room, rom, 0x0FC0, SLASH, 1);
     const int8_t *set = sets[rom_byte(rom, BANK_CODE, ROOM_TILESET + room->id)];
     for (int i = 0; set[i] >= 0; i++)
         rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + set[i] * 2), room->chr);

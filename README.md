@@ -52,6 +52,16 @@ Dungeons are drawn once you have fallen into them;
 made by `tools/art/worldmap.py` from the same tables as the minimap, within the NES's
 limits: 256 tiles and four palettes. Run it again when the rooms or their ways change.
 
+## Status bar
+
+The bottom 32 lines show health, the sword in use, Ludder (the coins) and seven bells,
+one for each tower in order: an outline while it is still in the tower, solid once it is
+carried, a flame once it is burned. The picture is made by `tools/art/status.py` within
+the NES's limits: 93 tiles and three palettes. To make way for it, the camera moves
+sooner on the way down a tower than in the original. `build/status_check` with the ROM's
+path plays both versions side by side to check that every exit still leads the same way.
+The comparisons with the original switch this off (`original` in `src/game/game.h`).
+
 ## Rooms
 
 The castle, its towers and the ledges outside are connected as in the original.

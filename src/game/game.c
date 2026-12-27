@@ -14,7 +14,7 @@ enum { DIAGONAL_RATE = 0xB3 };
 
 enum {
     X_MIN = 0x0A, X_MAX = 0xE7, SCROLL_LEFT_AT = 0x40, SCROLL_RIGHT_AT = 0xB0,
-    SCROLL_UP_AT = 0x50, SCROLL_DOWN_AT = 0xB0,
+    SCROLL_UP_AT = 0x50, SCROLL_DOWN_AT = 0xB0 - (240 - STATUS_TOP), ORIGINAL_DOWN_AT = 0xB0,
     TOP_MIN = 0x20, Y_MAX = 0xDF, SWORD_LIFE = 0x80, FADE_CLOCK = 8
 };
 
@@ -166,7 +166,11 @@ static bool pixel(Game *g, Facing way) {
         return true;
     default:
         if (g->y >= Y_MAX) return false;
-        if (mode != MODE_TALL || g->y < SCROLL_DOWN_AT) g->y++; else scroll_down(g);
+        /* The status bar hides what lies ahead, so the camera moves sooner than the
+         * original's, and stops with the foot of the room at the foot of the picture. */
+        if (mode != MODE_TALL || g->y < (g->original ? ORIGINAL_DOWN_AT : SCROLL_DOWN_AT) ||
+            (!g->original && g->screen == 0 && g->scroll == 0)) g->y++;
+        else scroll_down(g);
         return true;
     }
 }
@@ -275,7 +279,7 @@ static void step_sword(Game *g, uint8_t buttons) {
     Sword *s = &g->sword;
     if (s->active) {
         static const int8_t dx[8] = { 2, -2, 0, 0, 2, -2, 2, -2 }, dy[8] = { 0, 0, -2, 2, -2, -2, 2, 2 };
-        if (s->y < 0x08 || s->y >= 0xE8 || s->x < 0x08 || s->x >= 0xF0 || ++s->age == SWORD_LIFE) {
+        if (s->y < 0x08 || s->y >= (g->original ? 0xE8 : STATUS_TOP) || s->x < 0x08 || s->x >= 0xF0 || ++s->age == SWORD_LIFE) {
             s->active = false;
             s->age = 0;
         } else if (s->dir < 4 || carry(&g->sword_diagonal_step)) {
@@ -342,9 +346,12 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
 }
 
 void game_start(Game *g, const Rom *rom) {
+    const bool original = g->original;
     memset(g, 0, sizeof *g);
     g->shown_dir = FACE_DOWN;
     g->hp = g->hp_max = 100;
+    g->coins = 50;
+    g->original = original;
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
 }
 
