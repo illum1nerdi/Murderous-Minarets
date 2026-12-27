@@ -28,7 +28,7 @@ endif()
 # The game rules: plain C with no platform code.
 add_library(game STATIC src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/enemies.c src/game/render.c)
 target_include_directories(game PUBLIC src)
-target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c)
+target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c src/game/items.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/worldmap_art.c)
 target_sources(game PRIVATE src/game/status.c src/game/status_art.c)
 

@@ -5,7 +5,7 @@
  * number (needed to match the original's enemies) and by "shot FILE" to write the
  * picture after that step as raw NES color numbers. "clock HH" sets the step
  * counter, "sword N" the kind of sword he has, and "peace"
- * takes the enemies out of the room. "where ROOM SCREEN X Y KIND"
+ * keeps enemies out from then on. "where ROOM SCREEN X Y KIND"
  * takes the exit of that kind (or "fall") from that spot, and "carry ..." sets
  * what the original carries over from the room before. "maze DUNGEON CELL X Y" puts
  * the prince in a dungeon, and "arrive" steps until he is in the next room.
@@ -34,6 +34,7 @@ int main(int argc, char **argv) {
     game.original = true;
     game_start(&game, &rom);
 
+    bool peace = false;
     const bool list_enemies = argc > 2 && strcmp(argv[2], "--enemies") == 0;
     char line[1024], path[1000];
     unsigned value;
@@ -42,10 +43,8 @@ int main(int argc, char **argv) {
             game.clock = (uint8_t)value;
             continue;
         }
-        if (strncmp(line, "peace", 5) == 0) {
-            for (int i = 0; i < ENEMY_MAX; i++) game.enemy[i].built = false;
-            continue;
-        }
+        if (strncmp(line, "peace", 5) == 0) peace = true;
+        for (int i = 0; peace && i < ENEMY_MAX; i++) game.enemy[i].built = false;
         if (sscanf(line, "sword %x", &value) == 1) {
             game.sword_kind = (uint8_t)value;
             continue;

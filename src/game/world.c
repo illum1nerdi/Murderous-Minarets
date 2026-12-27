@@ -100,3 +100,42 @@ MazeCell maze_cell(uint8_t seed, uint8_t cell) {
     out.shop = (uint8_t)((cell + (cell < 0x80)) & 7);
     return out;
 }
+
+/* Reads a list of spot numbers, up to FF, and returns the address after it. */
+static unsigned read_spots(const Rom *rom, unsigned at, Spot spot[MAZE_ENEMIES], uint8_t *count) {
+    enum { BANK = 0, SPOT_Y = 0xDF23, SPOT_X = 0xDF44, LIST_END = 0xFF };
+    for (uint8_t i; (i = rom_byte(rom, BANK, at++)) != LIST_END;)
+        if (*count < MAZE_ENEMIES) spot[(*count)++] = (Spot){ rom_byte(rom, BANK, SPOT_X + i), rom_byte(rom, BANK, SPOT_Y + i) };
+    return at;
+}
+
+MazeEnemies maze_enemies(const Rom *rom, uint8_t seed, uint8_t cell) {
+    /* A layout is a group number and one or two lists of spots. The group and the
+     * cell below pick one of 48 sets: a kind and its colors. */
+    enum { BANK = 0, LAYOUTS = 0xDF65, KINDS = 0xDFE9, COLOR_SETS = 0xE019, COLORS = 0xE049 };
+    enum { GROUP_APART = 3, GROUP_EITHER = 4, GROUP_LONG = 5, SET_HOVERS = 6, ODD_CELL = 0x95, ODD_COLORS = 0x1B };
+    const MazeCell here = maze_cell(seed, cell);
+    const uint8_t up = here.value[SIDE_UP], down = here.value[SIDE_DOWN];
+
+    /* The original adds what its generator held one step before the last. */
+    const uint8_t left = maze_neighbor(cell, SIDE_LEFT);
+    uint8_t before = seed;
+    for (int i = left ? left : MAZE_CELLS; i > 1; i--) before = (uint8_t)(before * 5 + 1);
+    const uint8_t mix = (uint8_t)(((down & 0xF0) | here.value[SIDE_LEFT] >> 4) + before);
+
+    unsigned at = rom_word(rom, BANK, LAYOUTS + (mix & 15u) * 2);
+    int group = rom_byte(rom, BANK, at++);
+    if (group == GROUP_EITHER) group = GROUP_APART + (up >> 4 & 1);
+    int set = group * 8 + (mix >> 4 & 7);
+    const uint8_t kind = rom_byte(rom, BANK, KINDS + (unsigned)set);
+    if ((here.open[SIDE_LEFT] || here.open[SIDE_RIGHT]) && (kind == 0x0F || kind == 0x2E)) set = down >> 4 & 1; /* these need whole side walls */
+
+    MazeEnemies out = { .type = rom_byte(rom, BANK, KINDS + (unsigned)set) };
+    at = read_spots(rom, at, out.at, &out.count);
+    if (group >= GROUP_APART) read_spots(rom, at, out.helper, &out.helpers);
+    out.helpers_apart = group >= GROUP_APART && group < GROUP_LONG;
+    unsigned colors = rom_byte(rom, BANK, COLOR_SETS + (unsigned)set) * 3u;
+    if (set >> 1 == SET_HOVERS / 2 && cell == ODD_CELL) colors = ODD_COLORS;
+    for (unsigned i = 0; i < 3; i++) out.colors[i] = rom_byte(rom, BANK, COLORS + colors + i);
+    return out;
+}

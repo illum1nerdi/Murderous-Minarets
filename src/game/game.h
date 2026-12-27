@@ -22,8 +22,10 @@ typedef struct {
     bool face_out;               /* back from a dungeon's shop */
 } Warp;
 
-/* Leaving a room: walk through the doorway or fade out, then arrive. */
-typedef enum { LEAVE_NO, LEAVE_START, LEAVE_WALK_UP, LEAVE_WALK_DOWN, LEAVE_FADE, LEAVE_ARRIVE, LEAVE_DEAD } Leaving;
+/* Leaving a room: walk through the doorway or fade out, then arrive. Or plunge off
+ * a deadly edge, after which he is
+ * back in the first room. */
+typedef enum { LEAVE_NO, LEAVE_START, LEAVE_WALK_UP, LEAVE_WALK_DOWN, LEAVE_FADE, LEAVE_ARRIVE, LEAVE_DEAD, LEAVE_PLUNGE } Leaving;
 
 /* The status bar covers the picture from this line down. */
 enum { STATUS_TOP = 208 };

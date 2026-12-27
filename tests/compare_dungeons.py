@@ -108,7 +108,7 @@ def compare(frames, sim, rom, tmp, begin):
         if n in shots:
             shots[n][1] = struct.unpack("<61440H", pic)
         prev = ram
-    run = subprocess.run([sim, rom], input="\n".join(script) + "\n", capture_output=True, text=True)
+    run = subprocess.run([sim, rom], input="peace\n" + "\n".join(script) + "\n", capture_output=True, text=True)
     out = run.stdout.splitlines()
     steps = 0
     for (kind, n, w), line in zip(want, out):

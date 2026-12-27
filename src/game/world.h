@@ -104,3 +104,19 @@ typedef struct {
 
 uint8_t maze_neighbor(uint8_t cell, int side);
 MazeCell maze_cell(uint8_t seed, uint8_t cell);
+
+/* The enemies in a cell: all of one kind, and there again every time he comes in. */
+enum { MAZE_ENEMIES = 8, MAZE_HELPERS_APART = 11 };
+typedef struct { uint8_t x, y; } Spot;
+typedef struct {
+    uint8_t type; /* the original's number, as in the rooms' lists */
+    uint8_t count, helpers;
+    /* Some kinds have a second set of sprites: the upper halves of tall ones, or
+     * the tail of a long one. Their numbers follow the others', or start from
+     * MAZE_HELPERS_APART if helpers_apart. */
+    bool helpers_apart;
+    Spot at[MAZE_ENEMIES], helper[MAZE_ENEMIES];
+    uint8_t colors[3]; /* of the enemies' palette */
+} MazeEnemies;
+
+MazeEnemies maze_enemies(const Rom *rom, uint8_t seed, uint8_t cell);
