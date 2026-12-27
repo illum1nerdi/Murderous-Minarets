@@ -44,11 +44,11 @@ void treasure_place(Game *g, const Rom *rom, Treasure t) {
 
 void treasure_take(Game *g, Enemy *e) {
     if (!item_take(g, e->timer)) {
-        g->hands_full = !g->original;
+        g->hands_full = change_on(g, CHANGE_HOLD_UP);
         return;
     }
     mark_taken(g);
     g->effect = SOUND_FOUND;
-    if (!g->original) finds_show_item(g, e->timer);
+    if (change_on(g, CHANGE_HOLD_UP)) finds_show_item(g, e->timer);
     e->built = false;
 }

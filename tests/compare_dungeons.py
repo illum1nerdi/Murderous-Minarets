@@ -137,7 +137,7 @@ def compare(frames, sim, rom, tmp, begin):
     for n, pic in shots.values():
         if pic:
             mine = open(f"{tmp}/{n}.raw", "rb").read()
-            worst = max(worst, sum(i % 256 >= 8 and not (0x60 <= i % 256 < 0x98 and 0x19 <= i // 256 < 0x22) and (pic[i] & 63) != mine[i] for i in range(61440)))
+            worst = max(worst, sum(i % 256 >= 8 and (pic[i] & 63) != mine[i] for i in range(61440)))
     return f"{visits} rooms, {steps} steps, at most {worst} pixels differ", steps, visits, True
 
 

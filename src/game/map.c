@@ -88,7 +88,7 @@ bool map_visited(const Map *map, int room, int screen) {
 }
 
 static bool dungeon_bit(uint16_t bits, const Map *map) {
-    return bits >> map->dungeon & 1;
+    return !map->no_finds && bits >> map->dungeon & 1;
 }
 
 static bool can_reach(const Map *map, int cell) {

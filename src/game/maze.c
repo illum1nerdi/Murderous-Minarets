@@ -140,6 +140,7 @@ void maze_enter(Game *g, const Rom *rom, Warp warp) {
 }
 
 void render_entrances(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
+    if (!change_on(g, CHANGE_HOLES)) return;
     static const uint8_t inset[8] = { 5, 3, 2, 1, 1, 0, 0, 0 }; /* a circle as big as the spot that drops him */
     for (int i = 0; i < DUNGEON_COUNT; i++) {
         const Way *way = dungeon_entrance(i);

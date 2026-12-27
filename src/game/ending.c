@@ -1,5 +1,6 @@
 #include "ending.h"
 
+#include "coins.h"
 #include "worldmap.h"
 
 /* Tables in the original's code bank. */
@@ -27,7 +28,7 @@ static void clear(Game *g) {
 }
 
 bool ending_watch(Game *g) {
-    if (g->room.id != ROOM_LAST || !g->enemy[0].gone) return false;
+    if (g->room.id != ROOM_LAST || !g->enemy[0].gone || coins_lie_about(g)) return false;
     clear(g);
     next(g, ENDING_FLASH);
     return true;
@@ -113,7 +114,7 @@ bool ending_hold(Game *g, const Rom *rom, uint8_t buttons) {
 void render_ending(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     static const char *const lines[2] = { "THE BELLS ARE SILENT", "AND PEACE IS BACK IN THE LAND" };
     enum { FIRST_LINE = 176, LINE = 12 };
-    if (g->ending != ENDING_DONE) return;
+    if (g->ending != ENDING_DONE || !change_on(g, CHANGE_ENDING)) return;
     for (int i = 0; i < 2; i++) {
         int length = 0;
         while (lines[i][length]) length++;

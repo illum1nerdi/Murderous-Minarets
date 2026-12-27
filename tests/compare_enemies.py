@@ -211,9 +211,6 @@ def excuse(before, ram, line):
     if before[0x4A0] and (not ram[0x4A0] or ram[0x4DC]):  # the mace is back at once
         if unbuilt_at(before[0x70B], before[0x708]):
             return "a hit on a kind not built yet"
-        if sum(not before[0x382 + i] and not before[0x3C2 + i] and near(before[0x710 + i * 4], before[0x708]) and near(before[0x713 + i * 4], before[0x70B])
-               for i in range(18)) > 1:
-            return "a hit on two at once, where the original hurts the wrong one"
     return None
 
 

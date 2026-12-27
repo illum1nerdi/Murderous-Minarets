@@ -23,7 +23,6 @@ int main(int argc, char **argv) {
     const int effect = argc > 5 && argv[4][0] != '-' ? (int)strtol(argv[4], NULL, 16) : 0, at = effect ? atoi(argv[5]) : 0;
     FILE *wave = !strcmp(argv[argc - 2], "--wav") ? fopen(argv[argc - 1], "wb") : NULL;
     sound_init(&sound);
-    sound.original = true;
     apu_init(&apu);
     for (int i = 0; i < VOICES; i++) {
         unsigned in_phrase, back, transpose;

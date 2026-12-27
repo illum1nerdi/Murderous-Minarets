@@ -52,7 +52,7 @@ static const struct {
 };
 
 static int item_here(const Game *g) {
-    return g->room.id == ROOM_MAZE && !g->original ? map_find(&g->map, g->map.cell) : FIND_NONE;
+    return g->room.id == ROOM_MAZE && change_on(g, CHANGE_MAP_ITEMS) ? map_find(&g->map, g->map.cell) : FIND_NONE;
 }
 
 static void hold_up(Game *g) {

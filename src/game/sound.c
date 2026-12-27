@@ -18,6 +18,7 @@ void sound_init(Sound *s) {
 
 static void start(Sound *s, Tune *t, const Rom *rom, int id) {
     if (id == SOUND_NONE) return;
+    t->starts = false;
     t->playing = false;
     t->id = SOUND_NONE;
     if (id >= SOUND_COUNT) return;
@@ -33,7 +34,7 @@ static void start(Sound *s, Tune *t, const Rom *rom, int id) {
         v->reg[0] = i == 1 ? 0x08 : 0x0F;
         v->reg[1] = 0x7F;
         /* The original forgets these two, so a piece cut short can upset the next. */
-        if (!s->original) v->in_phrase = false, v->transpose = 0;
+        if (s->clean) v->in_phrase = false, v->transpose = 0;
     }
 }
 
@@ -43,7 +44,7 @@ static bool is_jingle(int id) {
 
 void sound_music(Sound *s, const Rom *rom, int id) {
     if (id == SOUND_NONE) return;
-    if (!s->original && s->music.playing && !is_jingle(id) && id < SOUND_COUNT) {
+    if (s->flows && s->music.playing && !is_jingle(id) && id < SOUND_COUNT) {
         if (is_jingle(s->music.id)) s->next = (uint8_t)id;
         if (is_jingle(s->music.id) || s->music.id == id) return;
     }
@@ -52,7 +53,9 @@ void sound_music(Sound *s, const Rom *rom, int id) {
     start(s, &s->music, rom, id);
 }
 
-void sound_effect(Sound *s, const Rom *rom, int id) { start(s, &s->effect, rom, id); }
+void sound_effect(Sound *s, const Rom *rom, int id) {
+    start(s, &s->effect, rom, id);
+}
 
 static uint8_t next(Voice *v, const Rom *rom) {
     return rom_byte(rom, BANK, ++v->at);

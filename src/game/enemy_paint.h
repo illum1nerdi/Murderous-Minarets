@@ -1,0 +1,20 @@
+/* Repaints the original's enemies: the outline, pose and features stay, and every area of
+ * flat color gets light from the upper left, shadow and texture. */
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+enum { PAINT_W = 80, PAINT_H = 96 };
+
+/* A creature, put together from its sprites. In the original's picture a dot is its color,
+ * 1-3, plus 4 for each palette; 0 is clear. In the painted one, 1-3 are the first enemy
+ * palette, 4-6 gold and 7-9 the second enemy palette, each a layer of sprites on the NES. */
+typedef struct { int w, h; uint8_t dot[PAINT_H][PAINT_W]; } Picture;
+
+bool enemy_has_paint(int kind);
+
+/* A dungeon gives the creature a color, which its black parts take on. */
+void enemy_paint(int kind, bool dungeon, const Picture *from, Picture *to);
+
+/* The two enemy palettes, three colors each. */
+const uint8_t (*enemy_paint_colors(int kind))[3];

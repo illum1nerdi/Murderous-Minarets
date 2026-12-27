@@ -24,7 +24,41 @@ SDL3 is taken from the system when installed, else downloaded and built.
 | New or original graphics | | F9 |
 | CRT filter on or off | | F10 |
 | Full screen | | F11 or Alt+Enter |
+| Debug console, open and close | Both shoulder buttons together | ` (left of 1) |
 | Quit | | Escape |
+
+## Debug console
+
+The console opens over the game, which waits meanwhile. It lists a switch for each change
+from the original game. Up and down move, right is the new game's way, left the
+original's, and A or Enter flips. The first two rows set everything at once. B, Start,
+Escape or the key that opened it closes it. The switches last until you quit, also
+through a new game. A change shows at once or when he next enters a room.
+
+You can also type a command and press Enter; Tab brings back the last one.
+
+| Command | |
+|---|---|
+| `new`, `original` | Sets every switch |
+| `minimap`, `minimap original`, `minimap new` | Flips or sets one switch, by its name in the list |
+| `where` | The room he is in, and where |
+| `room 1C`, `tower 3`, `boss 3`, `dungeon 5`, `dungeon 5 7F` | Goes there (7F is a cell) |
+| `give shield` | Gives an item; part of the name will do |
+| `ludder 500`, `health 80 150`, `bells 5 2` | Sets his Ludder, his health and the most he can have, or the bells taken and burned |
+| `safe` | Nothing hurts him, until you say it again |
+| `slay` | Slays the enemies in the room |
+| `help`, `close` | |
+
+Two things have no switch, since the original's are not in this game: its own item and
+shop screens, and its long ending. With `keep` off, dying does what typing the password
+back in does in the original, without the password screen.
+
+To add a switch, put one line in `src/game/changes.def` and ask `change_on(game,
+CHANGE_...)` where the two games differ. The list, the commands and `build/console_check`,
+which flips every switch and plays on, pick it up from there. The comparisons with the
+original turn every switch but the graphics off, through `original` in `src/game/game.h`;
+nothing else should read that. The console is in `src/debug`, and `src/platform/overlay.c`
+draws it.
 
 ## Picture
 
@@ -36,13 +70,18 @@ cable. `--no-crt` starts with plain pixels instead. The defaults are in
 
 New graphics are being drawn to the standard of the NES's last years. F9 flips between
 them and the original's at any time, and `--old-art` starts with the original's. So far
-they cover the prince, the merchants, the swords, coins, hearts and items lying about,
-the smoke of slain enemies, the Magic Mace, the towers' bells and the flames of the Fire Magic; everything else looks as it
-did. `new_art` in `src/game/game.h` is the switch, for an options menu to use as well,
-and `src/game/art.c` draws. The prince is repainted while the game runs, from the picture
-in your ROM, so nothing of the original's is stored here. His walk has a picture between
-each two steps, made the same way; the original's graphics keep their walk of two pictures. The rest is made by
-`tools/art/sprites.py`. `build/art_check` with the ROM's path plays the same game both
+they cover the prince, the enemies and bosses, the merchants, the swords, coins, hearts
+and items lying about, the smoke of slain enemies, the Magic Mace, the towers' bells and
+all flames, and the rooms of the castle, the first hall and the courtyard; everything else
+looks as it did. The switch is `CHANGE_GRAPHICS`,
+for an options menu to use as well, and `src/game/art.c` draws. The prince and the enemies
+are repainted while the game runs, from the pictures in your ROM, so nothing of the
+original's is stored here. His walk has a picture between each two steps, made the same
+way; the original's graphics keep their walk of two pictures. How each enemy is painted
+is in `src/game/enemy_paint.c`. The rest is made by
+`tools/art/sprites.py`. The rooms are repainted from your ROM as well, in
+`src/game/scenery.c`; `build/scenery_check` checks that they keep to the NES's colors.
+`build/art_check` with the ROM's path plays the same game both
 ways to check that only the picture differs.
 
 ## Map
@@ -89,7 +128,14 @@ carried, a flame once it is burned. The picture is made by `tools/art/status.py`
 the NES's limits: 93 tiles and three palettes. To make way for it, the camera moves
 sooner on the way down a tower than in the original. `build/status_check` with the ROM's
 path plays both versions side by side to check that every exit still leads the same way.
-The comparisons with the original switch this off (`original` in `src/game/game.h`).
+With its switch off, his health stands at the top as in the original, dot for dot.
+
+## Coins
+
+Slain enemies leave coins as often as in the original, but stronger ones leave dearer
+coins: 10, 25 and 50 besides the original's 1 and 5. A beaten boss leaves a shower of
+them. The rules are in `src/game/coins.c`, and `build/coins_check` with the ROM's path
+tests them.
 
 ## Items
 

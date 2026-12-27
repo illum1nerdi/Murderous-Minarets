@@ -185,7 +185,7 @@ int main(int argc, char **argv) {
                game.warp.spawn, game.warp.screen, game.warp.fixed_screen, game.map.cell);
         if (list_enemies || list_items) {
             printf("%d %d %d %d", game.hp, game.hp_max, game.coins, game.hurt);
-            if (list_enemies) printf(" %d %d", game.effect, game.jingle ? game.jingle : game.music);
+            if (list_enemies) printf(" %d %d", game.effect == SOUND_STOP ? 0 : game.effect, game.jingle ? game.jingle : game.music);
             game.effect = game.jingle = game.music = SOUND_NONE;
             for (int i = 0; i < ENEMY_MAX; i++) {
                 const Enemy *e = &game.enemy[i];
@@ -202,6 +202,7 @@ int main(int argc, char **argv) {
         }
         if (sscanf(line, "%*[0-9A-Fa-f ]shot %999[^\r\n]", path) == 1) {
             render_game(&game, &rom, view);
+            render_health(&game, &rom, view);
             FILE *out = fopen(path, "wb");
             if (!out) return 1;
             fwrite(view, 1, sizeof view, out);

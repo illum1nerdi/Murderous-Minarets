@@ -23,7 +23,7 @@ typedef struct {
     float square_mix[31], other_mix[203];
     float taps[APU_TAPS], history[APU_TAPS];
     unsigned at, slots;
-    float high_in[2], high_out[2];
+    float high_in[2], high_out[2], low;
 } Apu;
 
 void apu_init(Apu *apu);

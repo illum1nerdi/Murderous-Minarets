@@ -17,6 +17,16 @@ void art_flame(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
  * out from any floor. */
 void art_item(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 
+/* The coins worth 10, 25 and 50, which the original doesn't have: with its graphics they
+ * take its colors and don't spin. */
+void art_dear_coin(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]);
+
 /* Whatever is in an enemy's slot. False if it has no new picture yet: then the
  * original's is drawn. */
-bool art_enemy(const Game *g, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]);
+bool art_enemy(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]);
+
+/* The creatures themselves, repainted from the player's ROM; art_enemy's own part. */
+bool art_creature(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]);
+
+/* One sprite of the flame that burns the bells, which grows tall then. */
+void art_holy_flame(const Game *g, const Rom *rom, int frame, int x, int y, uint8_t out[VIEW_H][VIEW_W]);

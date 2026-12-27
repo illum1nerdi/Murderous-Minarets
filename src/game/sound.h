@@ -47,7 +47,9 @@ typedef struct {
     uint8_t next; /* the music after a jingle */
     bool silences; /* stop what still sounds */
     bool muted;    /* the music goes on unheard */
-    bool original; /* as in the original: every piece starts at once, and over the last one's leftovers */
+    /* Two changes from the original, off at first: */
+    bool flows;    /* music that already plays goes on, and jingles are played to their end */
+    bool clean;    /* a piece takes over nothing from the one before */
     /* What this step writes: one bit for each register, and the level of the sample channel if set. */
     uint16_t written;
     uint8_t reg[SOUND_REGISTERS];
@@ -57,8 +59,7 @@ typedef struct {
 
 void sound_init(Sound *sound);
 
-/* Starts a piece, or stops with SOUND_STOP; SOUND_NONE changes nothing. Music that is
- * already playing goes on, and a jingle is played to its end first. */
+/* Starts a piece, or stops with SOUND_STOP; SOUND_NONE changes nothing. */
 void sound_music(Sound *sound, const Rom *rom, int id);
 void sound_effect(Sound *sound, const Rom *rom, int id);
 

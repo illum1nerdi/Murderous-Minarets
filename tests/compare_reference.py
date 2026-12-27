@@ -4,8 +4,7 @@ usage: compare_reference.py SIM ROM FRAME_LOG [--shot-every N]
 
 FRAME_LOG comes from the reference build's --frame-log option. The comparison
 covers normal play in the first room, up to the first hit, menu or exit. The
-original blanks the leftmost 8 pixels of the picture and shows the health at the
-top, so those are not compared.
+original blanks the leftmost 8 pixels of the picture, so those are not compared.
 """
 import argparse
 import os
@@ -71,7 +70,7 @@ def main():
     for n, path in shots.items():
         mine = open(path, "rb").read()
         ref = struct.unpack("<61440H", pictures[n + 1])
-        diff = [i for i in range(61440) if i % 256 >= 8 and not (0x60 <= i % 256 < 0x98 and 0x19 <= i // 256 < 0x22) and (ref[i] & 63) != mine[i]]
+        diff = [i for i in range(61440) if i % 256 >= 8 and (ref[i] & 63) != mine[i]]
         where = ""
         if diff:
             xs, ys = [i % 256 for i in diff], [i // 256 for i in diff]

@@ -147,7 +147,8 @@ void apu_run(Apu *a, float out[APU_STEP_SAMPLES]) {
         if (++a->slots % FINER) continue;
         float sum = 0;
         for (unsigned i = 0; i < APU_TAPS; i++) sum += a->taps[i] * a->history[(a->at + i) % APU_TAPS];
-        /* The console's own two filters, at 90 and 440 Hz. */
-        out[made++] = high_pass(a, 1, high_pass(a, 0, sum, 0.98836f), 0.94555f);
+        /* The console's own filters, at 90, 440 and 14000 Hz. */
+        a->low += 0.76f * (high_pass(a, 1, high_pass(a, 0, sum, 0.98836f), 0.94555f) - a->low);
+        out[made++] = a->low;
     }
 }
