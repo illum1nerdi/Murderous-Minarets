@@ -108,9 +108,11 @@ def enemy(ram, i):
 
 def compare(sim, rom, log, source, burned, seen, scene):
     room, y, x, screen, kind = source
-    steps, want, prev, first = [], [], None, None
+    steps, want, prev, first, sounds, pieces = [], [], None, None, [0, 0], pieces_of(rom)
     for n, ram, _ in frames(log):
         playing = ram[0x50] in SCENES
+        if first:
+            sounds = [asked(ram, prev, at, pieces) or sounds[at == 0] for at in (16, 0)]
         if not first:
             if ram[0x50] == 3 and prev and prev[0x50] != 3:
                 if ram[0x55] not in ROOMS:
@@ -123,7 +125,8 @@ def compare(sim, rom, log, source, burned, seen, scene):
             seen[f"left for state {ram[0x50]:02X}"] = seen.get(f"left for state {ram[0x50]:02X}", 0) + 1
             break
         elif ram[9] != prev[9]:
-            want.append((n, prince(ram), (ram[0x99] * 256 + ram[0x9A], ram[0x1B2] * 256 + ram[0x1B3], ram[0x9B], ram[0xA2]), ram))
+            want.append((n, prince(ram), (ram[0x99] * 256 + ram[0x9A], ram[0x1B2] * 256 + ram[0x1B3], ram[0x9B], ram[0xA2], *sounds), ram))
+            sounds = [0, 0]
             steps.append(f"{prev[0x0A]:x} {prev[0x08]:x}")
             if scene == "burn" and n - 1 < START + TO_FLAME <= n:
                 steps[-1] += f" at 58 50 life {prev[0x521]:x}"
@@ -173,6 +176,24 @@ def compare(sim, rom, log, source, burned, seen, scene):
     return True, f"{here}: {len(want)} steps, {nudged} random numbers one higher", len(want)
 
 
+def asked(ram, prev, at, pieces):
+    """The sound asked for since the last picture. In a slow step it may play already."""
+    sound, before = ram[0x7E3 + at], prev[0x7E3 + at]
+    if sound == 0xFF:
+        fresh = ram[0x7C1 + at] == 0xFF and ram[0x7C0 + at] == 0
+        return pieces.get(tuple(ram[0x7E1 + at + i] for i in PLACES), 0) if fresh and before in (0, 0xFF) else 0
+    return sound if sound != before or ram[9] != prev[9] else 0
+
+
+PLACES = (0, 1, 4, 5, 8, 9, 12, 13)
+
+
+def pieces_of(rom):
+    """Which piece it is, by where its voices begin."""
+    data = open(rom, "rb").read()[16 + 0x10000 + 0x4B73:]
+    return {tuple(data[voice * 80 + n * 2 + i] for voice in range(4) for i in range(2)): n for n in range(39, 0, -1)}
+
+
 def homes(ram):
     """The original's last boss starts from the corner instead of its place, as something
     in the loading of its room runs over the list of places."""
@@ -220,7 +241,7 @@ def difference(out, want):
             return i, f"prince: original {who}, new {mine}"
         got = tuple(map(int, parts[0].split()))
         if got != state:
-            return i, f"health, most health, coins, hurt: original {state}, new {got}"
+            return i, f"health, most health, coins, hurt, effect, music: original {state}, new {got}"
     return None
 
 

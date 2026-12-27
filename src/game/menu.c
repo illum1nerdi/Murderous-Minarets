@@ -35,7 +35,7 @@ int menu_item(const Menu *m, const Game *g, const Rom *rom) {
 
 /* To the nearest item that way: being off to the side counts more. Sideways it must be more
  * that way than up or down, so that a row stays a row. */
-static void move(Menu *m, uint8_t way) {
+static void move(Menu *m, Game *g, uint8_t way) {
     const bool shop = m->open == MENU_SHOP, across = way & (BTN_LEFT | BTN_RIGHT);
     const MenuSpot *spot = shop ? m->look->shop_spot : m->look->status_spot, from = spot[m->place];
     int best = -1, best_cost = 0;
@@ -47,6 +47,7 @@ static void move(Menu *m, uint8_t way) {
         if (best < 0 || cost < best_cost) best = i, best_cost = cost;
     }
     if (best < 0) return;
+    g->effect = SOUND_MOVE;
     m->place = (uint8_t)best;
     m->say = SAY_NOTHING;
 }
@@ -70,7 +71,10 @@ static void step_status(Menu *m, Game *g, const Rom *rom, uint8_t fresh) {
     } else if (m->place >= MENU_WORN || !item) {
         return;
     } else if (fresh & BTN_B) { /* the second time it is gone for good */
-        if (m->say == SAY_DROP) item_drop(g, m->place);
+        if (m->say == SAY_DROP) {
+            item_drop(g, m->place);
+            g->effect = SOUND_USE;
+        }
         m->say = m->say == SAY_DROP ? SAY_NOTHING : SAY_DROP;
     } else if (fresh & BTN_A) {
         if (m->say == SAY_DROP) {
@@ -79,6 +83,7 @@ static void step_status(Menu *m, Game *g, const Rom *rom, uint8_t fresh) {
             m->say = SAY_USELESS;
         } else {
             m->say = SAY_USED;
+            g->effect = SOUND_USE;
             if (acts_at_once(item)) m->open = MENU_CLOSED;
         }
     }
@@ -89,7 +94,11 @@ static void step_shop(Menu *m, Game *g, const Rom *rom, uint8_t fresh) {
         [BUY_DONE] = SAY_SOLD, [BUY_NO_SHOP] = SAY_NOTHING, [BUY_ONE_ONLY] = SAY_ONE_ONLY, [BUY_FULL] = SAY_FULL, [BUY_TOO_DEAR] = SAY_TOO_DEAR,
     };
     if (fresh & (BTN_B | BTN_START)) m->open = MENU_CLOSED;
-    else if (fresh & BTN_A) m->say = say[shop_buy(g, rom, m->place)];
+    else if (fresh & BTN_A) {
+        const Buy answer = shop_buy(g, rom, m->place);
+        m->say = say[answer];
+        if (answer == BUY_DONE) g->effect = SOUND_FOUND;
+    }
 }
 
 void menu_step(Menu *m, Game *g, const Rom *rom, uint8_t buttons) {
@@ -99,8 +108,8 @@ void menu_step(Menu *m, Game *g, const Rom *rom, uint8_t buttons) {
     if (m->held == REPEAT_AFTER + REPEAT_EVERY) m->held = REPEAT_AFTER;
     m->before = buttons;
     m->clock++;
-    if (fresh & DIRECTIONS) move(m, fresh & DIRECTIONS);
-    else if (m->held == REPEAT_AFTER) move(m, way);
+    if (fresh & DIRECTIONS) move(m, g, fresh & DIRECTIONS);
+    else if (m->held == REPEAT_AFTER) move(m, g, way);
     if (m->open == MENU_STATUS) step_status(m, g, rom, fresh);
     else step_shop(m, g, rom, fresh);
 }

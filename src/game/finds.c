@@ -71,6 +71,7 @@ void finds_take(Game *g) {
     if (item == FIND_MAP) g->map.dungeon_maps |= bit;
     else g->map.compasses |= bit;
     g->found = (uint8_t)item;
+    g->effect = SOUND_FOUND;
     hold_up(g);
 }
 

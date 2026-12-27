@@ -201,10 +201,22 @@ A beaten boss stays away; in the original it comes back, without a bell.
 `tests/compare_enemies.py` with `--beat` or `--burn` compares the fights and the flame
 with the original.
 
+## Sound
+
+All the original's music and effects, read from your ROM and played through an imitation
+of the NES sound chip. `src/game/sound.c` reads the notes, `src/platform/apu.c` makes the
+sound, and the rules only say which piece to start (`music`, `jingle` and `effect` in
+`src/game/game.h`). The shops and the status screen are silent but for effects, as in the
+original.
+
+`tests/compare_sound.py` plays every piece in the original and here, and compares each
+note; `tests/compare_enemies.py` also compares when each sound starts. `build/sound_check`
+with the ROM's path tests how the music follows the prince from room to room.
+
 ## Layout
 
 - `src/game`: the rules, in integer arithmetic with no platform code, so they can go back to the NES later
-- `src/platform`, `src/main.c`: window, controllers and timing
+- `src/platform`, `src/main.c`: window, controllers, sound and timing
 - `tests`: compares the rules, every link between rooms, and the enemies with the original
 - `tools/re`: tools for reading the original
 - `reference`: the original recompiled for Windows, for comparison only

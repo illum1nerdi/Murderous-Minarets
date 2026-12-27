@@ -41,6 +41,7 @@ int main(int argc, char **argv) {
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     game.original = true;
     game_start(&game, &rom);
+    game.jingle = game.music = SOUND_NONE;
 
     bool peace = false;
     const bool list_enemies = argc > 2 && strcmp(argv[2], "--enemies") == 0, list_items = argc > 2 && strcmp(argv[2], "--items") == 0;
@@ -184,6 +185,8 @@ int main(int argc, char **argv) {
                game.warp.spawn, game.warp.screen, game.warp.fixed_screen, game.map.cell);
         if (list_enemies || list_items) {
             printf("%d %d %d %d", game.hp, game.hp_max, game.coins, game.hurt);
+            if (list_enemies) printf(" %d %d", game.effect == SOUND_STOP ? 0 : game.effect, game.jingle ? game.jingle : game.music);
+            game.effect = game.jingle = game.music = SOUND_NONE;
             for (int i = 0; i < ENEMY_MAX; i++) {
                 const Enemy *e = &game.enemy[i];
                 if (e->built)
