@@ -133,16 +133,18 @@ FLAMES = [["...1....", "...12...", "..122...", "..1221..", ".12321..", ".123321.
           ["........", "...1.1..", "...21...", "..1221..", "..12321.", ".123321.", ".1233321", "1233321.", ".123321.", "..1221.."]]
 for i, flame in enumerate(FLAMES): pictures['torch%d' % i] = flame + [".033330.", ".012210.", "..0220..", "..0120..", "..0210..", ".002200.", ".032210.", "..0000.."]
 
-out = blank(16, 32)                                        # an arched window with leaded panes
-for y in range(32):
-    for x in range(16):
+def window(h):
+    """Arched, with leaded panes."""
+    out = blank(16, h)
+    for y, x in np.ndindex(h, 16):
         dx, dy = x - 7.5, y - 8; d = np.hypot(dx, dy) if dy < 0 else abs(dx)
         if d > 7.6: continue
-        if d > 6.6 or y >= 31: v = 0
-        elif d > 5.2 or y >= 29: v = 3 if (dx < 0 and dy < 9.6) or dy < -4 else 1
-        else: v = 0 if (x + y) % 6 == 0 or (x - y) % 6 == 0 else 3 if (x + y) % 12 < 5 and y < 17.6 else 2
+        if d > 6.6 or y >= h - 1: v = 0
+        elif d > 5.2 or y >= h - 3: v = 3 if (dx < 0 and dy < h * .3) or dy < -4 else 1
+        else: v = 0 if (x + y) % 6 == 0 or (x - y) % 6 == 0 else 3 if (x + y) % 12 < 5 and y < h * .55 else 2
         out[y][x] = str(v)
-pictures['window'] = out
+    return out
+pictures['window'] = window(32); pictures['low_window'] = window(24)
 def slit(h):
     out = blank(16, h)
     for y in range(h):
@@ -204,6 +206,68 @@ pictures['frieze'] = ["33333333", "22222222", "00000000", "03330222", "03210211"
 
 pictures['boulder'] = ["......0000......", "....00121200....", "...0122112110...", "..012212211210..", "..022122121110..", ".01221212110110.", ".02212121211010.", "0121221121101010",
                        "0212112110110110", "0121211211011010", ".01212101010010.", ".00110110100100.", "..001101010010..", "...0000101000...", "....00000000....", "................"]
+STUMP = ["....00000000....", "..003333332200..", ".03222222222210.", ".03221111122210.", ".02221333122210.", "..022111112220..", ".00002222220000.", ".03200000000210.",
+         ".03223212122110.", ".03222212121110.", ".03223212122110.", ".02222212121110.", ".03222212112110.", "0322221221211110", "02200221001100110"[:16], "00..000..00..00."]
+pictures['stump'] = STUMP
+pictures['well'] = ["..000000000000..", ".03333333332210.", "0322222222221110", "0320000000000210", "0200000000000010", "0200000000000010", "0200000000000010", "0320000000000210",
+                    "0333333333322110", "0222022222022210", "0211021111021110", "0000000000000000", "0222222022222110", "0111111011111110", ".00000000000000.", "................"]
+out = blank(16, 24)                                        # an unglazed window with bars
+for y, x in np.ndindex(24, 16):
+    dx, dy = x - 7.5, y - 8; d = np.hypot(dx, dy) if dy < 0 else abs(dx)
+    if d > 7.6: continue
+    out[y][x] = str(0 if d > 6.6 or y >= 23 else (3 if dx < 0 or dy < -5 else 1) if d > 5.4 or y >= 21 else {4: 3, 5: 1, 7: 3, 8: 1, 10: 3, 11: 1}.get(x, 0) if y % 8 != 3 else 2)
+pictures['bars'] = out
+out = blank(32, 32)                                        # a wooden door with iron bands
+for y, x in np.ndindex(32, 32):
+    dx, dy = x - 15.5, y - 15; d = np.hypot(dx, dy) if dy < 0 else abs(dx)
+    if d > 15.6: out[y][x] = 'd'; continue
+    band = y in (13, 14, 25, 26); joint = y % 8 == 7 if dy >= 0 else np.degrees(np.arctan2(-dy, dx)) % 22.5 < 4
+    out[y][x] = str(0 if d > 14.6 or 11.2 < d <= 12 else (0 if joint else 3 if dx < 0 or dy < -9 else 2) if d > 12 else (3 if y % 2 and x % 4 != 2 else 2 if y % 2 == 0 else 0) if band
+                    else 0 if x % 5 == 3 or y in (15, 27) else 2 if x % 5 == 4 else 1)
+pictures['wooden_door'] = out
+out = blank(32, 32)                                        # a big bush
+LEAVES = ["123321", "123221", "122221", "112211"]; r = np.random.default_rng(9); wave = r.integers(-1, 2, 16)
+for y, x in np.ndindex(32, 32):
+    d = np.hypot(x - 15.5, (y - 15) * 1.05) + wave[int((np.arctan2(y - 15, x - 15.5) + np.pi) / (2 * np.pi) * 15.99)] * .7
+    if d > 15: continue
+    v = int(LEAVES[y % 4][(x + y // 4 * 3 + y // 8) % 6]); shade = x + 2 * y
+    v = 0 if d > 14 else max(v - 1, 0) if shade > 62 else min(v, 2) if shade > 46 else max(v, 2) if shade < 26 else v
+    out[y][x] = str(v)
+pictures['bush'] = out
+def niche(h):
+    """A dark niche with a stone rim, 16 wide, to put something in."""
+    out = blank(16, h)
+    for y, x in np.ndindex(h, 16):
+        dx, dy = x - 7.5, y - 8; d = np.hypot(dx, dy) if dy < 0 else abs(dx)
+        if d <= 7.9: out[y][x] = '0' if d < 6 or y < h - 2 and d > 7.2 else '3' if y >= h - 2 or dx < 0 or dy < -4 else '1'
+    return out
+def into(out, x0, y0, rows):
+    for j, row in enumerate(rows):
+        for i, dot in enumerate(row):
+            if dot != '.': out[y0 + j][x0 + i] = dot
+    return out
+pictures['statue'] = into(niche(32), 3, 5, ["...0330...", "..033220..", "..030010..", "..032210..", "...0210...", ".03322210.", "0333322211", "0320322021", "0320322021", "0320222011", "0332332210", ".033222110",
+                          "..0322210.", "..0322210.", "..0322010.", "..0322010.", "..0322010.", ".03322010.", ".03322011.", ".03222011.", ".03222011.", "0332220111", "0322221111", "3333333322", "2222222111"])
+pictures['idol'] = into(niche(16), 4, 3, ["..0330..", "..0321..", "...021..", ".033221.", ".320212.", ".032211.", "..0221..", ".032221.", ".322221.", "33333322", "22222211"])
+pictures['skull'] = into(niche(16), 3, 4, ["..33332..", ".3333322.", ".3003002.", ".3003002.", ".3330322.", "..33322..", "..32321..", "..20201..", "33333332.", "2222221.."])
+LINK = [".0330.", "032230", "030030", "030020", "030020", "022220", ".0210.", "..32..", "..32..", "..21.."]
+pictures['chain'] = into(into(into(into(niche(32), 5, 2, LINK), 5, 10, LINK), 5, 18, LINK[:7]), 3, 24, ["32..32...3"[:10], "332..32.33", ".33222233.", "..322221.."])
+pictures['iron_ring'] = into(niche(16), 4, 2, ["..3332..", "..3221..", "..0210..", ".033320.", "032..210", "03....10", "03....10", "032..210", ".022110."])
+for i in range(4): pictures['wall_fire%d' % i] = into(niche(32), 4, 7, pictures['torch%d' % i])
+out = blank(8, 32)                                         # an arrow loop
+for y, x in np.ndindex(32, 8): out[y][x] = '3' if x == 0 and 1 <= y < 31 or y == 0 and 1 <= x < 7 else '1' if x == 7 and 1 <= y < 31 or y == 31 and 1 <= x < 7 else '.' if y in (0, 31) else '2' if x in (1, 6) or y in (1, 30) else '0'
+pictures['loophole'] = out
+def side_arch(right):
+    """A doorway in a wall that runs back at 45 degrees; the floor cuts it off."""
+    out = blank(32, 72)
+    for y, x in np.ndindex(72, 32):
+        if y > (x if right else 31 - x) + 40: continue
+        dx, dy = x - 15.5, y - 16; d = np.hypot(dx, dy) if dy < 0 else abs(dx)
+        if d > 16: continue
+        joint = np.degrees(np.arctan2(-dy, dx)) % 22.5 < 4 if dy < 0 else y % 8 == 7
+        out[y][x] = str(0 if d > 15 or d <= 10.4 or joint else (3 if dx < 0 or dy < -9 else 2) if d > 12 else 1)
+    return out
+pictures['left_arch'], pictures['right_arch'] = side_arch(False), side_arch(True)
 pictures['cross'] = [".....000000.....", "....03333330....", "....03000010....", "....03000010....", "0000030000100000", "0333330000333330", "0300000000000010", "0300000000000010",
                      "0311110000111110", "0000030000100000"] + ["....03000010...."] * 12 + ["....01111110....", ".....000000....."]
 pictures['hole'] = ["......0000......", "...00001000.0...", "..0100000000.1..", ".00000000000003.", ".0000000000000..", "1000000000000002", ".00000000000003.", "0000000000000002",

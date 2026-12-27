@@ -33,7 +33,7 @@ static Sound sound;
 static Audio audio;
 
 /* Another look can be put here. */
-static Menu menu = { .look = &menu_look_armory };
+static Menu menu = { .look = &menu_look_ledger };
 
 static bool try_rom(const char *path, const char **error) {
     size_t size = 0;

@@ -9,7 +9,7 @@
 CHANGE(GRAPHICS, "graphics", LOOK, "All the new drawings: the prince, items, enemies, rooms (F9).")
 CHANGE(WALK, "walk", LOOK, "Four pictures to the prince's walk, not two. Needs the new graphics.")
 CHANGE(ENEMIES, "enemies", LOOK, "Repainted enemies, bosses and Holy Flame. Needs the new graphics.")
-CHANGE(ROOMS, "rooms", LOOK, "Rooms redrawn in torchlight, where there are any yet. Needs the new graphics.")
+CHANGE(ROOMS, "rooms", LOOK, "Rooms redrawn in torchlight. Needs the new graphics.")
 CHANGE(CRT, "crt", LOOK, "The picture of a CRT television (F10).")
 CHANGE(BAR, "bar", LOOK, "The gold status bar. The original shows only health, at the top.")
 CHANGE(ENDING, "ending", LOOK, "Our own two closing lines. Without them there is no text: the original's is not in this game.")

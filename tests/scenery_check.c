@@ -4,6 +4,7 @@
  * screen in a byte each, then 4 moments of 8 screens of 256 by 240.
  * Usage: scenery_check ROM [FILE] */
 #include "game/links.h"
+#include "game/maze.h"
 #include "game/scenery.h"
 #include "game/world.h"
 
@@ -53,38 +54,60 @@ static int bad_tiles(int screens, int frame) {
     return bad;
 }
 
+static FILE *out;
+
+/* Looks at every moment of the room that is loaded. */
+static int check(Warp warp, int screens) {
+    static const SceneryScreen none;
+    int bad = 0;
+    for (int frame = 0; frame < FRAMES; frame++) {
+        const int wrong = bad_tiles(screens, frame);
+        if (wrong) printf("\nRoom %02X, screen %02X, frame %d: %d tiles have too many colors\n", warp.room, warp.fixed_screen, frame, wrong);
+        bad += wrong;
+        if (!out) continue;
+        if (!frame) fputc(warp.room, out), fputc(warp.mode, out), fputc(warp.fixed_screen, out);
+        for (int s = 0; s < ROOM_SCREENS; s++) fwrite(s < screens ? scenery_screen(&room, s, (uint8_t)(frame * 8)) : &none, 1, sizeof none, out);
+    }
+    return bad;
+}
+
 int main(int argc, char **argv) {
+    enum { DUNGEONS = 10, EVERY = 7, FIRST_BELLS = 0x0F, BELL_ROOMS = 7, FIRST_BELL_SCREEN = 0x38 };
     FILE *f = argc >= 2 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: scenery_check ROM [FILE]\n"), 1;
     const size_t size = fread(image, 1, sizeof image, f);
     fclose(f);
     const char *error;
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
-    f = argc >= 3 ? fopen(argv[2], "wb") : NULL;
+    out = argc >= 3 ? fopen(argv[2], "wb") : NULL;
     static bool seen[ROOM_COUNT];
     int bad = 0, done = 0;
     printf("Still in the original's graphics:");
-    for (int link = 0; link < LINKS; link++) {
-        const Warp warp = link_record(&rom, link);
-        if (warp.room >= ROOM_COUNT || seen[warp.room]) continue;
+    for (int link = 0; link < LINKS + BELL_ROOMS; link++) {
+        const int bell = link - LINKS;
+        const Warp warp = bell < 0 ? link_record(&rom, link)
+                                   : (Warp){ .mode = MODE_SINGLE, .room = (uint8_t)(FIRST_BELLS + bell), .fixed_screen = (uint8_t)(FIRST_BELL_SCREEN + bell) };
+        if (warp.room >= ROOM_COUNT || seen[warp.room] || warp.room == ROOM_MAZE) continue;
         seen[warp.room] = true;
         room_load(&room, &rom, warp.room, warp.mode, warp.fixed_screen);
         if (!scenery_screen(&room, 0, 0)) {
             printf(" %02X", warp.room);
             continue;
         }
-        const int screens = warp.mode == MODE_SINGLE ? 1 : world_screens(warp.room);
         done++;
-        for (int frame = 0; frame < FRAMES; frame++) {
-            const int wrong = bad_tiles(screens, frame);
-            if (wrong) printf("\nRoom %02X, frame %d: %d tiles have too many colors\n", warp.room, frame, wrong);
-            bad += wrong;
-            if (!f) continue;
-            if (!frame) fputc(warp.room, f), fputc(warp.mode, f), fputc(warp.fixed_screen, f);
-            for (int s = 0; s < ROOM_SCREENS; s++) fwrite(scenery_screen(&room, s, (uint8_t)(frame * 8)), 1, sizeof(SceneryScreen), f);
-        }
+        bad += check(warp, warp.mode == MODE_SINGLE ? 1 : world_screens(warp.room));
     }
-    if (f) fclose(f);
-    printf("\n%d rooms repainted, %d tiles with too many colors: %s\n", done, bad, bad ? "FAIL" : "ok");
+    /* the dungeons' cells, some of them */
+    static Game game;
+    int cells = 0;
+    game_start(&game, &rom);
+    for (int i = 0; i < DUNGEONS * MAZE_CELLS; i += EVERY, cells++) {
+        const Warp warp = { .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)(i / MAZE_CELLS), .cell = (uint8_t)(i % MAZE_CELLS) };
+        maze_enter(&game, &rom, warp);
+        room = game.room;
+        bad += check(warp, 1);
+    }
+    if (out) fclose(out);
+    printf("\n%d rooms and %d dungeon cells repainted, %d tiles with too many colors: %s\n", done, cells, bad, bad ? "FAIL" : "ok");
     return bad != 0;
 }

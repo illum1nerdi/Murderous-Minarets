@@ -41,22 +41,38 @@ kgggggkrrkgggrrk
 .....kkkkkk.....""".split()
 
 CHEST = """
-................
-..kkkkkkkkkkkk..
-.kcggrccccrggck.
-kcggrrrrrrrrggck
-kgggrrrrrrrrgggk
-kgggrrrrrrrrgggk
-kgggrrrkkrrrgggk
-kccccckcckcccccK
-kkkkkkkggkkkkkkk
-kcggrrkkkkrrggck
-kgggrcrkkrcrgggk
-kgggrrrrrrrrgggk
-kgggrrrrrrrrgggk
-kcccccccccccccck
-.kkkkkkkkkkkkkk.
-................""".lower().split()
+................................
+................................
+....kkkkkkkkkkkkkkkkkkkkkkkk....
+..kkkcgggkccccccccccckcgggkrkk..
+.krgkcgggkggggggggggrkcgggkrrrk.
+.kgrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kgrkcgkgkrrrrrrrrrrrkcgkgkrrgk.
+.kgrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kgkkcgggkkkkkkkkkkkkkcgggkkkgk.
+.kgrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kgrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kgrkcgkgkrrrkkkkkkrrkcgkgkrrgk.
+.kcccccccccckccccggkcccccccccck.
+.kgggggggggkcggggggrkgggggggggk.
+.kkkkkkkkkkkcgkkkkgrkkkkkkkkkkk.
+.kccccccccckcgkkkkgrkccccccccck.
+.kgggggggggkcggkkggrkgggggggggk.
+.kkkkkkkkkkkcggkkggrkkkkkkkkkkk.
+.kcrkcgggkrkcggggggrkkcgggkrrgk.
+.kcrkcgkgkrrkrrrrrrkrkcgkgkrrgk.
+.kckkcgggkkkkkkkkkkkkkcgggkkkgk.
+.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kckkcgggkkkkkkkkkkkkkcgggkkkgk.
+.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kcrkcgkgkrrrrrrrrrrrkcgkgkrrgk.
+.kckkcgggkkkkkkkkkkkkkcgggkkkgk.
+.kcgggggggggggggggggggggggggggk.
+.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.
+................................""".split()
 
 
 def coin(w, h, mark=(), size=16, light="c", face="g", dark="r"):
@@ -275,7 +291,7 @@ def main():
         f.write(f"const char heart_ring_art[16][ART_ROW] = {picture(RING, 0)};\n\n")
         f.write(f"const char bell_art[16][ART_ROW] = {picture(BELL, 0)};\n\n")
         f.write(f"const char coin_art[2][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in COINS], 0)};\n\n")
-        f.write(f"const char chest_art[16][ART_ROW] = {picture(CHEST, 0)};\n\n")
+        f.write(f"const char chest_art[CHEST_ART][CHEST_ART + 1] = {picture(CHEST, 0, 32)};\n\n")
         f.write(f"const char dear_coin_art[2][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in DEAR[:2]], 0)};\n\n")
         f.write(f"const char big_coin_art[4][BIG_ART][BIG_ART + 1] = {group([picture(p, 4, 24) for p in DEAR[2]], 0)};\n\n")
         for name, pictures in (("smoke", [smoke(i) for i in range(4)]), ("mace", MACE), ("flame", [flame(i) for i in range(4)])):
