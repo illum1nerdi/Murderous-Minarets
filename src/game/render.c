@@ -86,7 +86,7 @@ void render_health(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     }
 }
 
-static void draw_prince(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+void render_prince(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     const int reel = g->hurt ? g->clock - 1 : 0;
     if (in_throne_room(g)) return; /* he is among the figures there */
     if (g->new_art || g->shield) {
@@ -117,7 +117,7 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     }
     render_entrances(g, out);
     const bool behind_chest = chest_here(g) && chest_hides_prince(g);
-    if (behind_chest) draw_prince(g, rom, out);
+    if (behind_chest) render_prince(g, rom, out);
     render_chest(g, rom, out);
     render_find(g, out);
     for (int i = ENEMY_MAX - 1; i >= 0; i--) {
@@ -147,7 +147,7 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         const int frame = g->inv.spell[SPELL_MACE] ? MACE_FRAMES + (g->clock >> 4 & 3) : SWORD_FRAMES + g->sword.dir;
         sprite_16x16(room, rom, rom_byte(rom, 0, (unsigned)frame), 0, g->sword.x, g->sword.y, out);
     }
-    if (!behind_chest) draw_prince(g, rom, out);
+    if (!behind_chest) render_prince(g, rom, out);
     render_ending(g, out);
     render_found(g, rom, out);
 

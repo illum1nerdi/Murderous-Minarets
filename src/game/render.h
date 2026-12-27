@@ -19,3 +19,6 @@ void render_sprite(const Room *room, const Rom *rom, int number, int x, int y, u
 void render_health(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
 
 void render_game(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
+
+/* The prince alone, over what is there. */
+void render_prince(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);

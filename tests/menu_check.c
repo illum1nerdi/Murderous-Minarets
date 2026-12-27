@@ -4,8 +4,10 @@
  * usage: menu_check ROM [PICTURE_FOLDER | --merchant]
  * Writes pictures as raw NES color numbers. --merchant prints the original merchant's
  * two pictures for tools/art/merchant.py. */
+#include "game/changes.h"
 #include "game/links.h"
 #include "game/menu.h"
+#include "game/merchant.h"
 #include "game/world.h"
 
 #include <stdio.h>
@@ -18,6 +20,7 @@ static Menu m;
 static uint8_t view[VIEW_H][VIEW_W];
 static const char *folder;
 static int problems;
+static bool old_floor; /* the next shop is as in the original */
 
 static void check(bool ok, const char *what) {
     if (ok) return;
@@ -44,6 +47,7 @@ static void press(uint8_t buttons) {
 
 static void begin(int room) {
     game_start(&g, &rom);
+    change_set(&g, CHANGE_SHOP_FLOOR, !old_floor);
     for (int link = 0; room >= 0 && link < 0x60; link++) { /* the way the original goes there */
         const Warp warp = link_record(&rom, link);
         if (warp.room != room) continue;
@@ -139,11 +143,66 @@ static void check_status(void) {
     check(!m.open, "it does not open on the way out of a room");
 }
 
+static void walk(uint8_t buttons, int steps) {
+    while (steps--) game_step(&g, &rom, buttons);
+}
+
+/* On foot from the door to the merchant, around him, and out again. */
+static void check_room(void) {
+    static const int rooms[3] = { 0x31, 0x36, ROOM_MAZE_SHOP };
+    for (int i = 0; i < 3; i++) {
+        begin(rooms[i]);
+        check(merchant_alone(&g) && !merchant_near(&g), "at the door he is too far away to trade");
+        menu_open_shop(&m, &g);
+        check(!m.open, "A does nothing there");
+        save("room-door");
+        walk(BTN_DOWN, 32);
+        while (!merchant_near(&g) && g.x > 0x20) walk(BTN_LEFT, 1);
+        check(g.x - MERCHANT_X == 32, "the hint comes a tile away from him");
+        save("room-near");
+        walk(BTN_LEFT, 100);
+        check(g.x > MERCHANT_X + 8 && merchant_near(&g), "he can't walk through the merchant");
+        save("room-beside");
+        walk(BTN_DOWN, 40);
+        walk(BTN_LEFT, 40);
+        check(g.x < MERCHANT_X && merchant_behind(&g), "but he can walk by before him");
+        walk(BTN_RIGHT, 16);
+        save("room-before");
+        walk(BTN_LEFT, 12);
+        walk(BTN_UP, 45);
+        walk(BTN_RIGHT, 34);
+        check(g.x > MERCHANT_X && !merchant_behind(&g), "and behind him");
+        save("room-behind");
+        walk(BTN_DOWN, 12);
+        walk(BTN_RIGHT, 100);
+        check(!merchant_near(&g) && g.x > 0x90, "and cross the floor where the goods lay");
+        save("room-floor");
+        for (int y = 0; y < SCREEN_ROWS; y++)
+            for (int x = 0; x < SCREEN_COLS; x++) check(g.room.tile[y][x] != 0xFF, "the cloth is gone");
+        walk(BTN_UP, 60);
+        while (g.x > 0x70) walk(BTN_LEFT, 1);
+        check(!merchant_near(&g), "no hint at the ladder");
+        for (int step = 0; step < 400 && g.leaving == LEAVE_NO; step++) game_step(&g, &rom, BTN_UP);
+        check(g.leaving != LEAVE_NO, "he can leave");
+    }
+    old_floor = true;
+    begin(0x31);
+    check(!merchant_alone(&g) && merchant_near(&g), "the switch brings the goods back");
+    save("room-old");
+    old_floor = false;
+}
+
+static void approach(void) {
+    walk(BTN_DOWN, 32);
+    while (!merchant_near(&g)) walk(BTN_LEFT, 1);
+}
+
 static void check_shop(void) {
     begin(-1);
     menu_open_shop(&m, &g);
     check(!m.open, "no merchant in the hall");
     begin(0x31);
+    approach();
     g.coins = 999;
     save("shop-room");
     menu_open_shop(&m, &g);
@@ -164,11 +223,13 @@ static void check_shop(void) {
     press(BTN_B);
     check(!m.open, "B leaves");
     begin(ROOM_MAZE_SHOP);
+    approach();
     save("shop-maze-room");
     menu_open_shop(&m, &g);
     check(m.open == MENU_SHOP, "the dungeons' shop opens too");
     save("shop-maze");
     begin(0x36);
+    approach();
     g.coins = 0;
     menu_open_shop(&m, &g);
     menu_step(&m, &g, &rom, 0);
@@ -243,6 +304,7 @@ int main(int argc, char **argv) {
     }
     folder = argc > 2 ? argv[2] : NULL;
     check_status();
+    check_room();
     check_shop();
     check_texts();
     draw_everything();

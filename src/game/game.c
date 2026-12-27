@@ -6,6 +6,7 @@
 #include "finds.h"
 #include "links.h"
 #include "maze.h"
+#include "merchant.h"
 #include "shield.h"
 #include "treasures.h"
 #include "world.h"
@@ -293,6 +294,7 @@ static void move_prince(Game *g, const Rom *rom, uint8_t buttons) {
     bool open = !diagonal || g->inv.boots || carry(&g->diagonal_step);
     for (int i = 0; open && i < moves[way].count; i++) open = corner_open(g, rom, moves[way].corner[i]);
     if (g->on_ring) return;
+    open = open && !merchant_blocks(g, moves[way].h == FACE_RIGHT ? 1 : moves[way].h ? -1 : 0, moves[way].v == FACE_DOWN ? 1 : moves[way].v ? -1 : 0);
     if (open && (!moves[way].v || walk(g, (Facing)moves[way].v)) && moves[way].h) walk(g, (Facing)moves[way].h);
     animate(g, rom);
 }
@@ -457,6 +459,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     } else {
         room_load(&g->room, rom, warp.room, (RoomMode)warp.mode, warp.fixed_screen);
         bells_change_room(g, rom);
+        merchant_clear_floor(g);
         link_arrival(rom, warp.spawn, &g->x, &g->y);
     }
     g->screen = warp.screen;
