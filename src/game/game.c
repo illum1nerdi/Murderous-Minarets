@@ -19,7 +19,8 @@ enum { DIAGONAL_RATE = 0xB3 };
 enum {
     X_MIN = 0x0A, X_MAX = 0xE7, SCROLL_LEFT_AT = 0x40, SCROLL_RIGHT_AT = 0xB0,
     SCROLL_UP_AT = 0x50, SCROLL_DOWN_AT = 0xB0 - (240 - STATUS_TOP), ORIGINAL_DOWN_AT = 0xB0,
-    TOP_MIN = 0x20, Y_MAX = 0xDF, SWORD_LIFE = 0x80, FADE_CLOCK = 8
+    TOP_MIN = 0x20, Y_MAX = 0xDF, SWORD_LIFE = 0x80, FADE_CLOCK = 8,
+    FIRST_COINS = 50
 };
 
 /* The four tiles under the prince: left column (upper, lower), right column. */
@@ -163,6 +164,7 @@ static void scroll_up(Game *g) {
 
 static bool pixel(Game *g, Facing way) {
     const RoomMode mode = g->room.mode;
+    const bool sooner = change_on(g, CHANGE_CAMERA);
     switch (way) {
     case FACE_RIGHT:
         if (g->x >= X_MAX) return false;
@@ -180,8 +182,8 @@ static bool pixel(Game *g, Facing way) {
         if (g->y >= Y_MAX) return false;
         /* The status bar hides what lies ahead, so the camera moves sooner than the
          * original's, and stops with the foot of the room at the foot of the picture. */
-        if (mode != MODE_TALL || g->y < (g->original ? ORIGINAL_DOWN_AT : SCROLL_DOWN_AT) ||
-            (!g->original && g->screen == 0 && g->scroll == 0)) g->y++;
+        if (mode != MODE_TALL || g->y < (sooner ? SCROLL_DOWN_AT : ORIGINAL_DOWN_AT) ||
+            (sooner && g->screen == 0 && g->scroll == 0)) g->y++;
         else scroll_down(g);
         return true;
     }
@@ -302,7 +304,7 @@ static int sword_speed(const Game *g) {
 static void fly(const Game *g, Sword *s, uint8_t *diagonal_step) {
     static const int8_t dx[8] = { 1, -1, 0, 0, 1, -1, 1, -1 }, dy[8] = { 0, 0, -1, 1, -1, -1, 1, 1 };
     if (!s->active) return;
-    if (s->y < 0x08 || s->y >= (g->original ? 0xE8 : STATUS_TOP) || s->x < 0x08 || s->x >= 0xF0 || ++s->age == SWORD_LIFE) {
+    if (s->y < 0x08 || s->y >= (change_on(g, CHANGE_BAR_WALL) ? STATUS_TOP : 0xE8) || s->x < 0x08 || s->x >= 0xF0 || ++s->age == SWORD_LIFE) {
         *s = (Sword){ 0 };
     } else if (s->dir < 4 || carry(diagonal_step)) {
         s->x += dx[s->dir] * sword_speed(g);
@@ -331,7 +333,7 @@ static bool pressed(uint8_t *latch, uint8_t button) {
 static void step_sword(Game *g, uint8_t buttons) {
     if (in_shop(g)) return;
     /* The original stops the swords along with the enemies, and he can throw none. */
-    if (g->original && g->inv.spell[SPELL_FREEZE]) return;
+    if (!change_on(g, CHANGE_GREEN_CRYSTAL) && g->inv.spell[SPELL_FREEZE]) return;
     Sword *s = &g->sword, *second = &g->second;
     if (g->inv.spell[SPELL_MACE]) {
         whirl(g);
@@ -363,8 +365,21 @@ static void step_sword(Game *g, uint8_t buttons) {
     if (shot == ITEM_DOUBLE_SHOT && s->active && !second->active && pressed(&g->second_button, a) && thrown.active) *second = thrown;
 }
 
+/* The original goes on from a password. It holds his bells, his most health, what he
+ * wears, the Magic Key and the Hyper Boots, but not his hands or what he has picked up. */
+static void forget(Game *g, const Rom *rom) {
+    Inventory *inv = &g->inv;
+    memset(inv->carried, 0, sizeof inv->carried);
+    inv->agate = inv->blue_crystal = false;
+    inv->defense = (uint8_t)item_defense(rom, inv->worn[WORN_HELMET], inv->worn[WORN_SHIELD], inv->worn[WORN_ARMOR]);
+    g->coins = g->bells_taken ? 0 : FIRST_COINS;
+    g->hearts_taken = 0;
+    g->maze_treasures_taken = 0;
+}
+
 /* After dying he is back in the first room, with what he has found so far. */
 static void start_over(Game *g, const Rom *rom) {
+    if (!change_on(g, CHANGE_KEEP)) forget(g, rom);
     g->hp = 100;
     memset(g->inv.spell, 0, sizeof g->inv.spell);
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
@@ -449,14 +464,17 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
 void game_start(Game *g, const Rom *rom) {
     const uint32_t seed = g->seed ? g->seed : 1; /* a new game after the first plays out differently */
     const bool original = g->original, new_art = g->new_art;
+    const uint64_t undone = g->undone;
     memset(g, 0, sizeof *g);
     g->shown_dir = FACE_DOWN;
     g->hp = g->hp_max = 100;
-    g->coins = 50;
+    g->coins = FIRST_COINS;
     inventory_start(&g->inv);
     g->seed = seed;
     g->original = original;
     g->new_art = new_art;
+    g->undone = undone;
+    change_refresh(g);
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
 }
 

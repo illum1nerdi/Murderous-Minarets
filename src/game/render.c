@@ -54,13 +54,30 @@ int sprite_color(const Room *room, const Rom *rom, int number, int x, int y) {
 static void draw_fires(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     enum { FIRES = 4, FIRE_FRAME = 0x17, LAST = 15 };
     static const uint8_t in_row[FIRES][2] = { { 0xC8, 0x70 }, { 0xE8, 0x80 }, { 0x08, 0x80 }, { 0x28, 0x70 } };
-    static const uint8_t in_col[FIRES][2] = { { 0x60, 0x58 }, { 0x90, 0x58 }, { 0xA0, 0xC0 }, { 0x50, 0xC0 } }; /* clear of the status bar */
+    static const uint8_t in_col[FIRES][2] = { { 0x60, 0x58 }, { 0x90, 0x58 }, { 0xA0, 0xC8 }, { 0x50, 0xC8 } };
+    enum { ABOVE_BAR = 0xC0 };
     const bool row = g->map.cell / 16 == LAST;
     if (!g->inv.fire_magic || g->room.id != ROOM_MAZE || !(row || g->map.cell % 16 == LAST)) return;
     for (int i = 0; i < FIRES; i++) {
         const uint8_t *at = row ? in_row[i] : in_col[i];
-        if (g->new_art) art_flame(g, at[0], at[1], out);
-        else sprite_16x16(&g->room, rom, FIRE_FRAME + (g->clock >> 2 & 3), 0, at[0], at[1], out);
+        const int y = at[1] > ABOVE_BAR && change_on(g, CHANGE_BAR) ? ABOVE_BAR : at[1];
+        if (g->new_art) art_flame(g, at[0], y, out);
+        else sprite_16x16(&g->room, rom, FIRE_FRAME + (g->clock >> 2 & 3), 0, at[0], y, out);
+    }
+}
+
+static int faded(int color, int fade) {
+    return color >= fade * 16 ? color - fade * 16 : 0x0F;
+}
+
+void render_health(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { DIGIT_TILES = 0x888C, SLASH = 0xFC, LEFT = 0x60, TOP = 0x11, SIGNS = 7, WHITE = 0x30 };
+    const int digits[SIGNS] = { g->hp / 100, g->hp / 10 % 10, g->hp % 10, -1, g->hp_max / 100, g->hp_max / 10 % 10, g->hp_max % 10 };
+    for (int i = 0; i < SIGNS; i++) {
+        const unsigned tile = digits[i] < 0 ? SLASH : rom_byte(rom, 0, DIGIT_TILES + (unsigned)digits[i]);
+        for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 8; x++)
+                if (pattern(&g->room, tile * 16 + (y & 8) * 2u, x, y & 7)) out[TOP + y][LEFT + i * 8 + x] = (uint8_t)faded(WHITE, g->fade);
     }
 }
 
@@ -108,5 +125,5 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     /* Each fade step takes one level of brightness off every NES color. */
     if (g->fade)
         for (int y = 0; y < VIEW_H; y++)
-            for (int x = 0; x < VIEW_W; x++) out[y][x] = out[y][x] >= g->fade * 16 ? out[y][x] - g->fade * 16 : 0x0F;
+            for (int x = 0; x < VIEW_W; x++) out[y][x] = (uint8_t)faded(out[y][x], g->fade);
 }

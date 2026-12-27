@@ -186,7 +186,7 @@ static void between_steps(const Game *g, const Rom *rom, int picture, Pixels p) 
 void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]) {
     Pixels p;
     char letters[H][W];
-    const int picture = g->frame_between ? walking_picture(g, rom) : -1;
+    const int picture = g->frame_between && change_on(g, CHANGE_WALK) ? walking_picture(g, rom) : -1;
     if (picture >= 0) between_steps(g, rom, picture, p);
     else load_picture(g, rom, g->frame_top, g->frame_bottom, p);
     repaint(p, letters);

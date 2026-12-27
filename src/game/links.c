@@ -40,7 +40,7 @@ static int exit_number(const Game *g, int kind) {
     case 0x00: return upper ? 0x00 : -1;
     /* The original's right-hand door here leads back into the same room: its
      * routine calls the exit it wants and then runs on into the next one. */
-    case 0x1C: return g->x < 0x80 ? 0x0D : 0x0F;
+    case 0x1C: return g->x < 0x80 ? 0x0D : change_on(g, CHANGE_DOOR) ? 0x0F : 0x0E;
     case 0x1F: return g->x < 0x80 ? 0x16 : 0x15;
     case 0x26: return g->y >= 0x60 ? -1 : screen < 2 ? 0x22 : 0x51;
     case 0x28: return !upper ? 0x23 : screen == 0 ? 0x28 : marked ? 0x27 : 0x26;

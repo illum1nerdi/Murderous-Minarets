@@ -22,7 +22,6 @@ FALLING, DEAD, PLUNGE = 0x0E, 6, 7  # the original's state when he steps off a d
 IN_MAZE, MAZE_ROOM = 0x0C, 0x38  # the original's state while in a dungeon, and the room we count it as
 ENEMY_FLAGS = (0x382,)  # nonzero: swords pass through this enemy
 KNOWN = {
-    (0x1C, 160): "fixed on purpose: the original's door leads back into the same room, ours goes on to 05",
     (0x05, 0x40): "not comparable: the original restarts when sent through this door",
 }
 SEEN = 900  # frames after START to compare
