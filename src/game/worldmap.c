@@ -122,7 +122,7 @@ void render_worldmap(const Game *g, const WorldmapView *view, uint8_t out[VIEW_H
     for (int cell = 0; cell < WORLDMAP_ROWS * 32; cell++) draw_cell(cell, worldmap_name[cell], view->scroll, out);
     for (int i = 0; i < worldmap_patch_count; i++) {
         const WorldmapPatch *patch = &worldmap_patch[i];
-        if (SHOW_ALL_DUNGEONS || g->map.entrances >> patch->dungeon & 1) draw_cell(patch->cell, patch->tile, view->scroll, out);
+        if (patch->dungeon == WORLDMAP_OPEN_GATE ? g->map.gate_open : SHOW_ALL_DUNGEONS || g->map.entrances >> patch->dungeon & 1) draw_cell(patch->cell, patch->tile, view->scroll, out);
     }
     WorldmapSpot at = here(g);
     at.y += PANEL_H - view->scroll;

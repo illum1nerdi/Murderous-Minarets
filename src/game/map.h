@@ -13,6 +13,7 @@ typedef struct {
     uint8_t visited[ROOM_COUNT]; /* one bit for each screen */
     uint8_t maze_visited[ENTRANCE_COUNT][MAZE_CELLS / 8]; /* the same for the cells of each dungeon */
     uint16_t entrances; /* dungeon entrances he has fallen into: bit 0 is Dungeon 1 */
+    bool gate_open;     /* the final tower's, once all bells are burned */
     uint8_t room, screen; /* where he is */
     uint8_t sheet;        /* and the sheet that is on */
     uint8_t dungeon;      /* the dungeon he fell into last: 0 is Dungeon 1 */

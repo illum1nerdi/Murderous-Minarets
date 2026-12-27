@@ -183,6 +183,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < BELL_COUNT; i++) {
         enter(ROOM_START);
         check(!take_way(0x39), "the gate is closed before the last bell burns");
+        check(!g.map.gate_open, "nor do the maps show it open");
         tower(i);
     }
     enter(ROOM_START);
@@ -192,6 +193,7 @@ int main(int argc, char **argv) {
         snprintf(name, sizeof name, "gate%d", s), shoot(name);
     }
     check(take_way(0x39) && until_room(0x39), "the gate opens after the last bell");
+    check(g.map.gate_open, "and the maps show it");
     shoot("final0");
     check(take_way(0x3A) && until_room(0x3A), "up to the first of the last bosses");
     for (int room = 0x3A; room <= ROOM_LAST; room++) {
