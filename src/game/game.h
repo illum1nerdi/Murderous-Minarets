@@ -18,6 +18,8 @@ typedef enum {
 
 typedef struct {
     uint8_t mode, room, spawn, screen, fixed_screen;
+    uint8_t dungeon, cell, x, y; /* in place of spawn when the room is a dungeon's; x or y 0: unchanged */
+    bool face_out;               /* back from a dungeon's shop */
 } Warp;
 
 /* Leaving a room: walk through the doorway or fade out, then arrive. */
@@ -63,7 +65,7 @@ typedef struct Game {
     uint64_t hearts_taken; /* one bit for each room */
     Leaving leaving;
     uint8_t leave_clock, fade; /* fade: 0 (full color) to FADE_STEPS (black) */
-    bool through_doorway, arriving;
+    bool through_doorway, on_ring, arriving;
     Warp warp;
 
     Map map;

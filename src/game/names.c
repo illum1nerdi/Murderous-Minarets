@@ -13,7 +13,7 @@ const char *const area_name[AREA_COUNT] = {
     [AREA_TOWER_5] = "Tower 5",
     [AREA_TOWER_6] = "Tower 6",
     [AREA_TOWER_7] = "Tower 7",
-    [AREA_TOWER_8] = "Tower 8", /* the last one, opened by burning the seven bells */
+    [AREA_TOWER_8] = "Final Tower", /* opened by burning the seven bells */
 
     [AREA_DUNGEON_1] = "Dungeon 1",
     [AREA_DUNGEON_2] = "Dungeon 2",

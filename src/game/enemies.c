@@ -1,4 +1,5 @@
 #include "game.h"
+#include "world.h"
 
 /* Tables in the original: a room's list of kinds and starting places, and each
  * kind's damage and health. */
@@ -59,7 +60,7 @@ void enemies_enter(Game *g, const Rom *rom) {
         const bool heart = i == HEART_SLOT && has_heart(g);
         if (!more_places || !(more_kinds || heart)) continue;
         e->type = heart ? KIND_HEART : type;
-        e->built = (heart || is_built(type)) && g->room.mode == MODE_WIDE; /* tall rooms place them differently */
+        e->built = (heart || is_built(type)) && g->room.mode == MODE_WIDE && g->room.id != ROOM_MAZE; /* tall rooms and mazes place them differently */
         e->screen = rom_byte(rom, BANK_PLACES, place);
         e->x = rom_byte(rom, BANK_PLACES, place + 1);
         e->y = rom_byte(rom, BANK_PLACES, place + 3);

@@ -17,7 +17,7 @@ SDL3 is taken from the system when installed, else downloaded and built.
 | Move | D-pad or left stick | Arrows or WASD |
 | Throw sword | Bottom or left face button | Z or Space |
 | Pause | Start | Enter |
-| World map | Back (Select) | M or Backspace |
+| World map (up and down scroll it) | Back (Select) | M or Backspace |
 | CRT filter on or off | | F10 |
 | Full screen | | F11 or Alt+Enter |
 | Quit | | Escape |
@@ -34,18 +34,21 @@ The window in the upper right shows one square for each screen around you. White
 lines are walls and the gaps in them are doors. Orange is where you are. Only screens
 you have stood in appear, so a gap with nothing behind it is a door you have not been
 through. A black dot is a dungeon entrance you have fallen into. Red squares are the
-hidden doubles of a room. The squares are in `src/game/map.c`, for the full-screen map to use as well.
+hidden doubles of a room. In a dungeon each square is one cell. The squares are in `src/game/map.c`, for the full-screen map to use as well.
 
 The areas, the ways between rooms and the ten dungeons are in `src/game/world.h`, and
 every place name is in `src/game/names.c`. `build/world` with the ROM's path checks
 them against the original's data and lists them. The dungeons are not stored: each is
 worked out from a starting number, as in the original.
 
-The world map shows the whole palace: the castle's floors as they really lie, the
-courtyard with the seven towers, and the dungeons, each joined by a line to the hole
-that drops you in. The flashing helmet is where you are, and the name at the top says
-the same. The last tower has no place of its own on it, so the helmet waits at its gate
-in the starting hall. Dungeons are drawn once you have fallen into them;
+The world map shows the whole palace, with the castle in cutaway. Up and down scroll it. The white ladders are the real ways up
+from floor to floor, the upright walls are the ones that cut a floor in two, and the
+white passage in the courtyard's wall shows where the castle comes out. Each dungeon is
+joined by an orange line to the place that drops you in, and its number under a small arrow
+marks where it lets you out. The passage between the first and fifth towers runs
+behind the others; the towers' small side rooms and the hidden doubles are not drawn. The flashing helmet is where you
+are, and the name at the top says the same. In the final tower, it is in the middle of the moon.
+Dungeons are drawn once you have fallen into them;
 `SHOW_ALL_DUNGEONS` in `src/game/worldmap.c` draws all ten from the start. The picture is
 made by `tools/art/worldmap.py` from the same tables as the minimap, within the NES's
 limits: 256 tiles and four palettes. Run it again when the rooms or their ways change.
@@ -53,15 +56,18 @@ limits: 256 tiles and four palettes. Run it again when the rooms or their ways c
 ## Rooms
 
 The castle, its towers and the ledges outside are connected as in the original.
-The dungeon mazes are not built yet, so their doors stay shut. The right-hand door
+The ten dungeons are mazes of 256 cells each, reached through spots in the floor that
+nothing marks. Once you have fallen through one, a black hole marks it from then on.
+Glowing rings on a dungeon's floor lead to a shop, back to the castle, or nowhere.
+The right-hand door
 in room 1C leads out to the ledge; in the original a bug sends you back into the
 same room.
 
 ## Enemies
 
 The wide rooms of the castle have their enemies, except the large creatures made of
-several parts, and the hidden hearts that raise your most health. The towers, the ledges and the bosses are still empty. Dying starts
-the game over.
+several parts, and the hidden hearts that raise your most health. The towers, the ledges and the bosses are still empty. After dying you
+are back in the first room, with everything you have found.
 
 ## Layout
 

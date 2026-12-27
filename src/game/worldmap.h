@@ -1,13 +1,24 @@
-/* The full-screen map of the palace, with a flashing marker where the prince is. */
+/* The full-screen map of the palace, which scrolls up and down, with a flashing marker where the prince is. */
 #pragma once
 #include "render.h"
 
 typedef struct {
-    int x, y; /* the middle of the marker; x is -1 where the map has no place for it */
+    int x, y; /* in the whole picture: the middle of the marker; x is -1 where the map has no place for it */
 } WorldmapSpot;
 
 /* Where a screen of a room lies on the picture. */
 WorldmapSpot worldmap_spot(const Map *map, int room, int screen);
 
-/* The clock counts steps since the map was opened. */
-void render_worldmap(const Game *game, unsigned clock, uint8_t out[VIEW_H][VIEW_W]);
+/* The map while it is open. */
+typedef struct {
+    int scroll;     /* the first line of the picture under the panel */
+    unsigned clock; /* steps since it was opened */
+} WorldmapView;
+
+/* Opens it with the prince in the middle of the screen. */
+void worldmap_open(WorldmapView *view, const Game *game);
+
+/* One step: up and down scroll. */
+void worldmap_step(WorldmapView *view, uint8_t buttons);
+
+void render_worldmap(const Game *game, const WorldmapView *view, uint8_t out[VIEW_H][VIEW_W]);

@@ -1,6 +1,8 @@
 #include "game.h"
 
 #include "links.h"
+#include "maze.h"
+#include "world.h"
 
 #include <string.h>
 
@@ -64,10 +66,10 @@ static bool fall(Game *g) {
     return true;
 }
 
-/* A way out that leads nowhere yet acts as a wall. */
+/* A way out that leads nowhere acts as a wall. */
 static bool take_exit(Game *g, const Rom *rom, int kind) {
     Warp warp;
-    if (!link_exit(g, rom, kind, &warp)) return false;
+    if (!link_exit(g, rom, kind, &warp) && !maze_exit(g, rom, kind, &warp)) return false;
     leave(g, warp);
     return true;
 }
@@ -85,7 +87,14 @@ static bool corner_open(Game *g, const Rom *rom, int corner) {
     if (t == TERRAIN_WALL) return false;
     if (t == TERRAIN_PIT) return ++g->pit_contacts == 2 ? past_edge(g, rom) : true;
     if (t >= TERRAIN_EXIT) {
-        /* 8, 10 and 11 need shops and items that do not exist yet. */
+        if (t == 11 && g->room.id == ROOM_MAZE) {
+            Warp warp;
+            if (!maze_ring(g, rom, &warp)) return true;
+            leave(g, warp);
+            g->on_ring = true;
+            return false;
+        }
+        /* 8 and 10 need falls and bells that do not exist yet. */
         if (t == 9) return g->room.id != 0x31 && g->room.id != 0x36 && g->room.id != 0x3D;
         if (t == 8 || t == 10 || t == 11) return true;
         return take_exit(g, rom, t);
@@ -189,6 +198,10 @@ static bool settle_horizontal(Game *g) {
 
 /* Marks the screen under the prince's feet on the map. */
 static void note_visit(Game *g) {
+    if (g->room.id == ROOM_MAZE) {
+        map_visit(&g->map, ROOM_MAZE, g->map.cell);
+        return;
+    }
     const int foot = g->y + 8 < SCREEN_ROWS * 8 ? g->y + 8 : SCREEN_ROWS * 8 - 1;
     map_visit(&g->map, g->room.id, game_cell(g, g->x + 8, foot).col / SCREEN_COLS);
 }
@@ -254,13 +267,14 @@ static void move_prince(Game *g, const Rom *rom, uint8_t buttons) {
     if (!diagonal && (moves[way].h ? settle_vertical(g) : settle_horizontal(g))) return;
     bool open = !diagonal || carry(&g->diagonal_step);
     for (int i = 0; open && i < moves[way].count; i++) open = corner_open(g, rom, moves[way].corner[i]);
+    if (g->on_ring) return;
     if (open && (!moves[way].v || walk(g, (Facing)moves[way].v)) && moves[way].h) walk(g, (Facing)moves[way].h);
     animate(g, rom);
 }
 
-/* The two shops inside the castle; no swords are thrown there. */
+/* The shops; no swords are thrown there. */
 static bool in_shop(const Game *g) {
-    return g->room.id == 0x31 || g->room.id == 0x36;
+    return g->room.id == 0x31 || g->room.id == 0x36 || g->room.id == ROOM_MAZE_SHOP;
 }
 
 static void step_sword(Game *g, uint8_t buttons) {
@@ -285,6 +299,12 @@ static void step_sword(Game *g, uint8_t buttons) {
     *s = (Sword){ .active = true, .x = g->x, .y = g->y, .dir = (uint8_t)(way - 1) };
 }
 
+/* After dying he is back in the first room, with what he has found so far. */
+static void start_over(Game *g, const Rom *rom) {
+    g->hp = 100;
+    game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
+}
+
 static void step_leaving(Game *g, const Rom *rom) {
     switch (g->leaving) {
     case LEAVE_START:
@@ -307,7 +327,7 @@ static void step_leaving(Game *g, const Rom *rom) {
         if (++g->leave_clock % FADE_CLOCK == 0 && ++g->fade == FADE_STEPS) g->leaving = LEAVE_ARRIVE;
         return;
     case LEAVE_DEAD:
-        if (++g->leave_clock % (FADE_CLOCK * 2) == 0 && ++g->fade == FADE_STEPS) game_start(g, rom);
+        if (++g->leave_clock % (FADE_CLOCK * 2) == 0 && ++g->fade == FADE_STEPS) start_over(g, rom);
         return;
     default:
         game_enter(g, rom, g->warp);
@@ -315,17 +335,26 @@ static void step_leaving(Game *g, const Rom *rom) {
 }
 
 void game_enter(Game *g, const Rom *rom, Warp warp) {
-    room_load(&g->room, rom, warp.room, (RoomMode)warp.mode, warp.fixed_screen);
-    link_arrival(rom, warp.spawn, &g->x, &g->y);
+    if (warp.room == ROOM_MAZE) {
+        maze_enter(g, rom, warp);
+    } else {
+        room_load(&g->room, rom, warp.room, (RoomMode)warp.mode, warp.fixed_screen);
+        link_arrival(rom, warp.spawn, &g->x, &g->y);
+    }
     g->screen = warp.screen;
     g->scroll = g->scroll_lag = 0;
     note_visit(g);
-    g->frame_bottom = 0x2C;
-    g->frame_top = 0x3C;
-    g->sword = (Sword){ 0 };
+    if (warp.room != ROOM_MAZE || warp.face_out) { /* walking on into a maze he keeps his stride */
+        g->frame_bottom = 0x2C;
+        g->frame_top = 0x3C;
+    }
+    if (warp.room != ROOM_MAZE) {
+        g->shown_dir = FACE_DOWN;
+        g->sword = (Sword){ 0 };
+    }
     g->leaving = LEAVE_NO;
     g->fade = 0;
-    g->through_doorway = false;
+    g->through_doorway = g->on_ring = false;
     g->arriving = true;
     g->hurt = 0;
     enemies_enter(g, rom);
@@ -356,6 +385,7 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
         enemies_struck(g);
     }
     step_sword(g, buttons);
+    if (arriving && g->room.id == ROOM_MAZE) g->sword.y = 0xF0; /* no sword lasts past the first step in a cell */
     enemies_move(g, rom);
     if (arriving) return;
     move_prince(g, rom, buttons);
