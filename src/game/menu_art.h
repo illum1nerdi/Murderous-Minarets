@@ -7,15 +7,21 @@ typedef struct {
     uint16_t tile[4]; /* upper left, upper right, lower left, lower right */
 } MenuIcon;
 
+typedef struct {
+    uint16_t cell, tile; /* the place on the screen, by rows of 32 */
+} MenuCell;
+
 enum { MERCHANT_COLORS = 7 };
 
 extern const uint8_t menu_palette[5][4];
-extern const uint16_t menu_ledger_name[30 * 32], menu_counter_name[30 * 32]; /* tiles with nothing filled in */
-extern const uint8_t menu_ledger_block[30 * 32], menu_counter_block[30 * 32]; /* and the palette of each */
-extern const uint16_t menu_font[2][96]; /* white, and gold for names; from the space on, as in ASCII */
+extern const uint16_t menu_ledger_name[30 * 32], menu_shop_name[30 * 32]; /* tiles with nothing filled in */
+extern const uint8_t menu_ledger_block[30 * 32], menu_shop_block[30 * 32]; /* and the palette of each */
+extern const uint16_t menu_font[3][96]; /* white, white and gold for names, and gold; from the space on, as in ASCII */
 extern const MenuIcon menu_icon[ITEM_COUNT];
 extern const uint16_t menu_gauge[3][9]; /* left end, middle, right end; by pixels lit; in palette 1 */
 extern const uint16_t menu_bell[3][3]; /* by state: a whole bell and the two halves of the next; in palette 1 */
+extern const MenuCell menu_wink[], menu_beard[], menu_wink_beard[]; /* the merchant's closed eyes, and his sprites with open and closed eyes; in palette 1 */
+extern const int menu_wink_count, menu_beard_count;
 extern const uint16_t menu_bracket; /* the upper left corner of the highlight */
 extern const uint8_t menu_tile[][16];
 

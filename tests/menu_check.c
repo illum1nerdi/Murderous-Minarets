@@ -153,7 +153,9 @@ static void check_shop(void) {
     menu_step(&m, &g, &rom, 0);
     check_moves(MENU_SHOP, SHOP_GOODS);
     save("shop-first");
-    press(BTN_RIGHT);
+    m.clock = 255;
+    save("shop-wink");
+    press(BTN_DOWN);
     save("shop-second");
     const ShopGood good = shop_offer(&g, &rom, 1);
     press(BTN_A);
