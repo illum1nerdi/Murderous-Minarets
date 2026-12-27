@@ -49,11 +49,11 @@ def exits():
             yield f"fall {room:02X} s{screen}", room, 0xA0, 80, screen, None
 
 
-def schedule(seed):
+def schedule(seed, length=SEEN):
     rng = random.Random(seed)
     moves = ["UP", "DOWN", "LEFT", "RIGHT", "UP+RIGHT", "UP+LEFT", "DOWN+RIGHT", "DOWN+LEFT"]
     frame, lines = START + 60, []
-    while frame < START + SEEN:
+    while frame < START + length:
         lines.append(f"{frame} {rng.choice(moves)}{rng.choice(['', '+A'])}")
         frame += rng.randint(8, 70)
     return lines

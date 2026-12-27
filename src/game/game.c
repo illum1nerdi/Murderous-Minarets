@@ -5,7 +5,7 @@
 #include <string.h>
 
 /* Tables in the original's code bank: sprite numbers by facing and step. */
-enum { PRINCE_BOTTOM = 0x9363, PRINCE_TOP = 0x9375 };
+enum { PRINCE_BOTTOM = 0x9363, PRINCE_TOP = 0x9375, HURT_BOTTOM = 0x9387, HURT_TOP = 0x9399 };
 
 /* A diagonal step advances one pixel on both axes in 179 of 256 steps (about 0.7). */
 enum { DIAGONAL_RATE = 0xB3 };
@@ -205,15 +205,23 @@ static bool unwedge(Game *g) {
 static void animate(Game *g, const Rom *rom) {
     g->shown_dir = g->dir;
     int i = (g->dir - 1) * 2 + (g->clock >> 3 & 1);
-    g->frame_bottom = rom_byte(rom, 0, PRINCE_BOTTOM + i);
-    g->frame_top = rom_byte(rom, 0, PRINCE_TOP + i);
+    const bool reeling = g->hurt && g->hurt != HURT_LENGTH - 1;
+    g->frame_bottom = rom_byte(rom, 0, (reeling ? HURT_BOTTOM : PRINCE_BOTTOM) + i);
+    g->frame_top = rom_byte(rom, 0, (reeling ? HURT_TOP : PRINCE_TOP) + i);
 }
 
+/* Facings by direction buttons: as pressed, pushed back by a hit, and the way he
+ * throws meanwhile. */
+static const uint8_t facing[16] = {
+    FACE_NONE, FACE_UP, FACE_DOWN, FACE_NONE, FACE_LEFT, FACE_UP_LEFT, FACE_DOWN_LEFT, FACE_NONE,
+    FACE_RIGHT, FACE_UP_RIGHT, FACE_DOWN_RIGHT, FACE_NONE, FACE_NONE, FACE_NONE, FACE_NONE, FACE_NONE,
+};
+static const uint8_t pushed[16] = {
+    FACE_DOWN, FACE_DOWN, FACE_UP, FACE_NONE, FACE_RIGHT, FACE_UP_RIGHT, FACE_DOWN_RIGHT, FACE_NONE,
+    FACE_LEFT, FACE_UP_LEFT, FACE_DOWN_LEFT, FACE_NONE, FACE_NONE, FACE_NONE, FACE_NONE, FACE_NONE,
+};
+
 static void move_prince(Game *g, const Rom *rom, uint8_t buttons) {
-    static const uint8_t facing[16] = {
-        FACE_NONE, FACE_UP, FACE_DOWN, FACE_NONE, FACE_LEFT, FACE_UP_LEFT, FACE_DOWN_LEFT, FACE_NONE,
-        FACE_RIGHT, FACE_UP_RIGHT, FACE_DOWN_RIGHT, FACE_NONE, FACE_NONE, FACE_NONE, FACE_NONE, FACE_NONE,
-    };
     /* By facing: vertical part, horizontal part, and the corners that lead. */
     static const struct { uint8_t v, h, count, corner[3]; } moves[] = {
         [FACE_RIGHT] = { 0, FACE_RIGHT, 2, { UPPER_RIGHT, LOWER_RIGHT } },
@@ -225,14 +233,13 @@ static void move_prince(Game *g, const Rom *rom, uint8_t buttons) {
         [FACE_DOWN_RIGHT] = { FACE_DOWN, FACE_RIGHT, 3, { LOWER_LEFT, UPPER_RIGHT, LOWER_RIGHT } },
         [FACE_DOWN_LEFT] = { FACE_DOWN, FACE_LEFT, 3, { UPPER_LEFT, LOWER_LEFT, LOWER_RIGHT } },
     };
-    if (g->arriving) {
-        g->arriving = false; /* his first step in a room goes unused, though he can throw */
-        return;
-    }
     if (unwedge(g)) return;
     g->pit_contacts = 0;
     g->slowed = false;
-    g->dir = facing[buttons >> 4];
+    const uint8_t held = g->hurt_buttons >> 4;
+    if (!g->hurt) g->dir = facing[buttons >> 4];
+    else if (g->hurt != HURT_LENGTH - 1) g->dir = pushed[held];
+    else g->dir = facing[held] ? facing[held] : FACE_UP;
     if (g->dir == FACE_NONE) return;
 
     const int way = g->dir;
@@ -266,8 +273,9 @@ static void step_sword(Game *g, uint8_t buttons) {
     uint8_t a = buttons & BTN_A;
     if (a == g->sword_button) return;
     g->sword_button = a;
-    if (!a || g->shown_dir == FACE_DOORWAY) return;
-    *s = (Sword){ .active = true, .x = g->x, .y = g->y, .dir = (uint8_t)(g->shown_dir - 1) };
+    if (!a || (!g->hurt && g->shown_dir == FACE_DOORWAY)) return;
+    const uint8_t held = facing[g->hurt_buttons >> 4], way = !g->hurt ? g->shown_dir : held ? held : FACE_UP;
+    *s = (Sword){ .active = true, .x = g->x, .y = g->y, .dir = (uint8_t)(way - 1) };
 }
 
 static void step_leaving(Game *g, const Rom *rom) {
@@ -291,6 +299,9 @@ static void step_leaving(Game *g, const Rom *rom) {
     case LEAVE_FADE:
         if (++g->leave_clock % FADE_CLOCK == 0 && ++g->fade == FADE_STEPS) g->leaving = LEAVE_ARRIVE;
         return;
+    case LEAVE_DEAD:
+        if (++g->leave_clock % (FADE_CLOCK * 2) == 0 && ++g->fade == FADE_STEPS) game_start(g, rom);
+        return;
     default:
         game_enter(g, rom, g->warp);
     }
@@ -308,21 +319,53 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     g->fade = 0;
     g->through_doorway = false;
     g->arriving = true;
+    g->hurt = 0;
+    enemies_enter(g, rom);
 }
 
 void game_start(Game *g, const Rom *rom) {
+    const uint32_t seed = g->seed ? g->seed : 1; /* a new game after the first plays out differently */
     memset(g, 0, sizeof *g);
     g->shown_dir = FACE_DOWN;
     g->hp = g->hp_max = 100;
+    g->strength = 6;
+    g->coins = 50;
+    g->seed = seed;
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
 }
 
-void game_step(Game *g, const Rom *rom, uint8_t buttons) {
-    if (g->leaving != LEAVE_NO) {
-        step_leaving(g, rom);
-    } else {
-        step_sword(g, buttons);
-        move_prince(g, rom, buttons);
+static void play(Game *g, const Rom *rom, uint8_t buttons) {
+    /* The step that ends a room's loading moves only the sword and the enemies. */
+    const bool arriving = g->arriving;
+    g->arriving = false;
+    if (!arriving) {
+        enemies_touch(g);
+        if (g->hp == 0) {
+            g->leaving = LEAVE_DEAD;
+            g->leave_clock = 0;
+            return;
+        }
+        enemies_struck(g);
     }
+    step_sword(g, buttons);
+    enemies_move(g, rom);
+    if (arriving) return;
+    move_prince(g, rom, buttons);
+    enemies_settle(g, rom);
+}
+
+void game_step_with(Game *g, const Rom *rom, uint8_t buttons, uint8_t roll) {
+    g->buttons = buttons;
+    g->roll = roll;
+    if (g->leaving != LEAVE_NO) step_leaving(g, rom);
+    else play(g, rom, buttons);
     g->clock++;
+}
+
+void game_step(Game *g, const Rom *rom, uint8_t buttons) {
+    /* The original reads a counter that runs while it waits for the next picture. */
+    g->seed ^= g->seed << 13;
+    g->seed ^= g->seed >> 17;
+    g->seed ^= g->seed << 5;
+    game_step_with(g, rom, buttons, (uint8_t)(g->seed >> 8));
 }

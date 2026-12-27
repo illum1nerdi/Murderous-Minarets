@@ -148,6 +148,7 @@ int main(int argc, char **argv) {
     SDL_HideCursor();
 
     Input input = { 0 };
+    game.seed = (uint32_t)SDL_GetPerformanceCounter() | 1;
     game_start(&game, &rom);
     int result = 0;
     bool running = true, paused = false;

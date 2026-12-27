@@ -1,6 +1,7 @@
 /* Game rules, one call per 1/60 s step. Integer arithmetic only, and no
  * platform calls, so the same rules can later go back to the NES. */
 #pragma once
+#include "enemies.h"
 #include "room.h"
 
 /* Button bits, in the original's order. */
@@ -19,9 +20,9 @@ typedef struct {
 } Warp;
 
 /* Leaving a room: walk through the doorway or fade out, then arrive. */
-typedef enum { LEAVE_NO, LEAVE_START, LEAVE_WALK_UP, LEAVE_WALK_DOWN, LEAVE_FADE, LEAVE_ARRIVE } Leaving;
+typedef enum { LEAVE_NO, LEAVE_START, LEAVE_WALK_UP, LEAVE_WALK_DOWN, LEAVE_FADE, LEAVE_ARRIVE, LEAVE_DEAD } Leaving;
 
-enum { FADE_STEPS = 5 };
+enum { FADE_STEPS = 5, HURT_LENGTH = 0x20 };
 
 typedef struct {
     bool active;
@@ -30,7 +31,7 @@ typedef struct {
     uint8_t age;
 } Sword;
 
-typedef struct {
+typedef struct Game {
     Room room;
     uint8_t clock;
     /* The view starts on this screen, offset by scroll: pixels to the right in
@@ -51,6 +52,13 @@ typedef struct {
     uint8_t sword_button;
 
     uint16_t hp, hp_max;
+    uint8_t strength, coins;
+    uint8_t hurt; /* counts up after a hit: he is pushed back and can't be hit again */
+    uint8_t buttons, hurt_buttons;
+
+    Enemy enemy[ENEMY_MAX];
+    uint8_t roll;  /* this step's random number */
+    uint32_t seed;
     Leaving leaving;
     uint8_t leave_clock, fade; /* fade: 0 (full color) to FADE_STEPS (black) */
     bool through_doorway, arriving;
@@ -64,6 +72,9 @@ void game_start(Game *game, const Rom *rom);
 void game_enter(Game *game, const Rom *rom, Warp warp);
 
 void game_step(Game *game, const Rom *rom, uint8_t buttons);
+
+/* The same with the random number given, to replay a recorded run. */
+void game_step_with(Game *game, const Rom *rom, uint8_t buttons, uint8_t roll);
 
 /* The background cell at a view position. */
 typedef struct { int row, col; } Cell;

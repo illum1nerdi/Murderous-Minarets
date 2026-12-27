@@ -1,11 +1,13 @@
 /* Steps the game rules without a window, for comparison with the original.
  *
- * usage: sim ROM < steps
- * Each input line is a button byte in hex, optionally followed by "shot FILE"
- * to write the picture after that step as raw NES color numbers. The first
- * line may be "clock HH" to set the step counter. "where ROOM SCREEN X Y KIND"
+ * usage: sim ROM [--enemies] < steps
+ * Each input line is a button byte in hex, optionally followed by the step's random
+ * number (needed to match the original's enemies) and by "shot FILE" to write the
+ * picture after that step as raw NES color numbers. "clock HH" sets the step
+ * counter and "strength HH" the sword's. "where ROOM SCREEN X Y KIND"
  * takes the exit of that kind (or "fall") from that spot, and "carry ..." sets
- * what the original carries over from the room before. One state line per step. */
+ * what the original carries over from the room before. Prints one state line per
+ * step, and with --enemies another for them. */
 #include "game/links.h"
 #include "game/render.h"
 
@@ -27,11 +29,16 @@ int main(int argc, char **argv) {
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     game_start(&game, &rom);
 
+    const bool list_enemies = argc > 2 && strcmp(argv[2], "--enemies") == 0;
     char line[1024], path[1000];
     unsigned value;
     while (fgets(line, sizeof line, stdin)) {
         if (sscanf(line, "clock %x", &value) == 1) {
             game.clock = (uint8_t)value;
+            continue;
+        }
+        if (sscanf(line, "strength %x", &value) == 1) {
+            game.strength = (uint8_t)value;
             continue;
         }
         unsigned v[12];
@@ -59,13 +66,26 @@ int main(int argc, char **argv) {
             game.shown_dir = (uint8_t)v[6];
             continue;
         }
-        if (sscanf(line, "%x", &value) != 1) continue;
-        game_step(&game, &rom, (uint8_t)value);
+        unsigned roll;
+        const int given = sscanf(line, "%x %x", &value, &roll);
+        if (given < 1) continue;
+        if (given == 2) game_step_with(&game, &rom, (uint8_t)value, (uint8_t)roll);
+        else game_step(&game, &rom, (uint8_t)value);
         printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", game.screen * 256 + game.scroll, game.x, game.y, game.dir, game.frame_bottom,
                game.frame_top, game.sword.active, game.sword.active ? game.sword.x : 0,
                game.sword.active ? game.sword.y : 0, game.leaving, game.warp.mode, game.warp.room,
                game.warp.spawn, game.warp.screen, game.warp.fixed_screen);
-        if (sscanf(line, "%*x shot %999[^\r\n]", path) == 1) {
+        if (list_enemies) {
+            printf("%d %d %d", game.hp, game.coins, game.hurt);
+            for (int i = 0; i < ENEMY_MAX; i++) {
+                const Enemy *e = &game.enemy[i];
+                if (e->built)
+                    printf(" | %d %02X %d %d %d %d %d %d %d %d %d %d %d %d", i, e->type, e->hidden, e->hidden ? 0 : e->view_x,
+                           e->hidden ? 0 : e->view_y, e->frame, e->stun, e->hp, e->drop, e->screen, e->x, e->y, e->timer, e->heading);
+            }
+            puts("");
+        }
+        if (sscanf(line, "%*[0-9A-Fa-f ]shot %999[^\r\n]", path) == 1) {
             render_game(&game, &rom, view);
             FILE *out = fopen(path, "wb");
             if (!out) return 1;

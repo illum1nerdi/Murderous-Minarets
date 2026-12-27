@@ -21,9 +21,10 @@ static void sprite_8x16(const Room *room, int tile, int flags, int left, int top
     }
 }
 
-static void sprite_16x16(const Room *room, const Rom *rom, int number, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
-    sprite_8x16(room, rom_byte(rom, 0, TILE_LEFT + number), rom_byte(rom, 0, FLAGS_LEFT + number), x, y, out);
-    sprite_8x16(room, rom_byte(rom, 0, TILE_RIGHT + number), rom_byte(rom, 0, FLAGS_RIGHT + number), x + 8, y, out);
+/* The blink steps through the sprite palettes. */
+static void sprite_16x16(const Room *room, const Rom *rom, int number, int blink, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    sprite_8x16(room, rom_byte(rom, 0, TILE_LEFT + number), rom_byte(rom, 0, FLAGS_LEFT + number) + (blink & 3), x, y, out);
+    sprite_8x16(room, rom_byte(rom, 0, TILE_RIGHT + number), rom_byte(rom, 0, FLAGS_RIGHT + number) + (blink & 3), x + 8, y, out);
 }
 
 static void number(const Room *room, int value, int x, uint8_t out[VIEW_H][VIEW_W]) {
@@ -40,10 +41,15 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
             out[y][x] = room->palette[c ? room->palette_of[at.row / 2][at.col / 2] * 4 + c : 0];
         }
     }
+    for (int i = ENEMY_MAX - 1; i >= 0; i--) {
+        const Enemy *e = &g->enemy[i];
+        if (e->built && !e->hidden) sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
+    }
+    const int reel = g->hurt ? g->clock : 0;
     if (g->sword.active)
-        sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), g->sword.x, g->sword.y, out);
-    sprite_16x16(room, rom, g->frame_top, g->x, g->y - 16, out);
-    sprite_16x16(room, rom, g->frame_bottom, g->x, g->y, out);
+        sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), 0, g->sword.x, g->sword.y, out);
+    sprite_16x16(room, rom, g->frame_top, reel, g->x, g->y - 16, out);
+    sprite_16x16(room, rom, g->frame_bottom, reel, g->x, g->y, out);
     number(room, g->hp, 0x60, out);
     sprite_8x16(room, 0xFC, 0, 0x78, 0x11, out);
     number(room, g->hp_max, 0x80, out);
