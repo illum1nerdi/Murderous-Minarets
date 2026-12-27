@@ -55,7 +55,8 @@ The areas, the ways between rooms and the ten dungeons are in `src/game/world.h`
 every place name is in `src/game/names.c`. `build/world` with the ROM's path checks
 them against the original's data and lists them. The dungeons are not stored: each is
 worked out from a starting number, as in the original. So are the enemies in each
-of its rooms. What the shops sell is in `src/game/items.h`.
+of its rooms. What the shops sell is in `src/game/items.h`. Prices are twice the original's,
+and he can hold 999 Ludder where the original stops at 250.
 
 The world map shows the whole palace, with the castle in cutaway. Up and down scroll it. The white ladders are the real ways up
 from floor to floor, the upright walls are the ones that cut a floor in two, and the

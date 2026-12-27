@@ -123,7 +123,7 @@ const char *const item_help[ITEM_COUNT] = {
     [ITEM_ORANGE_DRINK] = "Restores 100 HP.",
     [ITEM_RED_DRINK] = "Restores 50 HP.",
     [ITEM_MAGIC_MACE] = "A mace circles you for 16 seconds. No sword meanwhile.",
-    [ITEM_FULL_CUP] = "Fills your purse to 250 Ludder.",
+    [ITEM_FULL_CUP] = "Fills your purse to 999 Ludder.",
     [ITEM_CURSED_SHIELD] = "A cold, dull shield. It feels thinner than it looks.",
     [ITEM_EMPTY_CUP] = "A thirsty old cup. It smells of other people's money.",
 };

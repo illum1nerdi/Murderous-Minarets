@@ -5,7 +5,7 @@
 
 #include <string.h>
 
-enum { COINS_MAX = 250, LAST_CELL = 0xFF, MACE_REACH = 16 };
+enum { COINS_MAX = 999, COINS_MAX_ORIGINAL = 250, PRICE_RISE = 2, LAST_CELL = 0xFF, MACE_REACH = 16 };
 
 /* How far each spell counts: 64 steps are about a second. */
 static const uint8_t spell_length[SPELL_COUNT] = {
@@ -66,6 +66,10 @@ static void go_to_cell(Game *g, const Rom *rom, int cell) {
     game_enter(g, rom, warp);
 }
 
+uint16_t coins_most(const Game *g) {
+    return g->original ? COINS_MAX_ORIGINAL : COINS_MAX;
+}
+
 static void take_effect(Game *g, const Rom *rom, int item) {
     Inventory *inv = &g->inv;
     switch (item) {
@@ -91,7 +95,7 @@ static void take_effect(Game *g, const Rom *rom, int item) {
     case ITEM_ORANGE_DRINK: drink(g, 100); break;
     case ITEM_RED_DRINK: drink(g, 50); break;
     case ITEM_MAGIC_MACE: inv->spell[SPELL_MACE] = 1; break;
-    case ITEM_FULL_CUP: g->coins = COINS_MAX; break;
+    case ITEM_FULL_CUP: g->coins = coins_most(g); break;
     case ITEM_EMPTY_CUP: g->coins = 0; break;
     default: break;
     }
@@ -122,7 +126,9 @@ int shop_here(const Game *g) {
 ShopGood shop_offer(const Game *g, const Rom *rom, int place) {
     int burned = 0;
     for (int i = 0; i < BELL_COUNT; i++) burned += g->bells_burned >> i & 1;
-    return shop_good(rom, shop_here(g), shop_stage(burned), place);
+    ShopGood good = shop_good(rom, shop_here(g), shop_stage(burned), place);
+    if (!g->original) good.price *= PRICE_RISE; /* he can hold more coins too */
+    return good;
 }
 
 Buy shop_check(const Game *g, const Rom *rom, int place) {

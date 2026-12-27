@@ -35,14 +35,15 @@ static void check_buying(void) {
             g.bells_burned = (uint8_t)((1 << bells) - 1);
             for (int place = 0; place < SHOP_GOODS; place++) {
                 const ShopGood good = shop_good(&rom, room == 0x31 ? 0 : 1, shop_stage(bells), place);
+                const uint16_t price = good.price * 2; /* twice the original's */
                 enter_shop(room);
                 inventory_start(&g.inv);
-                g.coins = good.price - 1;
-                check(shop_buy(&g, &rom, place) == BUY_TOO_DEAR && !carried_count(&g.inv) && g.coins == good.price - 1, "too dear");
-                g.coins = good.price;
+                g.coins = price - 1;
+                check(shop_buy(&g, &rom, place) == BUY_TOO_DEAR && !carried_count(&g.inv) && g.coins == price - 1, "too dear");
+                g.coins = price;
                 check(shop_buy(&g, &rom, place) == BUY_DONE && g.inv.carried[0] == good.item && g.coins == 0, "a sale");
-                g.coins = 250;
-                check(shop_buy(&g, &rom, place) == BUY_ONE_ONLY && g.coins == 250, "one thing a visit");
+                g.coins = 999;
+                check(shop_buy(&g, &rom, place) == BUY_ONE_ONLY && g.coins == 999, "one thing a visit");
                 enter_shop(room);
                 check(shop_buy(&g, &rom, place) == BUY_DONE && carried_count(&g.inv) == 2, "and another the next time");
             }
@@ -51,8 +52,8 @@ static void check_buying(void) {
     enter_shop(0x31);
     while (item_take(&g, ITEM_RED_DRINK)) continue;
     check(carried_count(&g.inv) == CARRY_MAX, "nine things at most");
-    g.coins = 250;
-    check(shop_buy(&g, &rom, 0) == BUY_FULL && g.coins == 250, "hands full");
+    g.coins = 999;
+    check(shop_buy(&g, &rom, 0) == BUY_FULL && g.coins == 999, "hands full");
 }
 
 static void check_using(void) {

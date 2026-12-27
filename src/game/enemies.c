@@ -17,7 +17,7 @@ enum {
     REMAINS = 0x9F67, DROP_ROLL = 0x9FA2, DROP_VALUE = 0x9FB2, DROP_FRAME = 0x9FB6
 };
 
-enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, HIT_SIZE = 16, COINS_MAX = 250 };
+enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, HIT_SIZE = 16 };
 enum { HEART_FRAME = 0xCE, HEART_HP = 10, HP_LIMIT = 299 };
 enum { KIND_WORM = 0x1C, WORM_LENGTH = 9 };
 enum { SHOT_DAMAGE = 0x20, TWIN_APART = 11, BODY_PARTS = 4, STRIKABLE = 18 };
@@ -191,7 +191,8 @@ static void pick_up(Game *g, Enemy *e) {
         g->hp += 10;
         if (g->hp > g->hp_max) g->hp = g->hp_max;
     } else {
-        g->coins = (uint8_t)(g->coins + e->drop < COINS_MAX ? g->coins + e->drop : COINS_MAX);
+        g->coins += e->drop;
+        if (g->coins > coins_most(g)) g->coins = coins_most(g);
     }
     remove(e);
 }
