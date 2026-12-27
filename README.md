@@ -36,15 +36,18 @@ cable. `--no-crt` starts with plain pixels instead. The defaults are in
 
 New graphics are being drawn to the standard of the NES's last years. F9 flips between
 them and the original's at any time, and `--old-art` starts with the original's. So far
-they cover the prince, the merchants, the swords, coins, hearts and items lying about,
-the smoke of slain enemies, the Magic Mace, the towers' bells and the flames of the Fire Magic,
-and the rooms of the castle, the first hall and the courtyard; everything else looks as it
-did. `new_art` in `src/game/game.h` is the switch, for an options menu to use as well,
-and `src/game/art.c` draws. The prince is repainted while the game runs, from the picture
-in your ROM, so nothing of the original's is stored here. His walk has a picture between
-each two steps, made the same way; the original's graphics keep their walk of two pictures. The rest is made by
-`tools/art/sprites.py`. The rooms are repainted from your ROM as well, in `src/game/scenery.c`;
-`build/scenery_check` checks that they keep to the NES's colors. `build/art_check` with the ROM's path plays the same game both
+they cover the prince, the enemies and bosses, the merchants, the swords, coins, hearts
+and items lying about, the smoke of slain enemies, the Magic Mace, the towers' bells and
+all flames, and the rooms of the castle, the first hall and the courtyard; everything else
+looks as it did. `new_art` in `src/game/game.h` is the switch,
+for an options menu to use as well, and `src/game/art.c` draws. The prince and the enemies
+are repainted while the game runs, from the pictures in your ROM, so nothing of the
+original's is stored here. His walk has a picture between each two steps, made the same
+way; the original's graphics keep their walk of two pictures. How each enemy is painted
+is in `src/game/enemy_paint.c`. The rest is made by
+`tools/art/sprites.py`. The rooms are repainted from your ROM as well, in
+`src/game/scenery.c`; `build/scenery_check` checks that they keep to the NES's colors.
+`build/art_check` with the ROM's path plays the same game both
 ways to check that only the picture differs.
 
 ## Map

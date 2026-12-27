@@ -37,6 +37,8 @@ int sprite_pixel(const Room *room, const Rom *rom, int number, int x, int y) {
     return pattern(room, (tile & 1) * 0x1000u + (tile & 0xFE) * 16u + (sy & 8) * 2u, sx, sy & 7);
 }
 
+int sprite_palette(const Rom *rom, int number, int x) { return rom_byte(rom, 0, (unsigned)((x >= 8 ? FLAGS_RIGHT : FLAGS_LEFT) + number)) & 3; }
+
 /* The blink steps through the sprite palettes. */
 static void sprite_16x16(const Room *room, const Rom *rom, int number, int blink, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
     sprite_8x16(room, rom_byte(rom, 0, TILE_LEFT + number), rom_byte(rom, 0, FLAGS_LEFT + number) + (blink & 3), x, y, out);
@@ -93,7 +95,7 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
             art_dear_coin(g, e, out);
             continue;
         }
-        if (g->new_art && art_enemy(g, e, out)) continue;
+        if (g->new_art && art_enemy(g, rom, e, out)) continue;
         sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
     }
     render_burning(g, rom, out);
