@@ -1,7 +1,7 @@
 #include "ending.h"
 
 #include "coins.h"
-#include "worldmap.h"
+#include "ending_art.h"
 
 /* Tables in the original's code bank. */
 enum { FLASH_COLORS = 0xF76E, FIRE_FRAMES = 0xF817, SPLASH_FRAMES = 0xF81B, FIRE_ENDS = 0xF81F };
@@ -14,7 +14,7 @@ static uint8_t table(const Rom *rom, int at, int i) {
 
 static void next(Game *g, EndingScene scene) {
     static const uint8_t music[] = {
-        [ENDING_FIRE] = SOUND_FIRE, [ENDING_FADE] = SOUND_HOMECOMING, [ENDING_DONE] = SOUND_THRONE,
+        [ENDING_FIRE] = SOUND_FIRE, [ENDING_STORY] = SOUND_HOMECOMING, [ENDING_CREDITS] = SOUND_THRONE, [ENDING_DONE] = 0,
     };
     g->ending = (uint8_t)scene;
     g->music = music[scene];
@@ -66,10 +66,11 @@ static void enter_throne_room(Game *g, const Rom *rom) {
 }
 
 bool ending_hold(Game *g, const Rom *rom, uint8_t buttons) {
-    enum { FLASH_LENGTH = 0x80 * 2, RAIN_LENGTH = 0x80 * 8, LAST_FIRE = 0x60 * 8, FADE_CLOCK = 8, WAIT = 0x50 * 2, TALK_LENGTH = 0x60 * 4, READ = 60, MEET_AT = 0x98 };
+    enum { FLASH_LENGTH = 0x80 * 2, RAIN_LENGTH = 0x80 * 8, LAST_FIRE = 0x60 * 8, FADE_CLOCK = 8, WAIT = 0x50 * 2, TALK_LENGTH = CAPTION_LENGTH * 3, HURRY = 5, READ = 60, MEET_AT = 0x98 };
     Enemy *e = g->enemy;
     if (g->ending == ENDING_NONE) return false;
-    g->ending_clock++;
+    const bool scrolls = g->ending == ENDING_STORY || g->ending == ENDING_CREDITS;
+    g->ending_clock += scrolls && buttons & BTN_A && change_on(g, CHANGE_HURRY) ? HURRY : 1;
     switch (g->ending) {
     case ENDING_FLASH:
         if ((g->clock & 1) == 0) {
@@ -87,6 +88,12 @@ bool ending_hold(Game *g, const Rom *rom, uint8_t buttons) {
         break;
     case ENDING_FADE:
         if (g->ending_clock % FADE_CLOCK || ++g->fade < FADE_STEPS) break;
+        clear(g);
+        g->fade = 0;
+        next(g, ENDING_STORY);
+        break;
+    case ENDING_STORY:
+        if (g->ending_clock < STORY_LENGTH) break;
         enter_throne_room(g, rom);
         next(g, ENDING_THRONE);
         break;
@@ -103,21 +110,13 @@ bool ending_hold(Game *g, const Rom *rom, uint8_t buttons) {
     default:
         for (int i = 0; i < FIGURES; i++) e[i].frame = table(rom, TALK_FRAMES, i * 2 + (g->clock >> 6 & 1));
         if (g->ending == ENDING_TALK) {
-            if (g->ending_clock == TALK_LENGTH) next(g, ENDING_DONE);
-        } else if (buttons & BTN_A && g->ending_clock > READ) {
-            game_start(g, rom);
+            if (g->ending_clock == TALK_LENGTH) next(g, ENDING_CREDITS);
+        } else if (g->ending == ENDING_CREDITS) {
+            if (g->ending_clock >= CREDITS_LENGTH) next(g, ENDING_DONE);
+        } else if (buttons & BTN_A) {
+            if (g->ending_clock > READ) game_start(g, rom);
+            else g->ending_clock = 0; /* he may still be hurrying the credits along */
         }
     }
     return true;
-}
-
-void render_ending(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
-    static const char *const lines[2] = { "THE BELLS ARE SILENT", "AND PEACE IS BACK IN THE LAND" };
-    enum { FIRST_LINE = 176, LINE = 12 };
-    if (g->ending != ENDING_DONE || !change_on(g, CHANGE_ENDING)) return;
-    for (int i = 0; i < 2; i++) {
-        int length = 0;
-        while (lines[i][length]) length++;
-        worldmap_text(lines[i], (VIEW_W - length * 8) / 2, FIRST_LINE + i * LINE, out);
-    }
 }

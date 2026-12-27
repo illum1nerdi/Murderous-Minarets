@@ -310,7 +310,7 @@ int main(int argc, char **argv) {
                 if (fresh & (BTN_SELECT | BTN_START | BTN_B)) map_open = false;
             } else if (paused) { /* a controller was unplugged */
                 if (fresh & BTN_START) paused = false;
-            } else if (fresh & BTN_SELECT && !in_throne_room(&game) && (has_dungeon_map() || change_on(&game, CHANGE_WORLD_MAP))) {
+            } else if (fresh & BTN_SELECT && !ending_fills_view(&game) && (has_dungeon_map() || change_on(&game, CHANGE_WORLD_MAP))) {
                 map_open = true;
                 dungeon_map = has_dungeon_map();
                 worldmap_open(&map_view, &game);
@@ -332,7 +332,7 @@ int main(int argc, char **argv) {
         } else {
             render_game(&game, &rom, view);
             render_menu(&menu, &game, &rom, view);
-            if (!menu.open && !in_throne_room(&game)) {
+            if (!menu.open && !ending_fills_view(&game)) {
                 if (change_on(&game, CHANGE_MINIMAP)) render_minimap(&game, view);
                 if (change_on(&game, CHANGE_BAR)) render_status(&game, view);
                 else render_health(&game, &rom, view);

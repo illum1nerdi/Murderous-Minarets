@@ -136,6 +136,9 @@ static const Recipe recipes[] = {
       .area = { [COLOR_1] = { "123", -.14, T_NONE }, [WHITE_1] = { "56", .3, T_NONE }, [TAN_1] = { "455", 0, T_NONE },
                [COLOR_2] = { "778", -.02, T_FOLD }, [WHITE_2] = { "566", .2, T_NONE }, [TAN_2] = { "995", .05, T_NONE } } },
 /* end of recipes */
+    /* The fire that falls in the ending, whose whites and tans are one each. */
+    { .kinds = { PAINT_FALLING_FIRE }, .whole = .35, .small = 2, .palette = { { 0x02, 0x12, 0x21 }, { 0x0F, 0x0C, 0x17 } },
+      .area = { [COLOR_0] = { "12", 0, T_NONE }, [COLOR_1] = { "223", .12, T_NONE }, [WHITE_0] = { "56", .35, T_NONE }, [TAN_0] = { "455", .2, T_NONE } } },
 };
 
 /* For colors a recipe doesn't name. */
@@ -158,11 +161,7 @@ const uint8_t (*enemy_paint_colors(int kind))[3] { return recipe(kind)->palette;
 
 static int dot(const Picture *p, int x, int y) { return x >= 0 && x < p->w && y >= 0 && y < p->h ? p->dot[y][x] : 0; }
 
-typedef double Light[PAINT_H][PAINT_W];
-
-/* Puffs up like a cushion what has one color, or all of it for color 0, and lights it from
- * the upper left: 0 is dark and 1 bright. */
-static void puff_up(const Picture *p, int color, Light out) {
+void paint_light(const Picture *p, int color, Light out) {
     static double height[2][PAINT_H + 2][PAINT_W + 2]; /* with a clear edge all around */
     bool in[PAINT_H][PAINT_W];
     memset(height, 0, sizeof height);
@@ -262,7 +261,7 @@ static void paint_area(const Picture *p, const Recipe *r, int color, const Area 
     const int shades = (int)strlen(a->colors);
     const bool dark = a->colors[0] == '7';
     int total = 0;
-    puff_up(p, color, own);
+    paint_light(p, color, own);
     memset(done, 0, sizeof done);
     for (int y = 0; y < p->h; y++)
         for (int x = 0; x < p->w; x++) {
@@ -303,7 +302,7 @@ void enemy_paint(int kind, bool dungeon, const Picture *from, Picture *to) {
     to->h = from->h;
     for (int y = 0; y < from->h; y++)
         for (int x = 0; x < from->w; x++) used[from->dot[y][x]] = true;
-    puff_up(from, 0, all);
+    paint_light(from, 0, all);
     for (int color = 1; color < AREAS; color++) {
         if (!used[color]) continue;
         Area a = r->area[color].colors ? r->area[color] : others[color];
