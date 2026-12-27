@@ -1,0 +1,73 @@
+/* Game rules, one call per 1/60 s step. Integer arithmetic only, and no
+ * platform calls, so the same rules can later go back to the NES. */
+#pragma once
+#include "room.h"
+
+/* Button bits, in the original's order. */
+enum {
+    BTN_A = 0x01, BTN_B = 0x02, BTN_SELECT = 0x04, BTN_START = 0x08,
+    BTN_UP = 0x10, BTN_DOWN = 0x20, BTN_LEFT = 0x40, BTN_RIGHT = 0x80
+};
+
+typedef enum {
+    FACE_NONE, FACE_RIGHT, FACE_LEFT, FACE_UP, FACE_DOWN,
+    FACE_UP_RIGHT, FACE_UP_LEFT, FACE_DOWN_RIGHT, FACE_DOWN_LEFT, FACE_DOORWAY
+} Facing;
+
+typedef struct {
+    uint8_t mode, room, spawn, screen, fixed_screen;
+} Warp;
+
+/* Leaving a room: walk through the doorway or fade out, then arrive. */
+typedef enum { LEAVE_NO, LEAVE_START, LEAVE_WALK_UP, LEAVE_WALK_DOWN, LEAVE_FADE, LEAVE_ARRIVE } Leaving;
+
+enum { FADE_STEPS = 5 };
+
+typedef struct {
+    bool active;
+    uint8_t x, y;
+    uint8_t dir; /* Facing - 1 */
+    uint8_t age;
+} Sword;
+
+typedef struct {
+    Room room;
+    uint8_t clock;
+    /* The view starts on this screen, offset by scroll: pixels to the right in
+     * a wide room, pixels down (toward the screen below) in a tall one. */
+    uint8_t screen, scroll;
+    uint8_t scroll_lag; /* turning the camera around costs one step */
+
+    uint8_t x, y; /* the prince's lower half, relative to the view */
+    uint8_t dir;  /* Facing this step */
+    uint8_t shown_dir;
+    uint8_t frame_top, frame_bottom; /* sprite numbers */
+    uint8_t last_h, last_v; /* last horizontal / vertical move: 0, 1 or 2 */
+    uint8_t diagonal_step, slow_step, sword_diagonal_step;
+    bool slowed;
+    uint8_t pit_contacts;
+
+    Sword sword;
+    uint8_t sword_button;
+
+    uint16_t hp, hp_max;
+    Leaving leaving;
+    uint8_t leave_clock, fade; /* fade: 0 (full color) to FADE_STEPS (black) */
+    bool through_doorway, arriving;
+    Warp warp;
+} Game;
+
+/* Begins a new game in the castle hall. */
+void game_start(Game *game, const Rom *rom);
+
+/* Puts the prince at an arrival point, keeping his health and equipment. */
+void game_enter(Game *game, const Rom *rom, Warp warp);
+
+void game_step(Game *game, const Rom *rom, uint8_t buttons);
+
+/* The background cell at a view position. */
+typedef struct { int row, col; } Cell;
+Cell game_cell(const Game *game, int x, int y);
+
+/* The tile under one of the prince's four corners. */
+int game_tile_under(const Game *game, int corner);

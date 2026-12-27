@@ -1,0 +1,50 @@
+cmake_minimum_required(VERSION 3.20)
+project(MurderousMinarets VERSION 0.1.0 LANGUAGES C)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# Use an installed SDL3 when there is one, else build it from source.
+find_package(SDL3 3.4 CONFIG QUIET)
+if(NOT SDL3_FOUND)
+    include(FetchContent)
+    FetchContent_Declare(SDL3 GIT_REPOSITORY https://github.com/libsdl-org/SDL.git GIT_TAG release-3.4.8 GIT_SHALLOW ON)
+    FetchContent_MakeAvailable(SDL3)
+endif()
+
+if(MSVC)
+    add_compile_options(/W4)
+else()
+    add_compile_options(-Wall -Wextra)
+endif()
+
+# The game rules: plain C with no platform code.
+add_library(game STATIC src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/render.c)
+target_include_directories(game PUBLIC src)
+
+add_executable(MurderousMinarets WIN32 src/main.c src/platform/input.c src/platform/screen.c src/platform/signal.c)
+target_link_libraries(MurderousMinarets PRIVATE game SDL3::SDL3)
+if(WIN32)
+    add_custom_command(TARGET MurderousMinarets POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3::SDL3> $<TARGET_FILE_DIR:MurderousMinarets>)
+    if(MINGW)
+        target_link_options(MurderousMinarets PRIVATE -static-libgcc)
+        # MSYS2's SDL3.dll needs this one as well.
+        get_filename_component(_mingw_bin "${CMAKE_C_COMPILER}" DIRECTORY)
+        if(EXISTS "${_mingw_bin}/libiconv-2.dll")
+            add_custom_command(TARGET MurderousMinarets POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_mingw_bin}/libiconv-2.dll" $<TARGET_FILE_DIR:MurderousMinarets>)
+        endif()
+    endif()
+endif()
+
+# Steps the rules without a window; tests/compare_reference.py drives it.
+add_executable(sim tests/sim.c)
+target_link_libraries(sim PRIVATE game)

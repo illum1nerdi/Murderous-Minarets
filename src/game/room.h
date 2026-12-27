@@ -1,0 +1,39 @@
+/* A room: up to eight 256x240 screens built from 32x32 blocks. Wide rooms place
+ * them left to right. Tall rooms stack them, with screen 0 at the bottom. */
+#pragma once
+#include "rom.h"
+
+enum {
+    ROOM_START = 0x26, /* the castle hall where the game begins */
+    ROOM_COUNT = 0x3E,
+    ROOM_SCREENS = 8,
+    SCREEN_COLS = 32,
+    SCREEN_ROWS = 30,
+    ROOM_COLS = ROOM_SCREENS * SCREEN_COLS,
+    ROOM_WIDTH = ROOM_COLS * 8
+};
+
+typedef enum { MODE_WIDE, MODE_TALL, MODE_SINGLE } RoomMode;
+
+/* What a background tile does to someone walking on it. */
+enum {
+    TERRAIN_WALL = 0,
+    TERRAIN_FLOOR = 1,
+    TERRAIN_DOORWAY = 2, /* passable only when walking straight up or down */
+    TERRAIN_PIT = 3,
+    TERRAIN_SLOW = 4,
+    TERRAIN_EXIT = 5 /* this and above: exits and other special tiles */
+};
+
+typedef struct Room {
+    int id;
+    RoomMode mode;
+    uint8_t tile[SCREEN_ROWS][ROOM_COLS];
+    uint8_t palette_of[SCREEN_ROWS / 2][ROOM_COLS / 2]; /* 0-3 for each 16x16 cell */
+    uint8_t terrain[256];                               /* by tile number */
+    uint8_t palette[32];                                /* NES color numbers */
+    uint8_t chr[CHR_SIZE];                              /* sprites, then background */
+} Room;
+
+/* fixed_screen is the screen to show in a MODE_SINGLE room. */
+void room_load(Room *room, const Rom *rom, int id, RoomMode mode, int fixed_screen);

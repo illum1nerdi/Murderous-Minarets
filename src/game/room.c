@@ -1,0 +1,103 @@
+#include "room.h"
+
+#include <string.h>
+
+/* Where the original keeps its room data (CPU addresses). */
+enum {
+    BANK_CODE = 0,
+    BANK_ROOMS = 1,
+    BANK_SPRITES = 2,
+    BANK_TILES = 3,
+
+    ROOM_FIRST_SCREEN = 0x8127, /* by room: index into SCREEN_LIST */
+    SCREEN_LIST = 0xCFBD,
+    PTR_SCREENS = 0x806E, /* 64 block numbers per screen */
+    PTR_BLOCKS_A = 0x8070, /* 16 tile numbers per block */
+    PTR_BLOCKS_B = 0x8072,
+    ROOM_BLOCK_SET = 0x8697,
+    ROOM_COLOR_MODE = 0x8729, /* 0, 1: by block; 2: by screen row */
+    BLOCK_COLORS = 0xCDBD,
+    ROOM_ROW_COLORS = 0x87B7,
+    ROOM_PALETTE = 0x8804,
+    SPRITE_PALETTE = 0x892D,
+    ROOM_SPRITE_TINT = 0x88B1,
+    SPRITE_TINTS = 0x8911,
+
+    ROOM_TERRAIN = 0x92AE,
+    ROOM_TILESET = 0x8231,
+
+    TILE_LISTS = 0x811C,
+    DIGITS = 0xBAB0,
+    SLASH = 0xBBD0,
+
+    SPRITE_LISTS = 0x8041,
+    SPRITES_PRINCE = 0x4A,
+    SPRITES_SWORD = 0x17
+};
+
+/* One-bit glyphs drawn in color 2, each in the lower half of an 8x16 sprite. */
+static void load_glyphs(Room *room, const Rom *rom, unsigned dest, unsigned src, int count) {
+    for (int i = 0; i < count; i++, dest += 32) {
+        memset(room->chr + dest, 0, 32);
+        for (int y = 0; y < 8; y++) room->chr[dest + 24 + y] = rom_byte(rom, BANK_TILES, src + i * 8 + y);
+    }
+}
+
+static void load_tiles(Room *room, const Rom *rom) {
+    /* Compressed lists that make up each tile set; -1 ends a row. */
+    static const int8_t sets[][6] = {
+        { 0, 1, 4, 10, 13, -1 }, { 0, 1, 5, 10, 13, -1 }, { 0, 1, 6, 10, -1 }, { 0, 1, 7, 10, -1 }, { 0, 1, 8, 10, -1 },
+    };
+    memset(room->chr, 0, sizeof room->chr);
+    load_glyphs(room, rom, 0x0E80, DIGITS, 10); /* hit points */
+    load_glyphs(room, rom, 0x0FC0, SLASH, 1);
+    const int8_t *set = sets[rom_byte(rom, BANK_CODE, ROOM_TILESET + room->id)];
+    for (int i = 0; set[i] >= 0; i++)
+        rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + set[i] * 2), room->chr);
+    static const int sprites[] = { SPRITES_PRINCE, SPRITES_SWORD };
+    for (int i = 0; i < 2; i++)
+        rom_unpack_tiles(rom, BANK_SPRITES, rom_word(rom, BANK_SPRITES, SPRITE_LISTS + sprites[i] * 2), room->chr);
+}
+
+static void load_palette(Room *room, const Rom *rom) {
+    unsigned colors = rom_word(rom, BANK_ROOMS, ROOM_PALETTE + room->id * 2);
+    for (int i = 0; i < 16; i++) {
+        room->palette[i] = rom_byte(rom, BANK_ROOMS, colors + i);
+        room->palette[16 + i] = rom_byte(rom, BANK_ROOMS, SPRITE_PALETTE + i);
+    }
+    unsigned tint = SPRITE_TINTS + rom_byte(rom, BANK_ROOMS, ROOM_SPRITE_TINT + room->id) * 4u;
+    for (int i = 0; i < 4; i++) room->palette[16 + 5 + i * 2] = rom_byte(rom, BANK_ROOMS, tint + i);
+}
+
+void room_load(Room *room, const Rom *rom, int id, RoomMode mode, int fixed_screen) {
+    room->id = id;
+    room->mode = mode;
+    load_tiles(room, rom);
+    load_palette(room, rom);
+
+    unsigned terrain = rom_word(rom, BANK_CODE, ROOM_TERRAIN + id * 2);
+    for (int i = 0; i < 256; i++) room->terrain[i] = rom_byte(rom, BANK_CODE, terrain + i);
+
+    unsigned screens = rom_word(rom, BANK_ROOMS, PTR_SCREENS);
+    unsigned blocks = rom_word(rom, BANK_ROOMS, rom_byte(rom, BANK_ROOMS, ROOM_BLOCK_SET + id) ? PTR_BLOCKS_B : PTR_BLOCKS_A);
+    int color_mode = rom_byte(rom, BANK_ROOMS, ROOM_COLOR_MODE + id);
+    unsigned first = rom_byte(rom, BANK_ROOMS, ROOM_FIRST_SCREEN + id);
+
+    for (int s = 0; s < ROOM_SCREENS; s++) {
+        const int shown = mode == MODE_SINGLE ? fixed_screen : rom_byte(rom, BANK_ROOMS, SCREEN_LIST + first + s);
+        unsigned screen = screens + (unsigned)shown * 64u;
+        for (int b = 0; b < 64; b++) {
+            int block = rom_byte(rom, BANK_ROOMS, screen + b);
+            int col = s * SCREEN_COLS + b % 8 * 4, row = b / 8 * 4;
+            unsigned colors;
+            if (color_mode == 2)
+                colors = rom_byte(rom, BANK_ROOMS, rom_word(rom, BANK_ROOMS, ROOM_ROW_COLORS + (id - 0x26) * 2) + b / 8);
+            else
+                colors = rom_byte(rom, BANK_ROOMS, BLOCK_COLORS + color_mode * 256 + block);
+            for (int i = 0; i < 16 && row + i / 4 < SCREEN_ROWS; i++)
+                room->tile[row + i / 4][col + i % 4] = rom_byte(rom, BANK_ROOMS, blocks + block * 16u + i);
+            for (int i = 0; i < 4 && row / 2 + i / 2 < SCREEN_ROWS / 2; i++)
+                room->palette_of[row / 2 + i / 2][col / 2 + i % 2] = colors >> (i * 2) & 3;
+        }
+    }
+}

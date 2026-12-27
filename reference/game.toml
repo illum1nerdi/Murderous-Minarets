@@ -1,0 +1,5 @@
+# Deadly Towers (USA): iNES mapper 34 (BNROM), 128 KiB PRG in 32 KiB banks, CHR RAM.
+[game]
+output_prefix = "deadly-towers-reference"
+cycle_accurate = true
+cycle_seed_file = "cyc_seeds.txt"

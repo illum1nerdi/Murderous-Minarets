@@ -1,0 +1,328 @@
+#include "game.h"
+
+#include "links.h"
+
+#include <string.h>
+
+/* Tables in the original's code bank: sprite numbers by facing and step. */
+enum { PRINCE_BOTTOM = 0x9363, PRINCE_TOP = 0x9375 };
+
+/* A diagonal step advances one pixel on both axes in 179 of 256 steps (about 0.7). */
+enum { DIAGONAL_RATE = 0xB3 };
+
+enum {
+    X_MIN = 0x0A, X_MAX = 0xE7, SCROLL_LEFT_AT = 0x40, SCROLL_RIGHT_AT = 0xB0,
+    SCROLL_UP_AT = 0x50, SCROLL_DOWN_AT = 0xB0,
+    TOP_MIN = 0x20, Y_MAX = 0xDF, SWORD_LIFE = 0x80, FADE_CLOCK = 8
+};
+
+/* The four tiles under the prince: left column (upper, lower), right column. */
+enum { UPPER_LEFT, LOWER_LEFT, UPPER_RIGHT, LOWER_RIGHT };
+
+static bool carry(uint8_t *step) {
+    unsigned sum = *step + DIAGONAL_RATE;
+    *step = (uint8_t)sum;
+    return sum > 0xFF;
+}
+
+Cell game_cell(const Game *g, int x, int y) {
+    int screen = g->screen;
+    if (g->room.mode == MODE_TALL) {
+        y += g->scroll;
+        if (y >= SCREEN_ROWS * 8) {
+            y -= SCREEN_ROWS * 8;
+            screen--;
+        }
+    } else {
+        x += g->scroll;
+        screen += x >> 8;
+        x &= 0xFF;
+    }
+    return (Cell){ y >> 3, (screen & (ROOM_SCREENS - 1)) * SCREEN_COLS + (x >> 3) };
+}
+
+int game_tile_under(const Game *g, int corner) {
+    const Cell cell = game_cell(g, g->x + (corner >= UPPER_RIGHT ? 12 : 4), (uint8_t)(g->y + 8) + (corner & 1) * 8);
+    return cell.row < SCREEN_ROWS ? g->room.tile[cell.row][cell.col] : -1;
+}
+
+static int terrain_at(const Game *g, int corner) {
+    const int tile = game_tile_under(g, corner);
+    return tile < 0 ? TERRAIN_WALL : g->room.terrain[tile];
+}
+
+static void leave(Game *g, Warp warp) {
+    if (g->leaving != LEAVE_NO) return;
+    g->warp = warp;
+    g->leaving = LEAVE_START;
+}
+
+/* Falling is how you leave the ledges; elsewhere the pits are only scenery. */
+static bool fall(Game *g) {
+    Warp warp;
+    if (link_fall(g, &warp)) leave(g, warp);
+    return true;
+}
+
+/* A way out that leads nowhere yet acts as a wall. */
+static bool take_exit(Game *g, const Rom *rom, int kind) {
+    Warp warp;
+    if (!link_exit(g, rom, kind, &warp)) return false;
+    leave(g, warp);
+    return true;
+}
+
+static bool past_edge(Game *g, const Rom *rom) {
+    const int room = g->room.id;
+    if (room < ROOM_START) return fall(g);
+    if (g->room.mode == MODE_WIDE) return take_exit(g, rom, 0);
+    return room >= 0x39 ? take_exit(g, rom, room) : fall(g);
+}
+
+/* Whether this corner lets the prince move; notes slow floors, pits and exits. */
+static bool corner_open(Game *g, const Rom *rom, int corner) {
+    int t = terrain_at(g, corner);
+    if (t == TERRAIN_WALL) return false;
+    if (t == TERRAIN_PIT) return ++g->pit_contacts == 2 ? past_edge(g, rom) : true;
+    if (t >= TERRAIN_EXIT) {
+        /* 8, 10 and 11 need shops and items that do not exist yet. */
+        if (t == 9) return g->room.id != 0x31 && g->room.id != 0x36 && g->room.id != 0x3D;
+        if (t == 8 || t == 10 || t == 11) return true;
+        return take_exit(g, rom, t);
+    }
+    g->through_doorway = false;
+    if (t == TERRAIN_DOORWAY) {
+        if (g->dir != FACE_NONE && g->dir != FACE_UP && g->dir != FACE_DOWN && g->dir != FACE_DOORWAY) return false;
+        g->dir = FACE_DOORWAY;
+        g->through_doorway = true;
+    } else if (t == TERRAIN_SLOW) {
+        g->slowed = true;
+    }
+    return g->room.id >= 0x0F && g->y >= 0xC0 ? past_edge(g, rom) : true;
+}
+
+static void scroll_right(Game *g) {
+    if (g->scroll_lag == 0) {
+        if (g->sword.active) g->sword.x--;
+        if (++g->scroll == 0) g->screen = (g->screen + 1) & (ROOM_SCREENS - 1);
+    }
+    g->scroll_lag = 0;
+}
+
+static void scroll_left(Game *g) {
+    if (g->scroll_lag != 0) {
+        if (g->sword.active) g->sword.x++;
+        if (g->scroll-- == 0) g->screen = (g->screen - 1) & (ROOM_SCREENS - 1);
+    }
+    g->scroll_lag = 1;
+}
+
+static void scroll_down(Game *g) {
+    if (g->scroll_lag == 0) {
+        if (++g->scroll == SCREEN_ROWS * 8) {
+            g->scroll = 0;
+            g->screen--;
+        }
+        if (g->sword.active) g->sword.y--;
+    }
+    g->scroll_lag = 0;
+}
+
+static void scroll_up(Game *g) {
+    if (g->scroll_lag != 0) {
+        if (g->scroll == 0) {
+            g->scroll = SCREEN_ROWS * 8;
+            g->screen++;
+        }
+        g->scroll--;
+        if (g->sword.active) g->sword.y++;
+    }
+    g->scroll_lag = 1;
+}
+
+static bool pixel(Game *g, Facing way) {
+    const RoomMode mode = g->room.mode;
+    switch (way) {
+    case FACE_RIGHT:
+        if (g->x >= X_MAX) return false;
+        if (mode != MODE_WIDE || g->x < SCROLL_RIGHT_AT) g->x++; else scroll_right(g);
+        return true;
+    case FACE_LEFT:
+        if (g->x < X_MIN) return false;
+        if (mode != MODE_WIDE || g->x >= SCROLL_LEFT_AT) g->x--; else scroll_left(g);
+        return true;
+    case FACE_UP:
+        if ((uint8_t)(g->y - 16) < TOP_MIN) return false;
+        if (mode != MODE_TALL || g->y >= SCROLL_UP_AT) g->y--; else scroll_up(g);
+        return true;
+    default:
+        if (g->y >= Y_MAX) return false;
+        if (mode != MODE_TALL || g->y < SCROLL_DOWN_AT) g->y++; else scroll_down(g);
+        return true;
+    }
+}
+
+/* One axis of movement. On slow floors two pixels are taken every third call. */
+static bool walk(Game *g, Facing way) {
+    if (way == FACE_RIGHT || way == FACE_LEFT) g->last_h = way == FACE_RIGHT ? 1 : 2;
+    else g->last_v = way == FACE_UP ? 1 : 2;
+    if (!g->slowed) return pixel(g, way);
+    if (++g->slow_step != 3) return true;
+    g->slow_step = 0;
+    return pixel(g, way) && pixel(g, way);
+}
+
+/* Turning from one axis to the other spends a step settling the old one. */
+static bool settle_vertical(Game *g) {
+    if (g->last_v == 0) return false;
+    g->y += g->last_v == 1 ? 1 : -1;
+    g->last_v = 0;
+    return true;
+}
+
+static bool settle_horizontal(Game *g) {
+    if (g->x >= X_MAX || g->x < X_MIN || g->last_h == 0) return false;
+    g->x += g->last_h == 1 ? 1 : -1;
+    g->last_h = 0;
+    return true;
+}
+
+/* Three blocked corners mean the prince is wedged: push him toward the open one. */
+static bool unwedge(Game *g) {
+    if (g->room.id == ROOM_START || g->x >= X_MAX || g->x < X_MIN) return false;
+    int blocked = 0, open = -1;
+    for (int i = 0; i < 4; i++) {
+        int t = terrain_at(g, i);
+        if (t == TERRAIN_WALL || t == TERRAIN_DOORWAY) blocked++;
+        if (t != TERRAIN_WALL && open < 0) open = i;
+    }
+    if (blocked != 3 || open < 0) return false;
+    g->x += open >= UPPER_RIGHT ? 1 : -1;
+    g->y += open & 1 ? 1 : -1;
+    return true;
+}
+
+static void animate(Game *g, const Rom *rom) {
+    g->shown_dir = g->dir;
+    int i = (g->dir - 1) * 2 + (g->clock >> 3 & 1);
+    g->frame_bottom = rom_byte(rom, 0, PRINCE_BOTTOM + i);
+    g->frame_top = rom_byte(rom, 0, PRINCE_TOP + i);
+}
+
+static void move_prince(Game *g, const Rom *rom, uint8_t buttons) {
+    static const uint8_t facing[16] = {
+        FACE_NONE, FACE_UP, FACE_DOWN, FACE_NONE, FACE_LEFT, FACE_UP_LEFT, FACE_DOWN_LEFT, FACE_NONE,
+        FACE_RIGHT, FACE_UP_RIGHT, FACE_DOWN_RIGHT, FACE_NONE, FACE_NONE, FACE_NONE, FACE_NONE, FACE_NONE,
+    };
+    /* By facing: vertical part, horizontal part, and the corners that lead. */
+    static const struct { uint8_t v, h, count, corner[3]; } moves[] = {
+        [FACE_RIGHT] = { 0, FACE_RIGHT, 2, { UPPER_RIGHT, LOWER_RIGHT } },
+        [FACE_LEFT] = { 0, FACE_LEFT, 2, { UPPER_LEFT, LOWER_LEFT } },
+        [FACE_UP] = { FACE_UP, 0, 2, { UPPER_LEFT, UPPER_RIGHT } },
+        [FACE_DOWN] = { FACE_DOWN, 0, 2, { LOWER_LEFT, LOWER_RIGHT } },
+        [FACE_UP_RIGHT] = { FACE_UP, FACE_RIGHT, 3, { UPPER_LEFT, UPPER_RIGHT, LOWER_RIGHT } },
+        [FACE_UP_LEFT] = { FACE_UP, FACE_LEFT, 3, { UPPER_LEFT, UPPER_RIGHT, LOWER_LEFT } },
+        [FACE_DOWN_RIGHT] = { FACE_DOWN, FACE_RIGHT, 3, { LOWER_LEFT, UPPER_RIGHT, LOWER_RIGHT } },
+        [FACE_DOWN_LEFT] = { FACE_DOWN, FACE_LEFT, 3, { UPPER_LEFT, LOWER_LEFT, LOWER_RIGHT } },
+    };
+    if (g->arriving) {
+        g->arriving = false; /* his first step in a room goes unused, though he can throw */
+        return;
+    }
+    if (unwedge(g)) return;
+    g->pit_contacts = 0;
+    g->slowed = false;
+    g->dir = facing[buttons >> 4];
+    if (g->dir == FACE_NONE) return;
+
+    const int way = g->dir;
+    const bool diagonal = moves[way].v && moves[way].h;
+    if (!diagonal && (moves[way].h ? settle_vertical(g) : settle_horizontal(g))) return;
+    bool open = !diagonal || carry(&g->diagonal_step);
+    for (int i = 0; open && i < moves[way].count; i++) open = corner_open(g, rom, moves[way].corner[i]);
+    if (open && (!moves[way].v || walk(g, (Facing)moves[way].v)) && moves[way].h) walk(g, (Facing)moves[way].h);
+    animate(g, rom);
+}
+
+/* The two shops inside the castle; no swords are thrown there. */
+static bool in_shop(const Game *g) {
+    return g->room.id == 0x31 || g->room.id == 0x36;
+}
+
+static void step_sword(Game *g, uint8_t buttons) {
+    if (in_shop(g)) return;
+    Sword *s = &g->sword;
+    if (s->active) {
+        static const int8_t dx[8] = { 2, -2, 0, 0, 2, -2, 2, -2 }, dy[8] = { 0, 0, -2, 2, -2, -2, 2, 2 };
+        if (s->y < 0x08 || s->y >= 0xE8 || s->x < 0x08 || s->x >= 0xF0 || ++s->age == SWORD_LIFE) {
+            s->active = false;
+            s->age = 0;
+        } else if (s->dir < 4 || carry(&g->sword_diagonal_step)) {
+            s->x += dx[s->dir];
+            s->y += dy[s->dir];
+        }
+    }
+    if (s->active) return;
+    uint8_t a = buttons & BTN_A;
+    if (a == g->sword_button) return;
+    g->sword_button = a;
+    if (!a || g->shown_dir == FACE_DOORWAY) return;
+    *s = (Sword){ .active = true, .x = g->x, .y = g->y, .dir = (uint8_t)(g->shown_dir - 1) };
+}
+
+static void step_leaving(Game *g, const Rom *rom) {
+    switch (g->leaving) {
+    case LEAVE_START:
+        g->leave_clock = 0;
+        g->leaving = !g->through_doorway ? LEAVE_FADE : g->y < 0x80 ? LEAVE_WALK_UP : LEAVE_WALK_DOWN;
+        return;
+    case LEAVE_WALK_UP:
+    case LEAVE_WALK_DOWN: {
+        const bool up = g->leaving == LEAVE_WALK_UP;
+        if (g->y == (up ? 0x10 : 0xF0)) {
+            g->leaving = LEAVE_ARRIVE;
+            return;
+        }
+        g->y += up ? -1 : 1;
+        g->dir = FACE_DOORWAY;
+        animate(g, rom);
+        return;
+    }
+    case LEAVE_FADE:
+        if (++g->leave_clock % FADE_CLOCK == 0 && ++g->fade == FADE_STEPS) g->leaving = LEAVE_ARRIVE;
+        return;
+    default:
+        game_enter(g, rom, g->warp);
+    }
+}
+
+void game_enter(Game *g, const Rom *rom, Warp warp) {
+    room_load(&g->room, rom, warp.room, (RoomMode)warp.mode, warp.fixed_screen);
+    link_arrival(rom, warp.spawn, &g->x, &g->y);
+    g->screen = warp.screen;
+    g->scroll = g->scroll_lag = 0;
+    g->frame_bottom = 0x2C;
+    g->frame_top = 0x3C;
+    g->sword = (Sword){ 0 };
+    g->leaving = LEAVE_NO;
+    g->fade = 0;
+    g->through_doorway = false;
+    g->arriving = true;
+}
+
+void game_start(Game *g, const Rom *rom) {
+    memset(g, 0, sizeof *g);
+    g->shown_dir = FACE_DOWN;
+    g->hp = g->hp_max = 100;
+    game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
+}
+
+void game_step(Game *g, const Rom *rom, uint8_t buttons) {
+    if (g->leaving != LEAVE_NO) {
+        step_leaving(g, rom);
+    } else {
+        step_sword(g, buttons);
+        move_prince(g, rom, buttons);
+    }
+    g->clock++;
+}

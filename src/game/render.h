@@ -1,0 +1,7 @@
+/* Draws the game as 256x240 NES color numbers (0-63). */
+#pragma once
+#include "game.h"
+
+enum { VIEW_W = 256, VIEW_H = 240 };
+
+void render_game(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);

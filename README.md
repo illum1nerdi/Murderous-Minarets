@@ -1,0 +1,43 @@
+# Murderous Minarets
+
+A rebuild of the NES game Deadly Towers on SDL3. It needs your own copy of the
+USA release: put the `.nes` file in a folder named `rom`.
+
+## Build
+
+    cmake -S . -B build -G Ninja
+    cmake --build build
+
+SDL3 is taken from the system when installed, else downloaded and built.
+
+## Controls
+
+| Action | Controller | Keyboard |
+|---|---|---|
+| Move | D-pad or left stick | Arrows or WASD |
+| Throw sword | Bottom or left face button | Z or Space |
+| Pause | Start | Enter |
+| CRT filter on or off | | F10 |
+| Full screen | | F11 or Alt+Enter |
+| Quit | | Escape |
+
+## Picture
+
+The picture goes through a simulated CRT television, wired with an RCA (composite)
+cable. `--no-crt` starts with plain pixels instead. The defaults are in
+`src/platform/screen.h`, ready for an options menu.
+
+## Rooms
+
+The castle, its towers and the ledges outside are connected as in the original.
+The dungeon mazes are not built yet, so their doors stay shut. The right-hand door
+in room 1C leads out to the ledge; in the original a bug sends you back into the
+same room.
+
+## Layout
+
+- `src/game`: the rules, in integer arithmetic with no platform code, so they can go back to the NES later
+- `src/platform`, `src/main.c`: window, controllers and timing
+- `tests`: compares the rules, and every link between rooms, with the original
+- `tools/re`: tools for reading the original
+- `reference`: the original recompiled for Windows, for comparison only
