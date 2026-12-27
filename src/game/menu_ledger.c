@@ -1,4 +1,5 @@
 /* The look "Royal ledger" for the status screen and "Shop counter" for the merchants'. */
+#include "item_art.h"
 #include "menu.h"
 #include "menu_art.h"
 #include "merchant.h"
@@ -56,9 +57,10 @@ static void draw_help(const char *text, int row, int row_step, uint8_t out[VIEW_
     }
 }
 
-static void draw_icon(int item, MenuSpot at, uint8_t out[VIEW_H][VIEW_W]) {
-    const MenuIcon *icon = &menu_icon[item];
-    for (int i = 0; i < 4; i++) draw_tile(icon->tile[i], icon->palette, at.x + i % 2 * 8, at.y + i / 2 * 8, false, false, false, out);
+static void draw_icon(const Rom *rom, int item, MenuSpot at, uint8_t out[VIEW_H][VIEW_W]) {
+    const ItemPicture *picture = item_picture(rom, item);
+    for (int y = 0; y < ITEM_ART; y++)
+        for (int x = 0; x < ITEM_ART; x++) out[at.y + y][at.x + x] = (*picture)[y][x] == ART_CLEAR ? 0x0F : (*picture)[y][x];
 }
 
 /* Four corners around the item, which move in and out. */
@@ -128,7 +130,7 @@ static void draw_status(const Menu *m, const Game *g, const Rom *rom, uint8_t ou
 
     for (int i = 0; i < MENU_PLACES; i++) {
         const int item = menu_item_at(m, g, rom, i);
-        if (item) draw_icon(item, m->look->status_spot[i], out);
+        if (item) draw_icon(rom, item, m->look->status_spot[i], out);
     }
     draw_highlight(m->look->status_spot[m->place], m->clock, out);
 
@@ -165,7 +167,7 @@ static void draw_shop(const Menu *m, const Game *g, const Rom *rom, uint8_t out[
     for (int i = 0; i < SHOP_GOODS; i++) {
         const MenuSpot at = m->look->shop_spot[i];
         const ShopGood good = shop_offer(g, rom, i);
-        draw_icon(good.item, at, out); /* on the console the blue ones are sprites: the shop has no blue */
+        draw_icon(rom, good.item, at, out); /* on the console some are sprites, for want of palettes */
         draw_number(good.price, at.x / 8 + (good.price < 100 ? 2 : 3), PRICE, out);
     }
     draw_highlight(m->look->shop_spot[m->place], m->clock, out);
@@ -185,7 +187,7 @@ static void draw_cloth(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W
     for (int i = 0; i < SHOP_GOODS; i++) {
         const ShopGood good = shop_offer(g, rom, i);
         const MenuSpot at = { (uint8_t)(GOODS_X + i * APART), GOODS_Y };
-        draw_icon(good.item, at, out);
+        draw_icon(rom, good.item, at, out);
         draw_number(good.price, at.x / 8 + (good.price < 100 ? 2 : 3), PRICE, out);
     }
 }

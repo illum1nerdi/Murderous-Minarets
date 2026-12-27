@@ -1,44 +1,8 @@
-"""Draws the new sprites that are not made from the player's ROM: swords, hearts, coins,
-smoke, the mace and flames. Writes src/game/sprite_art.c. One letter per pixel, as src/game/art.c explains.
+"""Draws the new sprites that are not made from the player's ROM: swords, coins,
+chests, smoke and raised shields. Writes src/game/sprite_art.c. One letter per pixel, as src/game/art.c explains.
 Light comes from the upper left, so a turned picture is drawn again, not mirrored."""
 import math
 import os
-
-HEART = """
-................
-................
-................
-................
-...kkk...kkk....
-..krrrk.krrrk...
-.krccrrkrrrrrk..
-.krcrrrrrrrrrk..
-.krrrrrrrrrrrk..
-..krrrrrrrrrk...
-...krrrrrrrk....
-....krrrrrk.....
-.....krrrk......
-......krk.......
-.......k........
-................""".split()
-
-RING = """
-.....kkkkkk.....
-...kkccccggkk...
-..kccggggggggk..
-.kcggkkggkkggrk.
-.kcgkrrkkrrkgrk.
-kcgkrccrrrrrkgrk
-kcgkrcrrrrrrkgrk
-kcgkrrrrrrrrkgrk
-kcggkrrrrrrkggrk
-kcgggkrrrrkgggrk
-kgggggkrrkgggrrk
-.kgggggkkggggrk.
-.kggggggggggrrk.
-..kggggggggrrk..
-...kkgrrrrrkk...
-.....kkkkkk.....""".split()
 
 CHEST = """
 ................................
@@ -183,99 +147,8 @@ def smoke(step):
     return edged(what)
 
 
-# An iron ball with gold spikes, which turn an eighth from one picture to the next.
-MACE = ["""
-.......kk.......
-......kcgk......
-..kk..kcgk..kk..
-..kckkkkkkkkgk..
-...kkkllllkkk...
-...kklccllbkk...
-.kkkllccllbbkkk.
-kccklllllbbbkggk
-kggkllllbbbbkggk
-.kkklllbbbbbkkk.
-...kklbbbbbkk...
-...kkkbbbbkkk...
-..kgkkkkkkkkgk..
-..kk..kcgk..kk..
-......kcgk......
-.......kk.......""".split(), """
-................
-.kkk........kkk.
-.kcckk.kk.kkggk.
-.kccckkkkkkgggk.
-..kckkllllkkgk..
-...kklccllbkk...
-..kkllccllbbkk..
-.kcklllllbbbkgk.
-.kgkllllbbbbkgk.
-..kklllbbbbbkk..
-...kklbbbbbkk...
-..kckkbbbbkkgk..
-.kccckkkkkkgggk.
-.kcckk.kk.kkggk.
-.kkk........kkk.
-................""".split()]
-
-# A tower's bell.
-BELL = """
-................
-.......kk.......
-......kcgk......
-.....kkkkkk.....
-....kcccggrk....
-....kccgggrk....
-....kccgggrk....
-...kcccggggrk...
-...kccgggggrk...
-...krrrrrrrrk...
-..kcccggggggrk..
-..kccggggggrrk..
-.kcccggggggggrk.
-.kkkkkkkkkkkkkk.
-......kcgrk.....
-.......kkk......""".split()
-
-FLAMES = ["""
-................
-.......k........
-......krk.......
-......krrk......
-.....krrrk..k...
-..k..krggrkkrk..
-.krkkrrggrrkrk..
-.krrkrgggrrrrk..
-.krrrrggggrrrk..
-.krrrggccggrrrk.
-krrrggccccggrrk.
-krrggcccccggrrk.
-krrggcccccggrk..
-.krrggccccggrk..
-..krrrgggggrk...
-...kkkkkkkkk....""".split(), """
-................
-.........k......
-........krk.....
-....k..krrk.....
-...krkkrrrk.....
-...krrkrggrk.k..
-..krrrrrggrrkrk.
-..krrgrrgggrrrk.
-.krrrggggggrrrk.
-.krrggggccggrrk.
-krrrggccccggrrk.
-krrggcccccgggrk.
-.krrgcccccggrrk.
-.krrggccccggrk..
-..krrgggggrrk...
-...kkkkkkkkk....""".split()]
-
-
-def flame(step): return [r[::-1] for r in FLAMES[step & 1]] if step & 2 else FLAMES[step & 1]
-
-
-# The shields he raises, all as he faces right or toward us: bronze, lion and king's.
+# The shields he raises, all as he faces right or toward us: bronze, the lion, and
+# the king's with the sacred flame.
 FRONT = [  # toward us, 12 x 14
 """....kkkk....
 ..kkggggkk..
@@ -307,14 +180,14 @@ kgbbbggbbbgk
 ....kkkk....""",
 """kkkk.kk.kkkk
 kggkkggkkggk
-kcgggccggggk
-kgcccrrccggk
+kggggggggggk
+kgcccrcccggk
 kgcccrrcccgk
-kgcrrrrrrcgk
-kgcrrrrrrcgk
-kgcccrrcccgk
-kgcccrrccggk
-kggccrrccggk
+kgcrcrrrccgk
+kgcrrrgrrcgk
+kgcrrggrrcgk
+kgcrrgggrggk
+kggcrggrcggk
 .kgccrrccgk.
 .kggccccggk.
 ..kkggggkk..
@@ -351,14 +224,14 @@ kgbbbggbk
 """kkk.kkkk.
 kggkggkgk
 kcggccggk
-kgcccrrgk
-kgcccrrck
-kgcrrrrrk
-kgcrrrrrk
-kgcccrrck
-kgcccrrgk
-kggccrrgk
-.kgccrrgk
+kgcccccgk
+kgccrccck
+kgcrrccck
+kgcrrcrck
+kgcrggrrk
+kgrrggrrk
+kggrggrgk
+.kgrrrrgk
 .kggccgk.
 ..kkggkk.
 ....kk..."""]
@@ -450,13 +323,10 @@ def main():
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/game/sprite_art.c")
     with open(path, "w", newline="\n") as f:
         f.write('/* Made by tools/art/sprites.py: change the drawing there, not here. */\n#include "sprite_art.h"\n\n')
-        f.write(f"const char heart_art[16][ART_ROW] = {picture(HEART, 0)};\n\n")
-        f.write(f"const char heart_ring_art[16][ART_ROW] = {picture(RING, 0)};\n\n")
-        f.write(f"const char bell_art[16][ART_ROW] = {picture(BELL, 0)};\n\n")
         f.write(f"const char coin_art[4][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in COINS], 0)};\n\n")
         f.write(f"const char chest_art[CHEST_ART][CHEST_ART + 1] = {picture(CHEST, 0, 32)};\n\n")
         f.write(f"const char big_coin_art[4][BIG_ART][BIG_ART + 1] = {group([picture(p, 4, 24) for p in BIG_COIN], 0)};\n\n")
-        for name, pictures in (("smoke", [smoke(i) for i in range(4)]), ("mace", MACE), ("flame", [flame(i) for i in range(4)])):
+        for name, pictures in (("smoke", [smoke(i) for i in range(4)]),):
             f.write(f"const char {name}_art[{len(pictures)}][16][ART_ROW] = {group([picture(p, 4) for p in pictures], 0)};\n\n")
         f.write(f"const char sword_art[4][8][16][ART_ROW] = {group([group([picture(sword(k, w), 8) for w in range(8)], 4) for k in range(4)], 0)};\n\n")
         f.write(f"const char shield_art[3][5][SHIELD_ART_H][SHIELD_ART_W + 1] = {group([group([shield_picture(p, 8) for p in raised(k)], 4) for k in range(3)], 0)};\n")

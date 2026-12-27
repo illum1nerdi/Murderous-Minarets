@@ -10,13 +10,14 @@ void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIE
 
 void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]);
 
-/* The Magic Mace as it circles him, and a flame of the Fire Magic. */
-void art_mace(const Game *g, uint8_t out[VIEW_H][VIEW_W]);
-void art_flame(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+/* The Magic Mace as it circles him, and a flame of the Fire Magic: the original's sprite
+ * frame in new colors. */
+void art_mace(const Game *g, const Rom *rom, int frame, uint8_t out[VIEW_H][VIEW_W]);
+void art_flame(const Game *g, const Rom *rom, int frame, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 
 /* An item lying about or held up: its picture from the menus, with a dark edge to stand
  * out from any floor. */
-void art_item(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+void art_item(const Rom *rom, int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 
 /* A coin of any value, and a chest. The original has no chests and no coins above 5: with
  * its graphics the coins don't turn, and the chest takes its colors. */

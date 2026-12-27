@@ -54,5 +54,8 @@ void room_load_ending(Room *room, const Rom *rom);
 /* Adds those for a list of kinds, which starts with the sword. */
 void room_load_kinds(Room *room, const Rom *rom, unsigned kinds);
 
+/* The four tiles of an ItemId's picture: upper and lower left, upper and lower right. */
+void room_item_tiles(const Rom *rom, int item, uint8_t tile[4][16]);
+
 /* The picture of an ItemId lying in the room; one at a time. */
 void room_load_item(Room *room, const Rom *rom, int item);

@@ -3,6 +3,7 @@
  *
  * usage: items_check ROM */
 #include "game/game.h"
+#include "game/item_art.h"
 #include "game/render.h"
 #include "game/status.h"
 #include "game/treasures.h"
@@ -86,6 +87,25 @@ static void check_crystal(void) {
     int struck = 0;
     for (int i = 0; i < 6; i++) struck += g.enemy[i].hp < 100;
     check(struck == 4 && g.enemy[0].hp == 100 && !g.inv.blue_crystal, "the crystal strikes four in sight, once");
+}
+
+/* Every item has a picture, with at most three colors and black in each of its tiles. */
+static void check_pictures(void) {
+    for (int item = ITEM_NONE + 1; item < ITEM_COUNT; item++) {
+        const ItemPicture *p = item_picture(&rom, item);
+        int dots = 0;
+        for (int tile = 0; tile < 4; tile++) {
+            uint64_t colors = 0;
+            int count = 0;
+            for (int i = 0; i < 64; i++) {
+                const uint8_t c = (*p)[tile / 2 * 8 + i / 8][tile % 2 * 8 + i % 8];
+                if (c != ART_CLEAR && c != 0x0F) colors |= (uint64_t)1 << c, dots++;
+            }
+            for (; colors; colors &= colors - 1) count++;
+            check(count <= 3, "three colors to a tile");
+        }
+        check(!item_name[item] || dots > 20, "a picture for every item");
+    }
 }
 
 /* The necklaces and the defense against a hit of 20. */
@@ -212,6 +232,7 @@ int main(int argc, char **argv) {
     check_buying();
     check_using();
     check_crystal();
+    check_pictures();
     check(loss(ITEM_NONE) == 20 && loss(ITEM_BLUE_NECKLACE) == 0 && loss(ITEM_GREEN_NECKLACE) == 12 && loss(ITEM_AGATE_NECKLACE) == 19, "the necklaces");
     check_cells();
     check_red_scroll();

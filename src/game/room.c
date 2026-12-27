@@ -41,11 +41,17 @@ enum {
     MACE_PLACE = 0x0E00
 };
 
-/* The room's item, copied to where its sprite looks for it. */
-void room_load_item(Room *room, const Rom *rom, int item) {
+void room_item_tiles(const Rom *rom, int item, uint8_t tile[4][16]) {
     uint8_t all[CHR_SIZE] = { 0 };
     rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + ITEM_TILES * 2), all);
-    memcpy(room->chr + ITEM_PLACE, all + 0x1000 + rom_byte(rom, BANK_CODE, ITEM_PICTURES + (unsigned)item * 2) * 16, 64);
+    memcpy(tile, all + 0x1000 + rom_byte(rom, BANK_CODE, ITEM_PICTURES + (unsigned)item * 2) * 16, 64);
+}
+
+/* The room's item, copied to where its sprite looks for it. */
+void room_load_item(Room *room, const Rom *rom, int item) {
+    uint8_t tile[4][16];
+    room_item_tiles(rom, item, tile);
+    memcpy(room->chr + ITEM_PLACE, tile, sizeof tile);
 }
 
 /* The original leaves the mace in video memory from an earlier room; ours start clean. */
