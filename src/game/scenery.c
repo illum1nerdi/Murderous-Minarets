@@ -13,7 +13,9 @@
  * keeps the one palette that changes it least, or the one that was asked for. */
 enum { SCREEN_H = SCREEN_ROWS * 8, DOTS = ROOM_SCREENS * VIEW_W * SCREEN_H, FRAMES = 4, ANY = -1, NEVER = 0xFF };
 
-typedef enum { FLOOR, WALL, LEFT, RIGHT, FRONT, FRONT_LEFT, FRONT_RIGHT, BROKEN, LOW_WALL, WATER, STAIRS, STAIRS_EDGE } Kind;
+typedef enum { FLOOR, WALL, LEFT, RIGHT, FRONT, FRONT_LEFT, FRONT_RIGHT, BROKEN, LOW_WALL, WATER, STAIRS, STAIRS_EDGE, ROUGH, BUTTRESS,
+    MIXED /* each dot shows which it is; only while the room is being read */
+} Kind;
 #define BIT(kind) (1u << (kind))
 
 typedef struct {
@@ -482,13 +484,85 @@ static void paint_yard(Canvas *c) {
     }
 }
 
+/* ---- the towers' ledges (01-07, 17, 18, 1C-20, 39) ---- */
+enum { BRICKS, LEDGE, MOSS, STONE };
+
+static const Part ledge_parts[] = {
+    { 0x00, 0xFF, ALL(MIXED) },
+    { 0x30, 0x37, ALL(FLOOR) }, { 0x44, 0x47, ALL(FLOOR) }, { 0xA8, 0xB3, ALL(FLOOR) }, { 0xD8, 0xDF, ALL(FLOOR) }, { 0xF8, 0xFF, ALL(FLOOR) },
+    { 0x28, 0x28, ALL(WALL) }, { 0x2A, 0x2A, ALL(WALL) }, { 0x38, 0x43, ALL(WALL) }, { 0x48, 0x48, ALL(WALL) }, { 0x4B, 0x4B, ALL(WALL) }, { 0x4D, 0x4D, ALL(WALL) },
+    { 0x57, 0x5B, ALL(WALL) }, { 0x51, 0x52, ALL(ROUGH) }, { 0x5C, 0x5F, ALL(ROUGH) }, { 0x60, 0x63, ALL(LEFT) }, { 0x80, 0x81, ALL(LEFT) },
+    { 0x4A, 0x4A, ALL(STAIRS) }, { 0x50, 0x50, ALL(STAIRS) },
+    { 0x49, 0x49, { STAIRS_EDGE, WALL, STAIRS, STAIRS } }, { 0x4C, 0x4C, { STAIRS_EDGE, WALL, STAIRS, STAIRS } },
+    { 0x53, 0x53, { STAIRS_EDGE, WALL, STAIRS, STAIRS } }, { 0x56, 0x56, { STAIRS_EDGE, WALL, STAIRS, STAIRS } },
+    { 0x4E, 0x4F, { FLOOR, FLOOR, FLOOR, STAIRS } }, { 0x54, 0x55, { FLOOR, FLOOR, FLOOR, STAIRS } },
+    { 0x6A, 0x6F, ALL(BUTTRESS) }, { 0x71, 0x72, { FLOOR, FLOOR, FLOOR, BUTTRESS } }, { 0x75, 0x76, { FLOOR, FLOOR, FLOOR, BUTTRESS } },
+    { 0x78, 0x78, { FLOOR, FLOOR, FLOOR, BUTTRESS } }, { 0x7B, 0x7B, { FLOOR, FLOOR, FLOOR, BUTTRESS } },
+    { 0x7C, 0x7F, ALL(WALL) }, { 0x94, 0xA7, ALL(WALL) }, { 0xB4, 0xD7, ALL(WALL) }, { 0xE0, 0xF7, ALL(WALL) }
+};
+
+static void paint_ledge(Canvas *c) {
+    const unsigned walls = BIT(WALL) | BIT(ROUGH);
+    lay(c, BIT(WALL), BRICKS, &tower_wall_art, 0, 0);
+    lay(c, BIT(ROUGH), BRICKS, &small_rubble_art, 0, 0);
+    dim_kinds(c, walls, 0);
+    lay(c, BIT(LEFT), BRICKS, &tower_side_art, -1, 0);
+    lay(c, BIT(BUTTRESS), BRICKS, &tower_side_art, 1, 0);
+    lay(c, BIT(FLOOR), LEDGE, &flagstones_art, 0, -1);
+    EACH_DOT {
+        if (is(c, x, y, BIT(LEFT)) && x < 16) dim(c, x, y, 0);
+        else if (is(c, x, y, BIT(LEFT)) && x < 22) dim_half(c, x, y, 0);
+        if (is(c, x, y, BIT(STAIRS_EDGE))) put(c, x, y, BRICKS, 0);
+        if (is(c, x, y, BIT(STAIRS))) { /* those with high numbers climb to the left */
+            static const uint8_t step[8] = { 0, 0, 0, 2, 2, 2, 2, 1 };
+            put(c, x, y, LEDGE, step[(tile_at(c, x, y) >= 0x50 ? x + y : x - y + c->h) % 8]);
+        }
+    }
+    shade_floor(c, 2, 5, 1);
+
+    /* a ledge is as thick as a slab, and throws a shadow on the wall below */
+    static const uint8_t slab[6] = { 0, 2, 1, 1, 0, 0 };
+    measure(c, walls | BIT(STAIRS_EDGE), BIT(FLOOR));
+    EACH_DOT {
+        const int d = AT(depth, x, y);
+        if (d <= 5) put(c, x, y, d <= 3 ? LEDGE : BRICKS, d <= 3 && x % 16 == 7 ? 0 : slab[d]);
+        else if (d <= 10) dim(c, x, y, 0);
+        else if (d <= 14) dim_half(c, x, y, 0);
+    }
+    own_kinds(c, BIT(FLOOR), ~BIT(FLOOR), LEDGE);
+
+    for (int face = 0; face < 2; face++) /* chains */
+        EACH_PLACE(face ? 0x80 : 0x28) {
+            static const char link[8][6] = { "0330.", "3003.", "3003.", "0220.", ".02..", ".02..", ".02..", "0220." };
+            for (int i = 0; i < 128 && y + i / 8 < c->h; i++) {
+                const char dot = i % 8 && i % 8 < 6 ? link[(y + i / 8) % 8][i % 8 - 1] : '.';
+                put(c, x + i % 8, y + i / 8, BRICKS, dot == '.' ? 0 : dot - '0');
+            }
+        }
+    furnish_all(c, 0xAC, MOSS, &boulder_art);
+    furnish_all(c, 0xB0, MOSS, &boulder_art);
+    furnish_all(c, 0xD8, MOSS, &bush_art);
+    furnish_all(c, 0xA8, STONE, &stump_art);
+    furnish_all(c, 0x34, STONE, &well_art);
+    furnish_all(c, 0x98, STONE, &cross_art);
+    EACH_PLACE(0x58) draw(c, x, y, BRICKS, &hole_art);
+    furnish_all(c, 0x9C, STONE, &low_slit_art);
+    furnish_all(c, 0x94, STONE, &low_window_art);
+    furnish_all(c, 0x7C, STONE, &bars_art);
+    furnish_all(c, 0xC8, STONE, &low_door_art);
+    furnish_all(c, 0xD0, STONE, &wooden_door_art);
+    furnish_all(c, 0xA0, STONE, &demon_art);
+    furnish_all(c, 0x38, STONE, &grate_art);
+}
+
 /* ---- which room is painted how ---- */
 typedef struct { uint8_t first, colors[4][3]; } Theme; /* for rooms whose first color is `first` */
 typedef struct {
     const Part *parts;
     int count;
     void (*paint)(Canvas *c);
-    const Theme *themes; /* the last one ends with a 0 and serves every other room */
+    const Theme *themes; /* the last one starts with a 0 and serves every other room */
+    uint8_t mixed[4]; /* what the dots of a MIXED tile are */
 } Style;
 
 static const Theme castle_themes[] = {
@@ -500,13 +574,24 @@ static const Theme castle_themes[] = {
 static const Theme hall_themes[] = { { 0, { { 0x0C, 0x0B, 0x1B }, { 0x0B, 0x1B, 0x2B }, { 0x01, 0x11, 0x21 }, { 0x0C, 0x00, 0x10 } } } };
 static const Theme yard_themes[] = { { 0, { { 0x0C, 0x00, 0x10 }, { 0x0C, 0x1B, 0x2B }, { 0x07, 0x08, 0x18 }, { 0x16, 0x27, 0x38 } } } };
 
-#define STYLE(name) { name##_parts, sizeof name##_parts / sizeof *name##_parts, paint_##name, name##_themes }
-static const Style castle = STYLE(castle), hall = STYLE(hall), yard = STYLE(yard);
+static const Theme ledge_themes[] = {
+    { 0x13, { { 0x03, 0x13, 0x33 }, { 0x0C, 0x00, 0x3A }, { 0x0C, 0x0B, 0x00 }, { 0x07, 0x00, 0x10 } } },
+    { 0x17, { { 0x07, 0x17, 0x27 }, { 0x0C, 0x00, 0x37 }, { 0x0C, 0x0A, 0x00 }, { 0x07, 0x00, 0x10 } } },
+    { 0x18, { { 0x08, 0x18, 0x28 }, { 0x0C, 0x00, 0x38 }, { 0x0C, 0x0B, 0x00 }, { 0x07, 0x00, 0x10 } } },
+    { 0x14, { { 0x04, 0x14, 0x34 }, { 0x0C, 0x00, 0x34 }, { 0x0C, 0x0B, 0x00 }, { 0x07, 0x00, 0x10 } } },
+    { 0x1B, { { 0x0B, 0x1B, 0x3B }, { 0x0C, 0x00, 0x38 }, { 0x0C, 0x0A, 0x00 }, { 0x07, 0x00, 0x10 } } },
+    { 0x11, { { 0x01, 0x11, 0x31 }, { 0x0C, 0x00, 0x10 }, { 0x0C, 0x0B, 0x00 }, { 0x07, 0x00, 0x10 } } },
+    { 0x00, { { 0x0C, 0x1C, 0x3C }, { 0x0C, 0x00, 0x36 }, { 0x0C, 0x0B, 0x00 }, { 0x07, 0x00, 0x10 } } }
+};
+
+#define STYLE(name, ...) { name##_parts, sizeof name##_parts / sizeof *name##_parts, paint_##name, name##_themes, { __VA_ARGS__ } }
+static const Style castle = STYLE(castle, 0), hall = STYLE(hall, 0), yard = STYLE(yard, 0), ledge = STYLE(ledge, WALL, WALL, FLOOR, LEFT);
 
 static const Style *style_of(int id) {
     if (id == 0 || id == 0x16) return &yard;
     if (id == ROOM_START) return &hall;
     if (id >= 0x28 && id <= 0x2F) return &castle;
+    if ((id >= 0x01 && id <= 0x07) || id == 0x17 || id == 0x18 || (id >= 0x1C && id <= 0x20) || id == 0x39) return &ledge;
     return 0;
 }
 
@@ -525,6 +610,19 @@ static void choose_colors(Canvas *c, const Style *style) {
 static int screen_top(const Canvas *c, int screen) { return c->h > SCREEN_H ? c->h - (screen + 1) * SCREEN_H : 0; }
 static int screen_left(const Canvas *c, int screen) { return c->h > SCREEN_H ? 0 : screen * VIEW_W; }
 
+/* The lines in mixed tiles belong to whatever is next to them. */
+static void sort_mixed(Canvas *c, const uint8_t mixed[4]) {
+    static const int8_t near[][2] = { { 0, 0 }, { -1, 0 }, { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 }, { -2, 0 }, { 0, -2 }, { 2, 0 }, { 0, 2 } };
+    EACH_DOT if (AT(kind, x, y) == MIXED) {
+        int dot = 0;
+        for (size_t i = 0; i < sizeof near / sizeof *near && !dot; i++) {
+            const int nx = x + near[i][0], ny = y + near[i][1];
+            if (nx >= 0 && ny >= 0 && nx < c->w && ny < c->h) dot = AT(dot, nx, ny);
+        }
+        AT(kind, x, y) = mixed[dot];
+    }
+}
+
 static void read_room(Canvas *c, const Style *style) {
     uint8_t kinds[256][4];
     for (int i = 0; i < style->count; i++)
@@ -540,6 +638,7 @@ static void read_room(Canvas *c, const Style *style) {
             AT(dot, x, y) = (uint8_t)dot;
             AT(kind, x, y) = kinds[t][dot];
         }
+    sort_mixed(c, style->mixed);
 }
 
 /* How different two colors look, weighing brightness more than hue. */
