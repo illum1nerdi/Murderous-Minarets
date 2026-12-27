@@ -166,7 +166,7 @@ are, and can put one in any room or in a dungeon, though no dungeon has any yet.
 `tests/compare_treasures.py` takes each of them in the original and here.
 
 What the buttons do on the two screens is in `src/game/menu.c`, and how they look is
-apart, in a `MenuLook` that `src/main.c` picks: `src/game/menu_armory.c` is the first. Its
+apart, in a `MenuLook` that `src/main.c` picks: `src/game/menu_ledger.c` is the one in use. Its
 pictures are made by `tools/art/menus.py` and need the MMC5 for a palette on each 8x8
 tile. The merchant keeps the original's shape, which is read from the ROM, in new colors
 from `tools/art/merchant.py`. `build/menu_check` with the ROM's path plays both screens.

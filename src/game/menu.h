@@ -1,5 +1,5 @@
 /* The status screen and the merchants': what the buttons do there. How they look is
- * apart, in a MenuLook; menu_armory.c is one. The game waits while one is open. */
+ * apart, in a MenuLook; menu_ledger.c is one. The game waits while one is open. */
 #pragma once
 #include "render.h"
 
@@ -30,7 +30,7 @@ typedef struct Menu {
     unsigned clock;       /* steps since it was opened */
 } Menu;
 
-extern const MenuLook menu_look_armory;
+extern const MenuLook menu_look_ledger;
 
 /* Start opens the status screen, and A the merchant's in a shop. These do nothing at
  * a time when they can't be opened. */
