@@ -17,6 +17,7 @@ SDL3 is taken from the system when installed, else downloaded and built.
 | Move | D-pad or left stick | Arrows or WASD |
 | Throw sword | Bottom or left face button | Z or Space |
 | Pause | Start | Enter |
+| World map | Back (Select) | M or Backspace |
 | CRT filter on or off | | F10 |
 | Full screen | | F11 or Alt+Enter |
 | Quit | | Escape |
@@ -30,15 +31,24 @@ cable. `--no-crt` starts with plain pixels instead. The defaults are in
 ## Map
 
 The window in the upper right shows one square for each screen around you. White
-lines are walls and the gaps in them are doors. Orange is where you are. Rooms you
-have been in are filled, rooms you have only seen a door to are outlined, and a black
-dot is a dungeon entrance you have fallen into. Red squares are the hidden doubles of
-a room. The squares are in `src/game/map.c`, for the full-screen map to use as well.
+lines are walls and the gaps in them are doors. Orange is where you are. Only screens
+you have stood in appear, so a gap with nothing behind it is a door you have not been
+through. A black dot is a dungeon entrance you have fallen into. Red squares are the
+hidden doubles of a room. The squares are in `src/game/map.c`, for the full-screen map to use as well.
 
 The areas, the ways between rooms and the ten dungeons are in `src/game/world.h`, and
 every place name is in `src/game/names.c`. `build/world` with the ROM's path checks
 them against the original's data and lists them. The dungeons are not stored: each is
 worked out from a starting number, as in the original.
+
+The world map shows the whole palace: the castle's floors as they really lie, the
+courtyard with the seven towers, and the dungeons, each joined by a line to the hole
+that drops you in. The flashing helmet is where you are, and the name at the top says
+the same. The last tower has no place of its own on it, so the helmet waits at its gate
+in the starting hall. Dungeons are drawn once you have fallen into them;
+`SHOW_ALL_DUNGEONS` in `src/game/worldmap.c` draws all ten from the start. The picture is
+made by `tools/art/worldmap.py` from the same tables as the minimap, within the NES's
+limits: 256 tiles and four palettes. Run it again when the rooms or their ways change.
 
 ## Rooms
 

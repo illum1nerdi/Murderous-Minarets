@@ -187,6 +187,12 @@ static bool settle_horizontal(Game *g) {
     return true;
 }
 
+/* Marks the screen under the prince's feet on the map. */
+static void note_visit(Game *g) {
+    const int foot = g->y + 8 < SCREEN_ROWS * 8 ? g->y + 8 : SCREEN_ROWS * 8 - 1;
+    map_visit(&g->map, g->room.id, game_cell(g, g->x + 8, foot).col / SCREEN_COLS);
+}
+
 /* Three blocked corners mean the prince is wedged: push him toward the open one. */
 static bool unwedge(Game *g) {
     if (g->room.id == ROOM_START || g->x >= X_MAX || g->x < X_MIN) return false;
@@ -235,6 +241,7 @@ static void move_prince(Game *g, const Rom *rom, uint8_t buttons) {
     };
     if (unwedge(g)) return;
     g->pit_contacts = 0;
+    note_visit(g);
     g->slowed = false;
     const uint8_t held = g->hurt_buttons >> 4;
     if (!g->hurt) g->dir = facing[buttons >> 4];
@@ -309,10 +316,10 @@ static void step_leaving(Game *g, const Rom *rom) {
 
 void game_enter(Game *g, const Rom *rom, Warp warp) {
     room_load(&g->room, rom, warp.room, (RoomMode)warp.mode, warp.fixed_screen);
-    map_enter(&g->map, warp.room);
     link_arrival(rom, warp.spawn, &g->x, &g->y);
     g->screen = warp.screen;
     g->scroll = g->scroll_lag = 0;
+    note_visit(g);
     g->frame_bottom = 0x2C;
     g->frame_top = 0x3C;
     g->sword = (Sword){ 0 };

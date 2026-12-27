@@ -17,11 +17,11 @@ int main(void) {
                 if (back.screen != screen) continue; /* past the room's last screen */
                 squares++;
                 for (int side = 0; side < SIDES; side++) {
-                    if (!map_door(at, side)) continue;
+                    if (!map_door(&map, at, side)) continue;
                     doors++;
                     const MapPlace next = map_beside(at, side);
                     if (!map_wall(at, side)) bad++, printf("room %02X screen %d: door in open floor\n", room, screen);
-                    if (map_square(next).room >= 0 && !map_door(next, (side + 2) % SIDES))
+                    if (map_square(next).room >= 0 && !map_door(&map, next, (side + 2) % SIDES))
                         bad++, printf("room %02X screen %d: the door on side %d is missing from the other room\n", room, screen, side);
                 }
             }

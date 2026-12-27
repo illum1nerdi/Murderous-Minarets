@@ -69,16 +69,18 @@ static const RoomPlan *plan_of(int room, int sheet) {
     return room == SHARED_ROOM && sheet == SHARED_AGAIN.sheet ? &SHARED_AGAIN : &PLANS[room];
 }
 
-void map_enter(Map *map, int room) {
-    map->explored[room >> 3] |= (uint8_t)(1 << (room & 7));
+void map_visit(Map *map, int room, int screen) {
+    map->visited[room] |= (uint8_t)(1 << screen);
+    map->room = (uint8_t)room;
+    map->screen = (uint8_t)screen;
     for (int i = 0; i < 2; i++)
         if (SHOPS[i].shop == room) map->entrances |= (uint16_t)(1 << SHOPS[i].dungeon);
     const RoomPlan *plan = plan_of(map_original(room), map->sheet);
     if (plan->width) map->sheet = plan->sheet;
 }
 
-bool map_explored(const Map *map, int room) {
-    return map->explored[room >> 3] >> (room & 7) & 1;
+bool map_visited(const Map *map, int room, int screen) {
+    return map->visited[room] >> screen & 1;
 }
 
 MapPlace map_place(const Map *map, int room, int screen) {
@@ -133,8 +135,15 @@ static bool door_here(const Way *way, MapSquare here, int side) {
     return way->to == here.room && way->to_screen == here.screen && (way->side + 2) % SIDES == side;
 }
 
-bool map_door(MapPlace at, int side) {
+bool map_door(const Map *map, MapPlace at, int side) {
     const MapSquare here = map_square(at);
+    if (here.room != map->room && here.room == map_original(map->room)) {
+        for (int i = 0; i < world_way_count; i++) {
+            const Way *way = &world_ways[i];
+            if (way->room == map->room && way->screen == here.screen && way->side == side) return map_wall(at, side);
+        }
+        return false;
+    }
     /* The shared room shows only the door to the tower whose sheet this is. */
     if (here.room == SHARED_ROOM && side != (at.sheet == SHARED_AGAIN.sheet ? SIDE_RIGHT : SIDE_LEFT)) return false;
     for (int i = 0; i < world_way_count; i++)

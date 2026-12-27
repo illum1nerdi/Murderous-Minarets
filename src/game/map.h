@@ -9,9 +9,11 @@ enum { ENTRANCE_COUNT = 10 };
 
 /* What the player has found so far. */
 typedef struct {
-    uint8_t explored[(ROOM_COUNT + 7) / 8];
+    uint8_t visited[ROOM_COUNT]; /* one bit for each screen */
     uint16_t entrances; /* dungeon entrances he has fallen into: bit 0 is Dungeon 1 */
-    uint8_t sheet;      /* the sheet he is on */
+    uint8_t room, screen; /* where he is */
+    uint8_t sheet;        /* and the sheet that is on */
+    uint8_t dungeon;      /* which dungeon he is in while in the maze: 0 is Dungeon 1 */
 } Map;
 
 typedef struct {
@@ -22,8 +24,9 @@ typedef struct {
     int sheet, col, row; /* rows count upward */
 } MapPlace;
 
-void map_enter(Map *map, int room);
-bool map_explored(const Map *map, int room);
+/* The prince stands on this screen. */
+void map_visit(Map *map, int room, int screen);
+bool map_visited(const Map *map, int room, int screen);
 
 /* Where a screen lies. Shops lie on the entrance that leads to them, and a double
  * on the room it copies. */
@@ -33,7 +36,9 @@ MapSquare map_square(MapPlace place);
 /* The next place on that side; the courtyard joins its own ends. */
 MapPlace map_beside(MapPlace place, int side);
 bool map_wall(MapPlace place, int side);
-bool map_door(MapPlace place, int side);
+/* A door on that side of a square. In a hidden double, only the double's own way
+ * out counts: the doors of the room it copies are not there. */
+bool map_door(const Map *map, MapPlace place, int side);
 
 /* An entrance the player has found on this screen. */
 bool map_entrance(const Map *map, MapSquare square);
