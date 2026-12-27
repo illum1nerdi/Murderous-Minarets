@@ -1,9 +1,10 @@
-/* The look "Armory" for the status screen and "Shop counter" for the merchants'. */
+/* The look "Royal ledger" for the status screen and "Shop counter" for the merchants'. */
 #include "menu.h"
 #include "menu_art.h"
+#include "world.h"
 
 enum { WHITE_TEXT, GOLD_TEXT };
-enum { GOLD = 0, RED = 1, PRINCE_X = 96, PRINCE_Y = 8, ROWS = 30, COLS = 32, TEXT_COL = 2 };
+enum { GOLD = 0, RED = 1, ROWS = 30, COLS = 32, TEXT_COL = 2 };
 
 static void draw_tile(int number, int palette, int x, int y, bool see_through, bool flip_x, bool flip_y, uint8_t out[VIEW_H][VIEW_W]) {
     const uint8_t *tile = menu_tile[number];
@@ -84,28 +85,49 @@ static void draw_merchant(const Game *g, const Rom *rom, unsigned clock, int x, 
         }
 }
 
+/* Any health at all lights at least one pixel. */
+static void draw_gauge(const Game *g, int col, int row, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { TILES = 11, PIXELS = 82, END = 5 /* pixels in the tile at either end */ };
+    int lit = g->hp_max ? (g->hp * PIXELS + g->hp_max - 1) / g->hp_max : 0;
+    for (int i = 0; i < TILES; i++) {
+        const int part = i == 0 ? 0 : i == TILES - 1 ? 2 : 1;
+        const int room = part == 1 ? 8 : END, here = lit < room ? lit : room;
+        draw_tile(menu_gauge[part][here], RED, (col + i) * 8, row * 8, false, false, false, out);
+        lit -= here;
+    }
+}
+
+/* First tower first: still up there, carried, or burned. Two bells take three tiles. */
+static void draw_bells(const Game *g, int col, int row, uint8_t out[VIEW_H][VIEW_W]) {
+    for (int i = 0; i < BELL_COUNT; i++) {
+        const uint16_t *bell = menu_bell[g->bells_burned >> i & 1 ? 2 : g->bells_taken >> i & 1 ? 1 : 0];
+        const int first = i & 1, count = i & 1 ? 2 : 1;
+        for (int part = first; part < first + count; part++)
+            draw_tile(bell[part], RED, (col + i / 2 * 3 + part) * 8, row * 8, false, false, false, out);
+    }
+}
+
 static void draw_status(const Menu *m, const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { STATS = 12, LEFT = 2, RIGHT = 24, NAME = 21, HELP = 23, LINE = 27 };
-    draw_screen(menu_armory_name, menu_armory_block, out);
-    for (int i = 0; i < 14 * 8; i++) draw_tile(menu_prince[i], RED, PRINCE_X + i % 8 * 8, PRINCE_Y + i / 8 * 8, true, false, false, out);
-    draw_words("HP", LEFT, STATS, GOLD_TEXT, out);
-    draw_number(g->hp, LEFT + 7, STATS, out);
-    draw_words("MAX", LEFT, STATS + 1, GOLD_TEXT, out);
-    draw_number(g->hp_max, LEFT + 7, STATS + 1, out);
-    draw_words("DEF", LEFT, STATS + 3, GOLD_TEXT, out);
-    draw_number(g->inv.defense, LEFT + 7, STATS + 3, out);
-    draw_words("ATK", RIGHT, STATS, GOLD_TEXT, out);
-    draw_number(sword_strength(rom, sword_kind(g)), RIGHT + 6, STATS, out);
-    draw_words("LUDDER", RIGHT, STATS + 2, GOLD_TEXT, out);
-    draw_number(g->coins, RIGHT + 6, STATS + 3, out);
+    enum { LEFT = 2, RIGHT = 18, HEAD = 6, ATTACK = 15, DEFENSE = 17, NUMBERS = 13, NAME = 20, HELP = 22, LINE = 27 };
+    draw_screen(menu_ledger_name, menu_ledger_block, out);
+    draw_words("HP", LEFT, 1, GOLD_TEXT, out);
+    draw_number(g->hp, LEFT + 6, 1, out);
+    draw_words("/", LEFT + 6, 1, WHITE_TEXT, out);
+    draw_number(g->hp_max, LEFT + 10, 1, out);
+    draw_gauge(g, LEFT, 3, out);
+    draw_words("LUDDER", RIGHT, 1, GOLD_TEXT, out);
+    draw_number(g->coins, RIGHT + 10, 1, out);
+    draw_bells(g, RIGHT, 3, out);
+    draw_words("EQUIPPED", 4, HEAD, GOLD_TEXT, out);
+    draw_words("ITEMS", 21, HEAD, GOLD_TEXT, out);
+    draw_words("ATTACK", 3, ATTACK, GOLD_TEXT, out);
+    draw_number(sword_strength(rom, sword_kind(g)), NUMBERS, ATTACK, out);
+    draw_words("DEFENSE", 3, DEFENSE, GOLD_TEXT, out);
+    draw_number(g->inv.defense, NUMBERS, DEFENSE, out);
 
     for (int i = 0; i < MENU_PLACES; i++) {
         const int item = menu_item_at(m, g, rom, i);
-        const MenuSpot at = m->look->status_spot[i];
-        if (item) draw_icon(item, at, out);
-        else
-            for (int y = 7; y < 9; y++)
-                for (int x = 6; x < 10; x++) out[at.y + y][at.x + x] = menu_palette[GOLD][1];
+        if (item) draw_icon(item, m->look->status_spot[i], out);
     }
     draw_highlight(m->look->status_spot[m->place], m->clock, out);
 
@@ -123,9 +145,19 @@ static void draw_status(const Menu *m, const Game *g, const Rom *rom, uint8_t ou
     draw_help(item_help[item], HELP, 2, out);
 }
 
+/* The four torches don't flicker together. */
+static void draw_flames(unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
+    static const uint8_t torch_x[4] = { 24, 64, 176, 216 }, offset[4] = { 0, 5, 11, 3 };
+    enum { TORCH_Y = 56 };
+    for (int i = 0; i < 4; i++)
+        for (int part = 0; part < 4; part++)
+            draw_tile(menu_flame[(clock + offset[i]) >> 3 & 1][part], RED, torch_x[i] + part % 2 * 8, TORCH_Y + part / 2 * 8, false, false, false, out);
+}
+
 static void draw_shop(const Menu *m, const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     enum { MERCHANT_X = 120, MERCHANT_Y = 97, COUNTER = 128, PRICE = 20, NAME = 23, HELP = 25, LINE = 28 };
     draw_screen(menu_counter_name, menu_counter_block, out);
+    draw_flames(m->clock, out);
     draw_merchant(g, rom, m->clock, MERCHANT_X, MERCHANT_Y, COUNTER, out);
     draw_words("LUDDER", 2, 1, GOLD_TEXT, out);
     draw_number(g->coins, 6, 2, out);
@@ -161,11 +193,11 @@ static void draw_shop_room(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VI
     draw_words(hint, (COLS - (int)sizeof hint + 1) / 2, HINT, WHITE_TEXT, out);
 }
 
-const MenuLook menu_look_armory = {
+const MenuLook menu_look_ledger = {
     .status_spot = {
-        { 24, 136 }, { 48, 136 }, { 72, 136 }, { 96, 136 }, { 120, 136 }, { 144, 136 }, { 168, 136 }, { 192, 136 }, { 216, 136 },
-        [MENU_WORN + WORN_HELMET] = { 32, 8 }, [MENU_WORN + WORN_SHIELD] = { 32, 40 }, [MENU_WORN + WORN_ARMOR] = { 32, 72 },
-        [MENU_WORN + WORN_SWORD] = { 208, 8 }, [MENU_WORN + WORN_GLOVES] = { 208, 40 }, [MENU_WORN + WORN_SHOT] = { 208, 72 },
+        { 144, 64 }, { 176, 64 }, { 208, 64 }, { 144, 96 }, { 176, 96 }, { 208, 96 }, { 144, 128 }, { 176, 128 }, { 208, 128 },
+        [MENU_WORN + WORN_HELMET] = { 24, 64 }, [MENU_WORN + WORN_SHIELD] = { 56, 64 }, [MENU_WORN + WORN_ARMOR] = { 88, 64 },
+        [MENU_WORN + WORN_SWORD] = { 24, 96 }, [MENU_WORN + WORN_GLOVES] = { 56, 96 }, [MENU_WORN + WORN_SHOT] = { 88, 96 },
     },
     .shop_spot = { { 56, 136 }, { 120, 136 }, { 184, 136 } },
     .draw_status = draw_status, .draw_shop = draw_shop, .draw_shop_room = draw_shop_room,

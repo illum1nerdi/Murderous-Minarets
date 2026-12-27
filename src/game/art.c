@@ -275,15 +275,40 @@ static void draw_either(const Game *g, const char *letters, int size, int left, 
         }
 }
 
+/* Each metal's light, face, dark and sign, the same in both graphics. */
+static const uint8_t METAL[COIN_VALUES][4] = {
+    { 0x37, 0x27, 0x17, 0x07 }, /* a penny, yellow */
+    { 0x27, 0x17, 0x07, 0x37 }, /* bronze */
+    { 0x30, 0x10, 0x00, 0x0F }, /* silver */
+    { 0x38, 0x27, 0x17, 0x07 }, /* gold */
+    { 0x30, 0x3C, 0x2C, 0x0C }, /* platinum */
+};
+
+static uint8_t metal_color(const uint8_t metal[4], char letter) {
+    switch (letter) {
+    case 'c': return metal[0];
+    case 'g': return metal[1];
+    case 'r': return metal[2];
+    case 'i': return metal[3];
+    default: return 0x0F;
+    }
+}
+
 void art_coin(const Game *g, int value, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { BIG = COIN_VALUES - 1, OLD_KINDS = 2, EDGE = (BIG_ART - 16) / 2 };
     const int kind = coin_index(value), turn = g->new_art ? g->clock >> 3 & 3 : 0;
-    if (kind == BIG) draw_either(g, big_coin_art[turn][0], BIG_ART, x - EDGE, y - EDGE, out);
-    else draw_either(g, kind < OLD_KINDS ? coin_art[kind][turn][0] : dear_coin_art[kind - OLD_KINDS][turn][0], 16, x, y, out);
+    const bool big = kind == COIN_VALUES - 1;
+    const int size = big ? BIG_ART : 16, left = x - (size - 16) / 2, top = y - (size - 16) / 2;
+    const char *letters = big ? big_coin_art[turn][0] : coin_art[kind][turn][0];
+    for (int row = 0; row < size; row++)
+        for (int col = 0; col < size; col++) {
+            const char c = letters[row * (size + 1) + col];
+            const int px = left + col, py = top + row;
+            if (c != '.' && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = metal_color(METAL[kind], c);
+        }
 }
 
 void art_chest(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
-    draw_either(g, chest_art[0], 16, x, y, out);
+    draw_either(g, chest_art[0], CHEST_ART, x, y, out);
 }
 
 enum { SMOKE_FRAME = 0x9F }; /* the original's sprites, four of them */

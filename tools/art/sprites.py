@@ -41,65 +41,84 @@ kgggggkrrkgggrrk
 .....kkkkkk.....""".split()
 
 CHEST = """
-................
-..kkkkkkkkkkkk..
-.kcggrccccrggck.
-kcggrrrrrrrrggck
-kgggrrrrrrrrgggk
-kgggrrrrrrrrgggk
-kgggrrrkkrrrgggk
-kccccckcckcccccK
-kkkkkkkggkkkkkkk
-kcggrrkkkkrrggck
-kgggrcrkkrcrgggk
-kgggrrrrrrrrgggk
-kgggrrrrrrrrgggk
-kcccccccccccccck
-.kkkkkkkkkkkkkk.
-................""".lower().split()
+................................
+................................
+....kkkkkkkkkkkkkkkkkkkkkkkk....
+..kkkcgggkccccccccccckcgggkrkk..
+.krgkcgggkggggggggggrkcgggkrrrk.
+.kgrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kgrkcgkgkrrrrrrrrrrrkcgkgkrrgk.
+.kgrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kgkkcgggkkkkkkkkkkkkkcgggkkkgk.
+.kgrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kgrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kgrkcgkgkrrrkkkkkkrrkcgkgkrrgk.
+.kcccccccccckccccggkcccccccccck.
+.kgggggggggkcggggggrkgggggggggk.
+.kkkkkkkkkkkcgkkkkgrkkkkkkkkkkk.
+.kccccccccckcgkkkkgrkccccccccck.
+.kgggggggggkcggkkggrkgggggggggk.
+.kkkkkkkkkkkcggkkggrkkkkkkkkkkk.
+.kcrkcgggkrkcggggggrkkcgggkrrgk.
+.kcrkcgkgkrrkrrrrrrkrkcgkgkrrgk.
+.kckkcgggkkkkkkkkkkkkkcgggkkkgk.
+.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kckkcgggkkkkkkkkkkkkkcgggkkkgk.
+.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
+.kcrkcgkgkrrrrrrrrrrrkcgkgkrrgk.
+.kckkcgggkkkkkkkkkkkkkcgggkkkgk.
+.kcgggggggggggggggggggggggggggk.
+.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.
+................................""".split()
 
 
-def coin(w, h, mark=(), size=16, light="c", face="g", dark="r"):
-    """A standing coin w by h, w shrinking as it spins."""
+def coin(w, h, size, light="c", face="g", dark="r"):
+    """A standing coin w by h, w shrinking as it turns."""
     g = [["."]*size for _ in range(size)]
-    cx, cy = size/2-.5 if w % 2 == 0 else size/2-1, size/2-.5 if h % 2 == 0 else size/2-1
+    middle = size/2-.5
     def inside(x, y, d=0):
         a, b = w/2-d, h/2-d
-        return a > 0 and b > 0 and ((x-cx)/a)**2+((y-cy)/b)**2 <= 1.02
+        return a > 0 and b > 0 and ((x-middle)/a)**2+((y-middle)/b)**2 <= 1.02
     for y in range(size):
         for x in range(size):
             if not inside(x, y): continue
             if not inside(x, y, 1): g[y][x] = "k"
-            elif w >= 6 and not inside(x, y, 2): g[y][x] = light if (x-cx)+(y-cy) < 0 else dark
-            else: g[y][x] = face if w >= 6 else light if x <= cx else dark
-    for j, row in enumerate(mark):
-        for i, c in enumerate(row):
-            if c != ".": g[int(cy-len(mark)/2+1)+j][int(cx-len(row)/2+1)+i] = c
-    return ["".join(r) for r in g]
+            elif w >= 6 and not inside(x, y, 2): g[y][x] = light if x+y < 2*middle else dark
+            else: g[y][x] = face if w >= 6 else light if x <= middle else dark
+    return g
 
 
-def spin(w, h, mark): return [coin(w, h, mark), coin(w-4, h), coin(4, h), coin(w-4, h)]
+# The sign on each coin, and a narrower one for when it has turned a little.
+CENT = ["..#. .### #.#. #.#. .### ..#.", ".. ## #. #. ## .."]
+DOLLAR = ["..##.. .##### ##.... #####. .##### ....## #####. ..##..", ".##. .### #... ###. .### ...# ###. .##."]
+BRONZE = [DOLLAR[1], ".#. ### #.. ### ..# ..# ### .#."]
+BIG_DOLLAR = ["...##... ...##... .######. ##.##.## ##.##... .#####.. ..#####. ...##.## ##.##.## .######. ...##... ...##...",
+              "..##.. ..##.. .####. ##..## ##.... .###.. ..###. ....## ##..## .####. ..##.. ..##.."]
 
 
-DIGITS = {"0": ["ccc", "c.c", "c.c", "c.c", "ccc"], "1": [".c.", "cc.", ".c.", ".c.", "ccc"], "2": ["ccc", "..c", "ccc", "c..", "ccc"],
-          "5": ["ccc", "c..", "ccc", "..c", "ccc"]}
+def metal(w, size, signs, ring=False):
+    """A coin's four pictures as it turns. Letters: light c, face g, dark r, sign i; art.c
+    gives them each metal's colors. A ring is a second rim."""
+    def turned(w, sign=None):
+        g = coin(w, h, size)
+        if ring and sign:
+            inner = coin(w-4, h-4, size, "r", "g", "c")
+            g = [[i if i not in ".k" else o for i, o in zip(a, b)] for a, b in zip(inner, g)]
+        rows = sign.split() if sign else []
+        for j, row in enumerate(rows):
+            for i, c in enumerate(row):
+                if c == "#": g[(size-len(rows))//2+j][(size-len(row))//2+i] = "i"
+        return ["".join(r) for r in g]
+    h = w
+    half = turned(w-4, signs[1])
+    return [turned(w, signs[0]), half, turned(4), half]
 
 
-def dear(w, h, value, size, colors, ring=None):
-    """The coins the original doesn't have show their value. A ring is a second rim."""
-    mark = [a+"."+b for a, b in zip(DIGITS[value[0]], DIGITS[value[1]])]
-    def turned(w):
-        g = coin(w, h, mark if w >= 14 else (), size, *colors)
-        if not ring or w < 14: return g
-        inner = coin(w-4, h-4, mark, size, *ring)
-        return ["".join(i if i not in ".k" else o for i, o in zip(a, b)) for a, b in zip(inner, g)]
-    return [turned(w), turned(w-4), turned(4), turned(w-4)]
-
-
-# Teal steel; red with a gold rim; teal with a gold rim, which needs a third sprite each way.
-DEAR = [dear(14, 15, "10", 16, "lbk"), dear(16, 16, "25", 16, "crg"), dear(20, 20, "50", 24, "cbg", "lbb")]
-
-COINS = [spin(9, 12, ["c..", "c..", "c..", "ccc"]), spin(12, 14, ["..cc..", "cccccc", ".cccc.", ".c..c."])]
+COINS = [metal(10, 16, CENT), metal(12, 16, BRONZE), metal(14, 16, DOLLAR), metal(16, 16, DOLLAR)]
+BIG_COIN = metal(20, 24, BIG_DOLLAR, ring=True)  # it needs a third sprite each way
 
 
 def sword(kind, way):
@@ -417,7 +436,7 @@ def shield_picture(rows, indent):
 
 
 def picture(rows, indent, size=16):
-    assert len(rows) == size and all(len(r) == size and set(r) <= set(".klbrgc") for r in rows)
+    assert len(rows) == size and all(len(r) == size and set(r) <= set(".klbrgci") for r in rows)
     pad = " "*indent
     return "{\n" + "".join(f'{pad}    "{r}",\n' for r in rows) + pad + "}"
 
@@ -434,10 +453,9 @@ def main():
         f.write(f"const char heart_art[16][ART_ROW] = {picture(HEART, 0)};\n\n")
         f.write(f"const char heart_ring_art[16][ART_ROW] = {picture(RING, 0)};\n\n")
         f.write(f"const char bell_art[16][ART_ROW] = {picture(BELL, 0)};\n\n")
-        f.write(f"const char coin_art[2][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in COINS], 0)};\n\n")
-        f.write(f"const char chest_art[16][ART_ROW] = {picture(CHEST, 0)};\n\n")
-        f.write(f"const char dear_coin_art[2][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in DEAR[:2]], 0)};\n\n")
-        f.write(f"const char big_coin_art[4][BIG_ART][BIG_ART + 1] = {group([picture(p, 4, 24) for p in DEAR[2]], 0)};\n\n")
+        f.write(f"const char coin_art[4][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in COINS], 0)};\n\n")
+        f.write(f"const char chest_art[CHEST_ART][CHEST_ART + 1] = {picture(CHEST, 0, 32)};\n\n")
+        f.write(f"const char big_coin_art[4][BIG_ART][BIG_ART + 1] = {group([picture(p, 4, 24) for p in BIG_COIN], 0)};\n\n")
         for name, pictures in (("smoke", [smoke(i) for i in range(4)]), ("mace", MACE), ("flame", [flame(i) for i in range(4)])):
             f.write(f"const char {name}_art[{len(pictures)}][16][ART_ROW] = {group([picture(p, 4) for p in pictures], 0)};\n\n")
         f.write(f"const char sword_art[4][8][16][ART_ROW] = {group([group([picture(sword(k, w), 8) for w in range(8)], 4) for k in range(4)], 0)};\n\n")

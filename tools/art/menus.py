@@ -1,9 +1,9 @@
-"""Draws the status screen (Armory) and the merchant's (Shop counter) for src/game/menu_art.c.
+"""Draws the status screen (Royal ledger) and the merchant's (Shop counter) for src/game/menu_art.c.
 
     python tools/art/menus.py [PREVIEW_FOLDER]
 
 It keeps to what the NES can show with an MMC5 cartridge: 8x8 tiles of four colors, and
-one of four palettes for each tile. menu_armory.c puts the text, the items, the merchant
+one of four palettes for each tile. menu_ledger.c puts the text, the items, the merchant
 and the highlight on top. The merchant himself is not here: his shape is in the ROM, and
 tools/art/merchant.py makes only what turns it into his new colors.
 """
@@ -11,9 +11,7 @@ import math
 import os
 import sys
 
-from PIL import Image, ImageDraw
-
-from status import FONT as BASE, listing, planes, sword
+from status import BELL, BELL_OUT, FLAME, FONT as BASE, listing, planes, sword
 
 FONT = dict(BASE)
 def F(ch, s): FONT[ch] = s
@@ -198,116 +196,8 @@ ITEMS = [None, None, 'Chain Helmet', 'Iron Helmet', 'Hyper Helmet', None, 'Shiel
          *(f'{c} {k}' for k, colors in (('Crystal', 'Blue Green Orange Red'), ('Scroll', 'Blue Green Orange Red'),
            ('Necklace', 'Blue Green Agate Red'), ('Drink', 'Blue Green Orange Red')) for c in colors.split()),
          'Magic Mace', 'Cup', 'Shield', 'Cup']
-STONE, TEAL = 4, 5     # teal takes the place of green above line 126, where no item is green
-PALETTES = [(0x0F, 0x17, 0x27, 0x37), (0x0F, 0x16, 0x27, 0x37), (0x0F, 0x21, 0x27, 0x37), (0x0F, 0x1A, 0x27, 0x37), (0x0F, 0x0C, 0x1C, 0x37), (0x0F, 0x1C, 0x2C, 0x27)]
-
-# ---- the prince in teal armor: his sprite's colors and gear, drawn anew at this size ----
-
-def prince():
-    """64x112, front view, lit from the left. Two layers: his armor (1 teal, 2 bright teal,
-    3 gold) in the background, and skin, horns, gold and red (1 red, 2 gold, 3 cream) as sprites."""
-    armor, over = Image.new('L', (64, 112), 0), Image.new('L', (64, 112), 0)
-    a, o = ImageDraw.Draw(armor), ImageDraw.Draw(over)
-    flip = lambda p: [(63-x, y) for x, y in p]
-    def both(p, c, right=None):
-        a.polygon(p, c)
-        a.polygon(flip(p), c if right is None else right)
-    def rivets(d, c, *at):
-        for x, y in at: d.rectangle([x, y, x+1, y+1], c)
-    # boots and legs
-    both([(17, 82), (29, 82), (29, 102), (18, 102)], 1)
-    a.polygon([(18, 83), (21, 83), (22, 101), (19, 101)], 2)
-    a.polygon([(36, 83), (38, 83), (38, 101), (36, 101)], 2)
-    both([(17, 99), (29, 99), (30, 110), (11, 110), (12, 105)], 0)
-    both([(17, 101), (29, 101), (29, 110), (11, 110), (13, 105)], 1)
-    a.polygon([(17, 102), (22, 102), (19, 105), (14, 107)], 2)
-    a.polygon([(36, 102), (40, 102), (39, 105), (35, 107)], 2)
-    both([(16, 87), (30, 87), (30, 93), (16, 93)], 0)       # knee plates
-    both([(16, 85), (29, 85), (30, 89), (23, 94), (15, 89)], 1)
-    a.polygon([(17, 86), (24, 86), (18, 89)], 2)
-    a.polygon([(36, 86), (42, 86), (37, 89)], 2)
-    rivets(a, 3, (22, 89), (40, 89))
-    a.rectangle([30, 80, 33, 111], 0)
-    # skirt of plates under the belt
-    for i in range(5):
-        x = 13+i*8
-        a.polygon([(x, 71), (x+6, 71), (x+6, 80), (x+3, 83), (x, 80)], 1)
-        a.line([(x, 71), (x, 79)], 2)
-        if i < 2: a.line([(x+1, 71), (x+1, 78)], 2)
-        rivets(a, 3, (x+3, 78))
-    # arms, elbow plates and gloves
-    both([(4, 50), (12, 50), (12, 70), (5, 70)], 1)
-    a.polygon([(5, 52), (7, 52), (7, 69), (6, 69)], 2)
-    a.polygon([(52, 52), (53, 52), (53, 69), (52, 69)], 2)
-    both([(2, 58), (13, 58), (13, 64), (2, 64)], 0)
-    both([(3, 59), (12, 59), (12, 62), (3, 62)], 1)
-    a.line([(3, 59), (10, 59)], 2)
-    a.line([(51, 59), (56, 59)], 2)
-    for p in ([(4, 72), (11, 72), (12, 77), (9, 81), (5, 81), (3, 77)],):
-        o.polygon(p, 3)
-        o.polygon(flip(p), 3)
-        o.line([(10, 73), (11, 77), (9, 80)], 2)
-        o.line([(58, 73), (59, 77), (57, 80)], 2)
-        o.line([(56, 80), (59, 78)], 2)
-    for x in (7, 56): o.line([(x, 77), (x, 80)], 0)
-    # breastplate
-    both([(14, 45), (32, 45), (32, 66), (17, 66), (14, 56)], 1)
-    a.polygon([(16, 47), (27, 47), (22, 51), (19, 58), (16, 55)], 2)
-    a.line([(36, 47), (42, 47)], 2)
-    a.line([(31, 47), (31, 65)], 0)
-    a.line([(32, 48), (32, 64)], 2)
-    a.line([(16, 58), (24, 62), (39, 62), (47, 58)], 0)
-    a.line([(17, 60), (24, 63), (30, 63)], 2)
-    rivets(a, 3, (18, 48), (44, 48))
-    # shoulder plates
-    for x0, right in ((1, 0), (45, 1)):
-        a.ellipse([x0-1, 41, x0+18, 58], 0)
-        a.ellipse([x0, 48, x0+16, 57], 1)
-        a.arc([x0, 48, x0+16, 57], 20, 160, 2)
-        a.ellipse([x0-1, 41, x0+18, 54], 0)
-        a.ellipse([x0, 42, x0+17, 52], 1)
-        a.ellipse([x0+3, 43, x0+(8 if right else 10), 46], 2)
-        rivets(a, 3, (x0+8, 49))
-    # belt
-    a.rectangle([13, 66, 50, 70], 0)
-    o.rectangle([15, 67, 48, 69], 1)
-    o.rectangle([27, 66, 36, 70], 2)
-    o.rectangle([28, 67, 35, 67], 3)
-    o.rectangle([30, 68, 33, 69], 1)
-    # head: helmet with cheek guards around his face
-    a.ellipse([13, 2, 50, 46], 0)
-    a.ellipse([15, 4, 48, 42], 1)
-    a.ellipse([19, 6, 29, 14], 2)
-    a.polygon([(17, 14), (21, 11), (20, 20), (17, 22)], 2)
-    a.polygon([(20, 22), (43, 22), (43, 37), (38, 42), (25, 42), (20, 37)], 0)   # behind the face
-    a.line([(16, 26), (16, 34), (20, 40)], 2)
-    a.rectangle([30, 4, 33, 21], 0)                         # the ridge
-    a.rectangle([31, 3, 32, 20], 2)
-    a.polygon([(14, 17), (31, 21), (32, 21), (49, 17), (49, 22), (32, 26), (31, 26), (14, 22)], 0)  # brow
-    a.polygon([(15, 18), (31, 22), (32, 22), (48, 18), (48, 20), (32, 24), (31, 24), (15, 20)], 1)
-    a.line([(15, 18), (31, 22)], 2)
-    a.line([(32, 22), (40, 20)], 2)
-    rivets(a, 3, (18, 25), (44, 25), (18, 32), (44, 32))
-    o.polygon([(22, 24), (31, 27), (32, 27), (41, 24), (41, 36), (37, 41), (26, 41), (22, 36)], 3)
-    o.polygon([(41, 24), (39, 25), (39, 35), (36, 41), (37, 41), (41, 36)], 2)
-    o.line([(23, 25), (31, 28), (32, 28), (40, 25)], 2)     # the shadow of the brow
-    for x in (25, 35):                                      # eyes
-        o.rectangle([x, 29, x+3, 29], 2)
-        o.rectangle([x, 30, x+3, 32], 0)
-        o.rectangle([x, 31, x, 31], 3)
-    o.line([(33, 30), (33, 34)], 2)                         # nose
-    o.line([(31, 35), (33, 35)], 2)
-    o.line([(28, 38), (35, 38)], 0)                         # mouth
-    o.line([(30, 40), (34, 40)], 2)
-    for side in (0, 1):                                     # horns, bone with a shaded lower edge
-        turn = flip if side else (lambda p: p)
-        a.polygon(turn([(17, 8), (17, 18), (12, 18), (5, 13), (2, 0), (7, 0), (11, 7)]), 0)
-        o.polygon(turn([(16, 10), (16, 16), (12, 16), (7, 12), (4, 6), (3, 1), (8, 7), (12, 9)]), 3)
-        o.line(turn([(16, 16), (12, 16), (7, 12), (5, 8)]), 2)
-        o.line(turn([(14, 10), (14, 15)]), 2)
-    grid = lambda im: [[im.getpixel((x, y)) for x in range(64)] for y in range(112)]
-    return grid(armor), grid(over)
-
+STONE = 4
+PALETTES = [(0x0F, 0x17, 0x27, 0x37), (0x0F, 0x16, 0x27, 0x37), (0x0F, 0x21, 0x27, 0x37), (0x0F, 0x1A, 0x27, 0x37), (0x0F, 0x0C, 0x1C, 0x37)]
 
 class Picture:
     def __init__(s):
@@ -340,42 +230,42 @@ class Picture:
         """Around a place for a 16x16 picture."""
         for i in range(-2, 18):
             for X, Y in ((x+i, y-3), (x+i, y+18), (x-3, y+i), (x+18, y+i)): s.dot(X, Y, 1)
-    def icon(s, name, x, y):
-        art, p = ICON[name]
-        s.tiles(x//8, x//8+1, y//8, y//8+1, p)
-        s.art(x, y, art)
     def tile(s, c, r): return tuple(tuple(s.px[r*8+y][c*8:c*8+8]) for y in range(8))
 
 
-PRINCE_TOP = 8
-
-
-def armory():
+def ledger():
+    """Health, Ludder and bells on top, then what he wears and what he carries, then the explanation."""
     s = Picture()
-    for grow, c in ((3, 1), (0, 3), (-1, 2)):              # a niche with rounded corners, and a stone to stand on
-        r = 18+grow
-        for a in range(0, 91):
-            dx, dy = r*math.cos(math.radians(a)), r*math.sin(math.radians(a))
-            s.dot(round(99-dx), round(22-dy), c)
-            s.dot(round(156+dx), round(22-dy), c)
-        s.rect(99, 22-r, 156, 22-r, c)
-        s.rect(99-r, 22, 99-r, 119, c)
-        s.rect(156+r, 22, 156+r, 119, 2 if c == 3 else c)
-    s.rect(76, 120, 179, 122, 2)
-    s.rect(76, 120, 179, 120, 3)
-    for r, row in enumerate(prince()[0]):
-        for c, v in enumerate(row):
-            if v:
-                s.dot(96+c, PRINCE_TOP+r, v)
-                s.attr[(PRINCE_TOP+r)//8][12+c//8] = TEAL
-    for x, start in ((32, 51), (208, 179)):                # what he wears, joined to him by dotted lines
-        for y in (8, 40, 72):
-            s.box(x, y)
-            for q in range(0, 26):
-                if q % 3 != 2: s.dot(start+q, y+8, 1)
-    s.panel(8, 129, 247, 158)
-    s.panel(8, 161, 247, 231)
+    s.panel(8, 2, 247, 38)
+    s.tiles(2, 12, 3, 3, 1)                                # the gauge
+    s.tiles(18, 28, 3, 3, 1)                               # and the bells
+    s.panel(8, 41, 119, 151)
+    s.panel(122, 41, 247, 151)
+    for i in range(6): s.box(24+i % 3*32, 64+i//3*32)
+    for i in range(9): s.box(144+i % 3*32, 64+i//3*32)
+    s.panel(8, 154, 247, 231)
     return s
+
+
+def gauge(part, lit):
+    """A tile of the life gauge: its left end, the middle or its right end, with so many pixels lit."""
+    first, last = 3 if part == 0 else 0, 4 if part == 2 else 7
+    rows = [[0]*8 for _ in range(8)]
+    for x in range(first, last+1):
+        for y in (0, 6): rows[y][x] = 2
+        if x-first < lit:
+            for y in range(2, 5): rows[y][x] = 3 if y == 2 else 1
+    for y in range(1, 6):
+        if part == 0: rows[y][2] = 2
+        if part == 2: rows[y][5] = 2
+    return tuple(map(tuple, rows))
+
+
+def bells(state):
+    """Bells are 12 pixels apart: a whole one, and the two halves of the next."""
+    art = grid((BELL_OUT, BELL, FLAME)[state])
+    row = [r+[0]*4+r+[0]*4 for r in art]
+    return [cut(row, x, 0) for x in (0, 8, 16)]
 
 
 def bricks(s, x0, y0, x1, y1):
@@ -385,8 +275,26 @@ def bricks(s, x0, y0, x1, y1):
             s.dot(x, y, 0 if j == 7 or k == 15 else 2 if (j == 0 or k == 0) and (x//16+y//8*3) % 4 else 1)
 
 
-STOCK = {(8, 48): ['Red Drink', 'Orange Scroll', 'Green Drink', 'Figure', 'Orange Drink'], (8, 96): ['Shield', 'Chain Helmet', 'Cup', 'Leather Armor', 'Gauntlets'],
-         (168, 48): ['Green Crystal', 'Red Drink', 'Orange Crystal', 'Green Scroll', 'Red Crystal'], (168, 96): ['Hyper Armor', 'Magic Key', 'Evil Bell', 'Hyper Boots', 'Green Drink']}
+FLAMES = [["........1.......", ".......11.......", ".......11..1....", "....1.1121......", "......1121.1....", "...1.11221.1....", "....1122211.....", "....11222111....",
+           "...112232211....", "...112332211....", "...1123332211...", "...1123333211...", "....112333211...", "....11233211....", ".....112211.....", "......1111......"],
+          ["................", "......1.........", "...1...11.......", "......1211......", "...1.11211.1....", ".....12211......", "....1122211.1...", "....11222211....",
+           "....112232211...", "....112332211...", "...1122333211...", "...1123333211...", "...112333211....", "....11233211....", ".....112211.....", "......1111......"]]
+HOLDER = ["..222222222222..", "..233333333332..", "...1222222221...", "....12222221....", ".....122221.....", "......1221......", "......1221......", "......1221......",
+          "......1221......", "......1221......", ".....122221.....", "......1221......", ".......11......."]
+TORCHES = [(24, 56), (64, 56), (176, 56), (216, 56)]       # also in menu_ledger.c
+
+
+def glow(s, x, y):
+    """Lights the bricks near a flame, by whole tiles in the gold palette; they shine only close to it."""
+    for r in range(16):
+        for c in range(32):
+            far = math.hypot(c*8+4-x, (r*8+4-y)*1.1)
+            if s.attr[r][c] != STONE or far >= 34: continue
+            s.attr[r][c] = 0
+            for j in range(8):
+                for i in range(8):
+                    if far > 21: s.px[r*8+j][c*8+i] = min(s.px[r*8+j][c*8+i], 1)
+
 
 def counter():
     """He stands in the opening at 120, 96, seen down to the counter at 128."""
@@ -403,10 +311,16 @@ def counter():
         d = min(x-99, 156-x)
         h = 14-min(d, 9) if d < 12 else 5+(x % 6 > 2)
         for y in range(h): s.dot(x, 66+y, 0 if (x-99) % 6 == 5 else 3 if y == h-2 else 2 if y == h-1 else 1)
-    for (x0, y), names in STOCK.items():                   # shelves
-        s.rect(x0-4, y-6, x0+83, y+15, 0)
-        for i, name in enumerate(names): s.icon(name, x0+i*16, y)
-        for j, c in enumerate((3, 2, 1, 1, 0)): s.rect(x0-6, y+16+j, x0+85, y+16+j, c)
+    for x, y in TORCHES: glow(s, x+8, y+10)
+    for x, y in TORCHES:
+        s.tiles(x//8, x//8+1, y//8, y//8+1, 1)
+        s.tiles(x//8, x//8+1, y//8+2, y//8+3, 0)
+        s.rect(x, y, x+15, y+15, 0)
+        s.art(x, y, FLAMES[0])
+        for j, row in enumerate(HOLDER):                   # with a dark edge against the bricks
+            for i, c in enumerate(row):
+                if c != '.': s.dot(x+i, y+16+j, int(c))
+                elif any(0 <= i+k < 16 and row[i+k] != '.' for k in (-1, 1)): s.dot(x+i, y+16+j, 0)
     s.tiles(0, 31, 16, 29, 0)
     for j, c in enumerate((3, 3, 2, 2, 2, 1)): s.rect(0, 128+j, 255, 128+j, c)
     s.rect(0, 134, 255, 135, 0)
@@ -445,7 +359,7 @@ def glyph(ch, ramp):
 
 def main():
     number(((0,)*8,)*8)
-    screens = {'armory': armory(), 'counter': counter()}
+    screens = {'ledger': ledger(), 'counter': counter()}
     names = {k: [number(s.tile(c, r)) for r in range(30) for c in range(32)] for k, s in screens.items()}
     for k, s in screens.items():
         used = {p for row in s.attr for p in row}
@@ -456,21 +370,23 @@ def main():
     for name in ITEMS:
         art, p = ICON[name] if name else (['.'*16]*16, 0)
         icons.append((p, [number(cut(grid(art), x, y)) for y in (0, 8) for x in (0, 8)]))
-    over = prince()[1]
-    layer = [number(cut(over, x, y)) for y in range(0, 112, 8) for x in range(0, 64, 8)]
-    assert max(sum(t != 0 for t in layer[i:i+8]) for i in range(0, 112, 8)) <= 6, 'too many sprites on a line'
+    gauges = [[number(gauge(part, lit)) for lit in range(9)] for part in range(3)]
+    bell = [[number(t) for t in bells(state)] for state in range(3)]
+    flames = [[number(cut(grid(f), x, y)) for y in (0, 8) for x in (0, 8)] for f in FLAMES]
     bracket = number(cut(grid(BRACKET), 0, 0))
     byte = lambda v: f'0x{v:02X}'
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/game/menu_art.c')
     with open(path, 'w', newline='\n') as f:
         f.write('/* Made by tools/art/menus.py: change the drawing there, not here. */\n#include "menu_art.h"\n\n')
-        f.write('const uint8_t menu_palette[6][4] = {\n' + ''.join('    { ' + ', '.join(map(byte, p)) + ' },\n' for p in PALETTES) + '};\n\n')
+        f.write('const uint8_t menu_palette[5][4] = {\n' + ''.join('    { ' + ', '.join(map(byte, p)) + ' },\n' for p in PALETTES) + '};\n\n')
         for k, s in screens.items():
             f.write(f'const uint16_t menu_{k}_name[30 * 32] = {{\n' + listing(names[k], 32) + '};\n\n')
             f.write(f'const uint8_t menu_{k}_block[30 * 32] = {{\n' + listing(sum(s.attr, []), 32) + '};\n\n')
         f.write('const uint16_t menu_font[2][96] = {\n' + ''.join('    {\n' + listing(t, 24) + '    },\n' for t in fonts) + '};\n\n')
         f.write('const MenuIcon menu_icon[ITEM_COUNT] = {\n' + ''.join(f'    {{ {p}, {{ ' + ', '.join(map(str, t)) + ' } },\n' for p, t in icons) + '};\n\n')
-        f.write('const uint16_t menu_prince[14 * 8] = {\n' + listing(layer, 8) + '};\n\n')
+        f.write('const uint16_t menu_gauge[3][9] = {\n' + ''.join('    { ' + ', '.join(map(str, t)) + ' },\n' for t in gauges) + '};\n\n')
+        f.write('const uint16_t menu_bell[3][3] = {\n' + ''.join('    { ' + ', '.join(map(str, t)) + ' },\n' for t in bell) + '};\n\n')
+        f.write('const uint16_t menu_flame[2][4] = {\n' + ''.join('    { ' + ', '.join(map(str, t)) + ' },\n' for t in flames) + '};\n\n')
         f.write(f'const uint16_t menu_bracket = {bracket};\n\n')
         f.write(f'const uint8_t menu_tile[{len(tiles)}][16] = {{\n' + ''.join('    { ' + ', '.join(map(byte, planes(t))) + ' },\n' for t in tiles) + '};\n')
     print(len(tiles), 'tiles in all')

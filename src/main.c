@@ -8,6 +8,7 @@
 #include "game/minimap.h"
 #include "game/status.h"
 #include "game/worldmap.h"
+#include "platform/audio.h"
 #include "platform/input.h"
 #include "platform/overlay.h"
 #include "platform/screen.h"
@@ -28,8 +29,11 @@ static WorldmapView map_view;
 
 static Console console;
 
+static Sound sound;
+static Audio audio;
+
 /* Another look can be put here. */
-static Menu menu = { .look = &menu_look_armory };
+static Menu menu = { .look = &menu_look_ledger };
 
 static bool try_rom(const char *path, const char **error) {
     size_t size = 0;
@@ -188,6 +192,19 @@ static bool console_event(const SDL_Event *event) {
     }
 }
 
+/* What the step asked for, and the next sixtieth of a second of sound. */
+static void play_sound(bool paused) {
+    sound.flows = change_on(&game, CHANGE_MUSIC);
+    sound.clean = change_on(&game, CHANGE_TUNES);
+    sound_music(&sound, &rom, game.jingle);
+    sound_music(&sound, &rom, game.music);
+    sound_effect(&sound, &rom, game.effect);
+    game.jingle = game.music = game.effect = SOUND_NONE;
+    sound_mute(&sound, menu.open || paused || shop_here(&game) >= 0);
+    sound_step(&sound, &rom);
+    audio_step(&audio, &sound);
+}
+
 int main(int argc, char **argv) {
     const char *rom_path = NULL, *screenshot = NULL, *error = NULL;
     bool no_crt = false, old_art = false;
@@ -228,6 +245,8 @@ int main(int argc, char **argv) {
         return 1;
     }
     SDL_HideCursor();
+    sound_init(&sound);
+    if (!audio_open(&audio)) SDL_Log("No sound: %s", SDL_GetError());
 
     Input input = { 0 };
     game.seed = (uint32_t)SDL_GetPerformanceCounter() | 1;
@@ -304,6 +323,7 @@ int main(int argc, char **argv) {
                 console_tick(&console, &game);
                 game_step(&game, &rom, buttons);
             }
+            play_sound(paused);
             if (test.on && (result = selftest_step(&test)) >= 0) running = false;
         }
         if (map_open) {
@@ -331,6 +351,7 @@ int main(int argc, char **argv) {
 
     if (test.stick) SDL_CloseJoystick(test.stick);
     input_close(&input);
+    audio_close(&audio);
     screen_close(&screen);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);

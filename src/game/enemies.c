@@ -216,6 +216,7 @@ static void remove(Enemy *e) {
 }
 
 static void pick_up(Game *g, Enemy *e) {
+    g->effect = e->drop == DROP_HEART ? SOUND_HEART : SOUND_COIN;
     if (e->drop == DROP_HEART) {
         g->hp += 10;
         if (g->hp > g->hp_max) g->hp = g->hp_max;
@@ -226,12 +227,14 @@ static void pick_up(Game *g, Enemy *e) {
 }
 
 static void take_heart(Game *g, Enemy *e) {
+    g->effect = SOUND_FOUND;
     g->hp_max = g->hp_max + HEART_HP < HP_LIMIT ? g->hp_max + HEART_HP : HP_LIMIT;
     g->hearts_taken |= (uint64_t)1 << g->room.id;
     remove(e);
 }
 
-static void take_bell(Enemy *e) {
+static void take_bell(Game *g, Enemy *e) {
+    g->effect = SOUND_FOUND;
     e->slain = e->gone = e->hidden = true;
     e->view_y = e->screen = e->above = OFF_SCREEN;
 }
@@ -241,6 +244,7 @@ static bool is_shot(const Enemy *e) { return e->type == KIND_SHOT || is_boss_sho
 /* A shot that meets the shield is gone, and whoever threw it may throw another. */
 static void stop_shot(Game *g, Enemy *e) {
     g->shield_rings = SHIELD_RINGS;
+    g->effect = SOUND_MOVE;
     if (e->slain) return;
     e->hidden = true;
     e->screen = e->above = OFF_SCREEN;
@@ -259,6 +263,7 @@ static void hurt(Game *g, const Enemy *by) {
     int damage = by->damage;
     if (g->inv.spell[SPELL_BLUE_NECKLACE]) return;
     g->hurt = 1;
+    g->effect = SOUND_HURT;
     g->hurt_buttons = g->shield ? facing[g->shown_dir] : g->buttons;
     /* (The original forgets that a weak hit may be less than what the necklace takes
      * off, and makes it a deadly one.) */
@@ -282,7 +287,7 @@ void enemies_touch(Game *g) {
         if (e->type == KIND_TOWERTOP || (worm_waits(g) && worm_lies(g, e) && !e->drop)) continue;
         if (e->type == KIND_HEART) take_heart(g, e);
         else if (e->type == KIND_TREASURE) treasure_take(g, e);
-        else if (e->type == KIND_BELL) take_bell(e);
+        else if (e->type == KIND_BELL) take_bell(g, e);
         else if (e->drop) pick_up(g, e);
         else if (is_shot(e) && shield_faces(g, e->view_x, e->view_y)) stop_shot(g, e);
         else hurt(g, e);
@@ -296,6 +301,7 @@ static bool is_gate(int type) { return type == 0x29 || type == 0x2A; }
 static void strike(Game *g, int i, uint8_t strength) {
     const bool shared = change_on(g, CHANGE_TALL);
     Enemy *e = &g->enemy[i];
+    g->effect = SOUND_HURT;
     if (e->body == 0 && is_boss_room(g->room.id)) strength /= BOSS_TOUGHNESS;
     /* The original counts the blows to each half apart, and one to the second half
      * doesn't stop the first. */

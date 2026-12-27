@@ -10,9 +10,9 @@ bool chest_here(const Game *g) {
 }
 
 static bool hits(const Sword *s) {
-    enum { REACH = 12 };
+    enum { SWORD = 16, SLACK = 4 }; /* a sword's picture has clear edges */
     const int dx = s->x - CHEST_X, dy = s->y - CHEST_Y;
-    return s->active && dx > -REACH && dx < REACH && dy > -REACH && dy < REACH;
+    return s->active && dx > SLACK - SWORD && dx < CHEST_SIZE - SLACK && dy > SLACK - SWORD && dy < CHEST_SIZE - SLACK;
 }
 
 void chest_struck(Game *g) {
@@ -22,7 +22,11 @@ void chest_struck(Game *g) {
     *sword = (Sword){ 0 };
     g->map.chests_broken[g->map.dungeon][g->map.cell / 8] |= (uint8_t)(1 << g->map.cell % 8);
     g->chest_smoke = 1;
-    coins_shower(g, CHEST_X, CHEST_Y, &chest_shower);
+    coins_shower(g, CHEST_X + CHEST_SIZE / 4, CHEST_Y + CHEST_SIZE / 4, &chest_shower);
+}
+
+bool chest_hides_prince(const Game *g) {
+    return g->y + 16 < CHEST_Y + CHEST_SIZE;
 }
 
 void render_chest(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
@@ -30,6 +34,9 @@ void render_chest(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         art_chest(g, CHEST_X, CHEST_Y, out);
     } else if (g->chest_smoke) {
         const int frame = rom_byte(rom, 0, SMOKE_FRAMES + (g->chest_smoke >> 2 & 3u));
-        if (!g->new_art || !art_smoke(g, frame, CHEST_X, CHEST_Y, out)) render_sprite(&g->room, rom, frame, CHEST_X, CHEST_Y, out);
+        for (int i = 0; i < 4; i++) {
+            const int x = CHEST_X + (i & 1) * 16, y = CHEST_Y + (i >> 1) * 16;
+            if (!g->new_art || !art_smoke(g, frame, x, y, out)) render_sprite(&g->room, rom, frame, x, y, out);
+        }
     }
 }

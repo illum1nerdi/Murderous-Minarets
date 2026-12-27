@@ -73,8 +73,7 @@ New graphics are being drawn to the standard of the NES's last years. F9 flips b
 them and the original's at any time, and `--old-art` starts with the original's. So far
 they cover the prince, the enemies and bosses, the merchants, the swords, coins, hearts
 and items lying about, the smoke of slain enemies, the Magic Mace, the towers' bells and
-all flames, and the rooms of the castle, the first hall and the courtyard; everything else
-looks as it did. The switch is `CHANGE_GRAPHICS`,
+all flames, and every room, all in torchlight; what is left looks as it did. The switch is `CHANGE_GRAPHICS`,
 for an options menu to use as well, and `src/game/art.c` draws. The prince and the enemies
 are repainted while the game runs, from the pictures in your ROM, so nothing of the
 original's is stored here. His walk has a picture between each two steps, made the same
@@ -142,7 +141,8 @@ path walks him in at every door of every reachable room that has one.
 ## Coins
 
 Slain enemies leave coins as often as in the original, but stronger ones leave dearer
-coins: 10, 25 and 50 besides the original's 1 and 5. A beaten boss leaves a shower of
+coins: silver 10s, gold 25s and platinum 50s besides the original's 1 and 5, which are a
+penny and bronze. A beaten boss leaves a shower of
 them. A chest stands in every dead end of the dungeons that holds nothing else; a sword
 breaks it for good, and 5 to 15 coins of one value fly out. How likely each value is stands
 at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
@@ -167,7 +167,7 @@ are, and can put one in any room or in a dungeon, though no dungeon has any yet.
 `tests/compare_treasures.py` takes each of them in the original and here.
 
 What the buttons do on the two screens is in `src/game/menu.c`, and how they look is
-apart, in a `MenuLook` that `src/main.c` picks: `src/game/menu_armory.c` is the first. Its
+apart, in a `MenuLook` that `src/main.c` picks: `src/game/menu_ledger.c` is the one in use. Its
 pictures are made by `tools/art/menus.py` and need the MMC5 for a palette on each 8x8
 tile. The merchant keeps the original's shape, which is read from the ROM, in new colors
 from `tools/art/merchant.py`. `build/menu_check` with the ROM's path plays both screens.
@@ -215,10 +215,22 @@ A beaten boss stays away; in the original it comes back, without a bell.
 `tests/compare_enemies.py` with `--beat` or `--burn` compares the fights and the flame
 with the original.
 
+## Sound
+
+All the original's music and effects, read from your ROM and played through an imitation
+of the NES sound chip. `src/game/sound.c` reads the notes, `src/platform/apu.c` makes the
+sound, and the rules only say which piece to start (`music`, `jingle` and `effect` in
+`src/game/game.h`). The shops and the status screen are silent but for effects, as in the
+original.
+
+`tests/compare_sound.py` plays every piece in the original and here, and compares each
+note; `tests/compare_enemies.py` also compares when each sound starts. `build/sound_check`
+with the ROM's path tests how the music follows the prince from room to room.
+
 ## Layout
 
 - `src/game`: the rules, in integer arithmetic with no platform code, so they can go back to the NES later
-- `src/platform`, `src/main.c`: window, controllers and timing
+- `src/platform`, `src/main.c`: window, controllers, sound and timing
 - `tests`: compares the rules, every link between rooms, and the enemies with the original
 - `tools/re`: tools for reading the original
 - `reference`: the original recompiled for Windows, for comparison only

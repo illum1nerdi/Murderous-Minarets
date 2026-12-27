@@ -28,7 +28,7 @@ endif()
 # The game rules: plain C with no platform code.
 add_library(game STATIC src/game/changes.c src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/enemies.c src/game/bosses.c src/game/bells.c src/game/coins.c src/game/chests.c src/game/ending.c src/game/render.c)
 target_include_directories(game PUBLIC src)
-target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c src/game/items.c src/game/inventory.c src/game/shield.c src/game/treasures.c src/game/menu.c src/game/menu_armory.c src/game/menu_art.c src/game/merchant_art.c)
+target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c src/game/items.c src/game/inventory.c src/game/shield.c src/game/treasures.c src/game/menu.c src/game/menu_ledger.c src/game/menu_art.c src/game/merchant_art.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/worldmap_art.c)
 target_sources(game PRIVATE src/game/status.c src/game/status_art.c)
 target_sources(game PRIVATE src/game/art.c src/game/enemy_art.c src/game/enemy_paint.c src/game/sprite_art.c src/game/scenery.c src/game/scenery_art.c src/game/colors.c)
@@ -36,12 +36,13 @@ if(UNIX)
     target_link_libraries(game PUBLIC m)
 endif()
 target_sources(game PRIVATE src/game/finds.c src/game/dungeonmap.c)
+target_sources(game PRIVATE src/game/sound.c)
 
 # The debug console, but for its window: also plain C.
 add_library(console STATIC src/debug/console.c src/debug/commands.c)
 target_link_libraries(console PUBLIC game)
 
-add_executable(MurderousMinarets WIN32 src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c)
+add_executable(MurderousMinarets WIN32 src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c)
 target_link_libraries(MurderousMinarets PRIVATE console game SDL3::SDL3)
 if(WIN32)
     add_custom_command(TARGET MurderousMinarets POST_BUILD
@@ -60,6 +61,12 @@ endif()
 # Steps the rules without a window; tests/compare_reference.py drives it.
 add_executable(sim tests/sim.c)
 target_link_libraries(sim PRIVATE game)
+
+# Plays pieces without a sound card; tests/compare_sound.py drives it.
+add_executable(tune tests/tune.c src/platform/apu.c)
+target_link_libraries(tune PRIVATE game)
+add_executable(sound_check tests/sound_check.c src/platform/apu.c)
+target_link_libraries(sound_check PRIVATE game)
 
 add_executable(map_check tests/map_check.c)
 target_link_libraries(map_check PRIVATE game)
