@@ -7,10 +7,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* Whether the dungeon's drawing reaches into the 16 dots around this place. */
 static bool patched(int dungeon, WorldmapSpot at) {
-    const int cell = at.y / 8 * 32 + at.x / 8;
-    for (int i = 0; i < worldmap_patch_count; i++)
-        if (worldmap_patch[i].dungeon == dungeon && worldmap_patch[i].cell == cell) return true;
+    for (int i = 0; i < worldmap_patch_count; i++) {
+        const int x = worldmap_patch[i].cell % 32 * 8, y = worldmap_patch[i].cell / 32 * 8;
+        if (worldmap_patch[i].dungeon == dungeon && x < at.x + 8 && x + 8 > at.x - 8 && y <= at.y && y + 8 > at.y) return true;
+    }
     return false;
 }
 
@@ -67,7 +69,7 @@ int main(int argc, char **argv) {
         const Way *way = dungeon_entrance(i);
         const Map map = { .dungeon = (uint8_t)i };
         WorldmapSpot at = worldmap_spot(&map, way->room, way->screen);
-        if (way->room == 0) at.y = 140; /* the hole is in the courtyard's wall, below the marker */
+        if (way->room == 0) at.y = 116; /* it starts in the courtyard's wall, below the marker */
         if (!patched(i, at)) bad++, printf("dungeon %d: its line does not start at room %02X screen %d\n", i + 1, way->room, way->screen);
         if (!patched(i, worldmap_spot(&map, ROOM_MAZE, 0))) bad++, printf("dungeon %d: the marker misses its cave\n", i + 1);
     }
