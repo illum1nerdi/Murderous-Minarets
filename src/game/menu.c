@@ -1,5 +1,7 @@
 #include "menu.h"
 
+#include "merchant.h"
+
 #include "bells.h"
 
 #include <stdlib.h>
@@ -21,7 +23,7 @@ static void open(Menu *m, const Game *g, MenuKind kind) {
 void menu_open_status(Menu *m, const Game *g) { open(m, g, MENU_STATUS); }
 
 void menu_open_shop(Menu *m, const Game *g) {
-    if (shop_here(g) >= 0) open(m, g, MENU_SHOP);
+    if (merchant_near(g)) open(m, g, MENU_SHOP);
 }
 
 int menu_item_at(const Menu *m, const Game *g, const Rom *rom, int place) {

@@ -1,6 +1,7 @@
 /* The look "Royal ledger" for the status screen and "Shop counter" for the merchants'. */
 #include "menu.h"
 #include "menu_art.h"
+#include "merchant.h"
 #include "world.h"
 
 enum { WHITE_TEXT, GOLD_TEXT };
@@ -155,10 +156,10 @@ static void draw_flames(unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
 }
 
 static void draw_shop(const Menu *m, const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { MERCHANT_X = 120, MERCHANT_Y = 97, COUNTER = 128, PRICE = 20, NAME = 23, HELP = 25, LINE = 28 };
+    enum { SELLER_X = 120, SELLER_Y = 97, COUNTER = 128, PRICE = 20, NAME = 23, HELP = 25, LINE = 28 };
     draw_screen(menu_counter_name, menu_counter_block, out);
     draw_flames(m->clock, out);
-    draw_merchant(g, rom, m->clock, MERCHANT_X, MERCHANT_Y, COUNTER, out);
+    draw_merchant(g, rom, m->clock, SELLER_X, SELLER_Y, COUNTER, out);
     draw_words("LUDDER", 2, 1, GOLD_TEXT, out);
     draw_number(g->coins, 6, 2, out);
     for (int i = 0; i < SHOP_GOODS; i++) {
@@ -178,17 +179,25 @@ static void draw_shop(const Menu *m, const Game *g, const Rom *rom, uint8_t out[
     draw_words(menu_line(m, g, rom), TEXT_COL, LINE, GOLD_TEXT, out);
 }
 
-/* As in the original's shops: he stands beside a black cloth with the goods on it. */
-static void draw_shop_room(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { MERCHANT_X = 0x38, MERCHANT_Y = 0x90, GOODS_X = 80, APART = 32, PRICE = 21, HINT = 6 };
-    if (g->fade || g->arriving) return;
-    draw_merchant(g, rom, g->clock, MERCHANT_X, MERCHANT_Y, VIEW_H, out);
+/* The original's goods lie on a black cloth beside him. */
+static void draw_cloth(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { GOODS_X = 80, GOODS_Y = 0x92, APART = 32, PRICE = 21 };
     for (int i = 0; i < SHOP_GOODS; i++) {
         const ShopGood good = shop_offer(g, rom, i);
-        const MenuSpot at = { (uint8_t)(GOODS_X + i * APART), 0x92 };
+        const MenuSpot at = { (uint8_t)(GOODS_X + i * APART), GOODS_Y };
         draw_icon(good.item, at, out);
         draw_number(good.price, at.x / 8 + (good.price < 100 ? 2 : 3), PRICE, out);
     }
+}
+
+static void draw_shop_room(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { HINT = 6 };
+    if (g->fade || g->arriving) return;
+    const bool alone = merchant_alone(g);
+    draw_merchant(g, rom, g->clock, alone ? MERCHANT_X : MERCHANT_OLD_X, MERCHANT_Y, VIEW_H, out);
+    if (!alone) draw_cloth(g, rom, out);
+    if (merchant_behind(g)) render_prince(g, rom, out);
+    if (!merchant_near(g)) return;
     static const char hint[] = " Press A to trade ";
     draw_words(hint, (COLS - (int)sizeof hint + 1) / 2, HINT, WHITE_TEXT, out);
 }

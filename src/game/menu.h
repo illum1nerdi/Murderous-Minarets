@@ -32,7 +32,7 @@ typedef struct Menu {
 
 extern const MenuLook menu_look_ledger;
 
-/* Start opens the status screen, and A the merchant's in a shop. These do nothing at
+/* Start opens the status screen, and A the merchant's close to him. These do nothing at
  * a time when they can't be opened. */
 void menu_open_status(Menu *menu, const Game *game);
 void menu_open_shop(Menu *menu, const Game *game);

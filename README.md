@@ -19,7 +19,7 @@ SDL3 is taken from the system when installed, else downloaded and built.
 | Raise the shield, while held | Right face button | X |
 | Status screen, which pauses the game | Start | Enter |
 | On it: wear or use, and drop (twice) | Bottom and right face buttons | Z and X |
-| Trade in a shop; then buy, and leave | Bottom face button; then bottom and right | Z; then Z and X |
+| Trade, close to a merchant; then buy, and leave | Bottom face button; then bottom and right | Z; then Z and X |
 | Map: the dungeon's in a dungeon, else the world map (up and down scroll it) | Back (Select) | M or Backspace |
 | Dungeon map or world map, while a map is open in a dungeon | Bottom face button | Z or Space |
 | New or original graphics | | F9 |
@@ -171,7 +171,9 @@ What the buttons do on the two screens is in `src/game/menu.c`, and how they loo
 apart, in a `MenuLook` that `src/main.c` picks: `src/game/menu_ledger.c` is the one in use. Its
 pictures are made by `tools/art/menus.py` and need the MMC5 for a palette on each 8x8
 tile. The merchant keeps the original's shape, which is read from the ROM, in new colors
-from `tools/art/merchant.py`. `build/menu_check` with the ROM's path plays both screens.
+from `tools/art/merchant.py`. `build/menu_check` with the ROM's path plays both screens. It also walks
+through the merchants' rooms, whose rules are in `src/game/merchant.c`: no goods lie on
+the floor, and the hint and the A button work within about a tile of the merchant.
 
 ## The raised shield
 
