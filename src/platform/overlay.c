@@ -75,14 +75,15 @@ void overlay_draw(SDL_Renderer *r, const Console *c, const Game *g) {
     for (int i = 0; i < CONSOLE_LINES; i++) put(r, 0, (float)(y + i * LINE), GREY, c->line[i]);
     y -= HELP_LINES * LINE + LETTER / 2;
     put_wrapped(r, (float)y, console_help(c));
-    SDL_SetRenderDrawColor(r, 90, 90, 130, 255);
-    SDL_RenderFillRect(r, &(SDL_FRect){ EDGE, (float)(y - LETTER / 2), WIDTH - EDGE * 2, 1 });
 
     const int shown = SDL_max(1, (y - EDGE - LETTER / 2) / LINE), all = CONSOLE_ROWS + GROUP_COUNT, chosen = walk_list(NULL, c, g, 0, 0);
     const int first = SDL_clamp(chosen - shown / 2, 0, SDL_max(0, all - shown));
     walk_list(r, c, g, first, shown);
+    const bool more = first + shown < all;
+    SDL_SetRenderDrawColor(r, 90, 90, 130, 255);
+    SDL_RenderFillRect(r, &(SDL_FRect){ EDGE, (float)(y - LETTER / 2), (float)(WIDTH - EDGE * 2 - (more ? 7 * LETTER : 0)), 1 });
     if (first) put(r, CONSOLE_WIDTH - 6, EDGE, GOLD, "more ^");
-    if (first + shown < all) put(r, CONSOLE_WIDTH - 6, (float)(y - LETTER / 2 - LETTER / 2), GOLD, "more v");
+    if (more) put(r, CONSOLE_WIDTH - 6, (float)(y - LETTER / 2 - LETTER / 2), GOLD, "more v");
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
     SDL_SetRenderScale(r, 1, 1);
 }
