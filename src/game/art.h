@@ -3,7 +3,8 @@
 #pragma once
 #include "render.h"
 
-/* The original's picture of the prince, repainted inside its outline. */
+/* The original's picture of the prince, repainted inside its outline. Between two steps
+ * he has one more, made from those two. */
 void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]);
 
 void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]);

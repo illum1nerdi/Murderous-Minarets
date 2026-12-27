@@ -40,7 +40,8 @@ they cover the prince, the merchants, the swords, coins, hearts and items lying 
 the smoke of slain enemies, the Magic Mace, the towers' bells and the flames of the Fire Magic; everything else looks as it
 did. `new_art` in `src/game/game.h` is the switch, for an options menu to use as well,
 and `src/game/art.c` draws. The prince is repainted while the game runs, from the picture
-in your ROM, so nothing of the original's is stored here. The rest is made by
+in your ROM, so nothing of the original's is stored here. His walk has a picture between
+each two steps, made the same way; the original's graphics keep their walk of two pictures. The rest is made by
 `tools/art/sprites.py`. `build/art_check` with the ROM's path plays the same game both
 ways to check that only the picture differs.
 

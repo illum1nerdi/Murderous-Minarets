@@ -61,6 +61,7 @@ static void hold_up(Game *g) {
     g->shown_dir = FACE_DOWN;
     g->frame_bottom = FRONT_BOTTOM;
     g->frame_top = FRONT_TOP;
+    g->frame_between = false;
 }
 
 void finds_take(Game *g) {

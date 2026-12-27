@@ -243,6 +243,7 @@ static void animate(Game *g, const Rom *rom) {
     const bool reeling = g->hurt && g->hurt != HURT_LENGTH - 1;
     g->frame_bottom = rom_byte(rom, 0, (reeling ? HURT_BOTTOM : PRINCE_BOTTOM) + i);
     g->frame_top = rom_byte(rom, 0, (reeling ? HURT_TOP : PRINCE_TOP) + i);
+    g->frame_between = g->clock >> 2 & 1;
 }
 
 /* Facings by direction buttons: as pressed, pushed back by a hit, and the way he
@@ -401,6 +402,7 @@ static void step_leaving(Game *g, const Rom *rom) {
         g->y++;
         g->frame_bottom = (uint8_t)(TURNING + (g->clock & 0x0E));
         g->frame_top = g->frame_bottom + HEAD;
+        g->frame_between = false;
         return;
     }
     case LEAVE_DEAD:
@@ -425,6 +427,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     if (warp.room != ROOM_MAZE || warp.face_out) { /* walking on into a maze he keeps his stride */
         g->frame_bottom = 0x2C;
         g->frame_top = 0x3C;
+        g->frame_between = false;
     }
     if (warp.room != ROOM_MAZE) {
         g->shown_dir = FACE_DOWN;

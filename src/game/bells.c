@@ -89,6 +89,7 @@ bool bells_hold(Game *g, const Rom *rom) {
         if (g->bell_clock == 0 || even) g->bell_clock++;
         g->frame_bottom = PRINCE_BOTTOM;
         g->frame_top = PRINCE_TOP;
+        g->frame_between = false;
         if (g->bell_clock < HOLD_LENGTH) return true;
         g->bells_taken |= (uint8_t)(1 << bell_tower(g->room.id));
         g->bell_scene = BELL_NONE;
