@@ -1,6 +1,7 @@
 /* Game rules, one call per 1/60 s step. Integer arithmetic only, and no
  * platform calls, so the same rules can later go back to the NES. */
 #pragma once
+#include "bosses.h"
 #include "enemies.h"
 #include "inventory.h"
 #include "room.h"
@@ -73,6 +74,11 @@ typedef struct Game {
 
     Enemy enemy[ENEMY_MAX];
     Shot shot;
+    Boss boss;
+    uint8_t bell_scene, bell_clock; /* see bells.h */
+    uint8_t ending;                /* see ending.h */
+    uint16_t ending_clock;
+    uint8_t flash, flash_color;     /* this color of each background palette is another for now; 0: none */
     uint8_t roll;  /* this step's random number */
     uint32_t seed;
     uint64_t hearts_taken; /* one bit for each room, for its heart or its treasure */

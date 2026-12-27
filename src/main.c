@@ -1,6 +1,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include "game/ending.h"
 #include "game/dungeonmap.h"
 #include "game/menu.h"
 #include "game/minimap.h"
@@ -233,7 +234,7 @@ int main(int argc, char **argv) {
                 if (fresh & (BTN_SELECT | BTN_START | BTN_B)) map_open = false;
             } else if (paused) { /* a controller was unplugged */
                 if (fresh & BTN_START) paused = false;
-            } else if (fresh & BTN_SELECT) {
+            } else if (fresh & BTN_SELECT && !in_throne_room(&game)) {
                 map_open = true;
                 dungeon_map = in_dungeon(&game);
                 worldmap_open(&map_view, &game);
@@ -251,7 +252,7 @@ int main(int argc, char **argv) {
         } else {
             render_game(&game, &rom, view);
             render_menu(&menu, &game, &rom, view);
-            if (!menu.open) {
+            if (!menu.open && !in_throne_room(&game)) {
                 render_minimap(&game, view);
                 render_status(&game, view);
             }

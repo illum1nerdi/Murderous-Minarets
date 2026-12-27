@@ -35,6 +35,7 @@ enum {
     ITEM_TILES = 9, /* list with the pictures of all items */
     ITEM_PICTURES = 0xF324, /* by item: tile number in that list */
     ITEM_HEART = 0x7F,
+    ITEM_BELL = 0x12,
     ITEM_PLACE = 0x10C0,
     MACE_TILES = 13, /* list with the magic mace */
     MACE_PLACE = 0x0E00
@@ -69,8 +70,14 @@ static void load_tiles(Room *room, const Rom *rom) {
     const int8_t *set = sets[rom_byte(rom, BANK_CODE, ROOM_TILESET + room->id)];
     for (int i = 0; set[i] >= 0; i++)
         rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + set[i] * 2), room->chr);
-    room_load_item(room, rom, ITEM_HEART);
+    const bool bell = room->id == 0 || (room->id >= 0x0F && room->id <= 0x15);
+    room_load_item(room, rom, bell ? ITEM_BELL : ITEM_HEART);
     room_load_sprites(room, rom, SPRITES_PRINCE);
+}
+
+void room_load_ending(Room *room, const Rom *rom) {
+    static const uint8_t lists[] = { 3, 2, 14, 15 }; /* the fire, then the throne room */
+    for (size_t i = 0; i < (room->id == ROOM_THRONE ? sizeof lists : 2); i++) rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + lists[i] * 2u), room->chr);
 }
 
 void room_load_kinds(Room *room, const Rom *rom, unsigned kinds) {
@@ -87,6 +94,27 @@ static void load_palette(Room *room, const Rom *rom) {
     for (int i = 0; i < 4; i++) room->palette[16 + 5 + i * 2] = rom_byte(rom, BANK_ROOMS, tint + i);
 }
 
+void room_show_screen(Room *room, const Rom *rom, int s, int shown) {
+    const int id = room->id;
+    const unsigned screens = rom_word(rom, BANK_ROOMS, PTR_SCREENS);
+    const unsigned blocks = rom_word(rom, BANK_ROOMS, rom_byte(rom, BANK_ROOMS, ROOM_BLOCK_SET + id) ? PTR_BLOCKS_B : PTR_BLOCKS_A);
+    const int color_mode = rom_byte(rom, BANK_ROOMS, ROOM_COLOR_MODE + id);
+    const unsigned screen = screens + (unsigned)shown * 64u;
+    for (int b = 0; b < 64; b++) {
+        int block = rom_byte(rom, BANK_ROOMS, screen + b);
+        int col = s * SCREEN_COLS + b % 8 * 4, row = b / 8 * 4;
+        unsigned colors;
+        if (color_mode == 2)
+            colors = rom_byte(rom, BANK_ROOMS, rom_word(rom, BANK_ROOMS, ROOM_ROW_COLORS + (id - 0x26) * 2) + b / 8);
+        else
+            colors = rom_byte(rom, BANK_ROOMS, BLOCK_COLORS + color_mode * 256 + block);
+        for (int i = 0; i < 16 && row + i / 4 < SCREEN_ROWS; i++)
+            room->tile[row + i / 4][col + i % 4] = rom_byte(rom, BANK_ROOMS, blocks + block * 16u + i);
+        for (int i = 0; i < 4 && row / 2 + i / 2 < SCREEN_ROWS / 2; i++)
+            room->palette_of[row / 2 + i / 2][col / 2 + i % 2] = colors >> (i * 2) & 3;
+    }
+}
+
 void room_load(Room *room, const Rom *rom, int id, RoomMode mode, int fixed_screen) {
     room->id = id;
     room->mode = mode;
@@ -96,26 +124,7 @@ void room_load(Room *room, const Rom *rom, int id, RoomMode mode, int fixed_scre
     unsigned terrain = rom_word(rom, BANK_CODE, ROOM_TERRAIN + id * 2);
     for (int i = 0; i < 256; i++) room->terrain[i] = rom_byte(rom, BANK_CODE, terrain + i);
 
-    unsigned screens = rom_word(rom, BANK_ROOMS, PTR_SCREENS);
-    unsigned blocks = rom_word(rom, BANK_ROOMS, rom_byte(rom, BANK_ROOMS, ROOM_BLOCK_SET + id) ? PTR_BLOCKS_B : PTR_BLOCKS_A);
-    int color_mode = rom_byte(rom, BANK_ROOMS, ROOM_COLOR_MODE + id);
-    unsigned first = rom_byte(rom, BANK_ROOMS, ROOM_FIRST_SCREEN + id);
-
-    for (int s = 0; s < ROOM_SCREENS; s++) {
-        const int shown = mode == MODE_SINGLE ? fixed_screen : rom_byte(rom, BANK_ROOMS, SCREEN_LIST + first + s);
-        unsigned screen = screens + (unsigned)shown * 64u;
-        for (int b = 0; b < 64; b++) {
-            int block = rom_byte(rom, BANK_ROOMS, screen + b);
-            int col = s * SCREEN_COLS + b % 8 * 4, row = b / 8 * 4;
-            unsigned colors;
-            if (color_mode == 2)
-                colors = rom_byte(rom, BANK_ROOMS, rom_word(rom, BANK_ROOMS, ROOM_ROW_COLORS + (id - 0x26) * 2) + b / 8);
-            else
-                colors = rom_byte(rom, BANK_ROOMS, BLOCK_COLORS + color_mode * 256 + block);
-            for (int i = 0; i < 16 && row + i / 4 < SCREEN_ROWS; i++)
-                room->tile[row + i / 4][col + i % 4] = rom_byte(rom, BANK_ROOMS, blocks + block * 16u + i);
-            for (int i = 0; i < 4 && row / 2 + i / 2 < SCREEN_ROWS / 2; i++)
-                room->palette_of[row / 2 + i / 2][col / 2 + i % 2] = colors >> (i * 2) & 3;
-        }
-    }
+    const unsigned first = rom_byte(rom, BANK_ROOMS, ROOM_FIRST_SCREEN + id);
+    for (int s = 0; s < ROOM_SCREENS; s++)
+        room_show_screen(room, rom, s, mode == MODE_SINGLE ? fixed_screen : rom_byte(rom, BANK_ROOMS, SCREEN_LIST + first + s));
 }

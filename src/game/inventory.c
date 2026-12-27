@@ -1,5 +1,6 @@
 #include "inventory.h"
 
+#include "bells.h"
 #include "game.h"
 #include "world.h"
 
@@ -124,9 +125,7 @@ int shop_here(const Game *g) {
 }
 
 ShopGood shop_offer(const Game *g, const Rom *rom, int place) {
-    int burned = 0;
-    for (int i = 0; i < BELL_COUNT; i++) burned += g->bells_burned >> i & 1;
-    ShopGood good = shop_good(rom, shop_here(g), shop_stage(burned), place);
+    ShopGood good = shop_good(rom, shop_here(g), shop_stage(bells_taken(g)), place);
     if (!g->original) good.price *= PRICE_RISE; /* he can hold more coins too */
     return good;
 }

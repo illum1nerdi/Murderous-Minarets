@@ -32,7 +32,7 @@ static void check_buying(void) {
     check(shop_buy(&g, &rom, 0) == BUY_NO_SHOP, "nothing is sold in the hall");
     for (int room = 0x31; room <= 0x36; room += 5) {
         for (int bells = 0; bells <= BELL_COUNT; bells++) {
-            g.bells_burned = (uint8_t)((1 << bells) - 1);
+            g.bells_taken = (uint8_t)((1 << bells) - 1);
             for (int place = 0; place < SHOP_GOODS; place++) {
                 const ShopGood good = shop_good(&rom, room == 0x31 ? 0 : 1, shop_stage(bells), place);
                 const uint16_t price = good.price * 2; /* twice the original's */
