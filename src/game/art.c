@@ -264,7 +264,7 @@ void art_coin(const Game *g, int value, int x, int y, uint8_t out[VIEW_H][VIEW_W
 }
 
 void art_chest(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
-    draw_either(g, chest_art[0], 16, x, y, out);
+    draw_either(g, chest_art[0], CHEST_ART, x, y, out);
 }
 
 enum { SMOKE_FRAME = 0x9F }; /* the original's sprites, four of them */
