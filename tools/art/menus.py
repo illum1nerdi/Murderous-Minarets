@@ -84,24 +84,34 @@ class Grid:
 def blade(n):
     g = Grid(); sword(g, 0, 0, n); return [''.join(r) for r in g.p]
 
-# Double Shot throws a second sword after the first, Parallel Shot two side by side.
-DAGGER = ["......33", ".....331", "....331.", ".2.331..", "..231...", "..122...", ".1..2...", "1......."]
+# Double Shot throws a second sword after the first, so one flies above and behind the other.
+# Parallel Shot throws two side by side.
 UPRIGHT = ["..3.."]+[".331."]*8+["22222", "..2..", "..1..", "..2.."]
-def double_shot():
-    g = Grid()
-    for left, top in ((8, 0), (0, 8)):
-        for y, r in enumerate(DAGGER):
-            for x, c in enumerate(r):
-                if c != '.' and (left, x) != (8, 0): g.dot(left+x, top+y, c)
-    for x, y in ((3, 4), (4, 3), (5, 2), (5, 5), (6, 4), (10, 13), (11, 12), (12, 11), (9, 11), (10, 10)): g.dot(x, y, 1)
-    return [''.join(r) for r in g.p]
+DOUBLE = [
+ "................",
+ "................",
+ ".....2..........",
+ "111..233333.....",
+ "....22333333....",
+ ".11..211111.....",
+ ".....2..........",
+ "................",
+ "................",
+ ".........2......",
+ "1111111..233333.",
+ "........22333333",
+ "...1111..211111.",
+ ".........2......",
+ "................",
+ "................",
+]
 PARALLEL = ['.'*16]+['.'+r+'....'+r+'.' for r in UPRIGHT]+['.'*16]*2
 
 G, R, B = 0, 1, 2   # gold, red, blue
 # The other items are painted from the original's own shapes, in src/game/item_art.c.
 ICON = {
  'Short Sword': (blade(0), B), 'Normal Sword': (blade(1), B), 'Dragon Slayer': (blade(2), R), 'Splendor': (blade(3), B),
- 'Double Shot': (double_shot(), B), 'Parallel Shot': (PARALLEL, B),
+ 'Double Shot': (DOUBLE, B), 'Parallel Shot': (PARALLEL, B),
 }
 for k, (r, p) in ICON.items():
     assert len(r) == 16 and all(len(x) == 16 for x in r), (k, len(r), [len(x) for x in r])
