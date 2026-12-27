@@ -21,6 +21,12 @@ static void check(bool ok, int dungeon, const char *what) {
     if (!ok) bad++, printf("FAIL dungeon %d: %s\n", dungeon + 1, what);
 }
 
+/* The enemies stay out of it. */
+static void step(uint8_t buttons) {
+    for (int i = 0; i < ENEMY_MAX; i++) game.enemy[i].built = false;
+    game_step(&game, &rom, buttons);
+}
+
 static void save(int dungeon, const char *name, bool full) {
     if (!folder) return;
     char path[600];
@@ -59,7 +65,7 @@ static void measure(uint8_t seed, uint8_t goal, int steps[MAZE_CELLS]) {
 static bool walk_to(int x, int y) {
     const int dx = x - game.x, dy = y - game.y;
     if (abs(dx) <= 1 && abs(dy) <= 1) return true;
-    game_step(&game, &rom, abs(dx) > 1 ? (dx > 0 ? BTN_RIGHT : BTN_LEFT) : dy > 0 ? BTN_DOWN : BTN_UP);
+    step(abs(dx) > 1 ? (dx > 0 ? BTN_RIGHT : BTN_LEFT) : dy > 0 ? BTN_DOWN : BTN_UP);
     return false;
 }
 
@@ -90,8 +96,8 @@ static bool walk_cells(uint8_t goal) {
         if (side == 4) return false;
         int patience = 1500;
         if (!cross(side, here.ring >= RING_SHOP)) return false;
-        while (patience-- && game.map.cell == cell && game.room.id == ROOM_MAZE) game_step(&game, &rom, button[side]);
-        while (game.leaving != LEAVE_NO) game_step(&game, &rom, 0);
+        while (patience-- && game.map.cell == cell && game.room.id == ROOM_MAZE) step(button[side]);
+        while (game.leaving != LEAVE_NO) step(0);
         if (game.map.cell == cell || game.room.id != ROOM_MAZE) return false;
     }
     return true;
@@ -165,9 +171,9 @@ int main(int argc, char **argv) {
             check(map_find(&game.map, cell_of[item]) == FIND_NONE, d, "an item is still there after he took it");
             save(d, item == FIND_MAP ? "map-found" : "compass-found", false);
             const int x = game.x, y = game.y;
-            for (int i = 0; i < 99; i++) game_step(&game, &rom, BTN_LEFT);
+            for (int i = 0; i < 99; i++) step(BTN_LEFT);
             check(game.x == x && game.y == y && game.found, d, "he moved while holding an item up");
-            game_step(&game, &rom, 0);
+            step(0);
             check(!game.found, d, "he never puts the item away");
             save(d, item == FIND_MAP ? "map-full" : "compass-full", true);
             if (item == FIND_MAP) {
