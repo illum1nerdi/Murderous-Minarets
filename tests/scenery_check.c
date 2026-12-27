@@ -97,6 +97,10 @@ int main(int argc, char **argv) {
         done++;
         bad += check(warp, warp.mode == MODE_SINGLE ? 1 : world_screens(warp.room));
     }
+    const Warp throne = { .mode = MODE_SINGLE, .room = ROOM_THRONE, .fixed_screen = 0xA8 };
+    room_load(&room, &rom, throne.room, throne.mode, throne.fixed_screen);
+    bad += check(throne, 1);
+    done++;
     /* the dungeons' cells, some of them */
     static Game game;
     int cells = 0;

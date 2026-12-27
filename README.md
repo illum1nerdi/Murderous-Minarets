@@ -72,8 +72,7 @@ New graphics are being drawn to the standard of the NES's last years. F9 flips b
 them and the original's at any time, and `--old-art` starts with the original's. So far
 they cover the prince, the enemies and bosses, the merchants, the swords, coins, hearts
 and items lying about, the smoke of slain enemies, the Magic Mace, the towers' bells and
-all flames, and every room but the throne room of the ending, all in torchlight; what is
-left looks as it did. The switch is `CHANGE_GRAPHICS`,
+all flames, and every room, all in torchlight; what is left looks as it did. The switch is `CHANGE_GRAPHICS`,
 for an options menu to use as well, and `src/game/art.c` draws. The prince and the enemies
 are repainted while the game runs, from the pictures in your ROM, so nothing of the
 original's is stored here. His walk has a picture between each two steps, made the same

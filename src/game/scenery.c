@@ -740,6 +740,63 @@ static void paint_dungeon(Canvas *c) {
     }
 }
 
+/* ---- the throne room of the ending (3E) ---- */
+static const Part throne_parts[] = { { 0x00, 0xFF, ALL(VOID) } }; /* its places are always the same */
+
+/* Blue glass, with the dark behind it. */
+static void shine(Canvas *c, int x, int y, const Picture *art) {
+    for (int i = 0; i < art->w * art->h; i++) AT(level, x + i % art->w, y + i / art->w) = 0;
+    furnish(c, x, y, GLASS, art);
+}
+
+static void paint_throne(Canvas *c) {
+    enum { FOOT = 128, EDGE = 153, END = 160, SIDE_W = 64, RIGHT_X = 192, CURTAIN_X = 96, ROD_Y = 24, THRONE_X = 112, THRONE_Y = 80, REACH = 74 };
+    enum { ROYAL = GROUND };
+    static const uint8_t lip[END - EDGE] = { 3, 3, 2, 1, 0, 0, 0 };
+    Fires fires = { 0 }, torches = { 0 };
+    EACH_DOT AT(kind, x, y) = y < FOOT ? WALL : y < END ? FLOOR : VOID;
+    build_stone(c);
+    lay(c, BIT(FLOOR), COLD, &slabs_art, 0, 0);
+    EACH_DOT if (y >= FOOT && y < EDGE && x >= CURTAIN_X && x < CURTAIN_X + 64) { /* a carpet */
+        const int in = x - CURTAIN_X < 32 ? x - CURTAIN_X : CURTAIN_X + 63 - x;
+        put(c, x, y, ROYAL, in == 0 ? 0 : in < 3 ? 3 : in == 3 ? 0 : (x + y) % 8 == 0 || (x - y + 64) % 8 == 0 ? 2 : 1);
+    }
+    shade_floor(c, 3, 7, 0);
+    EACH_DOT if (y >= EDGE && y < END) put(c, x, y, COLD, y < EDGE + 3 && x % 16 == 15 ? 0 : lip[y - EDGE]);
+    add_fire(&torches, 88, 56);
+    add_fire(&torches, 160, 56);
+    for (int i = 0; i < torches.count; i++) add_fire(&fires, torches.x[i] + 4, torches.y[i] + 6);
+    light_walls(c, &fires, BIT(WALL), WARM, REACH);
+
+    for (int side = 0; side < 2; side++) {
+        const int left = side ? RIGHT_X : 0;
+        for (int i = 0; i < 6; i++) {
+            const int x = left + i % 2 * 32, y = i / 2 * 32;
+            if (i == (side ? 2 : 3)) furnish(c, x, y, COLD, &framed_face_art);
+            else {
+                furnish(c, x, y, ROYAL, &panel_art);
+                for (int k = 0; k < 32 * 32; k++) { /* the light hardly reaches them */
+                    const int px = x + k % 32, py = y + k / 32, d = fire_distance(&fires, px, py);
+                    if (beyond(d, 80, REACH)) dim(c, px, py, 0);
+                    else dim_half(c, px, py, 0);
+                }
+            }
+        }
+        furnish(c, left, 96, WARM, &table_art);
+        for (int x = left; x < left + SIDE_W; x += 32) shine(c, x, 96, &bottle_art);
+        const int column = side ? 168 : 72;
+        for (int y = 0; y < FOOT; y += 8) furnish(c, column, y, COLD, &pillar_art);
+        furnish(c, column, FOOT, COLD, &pillar_foot_art);
+    }
+    shade_ceiling(c, BIT(WALL), 6, 20);
+    draw_torches(c, &torches);
+    shine(c, 120, 8, &orb_art);
+    furnish(c, CURTAIN_X, ROD_Y, WARM, &curtain_rod_art);
+    furnish(c, CURTAIN_X, ROD_Y + 8, ROYAL, &curtain_art);
+    furnish(c, THRONE_X, THRONE_Y, WARM, &throne_art);
+    furnish(c, THRONE_X + 8, THRONE_Y + 8, ROYAL, &cushion_art);
+}
+
 /* ---- which room is painted how ---- */
 typedef struct { uint8_t first, colors[4][3]; } Theme; /* for rooms whose first color is `first` */
 typedef struct {
@@ -790,12 +847,14 @@ static const Theme bell_themes[] = {
     { 0x28, { STONE_COLORS, { 0x08, 0x18, 0x38 }, { 0x08, 0x18, 0x28 }, GLASS_COLORS } },
     { 0x00, { STONE_COLORS, { 0x0C, 0x00, 0x31 }, { 0x0C, 0x1C, 0x2C }, GLASS_COLORS } }
 };
+static const Theme throne_themes[] = { { 0, { STONE_COLORS, { 0x04, 0x14, 0x24 }, { 0x08, 0x18, 0x28 }, GLASS_COLORS } } };
 static const Theme dungeon_themes[] = { { 0, { STONE_COLORS, STONE_COLORS, STONE_COLORS, GLASS_COLORS } } }; /* see color_dungeon */
 
 #define STYLE(name, ...) { name##_parts, sizeof name##_parts / sizeof *name##_parts, paint_##name, name##_themes, __VA_ARGS__ }
 static const Style castle = STYLE(castle, { { 0xC8, 0xCB }, { 0xE8, 0xEB } }, { 0 }), hall = STYLE(hall, { { 0 } }, { 0 }), yard = STYLE(yard, { { 0 } }, { 0 }),
     ledge = STYLE(ledge, { { 0 } }, { WALL, WALL, FLOOR, LEFT }), tower = STYLE(tower, { { 0x2C, 0x2F }, { 0x6F, 0x6F } }, { 0 }),
-    bell = STYLE(bell, { { 0xA4, 0xAF } }, { 0 }), dungeon = STYLE(dungeon, { { 0xA0, 0xAB } }, { 0 });
+    bell = STYLE(bell, { { 0xA4, 0xAF } }, { 0 }), dungeon = STYLE(dungeon, { { 0xA0, 0xAB } }, { 0 }),
+    throne = STYLE(throne, { { 0 } }, { 0 });
 
 static const Style *style_of(int id) {
     if (id == 0 || id == 0x16) return &yard;
@@ -805,6 +864,7 @@ static const Style *style_of(int id) {
     if ((id >= 0x08 && id <= 0x0E) || (id >= 0x19 && id <= 0x1B) || (id >= 0x21 && id <= 0x24)) return &tower;
     if ((id >= 0x0F && id <= 0x15) || (id >= 0x3A && id <= 0x3C)) return &bell;
     if (id == ROOM_MAZE) return &dungeon;
+    if (id == ROOM_THRONE) return &throne;
     if ((id >= 0x01 && id <= 0x07) || id == 0x17 || id == 0x18 || (id >= 0x1C && id <= 0x20) || id == 0x39) return &ledge;
     return 0;
 }
