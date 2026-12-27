@@ -206,6 +206,25 @@ void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIE
     draw(&g->room, letters[0], W, H, reel, g->x, g->y - 16, out);
 }
 
+void art_shield(const Game *g, const Rom *rom, bool before, uint8_t out[VIEW_H][VIEW_W]) {
+    static const struct { uint8_t picture; bool mirrored; } look[FACE_DOORWAY - 1] = {
+        { 0, false }, { 0, true }, { 1, false }, { 2, false }, { 3, false }, { 3, true }, { 4, false }, { 4, true },
+    };
+    static const struct { int8_t left, top; bool behind; } place[5] = { { 12, 12, false }, { -4, 9, true }, { 4, 13, false }, { 9, 9, true }, { 7, 13, false } };
+    const int step = walking_picture(g, rom);
+    if (!g->shield || step < 0 || step / 2 >= FACE_DOORWAY - 1) return;
+    const int picture = look[step / 2].picture, kind = g->shield == SHIELD_CURSED ? 0 : g->shield - 1; /* the cursed one passes for bronze */
+    if (place[picture].behind != before) return;
+    for (int y = 0; y < SHIELD_ART_H; y++)
+        for (int x = 0; x < SHIELD_ART_W; x++) {
+            char c = shield_art[kind][picture][y][x];
+            const int across = place[picture].left + x, px = g->x + (look[step / 2].mirrored ? W - 1 - across : across), py = g->y - 16 + place[picture].top + y;
+            if (c == '.' || px < 0 || px >= VIEW_W || py < 0 || py >= VIEW_H) continue;
+            if (c != 'k' && g->shield_rings > SHIELD_RINGS / 2) c = 'c'; /* it flashes as it stops a shot */
+            out[py][px] = color(&g->room, c, 0);
+        }
+}
+
 void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]) {
     draw(&g->room, sword_art[sword_kind(g)][s->dir & 7][0], ART_ROW, 16, 0, s->x, s->y, out);
 }

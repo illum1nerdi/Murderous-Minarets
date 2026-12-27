@@ -6,6 +6,7 @@
 #include "finds.h"
 #include "links.h"
 #include "maze.h"
+#include "shield.h"
 #include "treasures.h"
 #include "world.h"
 
@@ -281,6 +282,10 @@ static void move_prince(Game *g, const Rom *rom, uint8_t buttons) {
     else if (g->hurt != HURT_LENGTH - 1) g->dir = pushed[held];
     else g->dir = facing[held] ? facing[held] : FACE_UP;
     if (g->dir == FACE_NONE) return;
+    if (shield_slows(g)) {
+        animate(g, rom);
+        return;
+    }
 
     const int way = g->dir;
     const bool diagonal = moves[way].v && moves[way].h;
@@ -293,7 +298,7 @@ static void move_prince(Game *g, const Rom *rom, uint8_t buttons) {
 }
 
 /* The shops; no swords are thrown there. */
-static bool in_shop(const Game *g) {
+bool game_in_shop(const Game *g) {
     return g->room.id == 0x31 || g->room.id == 0x36 || g->room.id == ROOM_MAZE_SHOP;
 }
 
@@ -332,7 +337,7 @@ static bool pressed(uint8_t *latch, uint8_t button) {
 }
 
 static void step_sword(Game *g, uint8_t buttons) {
-    if (in_shop(g)) return;
+    if (game_in_shop(g)) return;
     /* The original stops the swords along with the enemies, and he can throw none. */
     if (!change_on(g, CHANGE_GREEN_CRYSTAL) && g->inv.spell[SPELL_FREEZE]) return;
     Sword *s = &g->sword, *second = &g->second;
@@ -344,6 +349,10 @@ static void step_sword(Game *g, uint8_t buttons) {
     }
 
     const uint8_t a = buttons & BTN_A;
+    if (g->shield) { /* he can't throw; nor does a button held since then throw later */
+        g->sword_button = g->second_button = a;
+        return;
+    }
     const uint8_t held = facing[g->hurt_buttons >> 4], way = !g->hurt ? g->shown_dir : held ? held : FACE_UP;
     const Sword thrown = { .active = way != FACE_DOORWAY, .x = g->x, .y = g->y, .dir = (uint8_t)(way - 1) };
     const int shot = g->inv.worn[WORN_SHOT];
@@ -493,6 +502,7 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
     const bool arriving = g->arriving;
     g->arriving = false;
     if (!arriving) {
+        shield_step(g);
         enemies_touch(g);
         coins_touch(g);
         if (g->hp == 0) {
@@ -524,6 +534,7 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
 void game_step_with(Game *g, const Rom *rom, uint8_t buttons, uint8_t roll) {
     g->buttons = buttons;
     g->roll = roll;
+    if (g->leaving != LEAVE_NO || g->found_clock || g->bell_scene != BELL_NONE) g->shield = 0;
     if (finds_hold(g) || bells_hold(g, rom) || ending_hold(g, rom, buttons)) { /* all else waits */ }
     else if (g->leaving != LEAVE_NO) step_leaving(g, rom);
     else play(g, rom, buttons);

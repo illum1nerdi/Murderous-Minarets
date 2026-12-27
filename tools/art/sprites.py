@@ -256,6 +256,166 @@ krrggcccccgggrk.
 def flame(step): return [r[::-1] for r in FLAMES[step & 1]] if step & 2 else FLAMES[step & 1]
 
 
+# The shields he raises, all as he faces right or toward us: bronze, lion and king's.
+FRONT = [  # toward us, 12 x 14
+"""....kkkk....
+..kkggggkk..
+.kggccrrggk.
+.kgccrrrrgk.
+kgccrrrrrrgk
+kgcrrggrrrgk
+kgrrgccgrrgk
+kgrrgcggrrgk
+kgrrrggrrrgk
+kgrrrrrrrrgk
+.kgrrrrrrgk.
+.kggrrrrggk.
+..kkggggkk..
+....kkkk....""",
+"""kkkk.kk.kkkk
+kggkkggkkggk
+kggggccggggk
+kgllbbbbbbgk
+kglbgbbgbbgk
+kglggggggbgk
+kgbgkggkgbgk
+kgbggccggbgk
+kgbbgccgbbgk
+kgbbbggbbbgk
+.kgbbbbbbgk.
+.kggbbbbggk.
+..kkggggkk..
+....kkkk....""",
+"""kkkk.kk.kkkk
+kggkkggkkggk
+kcgggccggggk
+kgcccrrccggk
+kgcccrrcccgk
+kgcrrrrrrcgk
+kgcrrrrrrcgk
+kgcccrrcccgk
+kgcccrrccggk
+kggccrrccggk
+.kgccrrccgk.
+.kggccccggk.
+..kkggggkk..
+....kkkk...."""]
+TURNED = [  # turned to the right, 9 x 14
+"""...kkkk..
+..kgggkk.
+.kgccrgk.
+.kgcrrrgk
+kgccrrrgk
+kgcrrggrk
+kgrrgcggk
+kgrrgcggk
+kgrrrggrk
+kgrrrrrgk
+.kgrrrrgk
+.kggrrgk.
+..kgggkk.
+...kkkk..""",
+"""kkk.kkkk.
+kggkggkgk
+kgggccggk
+kgllbbbgk
+kglbgbgbk
+kglgggggk
+kgbggkgkk
+kgbgggcck
+kgbbggcgk
+kgbbbggbk
+.kgbbbbgk
+.kggbbgk.
+..kkggkk.
+....kk...""",
+"""kkk.kkkk.
+kggkggkgk
+kcggccggk
+kgcccrrgk
+kgcccrrck
+kgcrrrrrk
+kgcrrrrrk
+kgcccrrck
+kgcccrrgk
+kggccrrgk
+.kgccrrgk
+.kggccgk.
+..kkggkk.
+....kk..."""]
+EDGE = [  # from the side, 6 x 14, the front to the right
+"""kkk...
+kggk..
+kgrgk.
+kgcrk.
+kgcrk.
+kgcgk.
+kgrggk
+kgrggk
+kgrgk.
+kgrrk.
+kgrrk.
+kgrgk.
+kggk..
+kkk...""",
+"""kkk...
+kggk..
+kgggk.
+kglbk.
+kglbk.
+kglgk.
+kgbggk
+kgbggk
+kgbgk.
+kgbbk.
+kgbbk.
+kgbgk.
+kggk..
+kkk...""",
+"""kkk...
+kggk..
+kgggk.
+kgcck.
+kgcrk.
+kgcrk.
+kgcrk.
+kgcrk.
+kgcrk.
+kgcck.
+kgcck.
+kgcgk.
+kggk..
+kkk..."""]
+FRONT, TURNED, EDGE = ([p.split("\n") for p in ps] for ps in (FRONT, TURNED, EDGE))
+
+
+def inside(p):
+    """Its back: the same outline and rim, bare within, with a strap."""
+    h, w = len(p), len(p[0]); out = []
+    at = lambda x, y: p[y][x] if 0 <= x < w and 0 <= y < h else '.'
+    for y in range(h):
+        o = ''
+        for x in range(w):
+            c = at(x, y)
+            edge = c != '.' and any(at(x+a, y+b) == '.' for a, b in ((1,0),(-1,0),(0,1),(0,-1)))
+            rim = not edge and any(at(x+a, y+b) == '.' for a in (-2,-1,0,1,2) for b in (-2,-1,0,1,2) if abs(a)+abs(b) <= 2)
+            o += '.' if c == '.' else 'k' if edge else 'g' if rim else 'k' if y in (5, 9) else 'r'
+        out.append(o)
+    return out
+
+
+def raised(kind):
+    """As he faces right, away, toward us, away to the right, and toward us to the right."""
+    turned = [r[::-1] for r in TURNED[kind]]
+    return [EDGE[kind], inside(FRONT[kind]), FRONT[kind], inside(turned), TURNED[kind]]
+
+
+def shield_picture(rows, indent):
+    assert len(rows) == 14 and all(set(r) <= set(".klbrgc") for r in rows)
+    pad = " "*indent
+    return "{\n" + "".join(f'{pad}    "{r.ljust(12, ".")}",\n' for r in rows) + pad + "}"
+
+
 def picture(rows, indent, size=16):
     assert len(rows) == size and all(len(r) == size and set(r) <= set(".klbrgc") for r in rows)
     pad = " "*indent
@@ -280,7 +440,8 @@ def main():
         f.write(f"const char big_coin_art[4][BIG_ART][BIG_ART + 1] = {group([picture(p, 4, 24) for p in DEAR[2]], 0)};\n\n")
         for name, pictures in (("smoke", [smoke(i) for i in range(4)]), ("mace", MACE), ("flame", [flame(i) for i in range(4)])):
             f.write(f"const char {name}_art[{len(pictures)}][16][ART_ROW] = {group([picture(p, 4) for p in pictures], 0)};\n\n")
-        f.write(f"const char sword_art[4][8][16][ART_ROW] = {group([group([picture(sword(k, w), 8) for w in range(8)], 4) for k in range(4)], 0)};\n")
+        f.write(f"const char sword_art[4][8][16][ART_ROW] = {group([group([picture(sword(k, w), 8) for w in range(8)], 4) for k in range(4)], 0)};\n\n")
+        f.write(f"const char shield_art[3][5][SHIELD_ART_H][SHIELD_ART_W + 1] = {group([group([shield_picture(p, 8) for p in raised(k)], 4) for k in range(3)], 0)};\n")
 
 
 if __name__ == "__main__":

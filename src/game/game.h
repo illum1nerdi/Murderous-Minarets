@@ -34,6 +34,8 @@ typedef enum { LEAVE_NO, LEAVE_START, LEAVE_WALK_UP, LEAVE_WALK_DOWN, LEAVE_FADE
 /* The status bar covers the picture from this line down. */
 enum { STATUS_TOP = 208 };
 
+enum { SHIELD_CURSED = 4, SHIELD_RINGS = 8 };
+
 enum { FADE_STEPS = 5, HURT_LENGTH = 0x20 };
 
 typedef struct {
@@ -67,6 +69,8 @@ typedef struct Game {
     uint16_t hp, hp_max;
     uint16_t coins;          /* the game calls them Ludder */
     Inventory inv;
+    uint8_t shield; /* the one he holds up: 1 to 3, SHIELD_CURSED or 0; see shield.h */
+    uint8_t shield_pace, shield_rings; /* rings: counts down after it stops a shot */
     uint8_t bells_taken, bells_burned; /* bit 0 is Tower 1's, as in world_bells */
     /* Set before game_start to play exactly as the original does. Only the tests set it,
      * and only change_on reads it: rules ask that about the one change they are. */
@@ -113,6 +117,9 @@ void game_step(Game *game, const Rom *rom, uint8_t buttons);
 
 /* The same with the random number given, to replay a recorded run. */
 void game_step_with(Game *game, const Rom *rom, uint8_t buttons, uint8_t roll);
+
+/* No sword is thrown and no shield raised at a merchant's. */
+bool game_in_shop(const Game *game);
 
 /* As many coins as he can hold. */
 uint16_t coins_most(const Game *game);

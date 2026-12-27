@@ -135,6 +135,7 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         const int frame = g->inv.spell[SPELL_MACE] ? MACE_FRAMES + (g->clock >> 4 & 3) : SWORD_FRAMES + g->sword.dir;
         sprite_16x16(room, rom, rom_byte(rom, 0, (unsigned)frame), 0, g->sword.x, g->sword.y, out);
     }
+    if (!in_throne_room(g)) art_shield(g, rom, true, out);
     if (in_throne_room(g)) {
         /* he is among the figures there */
     } else if (g->new_art) {
@@ -143,6 +144,7 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         sprite_16x16(room, rom, g->frame_top, reel, g->x, g->y - 16, out);
         sprite_16x16(room, rom, g->frame_bottom, reel, g->x, g->y, out);
     }
+    if (!in_throne_room(g)) art_shield(g, rom, false, out);
     render_ending(g, out);
     render_found(g, rom, out);
 

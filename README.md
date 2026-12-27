@@ -16,6 +16,7 @@ SDL3 is taken from the system when installed, else downloaded and built.
 |---|---|---|
 | Move | D-pad or left stick | Arrows or WASD |
 | Throw sword | Bottom or left face button | Z or Space |
+| Raise the shield, while held | Right face button | X |
 | Status screen, which pauses the game | Start | Enter |
 | On it: wear or use, and drop (twice) | Bottom and right face buttons | Z and X |
 | Trade in a shop; then buy, and leave | Bottom face button; then bottom and right | Z; then Z and X |
@@ -170,6 +171,18 @@ apart, in a `MenuLook` that `src/main.c` picks: `src/game/menu_armory.c` is the 
 pictures are made by `tools/art/menus.py` and need the MMC5 for a palette on each 8x8
 tile. The merchant keeps the original's shape, which is read from the ROM, in new colors
 from `tools/art/merchant.py`. `build/menu_check` with the ROM's path plays both screens.
+
+## The raised shield
+
+The original has nothing like it. While B is held and he wears a shield, he holds it up,
+walks at three quarters of his pace and can't throw. It stops every shot from the front
+(some 70 degrees to each side of where he faces). Any other hit from there still throws
+him back, but costs 20% less with the Shield, 40% with the Lion Shield and 60% with the
+Shield of the King, on top of what his armor takes off. The cursed shield goes up too, and
+stops nothing. He can't raise one at a merchant's or while the Magic Mace circles him. A
+Blue Crystal he has readied goes off with the same press of B. The rules are in
+`src/game/shield.c`, the pictures in `tools/art/sprites.py`, and `build/shield_check` with
+the ROM's path tests them. The switch is `raisedshield`.
 
 ## Rooms
 

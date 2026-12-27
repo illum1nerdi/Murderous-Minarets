@@ -7,6 +7,10 @@
  * he has one more, made from those two. */
 void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]);
 
+/* The shield he holds up, in either graphics: call it before he is drawn, for when it is
+ * behind him, and after. */
+void art_shield(const Game *g, const Rom *rom, bool before, uint8_t out[VIEW_H][VIEW_W]);
+
 void art_sword(const Game *g, const Sword *s, uint8_t out[VIEW_H][VIEW_W]);
 
 /* The Magic Mace as it circles him, and a flame of the Fire Magic. */
