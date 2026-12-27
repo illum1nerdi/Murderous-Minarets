@@ -5,6 +5,7 @@
 #include "ending.h"
 #include "finds.h"
 #include "maze.h"
+#include "scenery.h"
 #include "world.h"
 
 /* Sprite tables in the original's code bank, by sprite number. */
@@ -65,12 +66,19 @@ static void draw_fires(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W
 
 void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     const Room *room = &g->room;
+    const SceneryScreen *new_room[ROOM_SCREENS] = { 0 };
+    if (g->new_art) /* the two screens in view */
+        for (int i = 0; i < 2; i++) {
+            const int screen = game_cell(g, i * (VIEW_W - 1), i * (VIEW_H - 1)).col / SCREEN_COLS;
+            new_room[screen] = scenery_screen(room, screen, g->clock);
+        }
     for (int y = 0; y < VIEW_H; y++) {
         for (int x = 0; x < VIEW_W; x++) {
             const Cell at = game_cell(g, x, y);
             const int px = (room->mode == MODE_TALL ? x : x + g->scroll) & 7, py = (room->mode == MODE_TALL ? y + g->scroll : y) & 7;
             const int c = pattern(room, 0x1000u + room->tile[at.row][at.col] * 16u, px, py);
             if (c && c == g->flash) out[y][x] = g->flash_color;
+            else if (new_room[at.col / SCREEN_COLS]) out[y][x] = (*new_room[at.col / SCREEN_COLS])[at.row * 8 + py][at.col % SCREEN_COLS * 8 + px];
             else out[y][x] = room->palette[c ? room->palette_of[at.row / 2][at.col / 2] * 4 + c : 0];
         }
     }

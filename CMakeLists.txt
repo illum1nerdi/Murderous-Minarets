@@ -31,7 +31,7 @@ target_include_directories(game PUBLIC src)
 target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/maze.c src/game/items.c src/game/inventory.c src/game/treasures.c src/game/menu.c src/game/menu_armory.c src/game/menu_art.c src/game/merchant_art.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/worldmap_art.c)
 target_sources(game PRIVATE src/game/status.c src/game/status_art.c)
-target_sources(game PRIVATE src/game/art.c src/game/sprite_art.c)
+target_sources(game PRIVATE src/game/art.c src/game/sprite_art.c src/game/scenery.c)
 target_sources(game PRIVATE src/game/finds.c src/game/dungeonmap.c)
 
 add_executable(MurderousMinarets WIN32 src/main.c src/platform/input.c src/platform/screen.c src/platform/signal.c)
@@ -92,3 +92,7 @@ target_link_libraries(art_check PRIVATE game)
 # The bells, the gate and the ending, from start to finish.
 add_executable(play_check tests/play_check.c)
 target_link_libraries(play_check PRIVATE game)
+
+# The repainted rooms must stay within the NES's colors.
+add_executable(scenery_check tests/scenery_check.c)
+target_link_libraries(scenery_check PRIVATE game)

@@ -36,11 +36,13 @@ cable. `--no-crt` starts with plain pixels instead. The defaults are in
 
 New graphics are being drawn to the standard of the NES's last years. F9 flips between
 them and the original's at any time, and `--old-art` starts with the original's. So far
-they cover the prince, the merchants, the swords, coins, hearts and items lying about; everything else looks as it
+they cover the prince, the merchants, the swords, coins, hearts and items lying about; some rooms and the rest still look as they
 did. `new_art` in `src/game/game.h` is the switch, for an options menu to use as well,
 and `src/game/art.c` draws. The prince is repainted while the game runs, from the picture
 in your ROM, so nothing of the original's is stored here. The rest is made by
-`tools/art/sprites.py`. `build/art_check` with the ROM's path plays the same game both
+`tools/art/sprites.py`. The rooms are repainted from your ROM too, in
+`src/game/scenery.c`: the castle, the first hall and the courtyard so far.
+`build/scenery_check` checks that they keep to the NES's colors. `build/art_check` with the ROM's path plays the same game both
 ways to check that only the picture differs.
 
 ## Map
