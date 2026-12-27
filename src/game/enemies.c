@@ -37,11 +37,21 @@ static bool is_built(int type) {
     switch (type) {
     case 0x00: case 0x01: case 0x02: case 0x03: case 0x04: case 0x05: case 0x07:
     case 0x0B: case 0x14: case 0x21: case 0x22: case 0x3D: case 0x3F: case 0x46:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* These the dungeons have as well. Towers and ledges do too, but there the tall ones'
+ * halves and the shot are not in place yet. */
+static bool is_built_in_maze(int type) {
+    switch (type) {
     case 0x0C: case 0x0E: case 0x0F: case 0x11: case 0x1C: case 0x1D: case 0x1E: case 0x24: case 0x26:
     case 0x27: case 0x2E: case 0x47: case 0x48: case 0x49: case 0x4A: case 0x51:
         return true;
     default:
-        return false;
+        return is_built(type);
     }
 }
 
@@ -61,7 +71,7 @@ static bool has_heart(const Game *g) {
 }
 
 static void enter_maze_enemy(Game *g, const Rom *rom, int i, int type, int kind, Spot at) {
-    g->enemy[i] = (Enemy){ .type = (uint8_t)type, .built = is_built(kind), .x = at.x, .y = at.y, .view_x = at.x, .view_y = at.y,
+    g->enemy[i] = (Enemy){ .type = (uint8_t)type, .built = is_built_in_maze(kind), .x = at.x, .y = at.y, .view_x = at.x, .view_y = at.y,
                            .damage = rom_byte(rom, BANK_KINDS, KIND_DAMAGE + (unsigned)kind),
                            .hp = rom_byte(rom, BANK_KINDS, KIND_HP + (unsigned)kind) };
 }
