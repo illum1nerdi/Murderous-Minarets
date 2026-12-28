@@ -1,4 +1,5 @@
 /* The look "Royal ledger" for the status screen and "Shop counter" for the merchants'. */
+#include "buttons.h"
 #include "item_art.h"
 #include "menu.h"
 #include "menu_art.h"
@@ -154,7 +155,7 @@ static void draw_shop_room(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VI
     if (!alone) draw_cloth(g, rom, out);
     if (merchant_behind(g)) render_prince(g, rom, out);
     if (!merchant_near(g)) return;
-    static const char hint[] = " Press A to trade ";
+    static const char hint[] = " Press " SIGN_OK " to trade ";
     menu_draw_words(hint, (COLS - (int)sizeof hint + 1) / 2, HINT, WHITE_TEXT, out);
 }
 

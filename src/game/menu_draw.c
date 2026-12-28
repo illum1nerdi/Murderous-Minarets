@@ -1,5 +1,6 @@
 #include "menu_draw.h"
 
+#include "buttons.h"
 #include "items.h"
 #include "menu_art.h"
 
@@ -26,7 +27,8 @@ int menu_text_length(const char *text) {
 }
 
 void menu_draw_text(const char *text, int count, int col, int row, int font, uint8_t out[VIEW_H][VIEW_W]) {
-    for (int i = 0; i < count; i++) menu_draw_tile(menu_font[font][text[i] - ' '], GOLD, (col + i) * 8, row * 8, false, false, false, out);
+    for (int i = 0; i < count; i++) menu_draw_tile(menu_font[font][buttons_letter(text[i]) - ' '], GOLD, (col + i) * 8, row * 8, false, false, false, out);
+    buttons_draw(text, count, col * 8, row * 8, out);
 }
 
 void menu_draw_words(const char *text, int col, int row, int font, uint8_t out[VIEW_H][VIEW_W]) {

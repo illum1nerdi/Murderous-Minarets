@@ -1,5 +1,7 @@
 #include "worldmap.h"
 
+#include "buttons.h"
+
 #include "worldmap_art.h"
 
 /* The entrances are hidden in the original, so a dungeon appears here once he has
@@ -78,7 +80,9 @@ static int letter(char c) {
 }
 
 void worldmap_text(const char *text, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
-    for (; *text; text++, x += 8) draw_tile(x, y, letter(*text), PANEL_PALETTE, 0, out);
+    int count = 0;
+    for (; text[count]; count++) draw_tile(x + count * 8, y, letter(buttons_letter(text[count])), PANEL_PALETTE, 0, out);
+    buttons_draw(text, count, x, y, out);
 }
 
 static void draw_name(const char *name, uint8_t out[VIEW_H][VIEW_W]) {

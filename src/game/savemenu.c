@@ -1,6 +1,7 @@
 #include "savemenu.h"
 
 #include "bells.h"
+#include "buttons.h"
 #include "item_art.h"
 #include "menu_art.h"
 #include "world.h"
@@ -75,7 +76,9 @@ static void draw_tile(int number, int palette, bool dim, int x, int y, Picture o
 }
 
 static void draw_words(const char *text, int col, int row, int font, bool dim, Picture out) {
-    for (; *text; text++, col++) draw_tile(menu_font[font][*text - ' '], GOLD, dim, col * TILE, row * TILE, out);
+    int count = 0;
+    for (; text[count]; count++) draw_tile(menu_font[font][buttons_letter(text[count]) - ' '], GOLD, dim, (col + count) * TILE, row * TILE, out);
+    buttons_draw(text, count, col * TILE, row * TILE, out);
 }
 
 /* The status bar's gold frame, or a dull one. */
@@ -138,9 +141,9 @@ static const char *line(const SaveMenu *m) {
     case SAVE_NOTE_TAKE_BELL: return "Take the bell first.";
     default: break;
     }
-    if (m->sure) return "Replace it?   A Yes   B No";
-    if (m->use == SAVEMENU_SAVE) return "A Save    B Back";
-    return m->slot[m->place].state == SLOT_GOOD ? "A Load    B Back" : "B Back";
+    if (m->sure) return "Replace it?   " SIGN_OK " Yes   " SIGN_BACK " No";
+    if (m->use == SAVEMENU_SAVE) return SIGN_OK " Save    " SIGN_BACK " Back";
+    return m->slot[m->place].state == SLOT_GOOD ? SIGN_OK " Load    " SIGN_BACK " Back" : SIGN_BACK " Back";
 }
 
 void render_savemenu(const SaveMenu *m, const Rom *rom, bool active, Picture out) {

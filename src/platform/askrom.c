@@ -132,6 +132,7 @@ bool askrom_run(SDL_Window *window, Screen *screen, Input *input, Rom *rom, cons
             if (event.type == SDL_EVENT_DROP_FILE && event.drop.data) found = romfile_choose(rom, event.drop.data, &error);
             open |= pressed(screen->renderer, &event, &button);
         }
+        input_use(input, true);
         const uint8_t buttons = input_take(input);
         if (buttons & (uint8_t)~before & (BTN_A | BTN_START)) open = true;
         before = buttons;

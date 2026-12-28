@@ -1,5 +1,6 @@
 #include "pause.h"
 
+#include "buttons.h"
 #include "dungeonmap.h"
 #include "ending.h"
 #include "menu_art.h"
@@ -185,7 +186,7 @@ static void render_save(const Pause *p, uint8_t out[VIEW_H][VIEW_W]) {
     menu_draw_screen(menu_plain_name, menu_plain_block, out);
     menu_draw_words("Save the Game", TEXT_COL, NAME, GOLD_TEXT, out);
     menu_draw_help(p->on_row ? "Down goes to it." : text[p->note], HELP, out);
-    if (!p->on_row) menu_draw_words(p->note == SAVE_NOTE_REPLACE ? "A Replace it   B Leave" : "A Save         B Leave", TEXT_COL, LINE, GOLD_TEXT, out);
+    if (!p->on_row) menu_draw_words(p->note == SAVE_NOTE_REPLACE ? SIGN_OK " Replace it   " SIGN_BACK " Leave" : SIGN_OK " Save         " SIGN_BACK " Leave", TEXT_COL, LINE, GOLD_TEXT, out);
 }
 
 void render_pause(const Pause *p, const Menu *m, const Display *d, const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
