@@ -1,4 +1,5 @@
-/* The status bar: health, the sword in use, Ludder and the seven bells. */
+/* The status bar: health, the sword in use, Ludder and the seven bells,
+ * or in the bells' place the spells that wear off and the seconds they have left. */
 #pragma once
 #include "render.h"
 

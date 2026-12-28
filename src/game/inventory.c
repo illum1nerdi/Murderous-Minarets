@@ -165,18 +165,13 @@ Buy shop_buy(Game *g, const Rom *rom, int place) {
     return BUY_DONE;
 }
 
-int spell_seconds(const Game *g, Spell spell) {
-    enum { A_SECOND = 15 };
-    const int count = g->inv.spell[spell];
-    return count ? (spell_length[spell] - count + A_SECOND - 1) / A_SECOND : 0;
+int spell_left(const Game *g, Spell spell) {
+    return g->inv.spell[spell] ? spell_length[spell] - g->inv.spell[spell] : 0;
 }
 
-int spell_item(const Game *g, Spell spell) {
-    static const uint8_t items[SPELL_COUNT] = {
-        [SPELL_FREEZE] = ITEM_GREEN_CRYSTAL, [SPELL_BLUE_NECKLACE] = ITEM_BLUE_NECKLACE, [SPELL_MACE] = ITEM_MAGIC_MACE,
-        [SPELL_GREEN_NECKLACE] = ITEM_GREEN_NECKLACE, [SPELL_FIGURE] = ITEM_FIGURE,
-    };
-    return spell == SPELL_BLUE_NECKLACE && g->inv.necklace_broke ? ITEM_RED_NECKLACE : items[spell];
+int spell_seconds(const Game *g, Spell spell) {
+    enum { A_SECOND = 15 };
+    return (spell_left(g, spell) + A_SECOND - 1) / A_SECOND;
 }
 
 void inventory_tick(Game *g) {

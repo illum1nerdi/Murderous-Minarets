@@ -11,6 +11,8 @@ enum {
 };
 enum { BELL_IN_TOWER, BELL_CARRIED, BELL_BURNED };
 
+enum { BELL_COLS = 11, SPELLS_SHOWN = 3, SPELL_APART = 4, BROKEN_NECKLACE = SPELL_COUNT };
+
 typedef uint8_t Names[ROWS][COLS];
 
 static void put_number(Names names, int col, int value) {
@@ -42,20 +44,50 @@ static void put_bells(Names names, const Game *g) {
     }
 }
 
+/* The spells that wear off take the bells' place: up to three, the first to end first. */
+static void put_spells(Names names, Names palettes, const Game *g) {
+    int last = -1, last_left = -1; /* the one put before */
+    for (int place = 0; place < SPELLS_SHOWN; place++) {
+        int next = -1, next_left = 0;
+        for (int i = 0; i < SPELL_COUNT; i++) {
+            const int left = spell_left(g, (Spell)i);
+            if (!left || left < last_left || (left == last_left && i <= last)) continue;
+            if (next < 0 || left < next_left) next = i, next_left = left;
+        }
+        if (next < 0) return;
+        if (place == 0)
+            for (int i = 0; i < BELL_COLS * 2; i++) names[2 + i / BELL_COLS][BELL_COL + i % BELL_COLS] = status_empty[i / BELL_COLS];
+        const int col = BELL_COL + place * SPELL_APART, seconds = spell_seconds(g, (Spell)next);
+        const uint8_t *icon = status_spell[next == SPELL_BLUE_NECKLACE && g->inv.necklace_broke ? BROKEN_NECKLACE : next];
+        names[2][col] = icon[1];
+        palettes[2][col] = icon[0];
+        for (int row = 0; row < 2; row++) {
+            if (seconds >= 10) names[2 + row][col + 1] = status_second[seconds / 10][row];
+            names[2 + row][col + (seconds >= 10 ? 2 : 1)] = status_second[seconds % 10][row];
+        }
+        last = next;
+        last_left = next_left;
+    }
+}
+
 void render_status(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
-    Names names;
-    for (int i = 0; i < ROWS * COLS; i++) names[i / COLS][i % COLS] = status_name[i];
+    Names names, palettes;
+    for (int i = 0; i < ROWS * COLS; i++) {
+        names[i / COLS][i % COLS] = status_name[i];
+        palettes[i / COLS][i % COLS] = status_block[i / COLS / 2 * 16 + i % COLS / 2];
+    }
     put_number(names, HP_COL, g->hp);
     put_number(names, HP_MAX_COL, g->hp_max);
     put_number(names, LUDDER_COL, g->coins);
     put_gauge(names, g->hp, g->hp_max);
     put_sword(names, sword_kind(g));
     put_bells(names, g);
+    if (change_on(g, CHANGE_TIMERS)) put_spells(names, palettes, g);
 
     for (int y = 0; y < ROWS * 8; y++) {
         for (int x = 0; x < VIEW_W; x++) {
             const uint8_t *tile = status_tile[names[y / 8][x / 8]];
-            const int palette = status_block[y / 16 * 16 + x / 16];
+            const int palette = palettes[y / 8][x / 8];
             const int c = (tile[y & 7] >> (7 - (x & 7)) & 1) | (tile[(y & 7) + 8] >> (7 - (x & 7)) & 1) << 1;
             const int color = palette == 2 && c == 1 ? status_steel[sword_kind(g)] : status_palette[palette][c];
             out[STATUS_TOP + y][x] = (uint8_t)(color >= g->fade * 16 ? color - g->fade * 16 : 0x0F);

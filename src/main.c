@@ -6,7 +6,6 @@
 #include "game/dungeonmap.h"
 #include "game/menu.h"
 #include "game/minimap.h"
-#include "game/timers.h"
 #include "game/status.h"
 #include "game/worldmap.h"
 #include "platform/audio.h"
@@ -335,7 +334,6 @@ int main(int argc, char **argv) {
             render_menu(&menu, &game, &rom, view);
             if (!menu.open && !ending_fills_view(&game)) {
                 if (change_on(&game, CHANGE_MINIMAP)) render_minimap(&game, view);
-                if (change_on(&game, CHANGE_TIMERS)) render_timers(&game, &rom, view);
                 if (change_on(&game, CHANGE_BAR)) render_status(&game, view);
                 else render_health(&game, &rom, view);
             }

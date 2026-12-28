@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-extern const uint8_t status_palette[3][4];
+extern const uint8_t status_palette[4][4];
 extern const uint8_t status_steel[4];     /* by sword: color 1 of palette 2 */
 extern const uint8_t status_block[2 * 16]; /* palette of each 16x16 block */
 extern const uint8_t status_name[4 * 32]; /* tiles with nothing filled in */
@@ -10,4 +10,7 @@ extern const uint8_t status_digit[10];
 extern const uint8_t status_gauge[3][9];  /* left end, middle, right end; by pixels lit */
 extern const uint8_t status_sword[4 * 4]; /* by sword: upper left, upper right, lower left, lower right */
 extern const uint8_t status_bell[3 * 6];  /* by state: two rows of a whole bell and the two halves of the next */
+extern const uint8_t status_empty[2];     /* the bells' two rows without any */
+extern const uint8_t status_spell[6][2];  /* by Spell, then a broken Red Necklace: palette and tile */
+extern const uint8_t status_second[10][2]; /* the digits as they stand in the bells' two rows */
 extern const uint8_t status_tile[][16];

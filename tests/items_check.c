@@ -6,7 +6,6 @@
 #include "game/item_art.h"
 #include "game/render.h"
 #include "game/status.h"
-#include "game/timers.h"
 #include "game/treasures.h"
 #include "game/world.h"
 
@@ -154,22 +153,25 @@ static void check_death_save(void) {
     g.undone = 0;
 }
 
-/* The countdown against the clock: it says how many seconds are left, and is gone with the spell. */
+/* The countdown against the clock: it says how many seconds are left, and the bells are back
+ * in the status bar once the spell is gone. */
 static void check_timers(void) {
     static const struct { uint8_t item, spell, seconds; } timed[] = {
         { ITEM_GREEN_CRYSTAL, SPELL_FREEZE, 9 }, { ITEM_BLUE_NECKLACE, SPELL_BLUE_NECKLACE, 13 }, { ITEM_MAGIC_MACE, SPELL_MACE, 16 },
         { ITEM_GREEN_NECKLACE, SPELL_GREEN_NECKLACE, 9 }, { ITEM_FIGURE, SPELL_FIGURE, 16 },
     };
-    static uint8_t bare[VIEW_H][VIEW_W], with[VIEW_H][VIEW_W];
-    for (int i = 0; i < (int)(sizeof timed / sizeof *timed); i++) {
+    enum { TIMED = sizeof timed / sizeof *timed };
+    static uint8_t bells[VIEW_H][VIEW_W], bar[TIMED][VIEW_H][VIEW_W], last[VIEW_H][VIEW_W];
+    for (int i = 0; i < TIMED; i++) {
         game_start(&g, &rom);
         game_step(&g, &rom, 0);
+        render_status(&g, bells);
         item_take(&g, timed[i].item);
         item_use(&g, &rom, 0);
-        check(spell_seconds(&g, timed[i].spell) == timed[i].seconds && spell_item(&g, timed[i].spell) == timed[i].item, "a spell's timer");
-        memset(with, 0, sizeof with);
-        render_timers(&g, &rom, with);
-        check(memcmp(bare, with, sizeof with) != 0, "the timer is drawn");
+        check(spell_seconds(&g, timed[i].spell) == timed[i].seconds, "a spell's seconds");
+        render_status(&g, bar[i]);
+        check(memcmp(bells, bar[i], sizeof bells) != 0, "the status bar shows a spell");
+        for (int k = 0; k < i; k++) check(memcmp(bar[i], bar[k], sizeof bells) != 0, "each spell looks its own way");
         int steps = 0;
         bool right = true;
         for (; g.inv.spell[timed[i].spell] && steps < 2000; steps++) {
@@ -178,11 +180,16 @@ static void check_timers(void) {
             game_step(&g, &rom, 0);
             right &= spell_seconds(&g, timed[i].spell) == shown || spell_seconds(&g, timed[i].spell) == shown - 1;
         }
-        check(right && steps > (timed[i].seconds - 1) * 60 && steps <= timed[i].seconds * 60, "the timer keeps time");
-        memset(with, 0, sizeof with);
-        render_timers(&g, &rom, with);
-        check(memcmp(bare, with, sizeof with) == 0, "no timer without a spell");
+        check(right && steps > (timed[i].seconds - 1) * 60 && steps <= timed[i].seconds * 60, "the countdown keeps time");
+        render_status(&g, last);
+        check(memcmp(bells, last, sizeof bells) == 0, "the bells are back after a spell");
     }
+    /* Of all five the three that end first are shown, so the other two change nothing. */
+    for (int i = 0; i < SPELL_COUNT; i++) g.inv.spell[i] = (uint8_t)(40 + i);
+    render_status(&g, last);
+    g.inv.spell[SPELL_MACE] = g.inv.spell[SPELL_FIGURE] = 0;
+    render_status(&g, bar[0]);
+    check(memcmp(last, bar[0], sizeof last) == 0, "three spells at most");
 }
 
 /* The necklaces and the defense against a hit of 20. */

@@ -56,9 +56,9 @@ typedef enum { BUY_DONE, BUY_NO_SHOP, BUY_ONE_ONLY, BUY_FULL, BUY_TOO_DEAR } Buy
 Buy shop_check(const struct Game *game, const Rom *rom, int place);
 Buy shop_buy(struct Game *game, const Rom *rom, int place);
 
-/* The whole seconds a spell has left, rounded up, and the item it comes from. */
+/* What a spell has left: in fifteenths of a second, and in whole seconds, rounded up. */
+int spell_left(const struct Game *game, Spell spell);
 int spell_seconds(const struct Game *game, Spell spell);
-int spell_item(const struct Game *game, Spell spell);
 
 /* Lets the spells wear off; the last thing in a step. */
 void inventory_tick(struct Game *game);

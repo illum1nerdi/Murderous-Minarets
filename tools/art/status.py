@@ -3,7 +3,8 @@
     python tools/art/status.py
 
 It keeps to what the NES can show: 8x8 tiles of four colors, and one of three
-palettes for each 16x16 block. Lines 0 to 2 stay black, which is when the console
+palettes for each 16x16 block; the icons of spells have one for their own tile, which
+takes the MMC5. Lines 0 to 2 stay black, which is when the console
 would change from the room's palettes to these. status.c puts the numbers, the life
 gauge, the sword and the bells on top by changing tiles.
 """
@@ -88,11 +89,22 @@ def sword(b, x, y, n):
 
 def hits(v, m): return f"{v:03d}/{m:03d}"
 
+# The spells that wear off, 8 by 7, each in one palette: the fourth is theirs, with blue,
+# green and cream. They keep to one row of tiles, clear of the gold frame.
+SPELL_ICONS = [  # as in the enum Spell, then a broken Red Necklace
+    (3, ["..2222..", ".222332.", "22223322", "22222222", "22222222", ".222222.", "..2222.."]),   # Green Crystal
+    (3, ["..3333..", ".3....3.", "3......3", "3......3", ".331133.", "..1111..", "...11..."]),   # Blue Necklace
+    (0, [".2.2..2.", "..3332..", ".333322.", "33333222", ".333221.", "..3221..", ".2..2.2."]),   # Magic Mace
+    (3, ["..3333..", ".3....3.", "3......3", "3......3", ".332233.", "..2222..", "...22..."]),   # Green Necklace
+    (3, ["..113...", "..113...", ".11113..", ".1.11.3.", "..111...", "..1.3...", ".11.33.."]),   # Figure
+    (1, ["..2222..", ".2....2.", "2......2", "2......2", ".221122.", "..1111..", "...11..."]),   # Red Necklace
+]
+
 def draw(hp, hp_max, ludder, bells="0200210", weapon=0):
     """Gold frame, the current sword in the middle, and the seven bells.
     bells has one digit per tower, first tower first: 0 still up there, 1 carried, 2 burned."""
     G = (0x27, 0x37)
-    b = Bar([(0x0F, 0x17, *G), (0x0F, 0x16, *G), (0x0F, SWORDS[weapon][1], *G)])
+    b = Bar([(0x0F, 0x17, *G), (0x0F, 0x16, *G), (0x0F, SWORDS[weapon][1], *G), (0x0F, 0x21, 0x2A, 0x37)])
     b.cells(2, 13, 0, 3, 1); b.cells(14, 17, 0, 3, 2); b.cells(18, 31, 2, 3, 1)
     def panel(x0, x1):
         for y in range(3, 30):
@@ -112,7 +124,7 @@ def draw(hp, hp_max, ludder, bells="0200210", weapon=0):
         for j in range(4):
             if i < lit: b.dot(19+i, 20+j-0 if j < 3 else 23, 3 if j == 0 else 1)
     b.text(19, 9, "LUDDER"); b.text(26, 9, f"{ludder:03d}")
-    for i in range(7): b.art(152+i*12, 18, (BELL_OUT, BELL, FLAME)[int(bells[i])])
+    for i, state in enumerate(bells): b.art(152+i*12, 18, (BELL_OUT, BELL, FLAME)[int(state)])
     return b
 
 
@@ -145,11 +157,26 @@ def main():
     swords = [number(draw(0, 100, 0, "0000000", w).tile(15+i % 2, 1+i//2)) for w in range(4) for i in range(4)]
     # Bells are 12 pixels apart, so every other one straddles two columns.
     bells = [number(draw(0, 100, 0, str(s)*7, 0).tile(19+c, 2+r)) for s in range(3) for r in (0, 1) for c in range(3)]
+    # In the bells' place: an icon, then the seconds, one dot to the right and two down.
+    bare = draw(0, 100, 0, "", 0)
+    empty = [number(bare.tile(22, r)) for r in (2, 3)]
+    spells = []
+    for palette, rows in SPELL_ICONS:
+        b = draw(0, 100, 0, "", 0)
+        b.art(152, 17, rows)
+        spells.append((palette, number(b.tile(19, 2))))
+    seconds = []
+    for d in range(10):
+        b = draw(0, 100, 0, "", 0)
+        for j, row in enumerate(FONT[str(d)].split()):
+            for k, bit in enumerate(row):
+                if bit == '1': b.dot(161+k, 18+j, 3 if j < 4 else 2)
+        seconds += [number(b.tile(20, r)) for r in (2, 3)]
     byte = lambda v: f"0x{v:02X}"
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/game/status_art.c")
     with open(path, "w", newline="\n") as f:
         f.write("/* Made by tools/art/status.py: change the drawing there, not here. */\n#include \"status_art.h\"\n\n")
-        f.write("const uint8_t status_palette[3][4] = {\n" + "".join("    { " + ", ".join(map(byte, p)) + " },\n" for p in blank.pal) + "};\n\n")
+        f.write("const uint8_t status_palette[4][4] = {\n" + "".join("    { " + ", ".join(map(byte, p)) + " },\n" for p in blank.pal) + "};\n\n")
         f.write("const uint8_t status_steel[4] = { " + ", ".join(byte(w[1]) for w in SWORDS) + " };\n\n")
         f.write("const uint8_t status_block[2 * 16] = {\n" + listing(sum(blank.attr, []), 16) + "};\n\n")
         f.write("const uint8_t status_name[4 * 32] = {\n" + listing(names, 32) + "};\n\n")
@@ -157,6 +184,9 @@ def main():
         f.write("const uint8_t status_gauge[3][9] = {\n" + "".join("    { " + ", ".join(map(str, g)) + " },\n" for g in gauge) + "};\n\n")
         f.write("const uint8_t status_sword[4 * 4] = {\n" + listing(swords, 4) + "};\n\n")
         f.write("const uint8_t status_bell[3 * 6] = {\n" + listing(bells, 6) + "};\n\n")
+        f.write("const uint8_t status_empty[2] = { " + ", ".join(map(str, empty)) + " };\n\n")
+        f.write("const uint8_t status_spell[6][2] = {\n" + "".join(f"    {{ {p}, {t} }},\n" for p, t in spells) + "};\n\n")
+        f.write("const uint8_t status_second[10][2] = {\n" + "".join(f"    {{ {a}, {b} }},\n" for a, b in zip(seconds[::2], seconds[1::2])) + "};\n\n")
         f.write(f"const uint8_t status_tile[{len(tiles)}][16] = {{\n" + "".join("    { " + ", ".join(map(byte, planes(t))) + " },\n" for t in tiles) + "};\n")
     print(len(tiles), "tiles")
 
