@@ -371,7 +371,8 @@ dungeon only and are kept until a new game. Its enemies drop them: the first one
 there has a chance of 1 in 200 to leave the Map, and the same again for the Compass. Each
 enemy slain in that dungeon takes one off the 200, so either comes with the 200th at the
 latest and after 100 on average. Every dungeon counts for itself, and keeps its count when
-you leave. What was dropped stays where it fell until you take it. The odds are at the top
+you leave. What was dropped stays where it fell until you take it. If you leave it lying, a later enemy in
+another cell can drop it again, at the same rising odds, and then it lies there instead. The odds are at the top
 of `src/game/finds.h`.
 
 The Map adds every cell you can walk to, in grey until you visit it. The Compass marks
@@ -441,7 +442,8 @@ What it is goes by the enemy's full health, in percent:
 | 100 to 149 | | | 50 | 35 | 15 | 35 | 40 | 25 |
 | 150 and up | | | | 70 | 30 | 20 | 40 | 40 |
 
-One heart heals 10, two heal 20 and three 30. The switches are `drops`, `coins` and `hearts`.
+A drop stays for 10 seconds and blinks for the last two; the original's goes after 3.7. One heart heals 10, two heal 20 and three 30.
+The switches are `drops`, `coins`, `hearts` and `linger`.
 The original has only the 1 and the 5, a penny and bronze here; ours are silver, gold and platinum.
 
 A beaten boss leaves a shower of

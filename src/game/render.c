@@ -132,7 +132,7 @@ static void render_behind(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIE
     const bool drawn = render_ending_figures(g, rom, out);
     for (int i = ENEMY_MAX - 1; i >= 0 && !drawn; i--) {
         const Enemy *e = &g->enemy[i];
-        if (!e->built || e->hidden) continue;
+        if (!e->built || e->hidden || drop_blinks(g, e)) continue;
         if (e->slain && e->drop >= FIRST_DEAR_COIN) {
             art_coin(g, e->drop, e->view_x, e->view_y, out);
             continue;

@@ -38,7 +38,8 @@ typedef struct {
     int8_t swing_x, swing_y; /* and these for its head */
     uint8_t hp, damage;
     bool slain, gone;        /* gone follows slain once the remains are over */
-    uint8_t remains, drop;
+    uint8_t drop;
+    uint16_t remains;        /* counts the steps since it was slain */
 } Enemy;
 
 /* A shot flies straight, or is lobbed up and falls. */
@@ -57,6 +58,9 @@ void enemies_clear(struct Game *game);
  * hits, moves, and after the prince has moved, the places on the screen. */
 void enemies_touch(struct Game *game);
 void enemies_struck(struct Game *game, const Rom *rom);
+
+/* What it left is about to vanish, and not to be drawn at this moment. */
+bool drop_blinks(const struct Game *game, const Enemy *enemy);
 
 /* Whether the Blue Crystal would strike anyone now. */
 bool enemies_in_crystals_reach(const struct Game *game);

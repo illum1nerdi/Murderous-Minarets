@@ -329,6 +329,23 @@ static void check_kill(int slot) {
     }
 }
 
+/* How long a drop lies there, and that it blinks only at the end. */
+static void check_time(bool longer) {
+    game_start(&g, &rom);
+    change_set(&g, CHANGE_LINGER, longer);
+    for (int i = 0; i < 3; i++) game_step(&g, &rom, 0);
+    for (int i = 0; i < ENEMY_MAX; i++) g.enemy[i].built = false;
+    g.enemy[0] = (Enemy){ .type = 0x03, .built = true, .slain = true, .x = (uint8_t)(g.x + 48), .y = g.y, .screen = g.screen, .twin = -1, .body = -1 };
+    int steps = 0, first_blink = 0;
+    for (int i = 0; i < 1000 && !g.enemy[0].gone; i++) {
+        game_step(&g, &rom, 0);
+        steps += g.enemy[0].drop != 0;
+        if (!first_blink && drop_blinks(&g, &g.enemy[0])) first_blink = steps;
+    }
+    printf("a drop lies there for %d steps and blinks from %d on\n", steps, first_blink);
+    check(longer ? steps >= 598 && steps <= 602 && first_blink >= 478 && first_blink <= 490 : steps >= 222 && steps <= 226 && !first_blink, "how long a drop lies there");
+}
+
 /* In all rooms, wherever he and the enemies happen to be. */
 static void check_kills(void) {
     enum { LINKS = 0x55, RUNS = 12, CELLS = 10 };
@@ -396,6 +413,8 @@ int main(int argc, char **argv) {
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     folder = argc > 2 ? argv[2] : NULL;
     check_classes();
+    check_time(true);
+    check_time(false);
     check_kills();
     check_chests();
     for (int room = 0x0F; room <= 0x15; room++) check_boss(room);

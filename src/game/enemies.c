@@ -22,7 +22,7 @@ enum {
 };
 
 enum { GUARDED_ROOM = 0x0E }; /* its first enemy is tougher with every bell taken */
-enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, HIT_SIZE = 16 };
+enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, REMAINS_END_LONG = REMAINS_FADE + 600, REMAINS_BLINK = 120, HIT_SIZE = 16 };
 enum { HEART_FRAME = 0xCE, HEART_HP = 10, HP_LIMIT = 299 };
 enum { KIND_WORM = 0x1C, WORM_LENGTH = 9, WORM_LOWEST = 0x90 };
 enum { WORM_WAITING, WORM_RISING, WORM_SWINGING, WORM_READY }; /* its stage; ready: waiting, but he is clear of the doorway */
@@ -1125,6 +1125,13 @@ static int sure_drop(const Game *g, const Rom *rom, const Enemy *e) {
     return some[((g->seed >> 16) + (unsigned)slot(g, e)) % (unsigned)count];
 }
 
+/* What it leaves lies there for ten seconds, and blinks for the last two. The original's goes after 3.7. */
+static int remains_end(const Game *g) { return change_on(g, CHANGE_LINGER) ? REMAINS_END_LONG : REMAINS_END; }
+
+bool drop_blinks(const Game *g, const Enemy *e) {
+    return e->slain && e->drop && change_on(g, CHANGE_LINGER) && e->remains > REMAINS_END_LONG - REMAINS_BLINK && (g->clock >> 2 & 1);
+}
+
 /* A slain enemy goes up in smoke, and may leave something to pick up. */
 static void decay(Game *g, const Rom *rom, Enemy *e) {
     if (e->remains < REMAINS_FADE) {
@@ -1163,7 +1170,7 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
         }
         e->frame = table(rom, DROP_FRAME, drop);
     }
-    if (e->remains == REMAINS_END) remove(e);
+    if (e->remains >= remains_end(g)) remove(e);
     else e->remains++;
 }
 
