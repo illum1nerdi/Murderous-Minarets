@@ -1,8 +1,9 @@
 /* Checks the wide picture: that it never shows what lies beyond a room, that Myer stays
  * about a third of the way in, that it is the NES's picture and more of the same room beside it,
- * that creatures cross all of it, and that swords go as far as the NES's is wide.
+ * that creatures cross all of it, and that swords and shots go as far as the NES's is wide.
  *
  * usage: wide_check ROM [FOLDER], a folder for pictures */
+#include "game/bosses.h"
 #include "game/colors.h"
 #include "game/links.h"
 #include "game/minimap.h"
@@ -156,6 +157,44 @@ static void check_flight(int w, int gloves, int shot, uint8_t way) {
     }
 }
 
+/* What enemies throw goes no farther either, straight or slanting. */
+static void check_shot(int w, int way, int speed) {
+    start(w);
+    enter(HALL, 1);
+    g.x = 120, g.y = 200;
+    for (int i = 0; i < 200; i++) step(i < 100 ? BTN_RIGHT : 0); /* until the camera stands still */
+    Enemy *e = &g.enemy[SHOT_SLOT];
+    const bool right = way != 1;
+    const int at = g.screen * VIEW_W + g.scroll + (right ? sight_left(&g) + 16 : sight_right(&g) - 40);
+    e->screen = (uint8_t)(at / VIEW_W), e->x = (uint8_t)at, e->above = 0, e->y = 60;
+    e->view_x = (int16_t)(at - g.screen * VIEW_W - g.scroll), e->view_y = 60;
+    g.shot = (Shot){ .straight = true, .way = (uint8_t)way };
+    int far = 0, steps = 0;
+    for (; steps < 400 && g.shot.straight; steps++) {
+        const int now = e->screen * VIEW_W + e->x;
+        far = right ? now - at : at - now;
+        for (int i = 0; i < SHOT_SLOT; i++) g.enemy[i].built = false;
+        e->built = true;
+        g.shot.speed = (uint8_t)speed;
+        g.leaving = LEAVE_NO;
+        game_step(&g, &rom, 0);
+    }
+    check(!g.shot.straight, "a shot is gone in the end");
+    check(far <= VIEW_W, "no farther than the NES's picture is wide");
+    if (way < 2) check(far >= VIEW_W - 12, "nor less");
+}
+
+/* Bosses keep their own rooms, which are no wider than before. */
+static void check_bosses(void) {
+    for (int link = 0; link < LINKS; link++) {
+        const Warp warp = link_record(&rom, link);
+        if (warp.mode != MODE_WIDE) continue;
+        start(W);
+        game_enter(&g, &rom, warp);
+        for (int i = 0; i < ENEMY_MAX; i++) check(!is_boss(g.enemy[i].type), "no boss in a wide room");
+    }
+}
+
 /* A creature seen only at the side is awake there, and can be struck. */
 static void check_reach(int w) {
     start(w);
@@ -228,6 +267,9 @@ int main(int argc, char **argv) {
     static const int gloves[] = { 0, ITEM_GLOVES, ITEM_GLOVES + 1 }, shots[] = { 0, ITEM_DOUBLE_SHOT, ITEM_PARALLEL_SHOT };
     for (int i = 0; i < 9; i++)
         for (int n = 0; n < 6; n++) check_flight(n < 2 ? W : n < 4 ? 490 : 746, gloves[i % 3], shots[i / 3], n & 1 ? BTN_LEFT : BTN_RIGHT);
+    for (int speed = 2; speed <= 6; speed += 2)
+        for (int n = 0; n < 6; n++) check_shot(n < 3 ? 490 : 746, (const int[]){ 0, 1, 6 }[n % 3], speed);
+    check_bosses();
     check_reach(W);
     check_reach(746);
     count_hits();

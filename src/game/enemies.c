@@ -713,6 +713,7 @@ static void throw_shot(Game *g, const Rom *rom, const Enemy *e, int way, bool lo
     s->way = (uint8_t)(lob ? g->clock & 7 : way);
     s->straight = !lob;
     s->lobbed = lob;
+    s->flown = 0;
 }
 
 typedef enum { ALL_WAYS, UP_AND_DOWN, SIDE_TO_SIDE } Paths;
@@ -924,7 +925,8 @@ static void move_mortar(Game *g, const Rom *rom, Enemy *e) {
     for (int i = 0; i < 4; i++) e[i].frame = e->heading & 4 ? table(rom, 0xC3AB, i * 4 + slow(g)) : closed[i];
 }
 
-/* Carries the shot along until it leaves the screen. */
+/* Carries the shot along until it leaves the screen. On a wide picture it goes no farther
+ * than the NES's is wide, like his swords; what is lobbed comes down long before. */
 static void move_shot(Game *g, const Rom *rom) {
     static const uint8_t across[8] = { GO_RIGHT, GO_LEFT, 0, 0, GO_RIGHT, GO_LEFT, GO_RIGHT, GO_LEFT };
     static const uint8_t along[8] = { 0, 0, GO_UP, GO_DOWN, GO_UP, GO_UP, GO_DOWN, GO_DOWN };
@@ -932,11 +934,11 @@ static void move_shot(Game *g, const Rom *rom) {
     static const struct { uint8_t way, until; } drift[8] = {
         { GO_LEFT, 0x10 }, { GO_LEFT, 0x20 }, { 0, 0 }, { GO_RIGHT, 0x10 }, { GO_RIGHT, 0x20 }, { GO_RIGHT, 0x30 }, { GO_LEFT, 0x30 }, { GO_RIGHT, 0x40 },
     };
-    enum { LOB_HEIGHT = 0xBB95, DIAGONAL = 0xB3 };
+    enum { LOB_HEIGHT = 0xBB95, DIAGONAL = 0xB3, RANGE = SCREEN_COLS * 8 };
     Shot *s = &g->shot;
     Enemy *e = &g->enemy[SHOT_SLOT];
     if (!s->straight && !s->lobbed) return;
-    if (e->view_y < 0x08 || e->view_y >= 0xE8 || e->view_x < sight_left(g) + 0x08 || e->view_x >= sight_right(g) - 0x10) {
+    if (e->view_y < 0x08 || e->view_y >= 0xE8 || e->view_x < sight_left(g) + 0x08 || e->view_x >= sight_right(g) - 0x10 || (sight_extra(g) && s->flown + s->speed > RANGE)) {
         e->screen = e->above = OFF_SCREEN;
         s->straight = false;
         s->lobbed = 0;
@@ -955,6 +957,7 @@ static void move_shot(Game *g, const Rom *rom) {
             fly(e, (Move)along[s->way], s->speed);
         }
     }
+    if (s->straight) s->flown += s->speed;
     e->frame = table(rom, 0xBD1E, fast(g));
 }
 

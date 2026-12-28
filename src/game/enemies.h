@@ -50,6 +50,7 @@ typedef struct {
     bool straight;
     uint8_t lobbed; /* counts up from 1 while in the air */
     uint8_t way, speed, diagonal_step;
+    uint16_t flown; /* straight on, in dots */
 } Shot;
 
 void enemies_enter(struct Game *game, const Rom *rom);

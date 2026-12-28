@@ -404,7 +404,7 @@ column of 30 tiles in a frame, which would allow 8.
 As in the original, enemies wake when they come into the picture, so those ahead wake
 sooner and those behind are left sooner. Swords fly to the edge of the picture, so they
 reach farther ahead; in a wide picture they vanish after 256 dots, the width of the NES's, at
-any speed (`fly` in `src/game/game.c`). With the switch `lookahead` off, he pushes the camera along as in the
+any speed (`fly` in `src/game/game.c`), and so does what enemies throw (`move_shot` in `src/game/enemies.c`). With the switch `lookahead` off, he pushes the camera along as in the
 original. `build/camera_check` with the ROM's path checks all this, and
 `build/status_check` that every exit still leads the same way with either camera.
 
