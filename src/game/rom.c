@@ -6,14 +6,14 @@
 
 bool rom_load(Rom *rom, const uint8_t *image, size_t size, const char **error) {
     if (size != 16 + ROM_PRG_SIZE || memcmp(image, "NES\x1A", 4) != 0) {
-        *error = "This is not a 128 KiB NES image with a standard header.";
+        *error = "This is not the ROM of Deadly Towers, which is a .nes file of 128 KiB.";
         return false;
     }
     /* FNV-1a over the program data identifies the one supported release. */
     uint32_t hash = 2166136261u;
     for (size_t i = 16; i < size; i++) hash = (hash ^ image[i]) * 16777619u;
     if (hash != ROM_EXPECTED_HASH) {
-        *error = "This is not the USA release of Deadly Towers.";
+        *error = "This is an NES game, but not the USA release of Deadly Towers, or it was changed.";
         return false;
     }
     memcpy(rom->prg, image + 16, ROM_PRG_SIZE);

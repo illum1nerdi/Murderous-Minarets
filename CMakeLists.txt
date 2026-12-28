@@ -44,7 +44,7 @@ target_sources(game PRIVATE src/game/title.c src/game/title_art.c)
 add_library(console STATIC src/debug/console.c src/debug/commands.c)
 target_link_libraries(console PUBLIC game)
 
-add_executable(MurderousMinarets WIN32 src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/romfile.c)
+add_executable(MurderousMinarets WIN32 src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/romfile.c src/platform/askrom.c)
 target_link_libraries(MurderousMinarets PRIVATE console game SDL3::SDL3)
 if(WIN32)
     add_custom_command(TARGET MurderousMinarets POST_BUILD
@@ -108,6 +108,10 @@ target_link_libraries(shield_check PRIVATE game)
 # Saving and loading in every room, and what a damaged save does.
 add_executable(save_check tests/save_check.c)
 target_link_libraries(save_check PRIVATE game)
+
+# Finding, refusing and remembering the ROM file.
+add_executable(romfile_check tests/romfile_check.c src/platform/romfile.c src/platform/folder.c)
+target_link_libraries(romfile_check PRIVATE game SDL3::SDL3)
 
 # Checks what coins enemies and bosses leave.
 add_executable(coins_check tests/coins_check.c)

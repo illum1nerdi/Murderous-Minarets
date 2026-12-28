@@ -9,6 +9,7 @@
 #include "game/status.h"
 #include "game/title.h"
 #include "game/worldmap.h"
+#include "platform/askrom.h"
 #include "platform/audio.h"
 #include "platform/input.h"
 #include "platform/overlay.h"
@@ -236,6 +237,7 @@ int main(int argc, char **argv) {
         else if (SDL_strcmp(argv[i], "--game") == 0 && i + 1 < argc) rom_path = argv[++i];
         else if (SDL_strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) screenshot = argv[++i];
         else if (SDL_strcmp(argv[i], "--save") == 0 && i + 1 < argc) save_path = argv[++i];
+        else if (SDL_strcmp(argv[i], "--rom-home") == 0 && i + 1 < argc) romfile_at(argv[++i]);
         else rom_path = argv[i];
     }
     SDL_SetAppMetadata(TITLE, "0.1.0", NULL);
@@ -249,7 +251,10 @@ int main(int argc, char **argv) {
         SDL_Log("SDL could not start: %s", SDL_GetError());
         return 1;
     }
-    if (!romfile_find(&rom, rom_path, &error)) {
+    /* Asked for only when nobody said which one: a program that starts this one gets its answer at once. */
+    const bool found = romfile_find(&rom, rom_path, &error);
+    if (!found && (rom_path || test.on)) {
+        if (!error) error = "There is no ROM file.";
         const bool launcher = rom_path && SDL_getenv("RECOMPLAUNCHER"); /* it tells the player itself */
         if (test.on || launcher) SDL_Log("%s", error);
         else SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, TITLE, error, NULL);
@@ -272,18 +277,29 @@ int main(int argc, char **argv) {
         SDL_Quit();
         return 1;
     }
+    Input input = { 0 };
+    int result = 0;
+    bool running = true, paused = false;
+    if (!found) {
+        if (!askrom_run(window, &screen, &input, &rom, error)) { /* without a ROM there is no game to set up */
+            input_close(&input);
+            screen_close(&screen);
+            SDL_DestroyRenderer(renderer);
+            SDL_DestroyWindow(window);
+            SDL_Quit();
+            return 0;
+        }
+        set_title(window, &input);
+    }
     SDL_HideCursor();
     sound_init(&sound);
     if (!audio_open(&audio)) SDL_Log("No sound: %s", SDL_GetError());
 
-    Input input = { 0 };
     game.seed = (uint32_t)SDL_GetPerformanceCounter() | 1;
     game.new_art = !old_art;
     game_start(&game, &rom);
     change_set(&game, CHANGE_CRT, !no_crt);
     title_open(&title, &game, savefile_exists());
-    int result = 0;
-    bool running = true, paused = false;
     uint8_t before = 0, chose_with = 0;
     if (test.on && !selftest_begin(&test)) {
         SDL_Log("selftest: no virtual controller: %s", SDL_GetError());
