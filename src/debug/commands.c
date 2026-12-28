@@ -34,6 +34,7 @@ static void go(Console *c, Game *g, const Rom *rom, Warp warp) {
     g->found = g->found_item = g->found_clock = 0;
     if (!g->hp) g->hp = 100;
     game_enter(g, rom, warp);
+    c->went = true;
     c->open = false;
 }
 
@@ -184,7 +185,7 @@ static void slay(Console *c, Game *g, const Rom *rom, const char *rest) {
 
 static void load(Console *c, Game *g, const Rom *rom, const char *rest) {
     (void)rest;
-    if (c->load && c->load(g, rom)) c->open = false;
+    if (c->load && c->load(g, rom)) c->went = true, c->open = false;
     else console_say(c, "There is no saved game.");
 }
 

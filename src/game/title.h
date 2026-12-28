@@ -1,0 +1,27 @@
+/* The title screen: the picture slides in and waits for a button. If none comes, the
+ * story scrolls by and it all starts over. */
+#pragma once
+#include "render.h"
+
+typedef enum { TITLE_SLIDE, TITLE_WAIT, TITLE_DARK, TITLE_STORY } TitleScene;
+
+typedef enum { TITLE_STAY, TITLE_NEW_GAME, TITLE_CONTINUE } TitleChoice;
+
+typedef struct {
+    bool open;
+    bool has_save; /* offer to continue; else there is only a new game */
+    TitleScene scene;
+    uint16_t scene_clock;
+    uint8_t clock; /* for what moves */
+    TitleChoice choice; /* highlighted */
+    uint8_t before;
+    bool plays; /* its music */
+} Title;
+
+void title_open(Title *title, Game *game, bool has_save);
+
+/* Says once what he chose, and is closed then. Sounds are asked for through the game,
+ * which otherwise waits. */
+TitleChoice title_step(Title *title, Game *game, uint8_t buttons);
+
+void render_title(const Title *title, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);

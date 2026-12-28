@@ -7,6 +7,7 @@
 #include "game/menu.h"
 #include "game/minimap.h"
 #include "game/status.h"
+#include "game/title.h"
 #include "game/worldmap.h"
 #include "platform/audio.h"
 #include "platform/input.h"
@@ -31,6 +32,8 @@ static WorldmapView map_view;
 /* What the map says about saving, and for how many more steps. */
 static SaveNote save_note;
 static int save_note_left;
+
+static Title title;
 
 static Console console = { .load = savefile_load };
 
@@ -118,7 +121,12 @@ static bool selftest_begin(SelfTest *t) {
 static int selftest_step(SelfTest *t) {
     const int walked = game.screen * 256 + game.scroll + game.x;
     switch (t->step++) {
-    case 10: t->start_x = walked; SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
+    case 2: case 6: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break; /* the title, then a new game */
+    case 4: case 8: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
+    case 10:
+        SDL_Log("selftest: title %s", title.open ? "still open" : "left for a new game");
+        if (title.open) return 1;
+        t->start_x = walked; SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
     case 40: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false); break;
     case 50: t->stick_x = walked; SDL_SetJoystickVirtualAxis(t->stick, SDL_GAMEPAD_AXIS_LEFTX, 32767); break;
     case 80: SDL_SetJoystickVirtualAxis(t->stick, SDL_GAMEPAD_AXIS_LEFTX, 0); break;
@@ -178,6 +186,18 @@ static int selftest_step(SelfTest *t) {
     case 230: {
         const bool ok = !menu.open && console.open && !change_on(&game, CHANGE_GRAPHICS) && !change_on(&game, CHANGE_MINIMAP);
         SDL_Log("selftest: debug console %s", ok ? "open, set everything to the original" : "missing");
+        if (!ok) return 1;
+        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+        console.open = false;
+        game_start(&game, &rom);
+        title_open(&title, &game, savefile_exists());
+        break;
+    }
+    case 235: case 245: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
+    case 240: case 250: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
+    case 255: {
+        const bool ok = !title.open && game.own_save;
+        SDL_Log("selftest: Continue %s", ok ? "loads the saved game" : "fails");
         return ok ? 0 : 1;
     }
     default: break;
@@ -197,6 +217,12 @@ static void save_from_map(void) {
     else save_note = savefile_store(&game) ? SAVE_NOTE_DONE : SAVE_NOTE_FAILED;
     if (save_note == SAVE_NOTE_DONE) game.effect = SOUND_FOUND;
     save_note_left = save_note == SAVE_NOTE_REPLACE ? ASKED : SHOWN;
+}
+
+/* The title's choice, if he made one. */
+static void leave_title(TitleChoice choice) {
+    if (choice == TITLE_NEW_GAME) game_start(&game, &rom);
+    else if (choice == TITLE_CONTINUE && !savefile_load(&game, &rom)) title_open(&title, &game, false);
 }
 
 /* Keys for the open console. False for those that do what they always do. */
@@ -285,9 +311,10 @@ int main(int argc, char **argv) {
     game.new_art = !old_art;
     game_start(&game, &rom);
     change_set(&game, CHANGE_CRT, !no_crt);
+    title_open(&title, &game, savefile_exists());
     int result = 0;
     bool running = true, paused = false;
-    uint8_t before = 0;
+    uint8_t before = 0, chose_with = 0;
     if (test.on && !selftest_begin(&test)) {
         SDL_Log("selftest: no virtual controller: %s", SDL_GetError());
         result = 1;
@@ -331,9 +358,13 @@ int main(int argc, char **argv) {
             const uint8_t buttons = input_take(&input);
             const uint8_t fresh = buttons & (uint8_t)~before;
             before = buttons;
-            const bool menu_was_open = menu.open != MENU_CLOSED, console_was_open = console.open;
+            const bool menu_was_open = menu.open != MENU_CLOSED, console_was_open = console.open, title_was_open = title.open;
+            chose_with &= buttons; /* the button that left the title does nothing more until he lets go */
             if (console.open) {
                 console_step(&console, &game, &rom, buttons);
+            } else if (title.open && !paused) {
+                leave_title(title_step(&title, &game, buttons));
+                if (!title.open) chose_with = buttons;
             } else if (menu.open) {
                 menu_step(&menu, &game, &rom, buttons);
             } else if (map_open) {
@@ -355,14 +386,19 @@ int main(int argc, char **argv) {
             } else if (fresh & BTN_A) {
                 menu_open_shop(&menu, &game);
             }
-            if (!paused && !map_open && !menu_was_open && !menu.open && !console_was_open) {
+            if (console.went) title.open = console.went = false;
+            if (!paused && !map_open && !menu_was_open && !menu.open && !console_was_open && !title_was_open) {
+                const bool ending = game.ending != ENDING_NONE;
                 console_tick(&console, &game);
-                game_step(&game, &rom, buttons);
+                game_step(&game, &rom, buttons & (uint8_t)~chose_with);
+                if (ending && game.ending == ENDING_NONE) title_open(&title, &game, savefile_exists()); /* after the credits */
             }
             play_sound(paused);
             if (test.on && (result = selftest_step(&test)) >= 0) running = false;
         }
-        if (map_open) {
+        if (title.open) {
+            render_title(&title, &game, &rom, view);
+        } else if (map_open) {
             if (dungeon_map) render_dungeonmap(&game, map_view.clock, view);
             else render_worldmap(&game, &map_view, view);
             if (change_on(&game, CHANGE_SAVE)) render_save_note(save_note, dungeon_map, view);
@@ -376,7 +412,7 @@ int main(int argc, char **argv) {
             }
         }
         screen.settings.crt = change_on(&game, CHANGE_CRT);
-        screen_draw(&screen, view, game.clock, paused && !map_open ? 0.44f : 1.0f);
+        screen_draw(&screen, view, title.open ? title.clock : game.clock, paused && !map_open ? 0.44f : 1.0f);
         if (console.open) overlay_draw(renderer, &console, &game);
         if (!running && screenshot) {
             SDL_Surface *shot = SDL_RenderReadPixels(renderer, NULL);

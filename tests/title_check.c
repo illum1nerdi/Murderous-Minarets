@@ -1,0 +1,110 @@
+/* The title screen: how long its scenes take, what the buttons do, and that both ways of
+ * drawing it stay inside the picture. With a file name, writes the original's way of
+ * showing it, a picture for each step, which compare_title.py checks.
+ *
+ * usage: title_check ROM [FILE STEPS] */
+#include "game/title.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { GUARD = 0xEE, EDGE = 64 };
+
+static uint8_t image[16 + ROM_PRG_SIZE + 1];
+static struct { uint8_t before[EDGE], view[VIEW_H][VIEW_W], after[EDGE]; } p;
+static Rom rom;
+static Game g;
+static Title t;
+static int problems;
+
+static void check(bool ok, const char *what) {
+    if (ok) return;
+    printf("FAIL %s\n", what);
+    problems++;
+}
+
+static TitleChoice press(uint8_t buttons) {
+    const TitleChoice choice = title_step(&t, &g, buttons);
+    return choice ? choice : title_step(&t, &g, 0);
+}
+
+static void draw(void) {
+    memset(&p, GUARD, sizeof p);
+    render_title(&t, &g, &rom, p.view);
+    for (int i = 0; i < EDGE; i++) check(p.before[i] == GUARD && p.after[i] == GUARD, "it draws outside the picture");
+    int odd = 0;
+    for (int y = 0; y < VIEW_H; y++)
+        for (int x = 0; x < VIEW_W; x++) odd += p.view[y][x] >= 64;
+    check(!odd, "every dot has an NES color");
+}
+
+static int steps_until(TitleScene scene, bool drawing) {
+    int n = 0;
+    for (; n < 10000 && t.scene != scene; n++) {
+        check(title_step(&t, &g, 0) == TITLE_STAY, "it waits for a button");
+        if (drawing && n % 7 == 0) draw();
+    }
+    return n;
+}
+
+int main(int argc, char **argv) {
+    const char *error = NULL;
+    FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
+    if (!f) return puts("usage: title_check ROM [FILE STEPS]"), 2;
+    const size_t size = fread(image, 1, sizeof image, f);
+    fclose(f);
+    if (!rom_load(&rom, image, size, &error)) return puts(error), 2;
+    g.new_art = true;
+    game_start(&g, &rom);
+
+    if (argc > 3) {
+        change_set(&g, CHANGE_TITLE, false);
+        title_open(&t, &g, false);
+        f = fopen(argv[2], "wb");
+        if (!f) return puts("can't write"), 2;
+        for (int n = atoi(argv[3]); n > 0; n--) {
+            draw();
+            fwrite(p.view, 1, sizeof p.view, f);
+            title_step(&t, &g, 0);
+        }
+        return fclose(f) != 0;
+    }
+
+    for (int way = 0; way < 4; way++) { /* new and original, without and with a save */
+        change_set(&g, CHANGE_TITLE, way < 2);
+        title_open(&t, &g, way & 1);
+        check(g.music == (way < 2 ? SOUND_TITLE : SOUND_STOP) && !g.jingle, "its music");
+        draw();
+        const int slide = steps_until(TITLE_WAIT, true), wait = steps_until(TITLE_STORY, true), story = steps_until(TITLE_SLIDE, true);
+        check(slide == 222 && wait == 390 && story == 5706, "how long its scenes take");
+    }
+    change_set(&g, CHANGE_TITLE, true);
+    g.music = SOUND_NONE;
+    press(0);
+    check(g.music == SOUND_TITLE, "the switch brings its music back");
+
+    title_open(&t, &g, false);
+    check(title_step(&t, &g, BTN_START) == TITLE_STAY && t.scene == TITLE_SLIDE, "a button held from before does nothing");
+    title_step(&t, &g, 0);
+    check(press(BTN_START) == TITLE_STAY && t.scene == TITLE_WAIT, "Start brings the picture down at once");
+    press(BTN_DOWN);
+    check(t.choice == TITLE_NEW_GAME, "without a save there is nothing to choose");
+    check(press(BTN_START) == TITLE_NEW_GAME && !t.open, "Start begins a new game");
+
+    title_open(&t, &g, true);
+    steps_until(TITLE_STORY, false);
+    check(press(BTN_A) == TITLE_STAY && t.scene == TITLE_WAIT, "a button ends the story");
+    check(t.choice == TITLE_CONTINUE, "with a save he is offered to continue");
+    press(BTN_DOWN);
+    check(t.choice == TITLE_NEW_GAME && g.effect == SOUND_MOVE, "down moves to a new game");
+    press(BTN_UP);
+    check(press(BTN_START) == TITLE_CONTINUE, "and up back to continue");
+    title_open(&t, &g, true);
+    title_step(&t, &g, 0);
+    press(BTN_START);
+    press(BTN_SELECT);
+    check(press(BTN_A) == TITLE_NEW_GAME, "Select moves too, and A chooses");
+    printf("%d problems\n", problems);
+    return problems != 0;
+}

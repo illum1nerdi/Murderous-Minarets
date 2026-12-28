@@ -14,6 +14,7 @@ CHANGE(CRT, "crt", LOOK, "The picture of a CRT television (F10).")
 CHANGE(BAR, "bar", LOOK, "The gold status bar. The original shows only health, at the top.")
 CHANGE(TIMERS, "timers", LOOK, "Spells that wear off take the bells' place in the status bar, with the seconds they have left.")
 CHANGE(ENDING, "ending", LOOK, "The ending's figures, fire and small pictures repainted, and its text in gold. Needs the new graphics.")
+CHANGE(TITLE, "title", LOOK, "The title's picture, its shaded logo and its music. Needs the new graphics.")
 
 CHANGE(MINIMAP, "minimap", MAPS, "The small map in the corner.")
 CHANGE(WORLD_MAP, "worldmap", MAPS, "Select opens the map of the palace.")

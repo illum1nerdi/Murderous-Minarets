@@ -29,6 +29,19 @@ SDL3 is taken from the system when installed, else downloaded and built.
 | Debug console, open and close | Both shoulder buttons together | ` (left of 1) |
 | Quit | | Escape |
 
+## Title
+
+The picture slides in, and Start or A begins. When there is a saved game, Up and Down
+choose between Continue and New Game. If nobody presses a button, the story scrolls by
+and the picture comes back; any button cuts it short. After the credits the title returns.
+
+`src/game/title.c` runs and draws it. The logo, its letters and the story come from your
+ROM; the towers, the moon and the lake are our own, made by `tools/art/title.py`. With the
+switch `title` off, or the original's graphics, it looks as the original does and is silent
+as well: the music here is the original's password screen's. `build/title_check` with the
+ROM's path tries the buttons, and `tests/compare_title.py` compares every picture of the
+title and story with the original.
+
 ## Debug console
 
 The console opens over the game, which waits meanwhile. It lists a switch for each change

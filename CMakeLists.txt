@@ -38,6 +38,7 @@ endif()
 target_sources(game PRIVATE src/game/finds.c src/game/dungeonmap.c)
 target_sources(game PRIVATE src/game/sound.c)
 target_sources(game PRIVATE src/game/save.c)
+target_sources(game PRIVATE src/game/title.c src/game/title_art.c)
 
 # The debug console, but for its window: also plain C.
 add_library(console STATIC src/debug/console.c src/debug/commands.c)
@@ -119,6 +120,10 @@ target_link_libraries(art_check PRIVATE game)
 # The bells, the gate and the ending, from start to finish.
 add_executable(play_check tests/play_check.c)
 target_link_libraries(play_check PRIVATE game)
+
+# The title screen: its scenes and choices, and what it looks like.
+add_executable(title_check tests/title_check.c)
+target_link_libraries(title_check PRIVATE game)
 
 # The debug console: every switch flipped, every command, played with buttons and keys.
 add_executable(console_check tests/console_check.c)

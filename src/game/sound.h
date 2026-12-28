@@ -17,6 +17,7 @@ typedef enum {
     SOUND_DEATH = 0x0D,
     SOUND_BURNING = 0x0E,
     SOUND_BOSS = 0x0F,
+    SOUND_TITLE = 0x10, /* in the original the password screen's; its title is silent */
     SOUND_HOMECOMING = 0x17,
     SOUND_THRONE = 0x1B,
     SOUND_FIRE = 0x1E,

@@ -16,6 +16,7 @@ typedef struct {
     char input[CONSOLE_INPUT], last[CONSOLE_INPUT]; /* being typed, and the command before it */
     char line[CONSOLE_LINES][CONSOLE_WIDTH + 1];    /* what it said, the latest at the end */
     bool safe; /* nothing hurts the prince */
+    bool went; /* a command took him somewhere, so the title is over; whoever shows it clears this */
     bool (*load)(Game *game, const Rom *rom); /* goes on with the saved game; NULL where none is kept */
 } Console;
 
