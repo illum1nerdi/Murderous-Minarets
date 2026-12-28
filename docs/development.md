@@ -49,6 +49,15 @@ which settings to show. Keep it in step with the options in `src/main.c`.
 - It names a folder in `RECOMPLAUNCHER_DATA`. All the game writes must go there, so ask `data_folder()` in `src/platform/folder.c` for the place. New save files belong in `saves` in `recomplauncher.json`.
 - `RECOMPLAUNCHER_MODE` is `bigpicture` in its view for televisions, and the game then starts in full screen.
 
+## Android
+
+`android/` wraps the same CMake project in SDL's Android activity, and its README has the commands.
+
+- `src/platform/touch.c` has the buttons on the glass: where they are, what fingers do on them, and how they look. `build/touch_check` tries them on screens of many shapes. On a PC, `--touch` shows them, with the mouse as the finger. `--touch-stick` has a stick that appears under the thumb in place of the pad.
+- `src/platform/suspend.c` keeps the game in `suspended.sav` when the app leaves the screen, in the save's own format. The next start goes on from it, paused. Nothing is kept from the title screen, or at a moment when he can't save.
+- SDL stops the program while the app is out of sight, so `app_event` in `src/main.c` has to do its work at once and not in the main loop.
+- `screen.within` is the part of the window that is left for the picture.
+
 ## Finding the ROM
 
 `src/platform/romfile.c` looks in this order: the path on the command line, the file the

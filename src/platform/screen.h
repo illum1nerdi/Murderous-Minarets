@@ -19,6 +19,7 @@ typedef struct {
     SDL_Renderer *renderer;
     SDL_Texture *plain, *signal, *glow, *glass;
     int glass_w, glass_h;
+    SDL_Rect within; /* the part of the window it gets, in pixels; no width for all of it */
 } Screen;
 
 bool screen_open(Screen *screen, SDL_Renderer *renderer);

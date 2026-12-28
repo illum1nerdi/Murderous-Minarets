@@ -8,8 +8,8 @@ with a controller or the keyboard.
 and text from your ROM file of the USA release each time it starts. No ROM and none of the
 original's graphics, music or story are included here.
 
-The game can be played from the title screen to the ending. It runs on Windows so far, and
-you build it yourself.
+The game can be played from the title screen to the ending. It runs on Windows and
+[Android](#android), and you build it yourself.
 
 ## What's new
 
@@ -97,6 +97,18 @@ your ROM, starts the game and backs up your save. It isn't in the launcher's cat
 your own build: in its Settings, open Developers, turn on Developer tools and use "Add a build".
 Pick the folder of an unpacked [release zip](docs/development.md#releases-and-recomplauncher).
 
+### Android
+
+[android/README.md](android/README.md) tells how to build the app, for Android 7 or later. The first
+time, it asks for your `.nes` file with the phone's file selector and keeps a copy for itself.
+
+- The buttons on the glass are named as in the game: **A** throws the sword, trades and wears; **B** raises the shield, drops, leaves and saves on the map. Tap the picture to start or go on.
+- It plays sideways and upright. A controller works too, and hides the buttons until you touch the screen.
+- The phone's Back closes what is open, or opens the status screen.
+- When you leave the app, the game pauses. If Android ends it meanwhile, it goes on from where you came into that room. Your own save is not touched, so do save on the map as well.
+- DEBUG in the corner opens the debug console, and a tap on that the keyboard.
+- Uninstalling the app deletes your save.
+
 ## Controls
 
 Controller buttons go by their place, so they are the same on every brand.
@@ -153,7 +165,7 @@ You can also type commands there, such as `original`, `new`, `minimap`, `tower 3
 
 ## Planned
 
-- Linux and Android versions
+- A Linux version
 - A release to download, also from RecompLauncher
 - Later, bringing the changes back to the original NES hardware
 

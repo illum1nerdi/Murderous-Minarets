@@ -16,12 +16,20 @@
 #include "platform/romfile.h"
 #include "platform/savefile.h"
 #include "platform/screen.h"
+#include "platform/suspend.h"
+#include "platform/touch.h"
 
 #define TITLE "Murderous Minarets"
 
 /* What the program ends with when the ROM it was given is not the right one;
  * recomplauncher.json has the words for it. */
 enum { EXIT_BAD_ROM = 20 };
+
+#ifdef SDL_PLATFORM_ANDROID
+static const bool PHONE = true;
+#else
+static const bool PHONE = false;
+#endif
 
 /* The original steps once per NES picture. */
 static const double STEP_SECONDS = 1.0 / 60.0988;
@@ -40,6 +48,11 @@ static SaveNote save_note;
 static int save_note_left;
 
 static Title title;
+
+/* The game waits until Start: a controller was unplugged, or a phone showed something else. */
+static bool paused;
+
+static Touch touch;
 
 static Console console = { .load = savefile_load };
 
@@ -208,6 +221,27 @@ static bool console_event(const SDL_Event *event) {
     }
 }
 
+/* The phone shows something else. The game stands still from here on, so it is kept at once. */
+static bool SDLCALL app_event(void *data, SDL_Event *event) {
+    (void)data;
+    if (event->type != SDL_EVENT_WILL_ENTER_BACKGROUND) return true;
+    const bool playing = !title.open;
+    suspend_store(&game, playing);
+    if (playing && !map_open && !menu.open && !console.open) paused = true;
+    touch_release(&touch);
+    return true;
+}
+
+/* A phone's Back: closes what is open, else opens the status screen, which pauses. */
+static uint8_t go_back(SDL_Window *window) {
+    if (console.open) console.open = false;
+    else if (title.open) SDL_MinimizeWindow(window);
+    else if (map_open) return BTN_SELECT;
+    else if (menu.open == MENU_SHOP) return BTN_B;
+    else if (!paused) return BTN_START;
+    return 0;
+}
+
 /* What the step asked for, and the next sixtieth of a second of sound. */
 static void play_sound(bool paused) {
     sound.flows = change_on(&game, CHANGE_MUSIC);
@@ -224,10 +258,11 @@ static void play_sound(bool paused) {
 
 int main(int argc, char **argv) {
     const char *rom_path = NULL, *screenshot = NULL, *save_path = NULL, *error = NULL;
-    bool no_crt = false, old_art = false;
+    bool no_crt = false, old_art = false, touch_on = PHONE;
     /* RecompLauncher's view for a television and a controller. */
     const char *mode = SDL_getenv("RECOMPLAUNCHER_MODE");
-    bool fullscreen = mode && SDL_strcmp(mode, "bigpicture") == 0;
+    bool fullscreen = PHONE || (mode && SDL_strcmp(mode, "bigpicture") == 0);
+    TouchPad touch_pad = TOUCH_PAD_CROSS;
     SelfTest test = { 0 };
     for (int i = 1; i < argc; i++) {
         if (SDL_strcmp(argv[i], "--selftest") == 0) test.on = true;
@@ -236,6 +271,8 @@ int main(int argc, char **argv) {
         else if (SDL_strcmp(argv[i], "--fullscreen") == 0) fullscreen = true;
         else if (SDL_strcmp(argv[i], "--windowed") == 0) fullscreen = false;
         else if (SDL_strcmp(argv[i], "--game") == 0 && i + 1 < argc) rom_path = argv[++i];
+        else if (SDL_strcmp(argv[i], "--touch") == 0) touch_on = true; /* the mouse is the finger */
+        else if (SDL_strcmp(argv[i], "--touch-stick") == 0) touch_pad = TOUCH_PAD_STICK;
         else if (SDL_strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) screenshot = argv[++i];
         else if (SDL_strcmp(argv[i], "--save") == 0 && i + 1 < argc) save_path = argv[++i];
         else if (SDL_strcmp(argv[i], "--rom-home") == 0 && i + 1 < argc) romfile_at(argv[++i]);
@@ -248,6 +285,13 @@ int main(int argc, char **argv) {
     }
     savefile_at(save_path);
     if (test.on) SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"); /* its window stays hidden */
+    if (touch_on) {
+        touch_open(&touch, touch_pad);
+        SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+        if (!PHONE) SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
+    }
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight Portrait");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_Log("SDL could not start: %s", SDL_GetError());
         return 1;
@@ -280,7 +324,7 @@ int main(int argc, char **argv) {
     }
     Input input = { 0 };
     int result = 0;
-    bool running = true, paused = false;
+    bool running = true;
     if (!found) {
         if (!askrom_run(window, &screen, &input, &rom, error)) { /* without a ROM there is no game to set up */
             input_close(&input);
@@ -292,7 +336,7 @@ int main(int argc, char **argv) {
         }
         set_title(window, &input);
     }
-    SDL_HideCursor();
+    if (!touch.on) SDL_HideCursor();
     sound_init(&sound);
     if (!audio_open(&audio)) SDL_Log("No sound: %s", SDL_GetError());
 
@@ -300,8 +344,10 @@ int main(int argc, char **argv) {
     game.new_art = !old_art;
     game_start(&game, &rom);
     change_set(&game, CHANGE_CRT, !no_crt);
-    title_open(&title, &game, savefile_exists());
-    uint8_t before = 0, chose_with = 0;
+    if (PHONE && suspend_load(&game, &rom)) paused = true;
+    else title_open(&title, &game, savefile_exists());
+    if (PHONE) SDL_AddEventWatch(app_event, NULL);
+    uint8_t before = 0, chose_with = 0, asked = 0; /* asked for by something other than a button */
     if (test.on && !selftest_begin(&test)) {
         SDL_Log("selftest: no virtual controller: %s", SDL_GetError());
         result = 1;
@@ -314,6 +360,16 @@ int main(int argc, char **argv) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             input_event(&input, &event);
+            if (touch.on) touch_resize(&touch, window);
+            touch_event(&touch, &event);
+            if (event.type == SDL_EVENT_RENDER_DEVICE_RESET) { /* the pictures it held are gone */
+                screen_close(&screen);
+                if (!screen_open(&screen, renderer)) SDL_Log("Could not create the picture again: %s", SDL_GetError());
+            }
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_AC_BACK) {
+                if (!event.key.repeat) asked |= go_back(window);
+                continue;
+            }
             if (input_wants_console(&input, &event)) {
                 if (console.open) console.open = false;
                 else console_open(&console);
@@ -332,17 +388,29 @@ int main(int argc, char **argv) {
                     SDL_SetWindowFullscreen(window, !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN));
             }
         }
-        if (console.open != input.typing) {
-            input.typing = console.open;
-            if (console.open) SDL_StartTextInput(window);
+        if (touch.wants_console) {
+            if (console.open) console.open = false;
+            else console_open(&console);
+        }
+        /* On glass the keyboard takes half the window, so there it waits for a touch on the console. */
+        const bool typing = console.open && (!touch.on || !touch.shown || input.typing != touch.tapped);
+        if (typing != input.typing) {
+            input.typing = typing;
+            if (typing) SDL_StartTextInput(window);
             else SDL_StopTextInput(window);
         }
+        if (touch.tapped && !console.open) {
+            if (paused) paused = false;
+            else if (title.open) asked |= BTN_START;
+        }
+        touch.tapped = touch.wants_console = false;
         const Uint64 now = SDL_GetTicksNS();
         due += (double)(now - last) / 1e9;
         last = now;
         if (due > 0.1) due = 0.1; /* after a stall, carry on instead of racing to catch up */
         for (; due >= STEP_SECONDS && running; due -= STEP_SECONDS) {
-            const uint8_t buttons = input_take(&input);
+            const uint8_t buttons = input_take(&input) | touch_take(&touch) | asked;
+            asked = 0;
             const uint8_t fresh = buttons & (uint8_t)~before;
             before = buttons;
             const bool menu_was_open = menu.open != MENU_CLOSED, console_was_open = console.open, title_was_open = title.open;
@@ -398,9 +466,18 @@ int main(int argc, char **argv) {
                 else render_health(&game, &rom, view);
             }
         }
+        if (touch.on) {
+            touch_resize(&touch, window);
+            screen.within = touch_picture(&touch);
+        }
         screen.settings.crt = change_on(&game, CHANGE_CRT);
         screen_draw(&screen, view, title.open ? title.clock : game.clock, paused && !map_open ? 0.44f : 1.0f);
-        if (console.open) overlay_draw(renderer, &console, &game);
+        if (console.open) {
+            SDL_Rect within = screen.within;
+            if (input.typing && within.w > within.h) within.h = within.h * 36 / 100; /* above the keyboard */
+            overlay_draw(renderer, &console, &game, touch.on ? &within : NULL);
+        }
+        touch_draw(&touch, renderer, !paused || map_open || console.open ? NULL : touch.shown ? "PAUSED - TAP TO GO ON" : "PAUSED - PRESS START");
         if (!running && screenshot) {
             SDL_Surface *shot = SDL_RenderReadPixels(renderer, NULL);
             if (!shot || !SDL_SavePNG(shot, screenshot)) SDL_Log("Screenshot failed: %s", SDL_GetError());
@@ -409,6 +486,7 @@ int main(int argc, char **argv) {
         SDL_RenderPresent(renderer);
     }
 
+    if (PHONE) SDL_RemoveEventWatch(app_event, NULL);
     if (test.on) SDL_RemovePath(SELFTEST_SAVE);
     if (test.stick) SDL_CloseJoystick(test.stick);
     input_close(&input);
