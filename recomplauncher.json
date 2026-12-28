@@ -1,0 +1,48 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Murderous Minarets",
+  "repo": "illum1nerdi/Murderous-Minarets",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your ROM of Deadly Towers for the NES, USA release (.nes).",
+      "formats": [{ "type": "file", "extensions": ["nes"] }],
+      "dumps": [{ "name": "USA", "size": 131088, "crc32": "25225c70" }]
+    }
+  ],
+  "start": {
+    "program": ["MurderousMinarets.exe", "MurderousMinarets"],
+    "args": ["--game", "{input:game}"],
+    "opens": "game"
+  },
+  "saves": ["{data}/game.sav"],
+  "settings": [
+    {
+      "id": "graphics", "label": "Graphics", "in": "args",
+      "help": "The repainted graphics, or the original's. F9 switches while playing.",
+      "choices": [
+        { "label": "New", "args": [] },
+        { "label": "Original", "args": ["--old-art"] }
+      ]
+    },
+    {
+      "id": "crt", "label": "CRT filter", "in": "args",
+      "help": "Looks like an old television. F10 switches while playing.",
+      "choices": [
+        { "label": "On", "args": [] },
+        { "label": "Off", "args": ["--no-crt"] }
+      ]
+    },
+    {
+      "id": "window", "label": "Window", "in": "args",
+      "help": "Automatic fills the screen in Big Picture mode only. F11 switches while playing.",
+      "choices": [
+        { "label": "Automatic", "args": [] },
+        { "label": "Full screen", "args": ["--fullscreen"] },
+        { "label": "Windowed", "args": ["--windowed"] }
+      ]
+    }
+  ],
+  "exit_codes": { "20": "Your ROM can't be read or isn't the USA release of Deadly Towers. Pick it again on the game's page." }
+}
