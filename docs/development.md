@@ -11,6 +11,7 @@ How each part works, where it is, and how it is tested. For playing, see the
 - `tools/re`: tools for reading the original
 - `reference`: the original recompiled for Windows, for comparison only
 - `tools/art`: draws the new pictures and writes them as C
+- `assets`: the app's icon in every size, made by `tools/art/icon.py`, and the name for the readme, made by `tools/art/wordmark.py`
 - `tools/sound`: makes the samples of the new music
 
 ## Tests

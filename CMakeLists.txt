@@ -44,7 +44,7 @@ target_sources(game PRIVATE src/game/title.c src/game/title_art.c)
 add_library(console STATIC src/debug/console.c src/debug/commands.c)
 target_link_libraries(console PUBLIC game)
 
-set(PROGRAM_SOURCES src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/romfile.c src/platform/askrom.c src/platform/suspend.c src/platform/touch.c)
+set(PROGRAM_SOURCES src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/romfile.c src/platform/askrom.c src/platform/suspend.c src/platform/touch.c src/platform/icon.c src/platform/icon_art.c)
 if(ANDROID)
     add_library(main SHARED ${PROGRAM_SOURCES}) # the name SDL's activity loads
     target_link_libraries(main PRIVATE console game SDL3::SDL3)
@@ -53,6 +53,9 @@ endif()
 add_executable(MurderousMinarets WIN32 ${PROGRAM_SOURCES})
 target_link_libraries(MurderousMinarets PRIVATE console game SDL3::SDL3)
 if(WIN32)
+    enable_language(RC)
+    target_sources(MurderousMinarets PRIVATE src/platform/icon.rc)
+    set_source_files_properties(src/platform/icon.rc PROPERTIES OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/assets/icon/MurderousMinarets.ico)
     add_custom_command(TARGET MurderousMinarets POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3::SDL3> $<TARGET_FILE_DIR:MurderousMinarets>)
     if(MINGW)
