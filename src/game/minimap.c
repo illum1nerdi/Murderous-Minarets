@@ -63,7 +63,7 @@ static void draw_square(Pen pen, const Game *g, MapPlace at, int x, int y, bool 
     const MapSquare square = map_square(at);
     if (square.room < 0) return;
     /* A hidden double takes the place of the room it copies, in its own color. */
-    const int room = map_original(g->map.room) == square.room ? g->map.room : square.room;
+    const int room = map_room_shown(&g->map, square.room);
     const bool doubled = room != square.room;
     const int entrance = map_entrance(&g->map, square);
     const bool shop = entrance >= 0 && change_on(g, CHANGE_SHOP_ICONS) && map_only_shop(&g->map, entrance);

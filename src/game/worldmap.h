@@ -27,4 +27,7 @@ void worldmap_open(WorldmapView *view, const Game *game);
 /* One step: up and down scroll. */
 void worldmap_step(WorldmapView *view, uint8_t buttons);
 
+/* What the place he is in is called. */
+const char *worldmap_area(const Game *game);
+
 void render_worldmap(const Game *game, const WorldmapView *view, uint8_t out[VIEW_H][VIEW_W]);

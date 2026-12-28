@@ -25,7 +25,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - 25 of the pieces of music have new arrangements around the original's tunes, with sampled bass and drums. They keep to what an NES cartridge with an MMC5 chip could play.
 
 **Finding your way**
-- A minimap fills in as you explore, and a full-screen map shows the whole palace.
+- A minimap fills in as you explore, and full-screen maps show the area you are in and the whole palace.
 - Dungeon entrances stay marked once you have found them.
 - Each dungeon's enemies can drop its Map and its Compass. The Map shows the rooms you haven't been to; the Compass marks shops, chests, items and the exit.
 
@@ -150,7 +150,7 @@ of a page goes to them, Left and Right switch, and Down goes back in. On a phone
 | Save: choose a slot | Up and down | Up and down | Up and down | Up and down |
 | Save: **save the game** there | A | Cross | B | Z |
 | World map: scroll | Up and down | Up and down | Up and down | Up and down |
-| Map in a dungeon: switch to the world map and back | A | Cross | B | Z |
+| Map: switch between the local map and the world map | A | Cross | B | Z |
 
 | At any time | Controller | Keyboard |
 |---|---|---|

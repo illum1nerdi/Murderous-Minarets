@@ -23,7 +23,8 @@ CHANGE(FLAME_MUSIC, "flamemusic", MUSIC, "The courtyard's music comes back once 
 CHANGE(TUNES, "tunes", MUSIC, "Every piece of music starts clean. In the original one that is cut short can put the next out of tune.")
 
 CHANGE(MINIMAP, "minimap", MAPS, "The small map in the corner.")
-CHANGE(WORLD_MAP, "worldmap", MAPS, "Select opens the map of the palace.")
+CHANGE(WORLD_MAP, "worldmap", MAPS, "The map of the palace, on the pause screen.")
+CHANGE(AREA_MAP, "areamap", MAPS, "Select opens the map of the castle or tower he is in, and the palace's is behind it.")
 CHANGE(DUNGEON_MAP, "dungeonmap", MAPS, "Select opens the dungeon's own map in a dungeon.")
 CHANGE(MAP_ITEMS, "mapitems", MAPS, "Dungeon enemies can drop that dungeon's Map and Compass, and they work.")
 CHANGE(FIRE_MAGIC, "firemagic", MAPS, "Fire Magic shows the dungeon's exit on the maps. In the original, fires burn in the rooms in line with it.")

@@ -158,6 +158,16 @@ static bool patch_shown(const Game *g, int part) {
     return found(g, part) && !is_shop(g, part);
 }
 
+const char *worldmap_area(const Game *g) {
+    const int room = g->room.id;
+    int area = world_area(room);
+    if (room == ROOM_MAZE) area += g->map.dungeon;
+    /* Room 1C joins two towers; go by the one he came from. */
+    else if (area >= AREA_TOWER_1 && area <= AREA_TOWER_7 && g->map.sheet >= 1 && g->map.sheet <= 7)
+        area = AREA_TOWER_1 + g->map.sheet - 1;
+    return area_name[area];
+}
+
 void render_worldmap(const Game *g, const WorldmapView *view, uint8_t out[VIEW_H][VIEW_W]) {
     for (int cell = 0; cell < WORLDMAP_ROWS * 32; cell++) draw_cell(cell, worldmap_name[cell], view->scroll, out);
     for (int i = 0; i < worldmap_patch_count; i++) {
@@ -177,12 +187,5 @@ void render_worldmap(const Game *g, const WorldmapView *view, uint8_t out[VIEW_H
     /* Arrows while there is more to see that way. */
     if (view->scroll > 0) draw_tile(ARROW_COL * 8, TABS_H + 12, ARROW_UP, PANEL_PALETTE, 0, out);
     if (view->scroll < SCROLL_MAX) draw_tile(ARROW_COL * 8, TABS_H + 20, ARROW_DOWN, PANEL_PALETTE, 0, out);
-
-    const int room = g->room.id;
-    int area = world_area(room);
-    if (room == ROOM_MAZE) area += g->map.dungeon;
-    /* Room 1C joins two towers; go by the one he came from. */
-    else if (area >= AREA_TOWER_1 && area <= AREA_TOWER_7 && g->map.sheet >= 1 && g->map.sheet <= 7)
-        area = AREA_TOWER_1 + g->map.sheet - 1;
-    draw_name(area_name[area], out);
+    draw_name(worldmap_area(g), out);
 }

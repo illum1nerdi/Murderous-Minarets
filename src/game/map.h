@@ -94,3 +94,6 @@ bool map_chest(const Map *map, int cell);
 
 /* The room that this one is a hidden double of, else the room itself. */
 int map_original(int room);
+
+/* The room to draw where this one lies: the hidden double he is in takes the place of the room it copies. */
+int map_room_shown(const Map *map, int room);

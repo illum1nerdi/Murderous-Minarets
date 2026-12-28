@@ -67,6 +67,8 @@ int map_original(int room) {
     return room >= 0x16 && room <= 0x1B ? original[room - 0x16] : room;
 }
 
+int map_room_shown(const Map *map, int room) { return map_original(map->room) == room ? map->room : room; }
+
 static const RoomPlan *plan_of(int room, int sheet) {
     return room == SHARED_ROOM && sheet == SHARED_AGAIN.sheet ? &SHARED_AGAIN : &PLANS[room];
 }

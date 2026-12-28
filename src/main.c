@@ -124,6 +124,12 @@ static int selftest_step(SelfTest *t) {
     }
     case 110: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, true); break;
     case 115: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, false); break;
+    case 118:
+        SDL_Log("selftest: %s", pause.open && pause.local_map ? "the local map comes first" : "no local map");
+        if (!pause.open || !pause.local_map) return 1;
+        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, true); /* the world's scrolls */
+        break;
+    case 122: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, false); break;
     case 125:
         t->map_scroll = pause.map.scroll;
         SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, true);
@@ -310,12 +316,11 @@ static void option_changed(SDL_Window *window, Option option) {
     settings_store(&settings);
 }
 
-/* A finger on one of the buttons across the top of the pause screen. */
+/* A finger on the pause screen. */
 static void tap_pause(const Screen *screen) {
     const SDL_FRect a = screen->area;
     if (a.w <= 0 || a.h <= 0 || touch.tap.x < a.x || touch.tap.y < a.y) return;
-    const int tab = tab_at((int)((touch.tap.x - a.x) * VIEW_W / a.w), (int)((touch.tap.y - a.y) * VIEW_H / a.h));
-    if (tab >= 0) pause_go(&pause, &menu, &game, (PauseTab)tab);
+    pause_tap(&pause, &menu, &game, (int)((touch.tap.x - a.x) * VIEW_W / a.w), (int)((touch.tap.y - a.y) * VIEW_H / a.h));
 }
 
 /* The title's choice, if he made one. */

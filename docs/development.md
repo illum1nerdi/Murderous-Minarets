@@ -204,7 +204,7 @@ window. A page that a switch turns off has no button. Its pictures are made by `
 
 `src/game/options.c` is the Options page. Each of the three Modern options sets a group of switches, by
 the group each has in `src/game/changes.def`: LOOK without the CRT, MUSIC, and all the others. `save`,
-`worldmap` and `dungeonmap` are left out, so that the Map and Save pages stay. A new switch joins by itself.
+`worldmap`, `areamap` and `dungeonmap` are left out, so that the Map and Save pages stay. A new switch joins by itself.
 `src/platform/settings.c` keeps the choices in `options.txt` in `data_folder()`; `--options FILE` keeps
 them elsewhere, for tests. Other command line options count for that start only and are not kept.
 
@@ -244,6 +244,10 @@ them against the original's data and lists them. The dungeons are not stored: ea
 worked out from a starting number, as in the original. So are the enemies in each
 of its rooms. What the shops sell is in `src/game/items.h`. Prices are twice the original's,
 and he can hold 999 Ludder where the original stops at 250.
+
+Select opens the map of where he is: `src/game/areamap.c` draws the castle with its courtyard, or the
+tower, from the same squares as the minimap (switch `areamap`), and `src/game/dungeonmap.c` the dungeon.
+`SIGN_OK`, or a finger on the words beside the map, switches to the world map and back.
 
 The world map shows the whole palace, with the castle in cutaway. Up and down scroll it. The white ladders are the real ways up
 from floor to floor, the upright walls are the ones that cut a floor in two, and the

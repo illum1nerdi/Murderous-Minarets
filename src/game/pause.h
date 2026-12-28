@@ -21,7 +21,7 @@ typedef struct {
     uint8_t before;
     unsigned clock;
     WorldmapView map;
-    bool dungeon_map; /* the dungeon's own map, not the world's */
+    bool local_map;   /* the map of the dungeon, castle or tower he is in, not the world's */
     Option option;    /* the highlighted one */
     SaveMenu saves;
 } Pause;
@@ -33,8 +33,8 @@ bool pause_there(const Game *game, PauseTab tab);
 void pause_open(Pause *pause, Menu *menu, const Game *game, const SaveSlot slot[SAVE_SLOTS], PauseTab tab);
 void pause_close(Pause *pause, Menu *menu);
 
-/* Straight to a page, for a finger on its button. */
-void pause_go(Pause *pause, Menu *menu, Game *game, PauseTab tab);
+/* A finger on the picture: on a page's button, or on the one that switches between the maps. */
+void pause_tap(Pause *pause, Menu *menu, Game *game, int x, int y);
 
 /* One step, with the buttons that are down. Turn is 1 or -1 for the next page or the one
  * before, from wherever the highlight is, else 0. */

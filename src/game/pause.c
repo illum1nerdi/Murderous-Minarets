@@ -1,5 +1,6 @@
 #include "pause.h"
 
+#include "areamap.h"
 #include "buttons.h"
 #include "dungeonmap.h"
 #include "ending.h"
@@ -11,13 +12,16 @@
 /* As drawn by tools/art/menus.py. */
 enum { TAB_X = 8, TAB_Y = 3, TAB_W = 58, TAB_H = 18, TAB_APART = 60 };
 
-static bool has_dungeon_map(const Game *g) { return in_dungeon(g) && change_on(g, CHANGE_DUNGEON_MAP); }
+/* The way back from the world's map, beside the name on it. */
+enum { LOCAL_X = 8, LOCAL_Y = TABS_H + 7, LOCAL_W = 40 };
+
+static bool has_local_map(const Game *g) { return in_dungeon(g) ? change_on(g, CHANGE_DUNGEON_MAP) : areamap_there(g); }
 
 bool pause_there(const Game *g, PauseTab tab) {
     if (ending_fills_view(g)) return false;
     switch (tab) {
     case TAB_INV: return menu_may_open(g);
-    case TAB_MAP: return has_dungeon_map(g) || change_on(g, CHANGE_WORLD_MAP);
+    case TAB_MAP: return has_local_map(g) || change_on(g, CHANGE_WORLD_MAP);
     case TAB_SAVE: return change_on(g, CHANGE_SAVE);
     default: return true;
     }
@@ -28,7 +32,7 @@ static void show(Pause *p, Menu *m, const Game *g, PauseTab tab) {
     p->tab = tab;
     if (tab == TAB_INV) menu_open_status(m, g);
     if (tab == TAB_MAP) {
-        p->dungeon_map = has_dungeon_map(g);
+        p->local_map = has_local_map(g);
         worldmap_open(&p->map, g);
     }
     if (tab == TAB_SAVE) {
@@ -50,7 +54,7 @@ void pause_close(Pause *p, Menu *m) {
     m->open = MENU_CLOSED;
 }
 
-void pause_go(Pause *p, Menu *m, Game *g, PauseTab tab) {
+static void pause_go(Pause *p, Menu *m, Game *g, PauseTab tab) {
     if (tab == p->tab || !pause_there(g, tab)) return;
     show(p, m, g, tab);
     p->on_row = true;
@@ -79,9 +83,16 @@ static void step_inventory(Pause *p, Menu *m, Game *g, const Rom *rom, uint8_t b
     }
 }
 
-static void step_map(Pause *p, Menu *m, const Game *g, uint8_t buttons, uint8_t fresh) {
-    worldmap_step(&p->map, p->dungeon_map ? 0 : buttons);
-    if (fresh & BTN_A && has_dungeon_map(g) && change_on(g, CHANGE_WORLD_MAP)) p->dungeon_map = !p->dungeon_map;
+/* Between the map of where he is and the world's, if there are both. */
+static void switch_map(Pause *p, Game *g) {
+    if (!has_local_map(g) || !change_on(g, CHANGE_WORLD_MAP)) return;
+    p->local_map = !p->local_map;
+    g->effect = SOUND_MOVE;
+}
+
+static void step_map(Pause *p, Menu *m, Game *g, uint8_t buttons, uint8_t fresh) {
+    worldmap_step(&p->map, p->local_map ? 0 : buttons);
+    if (fresh & BTN_A) switch_map(p, g);
     if (fresh & BTN_B) pause_close(p, m);
 }
 
@@ -177,13 +188,26 @@ int tab_at(int x, int y) {
     return tab < TAB_COUNT ? tab : -1;
 }
 
+void pause_tap(Pause *p, Menu *m, Game *g, int x, int y) {
+    const int tab = tab_at(x, y);
+    if (tab >= 0) pause_go(p, m, g, (PauseTab)tab);
+    if (tab >= 0 || p->tab != TAB_MAP) return;
+    if (p->local_map ? x >= AREAMAP_PANEL_X && y >= AREAMAP_HINT_Y - 8 : x < LOCAL_X + LOCAL_W && y >= TABS_H && y < LOCAL_Y + 24) switch_map(p, g);
+}
+
+static void render_map(const Pause *p, const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
+    if (p->local_map && in_dungeon(g)) render_dungeonmap(g, p->map.clock, out);
+    else if (p->local_map) render_areamap(g, p->map.clock, out);
+    else render_worldmap(g, &p->map, out);
+    if (p->local_map || !has_local_map(g)) return;
+    worldmap_text(SIGN_OK " FOR", LOCAL_X, LOCAL_Y, out);
+    worldmap_text("LOCAL", LOCAL_X, LOCAL_Y + 12, out);
+}
+
 void render_pause(const Pause *p, const Menu *m, const Display *d, const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     switch (p->tab) {
     case TAB_INV: render_menu(m, g, rom, out); break;
-    case TAB_MAP:
-        if (p->dungeon_map) render_dungeonmap(g, p->map.clock, out);
-        else render_worldmap(g, &p->map, out);
-        break;
+    case TAB_MAP: render_map(p, g, out); break;
     case TAB_OPTS: render_options(d, g, p->option, p->on_row, out); break;
     default: render_savemenu(&p->saves, rom, !p->on_row, out); break;
     }

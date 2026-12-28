@@ -12,7 +12,7 @@ enum { SIZE = 12, LEFT = 8, TOP = 40, MAP_SIZE = SIZE * MAZE_SIZE, DOOR = 4, SHO
 enum { TITLE_Y = 24, PANEL_X = 208, ITEMS_Y = 44, KEY_Y = 76, KEY_STEP = 16, HINT_Y = 192 };
 enum { BLACK = 0x0F, GREY = 0x00, BLUE = 0x1C, WHITE = 0x30 };
 
-enum { MARK_YOU = MARK_EXIT + 1 };
+enum { MARK_YOU = MARK_EXIT + 1, MARK_HOLE };
 
 static const struct {
     const char *name;
@@ -27,6 +27,8 @@ static const struct {
         "...11...", "..1221..", ".122221.", "12222221", "11122111", "..1221..", "..1221..", "..1111.." } },
     [MARK_YOU] = { "YOU", { 0, 0x0F, 0x27, 0x30 }, {
         "11111111", "12222221", "12222221", "12222221", "12222221", "12222221", "12222221", "11111111" } },
+    [MARK_HOLE] = { "HOLE", { 0, 0x0F, 0x0F, 0x0F }, {
+        "..1111..", ".111111.", "11111111", "11111111", "11111111", "11111111", ".111111.", "..1111.." } },
 };
 
 static void box(int x, int y, int w, int h, int color, uint8_t out[VIEW_H][VIEW_W]) {
@@ -50,6 +52,11 @@ static void draw_mark(int mark, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
     for (int row = 0; row < 8; row++)
         for (int col = 0; col < 8; col++)
             if (MARKS[mark].art[row][col] != '.') out[y + row][x + col] = MARKS[mark].colors[MARKS[mark].art[row][col] - '0'];
+}
+
+void draw_pin(Pin pin, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+    static const uint8_t mark[PIN_COUNT] = { [PIN_YOU] = MARK_YOU, [PIN_SHOP] = MARK_SHOP, [PIN_DUNGEON] = MARK_HOLE };
+    if (pin != PIN_NONE) draw_mark(mark[pin], x, y, out);
 }
 
 static void draw_key(int mark, int line, uint8_t out[VIEW_H][VIEW_W]) {

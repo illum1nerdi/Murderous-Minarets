@@ -83,6 +83,9 @@ static void check_row(void) {
     press(BTN_RIGHT);
     check(at(TAB_MAP, true), "right is the map");
     save("map");
+    press(BTN_A);
+    check(!p.local_map, "A goes from the local map to the world's");
+    save("map-world");
     press(BTN_RIGHT);
     check(at(TAB_OPTS, true), "then the options");
     save("options-row");
@@ -120,6 +123,7 @@ static void check_row(void) {
     check(at(TAB_MAP, true), "Select goes to the map");
     check(press(BTN_B) == PAUSE_NOTHING && !p.open, "where B closes it, and saves nothing");
     begin(TAB_MAP);
+    press(BTN_A);
     const int scroll = p.map.scroll;
     press(BTN_UP | BTN_RIGHT);
     check(at(TAB_MAP, true) && p.map.scroll < scroll, "a slanted push scrolls the map and turns no page");
@@ -157,6 +161,7 @@ static void check_items(void) {
     g.leaving = LEAVE_NO;
     change_set(&g, CHANGE_SAVE, false);
     change_set(&g, CHANGE_WORLD_MAP, false);
+    change_set(&g, CHANGE_AREA_MAP, false);
     begin(TAB_OPTS);
     save("no-map-no-save");
     turn(1);
@@ -176,7 +181,7 @@ static void check_options(void) {
     check(p.option == OPTION_GAMEPLAY, "and stops at the last");
     check(press(BTN_A) == PAUSE_OPTION && modern_state(&g, MODERN_GAMEPLAY) == MODERN_OFF, "modern gameplay off");
     check(!change_on(&g, CHANGE_MINIMAP) && !change_on(&g, CHANGE_CHESTS) && !change_on(&g, CHANGE_DOOR), "with the rules, the small map and the fixes");
-    check(change_on(&g, CHANGE_SAVE) && change_on(&g, CHANGE_WORLD_MAP) && change_on(&g, CHANGE_DUNGEON_MAP), "but the pages stay");
+    check(change_on(&g, CHANGE_SAVE) && change_on(&g, CHANGE_WORLD_MAP) && change_on(&g, CHANGE_AREA_MAP) && change_on(&g, CHANGE_DUNGEON_MAP), "but the pages stay");
     check(change_on(&g, CHANGE_NEW_MUSIC) && change_on(&g, CHANGE_BAR), "and the rest is not touched");
     press(BTN_UP);
     press(BTN_LEFT);
@@ -309,6 +314,60 @@ static void draw_signals(void) {
     }
 }
 
+/* Outside the dungeons: every square of an area fits on its map, with only what he has seen. */
+static void check_areas(void) {
+    for (int room = 0; room < ROOM_COUNT; room++) {
+        if (world_area(room) == AREA_UNUSED || world_area(room) == AREA_SHOP || room == ROOM_MAZE || room == ROOM_MAZE_SHOP) continue;
+        for (int screen = 0; screen < world_screens(room); screen++) {
+            g.map = (Map){ 0 };
+            g.room.id = room;
+            map_visit(&g.map, room, screen);
+            p = (Pause){ 0 };
+            pause_open(&p, &m, &g, none, TAB_MAP);
+            check(p.open && p.local_map, "every room outside the dungeons has a local map");
+            p.map.clock = 0;
+            render_pause(&p, &m, &d, &g, &rom, view);
+            int you = 0, floor = 0;
+            for (int y = 40; y < 232; y++)
+                for (int x = 8; x < 176; x++) you += view[y][x] == 0x27, floor += view[y][x] == 0x1C || view[y][x] == 0x17;
+            if (you != 36 || floor < 100 || floor > 192) printf("room %02X screen %d: %d and %d dots\n", room, screen, you, floor), problems++;
+        }
+    }
+    g.map = (Map){ 0 };
+    g.map.entrances = 0x3FF;
+    for (int room = 0; room < ROOM_COUNT; room++)
+        if (map_original(room) == room && world_area(room) != AREA_SHOP) g.map.visited[room] = 0xFF;
+    static const struct { uint8_t room, screen; const char *name; } PLACE[] = { { 0x26, 0, "area-castle" }, { 1, 2, "area-tower-1" }, { 0x1F, 0, "area-tower-6" }, { 0x24, 0, "area-tower-7" }, { 0x39, 1, "area-last" } };
+    for (size_t i = 0; i < sizeof PLACE / sizeof *PLACE; i++) {
+        g.room.id = PLACE[i].room;
+        map_visit(&g.map, PLACE[i].room, PLACE[i].screen);
+        begin(TAB_MAP);
+        render_pause(&p, &m, &d, &g, &rom, view);
+        static uint32_t pixels[VIEW_H][VIEW_W];
+        for (int y = 0; y < VIEW_H; y++)
+            for (int x = 0; x < VIEW_W; x++) pixels[y][x] = nes_color[view[y][x] & 63];
+        write_picture(PLACE[i].name, pixels[0], VIEW_W);
+    }
+    pause_tap(&p, &m, &g, 190, 200);
+    check(!p.local_map, "a finger on the words goes to the world's");
+    pause_tap(&p, &m, &g, 100, 150);
+    check(!p.local_map, "but not one on the map");
+    pause_tap(&p, &m, &g, 20, 40);
+    check(p.local_map, "and one on its button goes back");
+    pause_tap(&p, &m, &g, 150, 10);
+    check(at(TAB_OPTS, true), "a finger on a page's button opens it");
+    begin(TAB_MAP);
+    press(BTN_A);
+    press(BTN_SELECT);
+    begin(TAB_MAP);
+    check(p.local_map, "it starts with the local map every time");
+    change_set(&g, CHANGE_AREA_MAP, false);
+    begin(TAB_MAP);
+    press(BTN_A);
+    check(!p.local_map, "without its switch there is only the world's");
+    change_set_all(&g, true);
+}
+
 int main(int argc, char **argv) {
     static uint8_t image[16 + ROM_PRG_SIZE + 1];
     FILE *f = argc > 2 ? fopen(argv[1], "rb") : NULL;
@@ -331,10 +390,14 @@ int main(int argc, char **argv) {
     g.map.dungeon_maps = g.map.compasses = 0x3FF;
     for (int i = 0; i < 3; i++) game_step(&g, &rom, 0);
     begin(TAB_MAP);
-    check(p.dungeon_map, "in a dungeon its own map comes first");
+    check(p.local_map, "in a dungeon its own map comes first");
     save("dungeon");
     press(BTN_A);
-    check(!p.dungeon_map && p.open, "and A goes to the world's");
+    check(!p.local_map && p.open, "and A goes to the world's");
+    save("dungeon-world");
+    press(BTN_A);
+    check(p.local_map, "and back");
+    check_areas();
     printf("%d problems\n", problems);
     return problems > 0;
 }
