@@ -12,7 +12,7 @@ enum { ENTRANCE_COUNT = 10, MAZE_CELLS = 256 };
 typedef enum { FIND_NONE, FIND_MAP, FIND_COMPASS } DungeonFind;
 enum { FIND_KINDS = 2, FOUND_HEART, FOUND_TREASURE /* not a dungeon's, but told in the same way, with a tune: his most health went up, or he took found_item */ };
 
-/* One that was dropped and not taken yet. It lies there however often he leaves. */
+/* One that was dropped and not taken yet. It lies there however often he leaves, until another enemy drops it anew. */
 typedef struct {
     bool lies;
     uint8_t cell, x, y;

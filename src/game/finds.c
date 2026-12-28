@@ -72,7 +72,7 @@ bool finds_slay(Game *g, int slot, int x, int y) {
     for (int item = FIND_MAP; item <= FIND_COMPASS; item++) {
         Dropped *drop = &g->map.dropped[g->map.dungeon][item - 1];
         seed = seed * 1103515245u + 12345u;
-        if ((seed >> 16) % odds != 0 || drop->lies || (item == FIND_MAP ? g->map.dungeon_maps : g->map.compasses) & bit) continue;
+        if ((seed >> 16) % odds != 0 || (drop->lies && drop->cell == g->map.cell) || (item == FIND_MAP ? g->map.dungeon_maps : g->map.compasses) & bit) continue;
         coins_ground(g, &x, &y);
         *drop = (Dropped){ .lies = true, .cell = g->map.cell, .x = (uint8_t)x, .y = (uint8_t)y };
         any = true;

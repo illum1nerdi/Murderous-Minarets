@@ -4,7 +4,8 @@
 
 /* The first enemy slain in a dungeon drops its Map with a chance of 1 in FIND_ODDS, and
  * the same again for its Compass. Each one slain there takes FIND_STEP off that number,
- * until the drop is certain. */
+ * until the drop is certain. One he has left lying in another cell can drop again, and then
+ * lies only in the new place. */
 enum { FIND_ODDS = 200, FIND_STEP = 1 };
 
 /* An enemy is gone, at this place on the screen: true if it dropped one of them. */

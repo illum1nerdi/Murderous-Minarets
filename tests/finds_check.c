@@ -222,6 +222,16 @@ int main(int argc, char **argv) {
             while (!lies(d, item) && kills < 250) slay(0x40, 0xA8), kills++;
             check(lies(d, item), d, "it never drops");
             const Dropped drop = game.map.dropped[d][item - 1];
+            game.x = 0xA0, game.y = 0xA8; /* out of reach of it */
+            slay(0x40, 0x98);
+            check(memcmp(&drop, &game.map.dropped[d][item - 1], sizeof drop) == 0, d, "it moves though he is in the same cell");
+            static Game kept;
+            kept = game;
+            enter(d, maze_neighbor(drop.cell, SIDE_LEFT));
+            game.map.maze_kills[d] = FIND_ODDS - 1;
+            slay(0x40, 0xA8);
+            check(lies(d, item) && map_find(&game.map, game.map.cell) != FIND_NONE && map_find(&game.map, drop.cell) == FIND_NONE, d, "one left behind doesn't drop again");
+            game = kept;
             enter(d, maze_neighbor(drop.cell, SIDE_UP));
             for (int i = 0; i < 400; i++) step(0);
             check(map_find(&game.map, game.map.cell) == FIND_NONE, d, "it follows him");
