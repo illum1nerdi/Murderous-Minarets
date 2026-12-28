@@ -230,11 +230,109 @@ static void check_necklace_shown(void) {
     check(memcmp(without, with, sizeof with) == 0, "no necklace shown once it is gone");
 }
 
+static int mace_steps(uint8_t clock) {
+    int steps = 0;
+    game_start(&g, &rom);
+    game_step(&g, &rom, 0);
+    g.clock = clock;
+    item_take(&g, ITEM_MAGIC_MACE);
+    item_use(&g, &rom, 0);
+    for (; g.inv.spell[SPELL_MACE] && steps < 2000; steps++) {
+        memset(g.enemy, 0, sizeof g.enemy);
+        game_step(&g, &rom, 0);
+    }
+    return steps;
+}
+
+static Enemy target(int dx) {
+    return (Enemy){ .built = true, .twin = -1, .body = -1, .type = 0x00, .hp = 250, .view_x = (int16_t)(g.x + dx), .view_y = g.y };
+}
+
+/* The Magic Mace: swords fly beside it, both strike, and with its switch off it is the
+ * original's again, which takes the sword's place for 16 seconds. */
+static void check_mace(void) {
+    static uint8_t view[VIEW_H][VIEW_W], other[VIEW_H][VIEW_W];
+    for (int shot = 0; shot < 3; shot++)
+        for (int on = 0; on < 2; on++) {
+            game_start(&g, &rom);
+            change_set(&g, CHANGE_MACE, on);
+            for (int i = 0; i < 20; i++) memset(g.enemy, 0, sizeof g.enemy), game_step(&g, &rom, BTN_RIGHT);
+            g.inv.worn[WORN_SHOT] = (uint8_t)(shot == 0 ? 0 : shot == 1 ? ITEM_DOUBLE_SHOT : ITEM_PARALLEL_SHOT);
+            g.inv.worn[WORN_SHIELD] = ITEM_SHIELD;
+            item_take(&g, ITEM_MAGIC_MACE);
+            item_use(&g, &rom, 0);
+            game_step(&g, &rom, 0);
+            check(on ? g.mace.active && !g.sword.active : !g.mace.active && g.sword.active, "where the mace is");
+            g.effect = SOUND_NONE;
+            game_step(&g, &rom, BTN_A);
+            /* The original's Double Shot still throws its second sword, which is gone in the next step. */
+            const bool blinks = !on && shot == 1;
+            check(g.effect == (on || blinks ? SOUND_THROW : SOUND_NONE), "a throw is heard");
+            game_step(&g, &rom, 0);
+            game_step(&g, &rom, BTN_A);
+            check(g.second.active == ((on && shot) || blinks), "the second sword");
+            if (!on) continue;
+            const int x = g.sword.x;
+            for (int i = 0; i < 10; i++) {
+                memset(g.enemy, 0, sizeof g.enemy);
+                game_step(&g, &rom, 0);
+                const int dx = g.mace.x - g.x, dy = g.mace.y - (g.y - 8);
+                check(g.mace.active && dx * dx + dy * dy < 40 * 40, "the mace stays by him");
+            }
+            check(g.sword.active && g.sword.x > x, "while the sword flies on");
+            if (shot == 1) g.second.y += 20; /* a first throw may send both at once, one behind the other */
+            for (int art = 0; art < 2; art++) {
+                g.new_art = art;
+                render_game(&g, &rom, view);
+                Sword *const each[] = { &g.sword, &g.second, &g.mace };
+                for (int i = 0; i < 3; i++) {
+                    const Sword was = *each[i];
+                    each[i]->active = false;
+                    render_game(&g, &rom, other);
+                    check((memcmp(view, other, sizeof view) != 0) == was.active, "each is drawn");
+                    *each[i] = was;
+                }
+            }
+            game_step(&g, &rom, BTN_B);
+            check(!g.shield, "no shield meanwhile");
+            /* One enemy in the sword's way, and one in the mace's. */
+            memset(g.enemy, 0, sizeof g.enemy);
+            g.enemy[1] = target(0), g.enemy[1].view_x = g.sword.x, g.enemy[1].view_y = g.sword.y;
+            g.enemy[2] = target(0), g.enemy[2].view_x = g.mace.x, g.enemy[2].view_y = g.mace.y;
+            enemies_struck(&g, &rom);
+            check(g.enemy[1].hp < 250 && !g.sword.active, "the sword strikes");
+            check(g.enemy[2].hp < 250, "and so does the mace");
+            memset(g.enemy, 0, sizeof g.enemy);
+            game_step(&g, &rom, 0);
+            check(g.mace.active, "which whirls on");
+            /* Flipped on the way, neither gets stuck. */
+            change_set(&g, CHANGE_MACE, false);
+            game_step(&g, &rom, 0);
+            check(!g.mace.active && g.sword.active && !g.second.active, "switched off, it takes the sword's place");
+            change_set(&g, CHANGE_MACE, true);
+            g.inv.spell[SPELL_MACE] = 0;
+            for (int i = 0; i < 300; i++) memset(g.enemy, 0, sizeof g.enemy), game_step(&g, &rom, 0);
+            check(!g.mace.active && !g.sword.active && !g.second.active, "all gone in the end");
+        }
+    int least = 2000, most = 0;
+    for (int clock = 0; clock < 256; clock++) {
+        const int steps = mace_steps((uint8_t)clock);
+        if (steps < least) least = steps;
+        if (steps > most) most = steps;
+    }
+    printf("the mace lasts %d to %d steps\n", least, most);
+    check(least >= 1180 && most <= 1212, "the mace lasts 20 seconds");
+    change_set(&g, CHANGE_MACE, false);
+    const int old = mace_steps(0);
+    check(old > 945 && old <= 960, "or 16 with the switch off");
+    change_set(&g, CHANGE_MACE, true);
+}
+
 /* The countdown against the clock: it says how many seconds are left, and the bells are back
  * in the status bar once the spell is gone. */
 static void check_timers(void) {
     static const struct { uint8_t item, spell, seconds; } timed[] = {
-        { ITEM_GREEN_CRYSTAL, SPELL_FREEZE, 9 }, { ITEM_BLUE_NECKLACE, SPELL_BLUE_NECKLACE, 13 }, { ITEM_MAGIC_MACE, SPELL_MACE, 16 },
+        { ITEM_GREEN_CRYSTAL, SPELL_FREEZE, 9 }, { ITEM_BLUE_NECKLACE, SPELL_BLUE_NECKLACE, 13 }, { ITEM_MAGIC_MACE, SPELL_MACE, 20 },
         { ITEM_GREEN_NECKLACE, SPELL_GREEN_NECKLACE, 9 }, { ITEM_FIGURE, SPELL_FIGURE, 16 },
     };
     enum { TIMED = sizeof timed / sizeof *timed };
@@ -547,6 +645,7 @@ int main(int argc, char **argv) {
     check_using();
     check_gear();
     check_crystal();
+    check_mace();
     check_pictures();
     check_death_save();
     check_heart();

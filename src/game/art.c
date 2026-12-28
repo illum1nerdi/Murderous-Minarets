@@ -250,8 +250,8 @@ static void draw_recolored(const Game *g, const Rom *rom, int frame, const uint8
 
 static const uint8_t FIERY[4] = { 0, 0x27, 0x37, 0x16 };
 
-void art_mace(const Game *g, const Rom *rom, int frame, uint8_t out[VIEW_H][VIEW_W]) {
-    draw_recolored(g, rom, frame, FIERY, g->sword.x, g->sword.y, out);
+void art_mace(const Game *g, const Rom *rom, const Sword *mace, int frame, uint8_t out[VIEW_H][VIEW_W]) {
+    draw_recolored(g, rom, frame, FIERY, mace->x, mace->y, out);
 }
 
 void art_flame(const Game *g, const Rom *rom, int frame, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {

@@ -7,7 +7,7 @@ void shield_step(Game *g) {
     if (g->shield_rings) g->shield_rings--;
     g->shield = 0;
     if (!change_on(g, CHANGE_RAISED_SHIELD) || !(g->buttons & BTN_B) || game_in_shop(g)) return;
-    if (g->inv.spell[SPELL_MACE] || g->shown_dir == FACE_NONE || g->shown_dir >= FACE_DOORWAY) return; /* the mace takes both hands */
+    if (g->inv.spell[SPELL_MACE] || g->shown_dir == FACE_NONE || g->shown_dir >= FACE_DOORWAY) return; /* what the mace costs him */
     if (worn >= ITEM_SHIELD && worn <= ITEM_KINGS_SHIELD) g->shield = (uint8_t)(worn - ITEM_SHIELD + 1);
     else if (worn == ITEM_CURSED_SHIELD) g->shield = SHIELD_CURSED;
 }

@@ -460,11 +460,14 @@ What an item does is in `src/game/inventory.c`, from the original's code: buying
 using and dropping. The status screen shows what he carries and wears, and it and the
 merchants' screen explain the highlighted item (`item_help` in `src/game/names.c`).
 `build/items_check` with the ROM's path tests the rules, and `tests/compare_items.py`
-uses every item in the original and here and compares what follows. Five things differ
+uses every item in the original and here and compares what follows. Six things differ
 on purpose: the Blue Crystal strikes up to four enemies in sight as he goes back to the room, and
 can't be used up with none there (the original has a routine for it but never calls it),
 the sword still flies while the Green Crystal holds the enemies, the Green Necklace no
-longer turns a weak hit into a deadly one, and the Evil Bell cannot be used up. The Red
+longer turns a weak hit into a deadly one, the Evil Bell cannot be used up, and
+he throws his swords while the Magic Mace circles him, which lasts 20 seconds instead of 16 (`mace`). The mace
+has a place of its own, `Game.mace`; with the switch off it is the first sword, as in the original. A spell's
+count is a byte, also in the save, so the mace leaves out every fifth turn to last longer. The Red
 Necklace, which does nothing in the original, saves him from death once while he carries
 it: it breaks, and he has half his health back, safe for 3 seconds. If he fell off an edge, he is back where he came
 into the room. While he carries one it shows at the end of a shorter health bar (`deathsave`). Spells that wear off take the bells' place

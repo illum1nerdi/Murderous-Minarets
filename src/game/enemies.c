@@ -415,6 +415,7 @@ void enemies_struck(Game *g, const Rom *rom) {
         if (g->enemy[i].stun && ++g->enemy[i].stun == STUN_LENGTH) g->enemy[i].stun = 0;
     sword_strikes(g, &g->sword, strength);
     sword_strikes(g, &g->second, strength);
+    sword_strikes(g, &g->mace, strength);
     crystal_strikes(g, strength);
 }
 

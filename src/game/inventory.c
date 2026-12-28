@@ -230,8 +230,13 @@ Buy shop_buy(Game *g, const Rom *rom, int place) {
     return BUY_DONE;
 }
 
+/* The mace lasts a quarter longer than its count, which has to fit in a byte: it leaves out
+ * every fifth turn, and so also goes on from a save made when it was shorter. */
+static bool mace_lasts(const Game *g) { return change_on(g, CHANGE_MACE); }
+
 int spell_left(const Game *g, Spell spell) {
-    return g->inv.spell[spell] ? spell_length[spell] - g->inv.spell[spell] : 0;
+    const int left = g->inv.spell[spell] ? spell_length[spell] - g->inv.spell[spell] : 0;
+    return spell == SPELL_MACE && mace_lasts(g) ? (left * 5 + 3) / 4 : left;
 }
 
 int spell_seconds(const Game *g, Spell spell) {
@@ -241,8 +246,9 @@ int spell_seconds(const Game *g, Spell spell) {
 
 void inventory_tick(Game *g) {
     if (g->clock & 3) return;
+    const bool mace_waits = mace_lasts(g) && (g->clock >> 2) % 5 == 0;
     for (int i = 0; i < SPELL_COUNT; i++)
-        if (g->inv.spell[i] && ++g->inv.spell[i] == spell_length[i]) g->inv.spell[i] = 0;
+        if (g->inv.spell[i] && !(i == SPELL_MACE && mace_waits) && ++g->inv.spell[i] == spell_length[i]) g->inv.spell[i] = 0;
 }
 
 void inventory_enter(Game *g) {

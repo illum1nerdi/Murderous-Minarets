@@ -153,12 +153,15 @@ static void render_behind(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIE
     draw_fires(g, rom, out);
     if (g->new_art) {
         if (g->second.active) art_sword(g, rom, &g->second, rom_byte(rom, 0, SWORD_FRAMES + g->second.dir), out);
-        if (g->sword.active && g->inv.spell[SPELL_MACE]) art_mace(g, rom, rom_byte(rom, 0, MACE_FRAMES + (g->clock >> 4 & 3u)), out);
-        else if (g->sword.active) art_sword(g, rom, &g->sword, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), out);
+        if (g->sword.active && !mace_is_sword(g)) art_sword(g, rom, &g->sword, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), out);
     } else if (g->second.active) sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->second.dir), 0, g->second.x, g->second.y, out);
-    if (g->sword.active && !g->new_art) {
-        const int frame = g->inv.spell[SPELL_MACE] ? MACE_FRAMES + (g->clock >> 4 & 3) : SWORD_FRAMES + g->sword.dir;
-        sprite_16x16(room, rom, rom_byte(rom, 0, (unsigned)frame), 0, g->sword.x, g->sword.y, out);
+    if (g->sword.active && !g->new_art && !mace_is_sword(g))
+        sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), 0, g->sword.x, g->sword.y, out);
+    const Sword *mace = mace_is_sword(g) ? &g->sword : &g->mace;
+    if (mace->active) {
+        const int frame = rom_byte(rom, 0, MACE_FRAMES + (g->clock >> 4 & 3u));
+        if (g->new_art) art_mace(g, rom, mace, frame, out);
+        else sprite_16x16(room, rom, frame, 0, mace->x, mace->y, out);
     }
 }
 
@@ -194,6 +197,7 @@ static void look_right(Game *g, int by) {
     for (int i = 0; i < ENEMY_MAX; i++) g->enemy[i].view_x = (int16_t)(g->enemy[i].view_x - by);
     g->sword.x = (int16_t)(g->sword.x - by);
     g->second.x = (int16_t)(g->second.x - by);
+    g->mace.x = (int16_t)(g->mace.x - by);
 }
 
 void render_wide(const Game *g, const Rom *rom, WidePicture *out) {

@@ -9,7 +9,7 @@ typedef enum { WORN_HELMET, WORN_SHIELD, WORN_ARMOR, WORN_SWORD, WORN_SHOT, WORN
 
 enum { CARRY_MAX = 9 };
 
-/* Spells that wear off count up from 1 every fourth step; 0 is not in effect. */
+/* Spells that wear off count up from 1 every fourth step (the mace a little slower); 0 is not in effect. */
 typedef enum { SPELL_FREEZE, SPELL_BLUE_NECKLACE, SPELL_MACE, SPELL_GREEN_NECKLACE, SPELL_FIGURE, SPELL_COUNT } Spell;
 
 typedef struct {

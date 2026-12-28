@@ -82,7 +82,7 @@ bool finds_slay(Game *g, int slot, int x, int y) {
 
 static void hold_up(Game *g) {
     g->found_clock = HOLD_STEPS;
-    g->sword = g->second = (Sword){ 0 };
+    g->sword = g->second = g->mace = (Sword){ 0 };
     g->shown_dir = FACE_DOWN;
     g->frame_bottom = FRONT_BOTTOM;
     g->frame_top = FRONT_TOP;

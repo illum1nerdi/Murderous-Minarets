@@ -23,7 +23,7 @@ static void next(Game *g, EndingScene scene) {
 
 static void clear(Game *g) {
     enemies_clear(g);
-    g->sword = g->second = (Sword){ 0 };
+    g->sword = g->second = g->mace = (Sword){ 0 };
     g->flash = 0;
 }
 

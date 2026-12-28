@@ -36,6 +36,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - A hidden heart that raises your most health, or an item found in a tower or on a ledge, stops the action for a fanfare and a sign.
 - Better gear is for good. You can't put on a helmet, shield, armor, sword or gloves weaker than what you wear, and merchants won't sell you any.
 - You can raise your shield to stop shots from the front.
+- You can throw your sword while the Magic Mace circles you, and it stays for 20 seconds instead of 16.
 - A hit throws you back only half as far, and nothing can hurt you for a second after it. You blink meanwhile.
 - The camera shows more of what lies ahead of you.
 - Every enemy you kill drops a coin or hearts, where you can reach it. The more health it had, the better the drop: coins of 1 to 50, and one, two or three hearts that heal 10, 20 or 30. A drop stays for 10 seconds and blinks before it goes.

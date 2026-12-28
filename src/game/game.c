@@ -316,17 +316,20 @@ static void fly(const Game *g, Sword *s, uint8_t *diagonal_step) {
     }
 }
 
-/* The magic mace stands in for the sword, and whirls around him. */
-static void whirl(Game *g) {
+bool mace_is_sword(const Game *g) {
+    return g->inv.spell[SPELL_MACE] && !change_on(g, CHANGE_MACE);
+}
+
+/* The magic mace whirls around him. */
+static void whirl(Game *g, Sword *mace) {
     Inventory *inv = &g->inv;
     inv->mace_x = (int8_t)(inv->mace_x - (inv->mace_y >> 1));
     inv->mace_y = (int8_t)(inv->mace_y + (inv->mace_x >> 1));
     const unsigned y = (uint8_t)(g->y - 8) + (unsigned)(uint8_t)inv->mace_y;
-    g->sword.y = (uint8_t)y;
+    mace->y = (uint8_t)y;
     const int x = g->x + inv->mace_x + (y > 0xFF); /* a pixel off below him, as in the original */
-    g->sword.x = (int16_t)(sight_extra(g) ? x : (uint8_t)x);
-    g->sword.active = true;
-    g->second = (Sword){ 0 };
+    mace->x = (int16_t)(sight_extra(g) ? x : (uint8_t)x);
+    mace->active = true;
 }
 
 static bool pressed(uint8_t *latch, uint8_t button) {
@@ -340,9 +343,12 @@ static void step_sword(Game *g, uint8_t buttons) {
     /* The original stops the swords along with the enemies, and he can throw none. */
     if (!change_on(g, CHANGE_GREEN_CRYSTAL) && g->inv.spell[SPELL_FREEZE]) return;
     Sword *s = &g->sword, *second = &g->second;
-    if (g->inv.spell[SPELL_MACE]) {
-        whirl(g);
+    g->mace = (Sword){ 0 };
+    if (mace_is_sword(g)) {
+        whirl(g, s);
+        *second = (Sword){ 0 };
     } else {
+        if (g->inv.spell[SPELL_MACE]) whirl(g, &g->mace);
         fly(g, s, &g->sword_diagonal_step);
         fly(g, second, &g->second_diagonal_step);
     }
@@ -479,7 +485,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     }
     if (warp.room != ROOM_MAZE) {
         g->shown_dir = FACE_DOWN;
-        g->sword = g->second = (Sword){ 0 };
+        g->sword = g->second = g->mace = (Sword){ 0 };
     }
     g->leaving = LEAVE_NO;
     g->fade = 0;
@@ -544,7 +550,7 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
         }
     }
     step_sword(g, buttons);
-    if (arriving && g->room.id == ROOM_MAZE) g->sword.y = g->second.y = 0xF0; /* no sword lasts past the first step in a cell */
+    if (arriving && g->room.id == ROOM_MAZE) g->sword.y = g->second.y = g->mace.y = 0xF0; /* no sword lasts past the first step in a cell */
     enemies_move(g, rom);
     if (arriving) {
         if (g->room.id == ROOM_MAZE) enemies_settle(g, rom);

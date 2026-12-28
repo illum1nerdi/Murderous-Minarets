@@ -17,7 +17,7 @@ static bool hits(const Sword *s) {
 
 void chest_struck(Game *g) {
     if (g->chest_smoke && ++g->chest_smoke == SMOKE_LENGTH) g->chest_smoke = 0;
-    Sword *sword = hits(&g->sword) ? &g->sword : hits(&g->second) ? &g->second : 0;
+    Sword *sword = hits(&g->sword) ? &g->sword : hits(&g->second) ? &g->second : hits(&g->mace) ? &g->mace : 0;
     if (!sword || !chest_here(g)) return;
     *sword = (Sword){ 0 };
     g->map.chests_broken[g->map.dungeon][g->map.cell / 8] |= (uint8_t)(1 << g->map.cell % 8);

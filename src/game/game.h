@@ -73,6 +73,7 @@ typedef struct Game {
     uint8_t pit_contacts;
 
     Sword sword, second; /* second: only with a Double or a Parallel Shot */
+    Sword mace; /* circles him beside them; with the switch mace off it is the first sword instead, see mace_is_sword */
     uint8_t sword_button, second_button;
 
     uint16_t hp, hp_max;
@@ -135,6 +136,9 @@ void game_step_with(Game *game, const Rom *rom, uint8_t buttons, uint8_t roll);
 
 /* No sword is thrown and no shield raised at a merchant's. */
 bool game_in_shop(const Game *game);
+
+/* In the original the Magic Mace takes the place of the first sword, and he throws none. */
+bool mace_is_sword(const Game *game);
 
 /* How long a hit throws him back. */
 int hurt_length(const Game *game);

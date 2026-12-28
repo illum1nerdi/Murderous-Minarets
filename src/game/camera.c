@@ -36,8 +36,9 @@ static void shift_sword(const Game *g, Sword *s, bool whirls, int dx, int dy) {
 }
 
 static void shift_swords(Game *g, int dx, int dy) {
-    shift_sword(g, &g->sword, g->inv.spell[SPELL_MACE], dx, dy);
+    shift_sword(g, &g->sword, mace_is_sword(g), dx, dy);
     shift_sword(g, &g->second, false, dx, dy);
+    shift_sword(g, &g->mace, true, dx, dy);
 }
 
 void view_right(Game *g) {

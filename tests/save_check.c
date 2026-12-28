@@ -154,6 +154,7 @@ static void try_here(void) {
     before.shot = again.shot;
     before.sword = again.sword;
     before.second = again.second;
+    before.mace = again.mace;
     /* Nor is he still holding up what he had just found; it is his all the same. */
     before.found = again.found;
     before.found_item = again.found_item;
