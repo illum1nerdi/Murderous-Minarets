@@ -46,6 +46,10 @@ so that it needs no other library:
 `recomplauncher.json` from the top of that zip: which ROM to ask for, how to start the game, and
 which settings to show. Keep it in step with the options in `src/main.c`.
 
+To put out a release, raise the version in `CMakeLists.txt`, `src/main.c` and the AppImage's name in
+`recomplauncher.json`, `README.md` and here. Build the zip and the AppImage from that commit, tag it `v0.1.0` and
+attach both. The top of the zip must hold `recomplauncher.json`.
+
 - It starts the game with `--game` and the ROM. If that ROM is wrong, the game ends with code 20 and the launcher explains.
 - It names a folder in `RECOMPLAUNCHER_DATA`. All the game writes must go there, so ask `data_folder()` in `src/platform/folder.c` for the place. New save files belong in `saves` in `recomplauncher.json`.
 - `RECOMPLAUNCHER_MODE` is `bigpicture` in its view for televisions, and the game then starts in full screen.

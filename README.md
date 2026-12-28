@@ -8,8 +8,8 @@ with a controller or the keyboard.
 and text from your ROM file of the USA release each time it starts. No ROM and none of the
 original's graphics, music or story are included here.
 
-The game can be played from the title screen to the ending. It runs on Windows,
-[Linux](#linux) and [Android](#android), and you build it yourself.
+The game can be played from the title screen to the ending. [Download it](https://github.com/illum1nerdi/Murderous-Minarets/releases/latest)
+for Windows or [Linux](#linux), or build it yourself, also for [Android](#android).
 
 ## What's new
 
@@ -45,23 +45,14 @@ graphics, music and gameplay off, each on its own. Nearly every single change al
 
 ## Getting started
 
-### 1. Build it
+### 1. Download it
 
-You need Git, CMake 3.20 or later, Ninja and a C compiler. It is built and tested on Windows with
-GCC from [MSYS2](https://www.msys2.org/). In MSYS2's MINGW64 shell, this installs everything:
+Take the file for your system from the [latest release](https://github.com/illum1nerdi/Murderous-Minarets/releases/latest):
 
-```sh
-pacman -S git mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-sdl3
-```
+- **Windows:** unpack `...-Windows-x64.zip` into a folder of its own and start `MurderousMinarets.exe`. The program isn't signed, so Windows may warn you the first time.
+- **Linux:** make `...-Linux-x64.AppImage` executable and start it. It is for 64-bit PCs with a system from 2022 or later.
 
-Then, in the folder with this file:
-
-```sh
-cmake -S . -B build -G Ninja
-cmake --build build
-```
-
-If SDL3 3.4 or later isn't installed, CMake downloads and builds it, which takes longer.
+There is no Android download yet. To build any of them yourself, see [Building](#building).
 
 ### 2. Add your ROM
 
@@ -70,18 +61,14 @@ window. It must be the unmodified USA release of *Deadly Towers*, with the usual
 131,088 bytes in all. The game checks this and says so if the file is another. It remembers where
 the file is, and only asks again if it is gone.
 
-You can also make a folder named `rom` beside this file and put the `.nes` file in it, under any
+You can also make a folder named `rom` beside the program, or beside this file if you built the game, and put the `.nes` file in it, under any
 name. The game finds it there without asking.
 
 Git ignores that folder and every `.nes` file, so your ROM stays out of commits.
 
 ### 3. Play
 
-```sh
-build/MurderousMinarets.exe
-```
-
-You can also give it the ROM's path, or drop the `.nes` file on the program. It plays with that ROM
+You can also give the program the ROM's path, or drop the `.nes` file on the program. It plays with that ROM
 this once.
 
 | Option | |
@@ -97,12 +84,16 @@ this once.
 
 The game works with [RecompLauncher](https://github.com/elripalda/RecompLauncher), which asks for
 your ROM, starts the game and backs up your save. It isn't in the launcher's catalog yet, so add
-your own build: in its Settings, open Developers, turn on Developer tools and use "Add a build".
-Pick the folder of an unpacked [release zip](docs/development.md#releases-and-recomplauncher).
+it as a build: in its Settings, open Developers, turn on Developer tools and use "Add a build".
+Pick the folder you unpacked the release's zip into.
 
 ### Linux
 
-On Ubuntu 22.04 or later, or another system based on it, this installs what the build needs:
+The AppImage is the whole game: start it from the file manager or a terminal, or add it to Steam
+as a non-Steam game. It takes the same options as above. The first time, it asks for your `.nes`
+file. If no file selector opens, it names the folder to put the file in.
+
+To build it: on Ubuntu 22.04 or later, or another system based on it, this installs what the build needs:
 
 ```sh
 sudo apt install git gcc cmake ninja-build pkg-config squashfs-tools curl libasound2-dev libpulse-dev \
@@ -112,10 +103,6 @@ sudo apt install git gcc cmake ninja-build pkg-config squashfs-tools curl libaso
 ```
 
 Then `packaging/linux/appimage.sh` makes `build-linux/MurderousMinarets-v0.1.0-Linux-x64.AppImage`.
-That one file is the whole game: start it from the file manager or a terminal, or add it to Steam
-as a non-Steam game. It is for 64-bit PCs with a system from 2022 or later, and takes the same options
-as above. The first time, it asks for your `.nes` file. If no file selector opens, it names the
-folder to put the file in.
 
 To build only the program, use the two `cmake` commands above and add `-DSDL_X11_XTEST=OFF` to the first.
 
@@ -214,8 +201,28 @@ You can also type commands there, such as `original`, `new`, `minimap`, `tower 3
 
 ## Planned
 
-- A release to download, also from RecompLauncher
+- An Android app to download, and a place in RecompLauncher's catalog
 - Later, bringing the changes back to the original NES hardware
+
+## Building
+
+You need Git, CMake 3.20 or later, Ninja and a C compiler. It is built and tested on Windows with
+GCC from [MSYS2](https://www.msys2.org/). In MSYS2's MINGW64 shell, this installs everything:
+
+```sh
+pacman -S git mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-sdl3
+```
+
+Then, in the folder with this file:
+
+```sh
+cmake -S . -B build -G Ninja
+cmake --build build
+```
+
+If SDL3 3.4 or later isn't installed, CMake downloads and builds it, which takes longer.
+
+The game is then `build/MurderousMinarets.exe`. [Linux](#linux) and [Android](#android) have their own steps.
 
 ## Development
 
