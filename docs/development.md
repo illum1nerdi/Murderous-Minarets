@@ -32,6 +32,22 @@ arguments at the top. The tools in `tools/art` need Python too, and some need nu
 - Each change from the original gets a switch in `src/game/changes.def`.
 - Anything new that he can find, carry or change for good goes in the save as well.
 
+## Releases and RecompLauncher
+
+This packs `build-release/MurderousMinarets-v0.1.0-Windows-x64.zip`. The option builds SDL3 from source,
+so that it needs no other library:
+
+    cmake -S . -B build-release -G Ninja -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON
+    cmake --build build-release --target package
+
+[RecompLauncher](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md) reads
+`recomplauncher.json` from the top of that zip: which ROM to ask for, how to start the game, and
+which settings to show. Keep it in step with the options in `src/main.c`.
+
+- It starts the game with `--game` and the ROM. If that ROM is wrong, the game ends with code 20 and the launcher explains.
+- It names a folder in `RECOMPLAUNCHER_DATA`. All the game writes must go there, so ask `data_folder()` in `src/platform/folder.c` for the place. New save files belong in `saves` in `recomplauncher.json`.
+- `RECOMPLAUNCHER_MODE` is `bigpicture` in its view for televisions, and the game then starts in full screen.
+
 ## Title
 
 The picture slides in, and Start or A begins. When there is a saved game, Up and Down

@@ -78,7 +78,16 @@ You can also give it the ROM's path, or drop the `.nes` file on the program.
 |---|---|
 | `--no-crt` | Starts with plain pixels |
 | `--old-art` | Starts with the original's graphics |
+| `--fullscreen` | Starts in full screen |
+| `--game FILE` | Plays with this ROM |
 | `--save FILE` | Keeps the saved game in another file |
+
+### RecompLauncher
+
+The game works with [RecompLauncher](https://github.com/elripalda/RecompLauncher), which asks for
+your ROM, starts the game and backs up your save. It isn't in the launcher's catalog yet, so add
+your own build: in its Settings, open Developers, turn on Developer tools and use "Add a build".
+Pick the folder of an unpacked [release zip](docs/development.md#releases-and-recomplauncher).
 
 ## Controls
 
@@ -138,7 +147,7 @@ You can also type commands there, such as `original`, `new`, `minimap`, `tower 3
 
 - Choosing the ROM file in the game the first time it starts
 - Linux and Android versions
-- RecompLauncher support
+- A release to download, also from RecompLauncher
 - New arrangements of the music
 - Later, bringing the changes back to the original NES hardware
 
