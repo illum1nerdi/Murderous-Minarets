@@ -16,8 +16,12 @@ void finds_take(Game *game);
 /* Holds up an ItemId he has taken. */
 void finds_show_item(Game *game, int item);
 
-/* True while he holds up what he found; everything else waits. */
-bool finds_hold(Game *game);
+/* Everything waits for a tune, and a sign says that his most health went up, or that he has a treasure, which he holds up. */
+void finds_show_heart(Game *game);
+void finds_show_treasure(Game *game, int item);
+
+/* True while he holds up what he found, or the sign is up; everything else waits. */
+bool finds_hold(Game *game, const Rom *rom);
 
 /* The Fire Magic burns, so the maps draw a glowing ring around the way out: its color at this moment, or 0. */
 int exit_glow(const Game *game, unsigned clock);

@@ -340,7 +340,8 @@ into the room. While he carries one it shows at the end of a shorter health bar 
 in the status bar with the seconds they have left, three at most (`timers`).
 
 Thirteen items lie about in the towers' side rooms, on the ledges and in the last tower,
-where the original has them, and each can be taken once. He holds up what he takes, and
+where the original has them, and each can be taken once. He holds up what he takes while the same tune plays as for a hidden heart,
+under a sign, "ACQUIRED" and its name, and
 with nine things in his hands he has to leave it. `src/game/treasures.c` says where they
 are, and can put one in any room or in a dungeon, though no dungeon has any yet.
 `tests/compare_treasures.py` takes each of them in the original and here.
@@ -381,7 +382,8 @@ same room.
 
 The castle, the towers, the ledges and the dungeons have their enemies: small ones,
 some in two halves or four parts, and some that throw things. The hidden hearts that
-raise your most health are there too. As you take the bells, worse creatures move
+raise your most health are there too. When one does, everything waits while the tune of a new game
+plays under a sign, "HP MAX INCREASED"; then the room's music starts again (`src/game/finds.c`, switch `fanfare`). As you take the bells, worse creatures move
 into the castle and the towers, at the third bell and again at the fifth. After dying
 you are back in the first room with 100 health, as in the original. You keep what you wear, your bells and
 your most health, but lose the items in your hands and all your Ludder; with no bell yet you get 50.

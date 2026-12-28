@@ -228,9 +228,11 @@ static void pick_up(Game *g, Enemy *e) {
 }
 
 static void take_heart(Game *g, Enemy *e) {
-    g->effect = SOUND_FOUND;
+    const uint16_t before = g->hp_max;
     g->hp_max = g->hp_max + HEART_HP < HP_LIMIT ? g->hp_max + HEART_HP : HP_LIMIT;
     g->hearts_taken |= (uint64_t)1 << g->room.id;
+    if (g->hp_max > before && change_on(g, CHANGE_FANFARE)) finds_show_heart(g);
+    else g->effect = SOUND_FOUND;
     remove(e);
 }
 
