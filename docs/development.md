@@ -415,6 +415,7 @@ carried, a flame once it is burned. The picture is made by `tools/art/status.py`
 the NES's limits: 93 tiles and three palettes. To make way for it, the camera moves
 sooner on the way down a tower than in the original, also with `lookahead` off. `build/status_check` with the ROM's
 path plays both versions side by side to check that every exit still leads the same way.
+Under a wide picture it stands in the middle, just as in the original's shape, with black beside it (`render_status_wide`).
 With its switch off, his health stands at the top as in the original, dot for dot.
 
 ## The ball chain

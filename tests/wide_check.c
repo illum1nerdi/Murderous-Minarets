@@ -109,6 +109,18 @@ static void check_picture(int w) {
     }
 }
 
+/* The status bar stays in one piece, in the middle. */
+static void check_status(int w) {
+    static uint8_t beside[VIEW_H][VIEW_W];
+    start(w);
+    render_wide(&g, &rom, &wide);
+    render_status_wide(&g, &wide);
+    render_status(&g, view);
+    wide_take(&wide, (w - VIEW_W) / 2, beside);
+    check(memcmp(view[STATUS_TOP], beside[STATUS_TOP], (VIEW_H - STATUS_TOP) * VIEW_W) == 0, "the status bar is whole, in the middle");
+    check(wide.dot[STATUS_TOP + 8][0] == 0x0F && wide.dot[STATUS_TOP + 8][w - 1] == 0x0F, "and black beside it");
+}
+
 /* A creature seen only at the side is awake there, and can be struck. */
 static void check_reach(int w) {
     start(w);
@@ -185,6 +197,8 @@ int main(int argc, char **argv) {
     }
     check_picture(W);
     check_picture(746);
+    check_status(W);
+    check_status(746);
     check_reach(W);
     check_reach(746);
     count_hits();
