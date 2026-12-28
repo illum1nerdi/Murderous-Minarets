@@ -1,17 +1,18 @@
 /* Checks the world map against the tables of the world: every screen has a place,
  * no two in the castle or courtyard share one, and each dungeon's line starts at
- * its entrance. Usage: worldmap_check [room screen file.ppm [scroll [all]]] */
+ * its entrance. Usage: worldmap_check [room screen file.ppm [scroll [all]]]; "all" finds every dungeon. */
 #include "game/worldmap.h"
+#include "game/minimap.h"
 #include "game/worldmap_art.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 
-/* Whether the dungeon's drawing reaches into the screen around this place. */
-static bool patched(int dungeon, WorldmapSpot at) {
+/* Whether this part of the drawing reaches into the screen around this place. */
+static bool patched(int part, WorldmapSpot at) {
     for (int i = 0; i < worldmap_patch_count; i++) {
         const int x = worldmap_patch[i].cell % 32 * 8, y = worldmap_patch[i].cell / 32 * 8;
-        if (worldmap_patch[i].dungeon == dungeon && x < at.x + 12 && x + 8 > at.x - 12 && y <= at.y && y + 8 > at.y) return true;
+        if (worldmap_patch[i].part == part && x < at.x + 12 && x + 8 > at.x - 12 && y <= at.y && y + 8 > at.y) return true;
     }
     return false;
 }
@@ -76,6 +77,39 @@ int main(int argc, char **argv) {
         if (!patched(i, at)) bad++, printf("dungeon %d: its line does not start at room %02X screen %d\n", i + 1, way->room, way->screen);
         if (!patched(i, worldmap_spot(&map, ROOM_MAZE, 0))) bad++, printf("dungeon %d: the marker misses its cave\n", i + 1);
     }
+    int shops = 0;
+    for (int i = 0; i < DUNGEON_COUNT; i++) { /* a house instead of the cave, as long as only a shop is there */
+        static Game g;
+        static uint8_t view[VIEW_H][VIEW_W];
+        const Way *way = dungeon_entrance(i);
+        for (int state = 0; state < 4; state++) { /* not found, found, bells burned, switched off */
+            g = (Game){ .room.id = 0x26, .y = 0x80 };
+            map_visit(&g.map, 0x26, 0);
+            if (state) g.map.entrances = (uint16_t)(1 << i);
+            g.map.gate_open = state == 2;
+            change_set(&g, CHANGE_SHOP_ICONS, state != 3);
+            const bool shop = state == 1 && (way->room == 0x29 || way->room == 0x2E);
+            if (state && map_only_shop(&g.map, i) != (state != 2 && (way->room == 0x29 || way->room == 0x2E))) bad++, printf("dungeon %d: wrong about its shop\n", i + 1);
+            WorldmapView at = { .scroll = worldmap_cave[i].y - 120 };
+            if (at.scroll < 0) at.scroll = 0;
+            render_worldmap(&g, &at, view);
+            const int y = worldmap_cave[i].y - at.scroll + TABS_H + WORLDMAP_PANEL_ROWS * 8;
+            const bool house = y < VIEW_H && view[y - 3][worldmap_cave[i].x] == 0x16;
+            if (house != shop) bad++, printf("dungeon %d: %s house in state %d\n", i + 1, house ? "a" : "no", state);
+            shops += house;
+
+            /* On the minimap, seen from the screen beside it: its square is one to the right or left. */
+            const int side = way->screen ? -1 : 1;
+            map_visit(&g.map, way->room, way->screen);
+            map_visit(&g.map, way->room, way->screen + side);
+            render_minimap(&g, view);
+            int red = 0;
+            for (int row = 16; row < 48; row++)
+                for (int col = 200; col < 248; col++) red += view[row][col] == 0x16;
+            if ((red > 0) != shop) bad++, printf("dungeon %d: %d red dots on the minimap in state %d\n", i + 1, red, state);
+        }
+    }
+    if (shops != 2) bad++, printf("%d shops, not 2\n", shops);
     for (int i = 0; i < world_way_count; i++) { /* a ladder must start where the map says the room is */
         const Way *way = &world_ways[i];
         if (world_area(way->room) != AREA_CASTLE || world_area(way->to) != AREA_CASTLE || way->side != SIDE_UP) continue;

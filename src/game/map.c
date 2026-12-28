@@ -214,10 +214,16 @@ bool map_door(const Map *map, MapPlace at, int side) {
     return false;
 }
 
-bool map_entrance(const Map *map, MapSquare square) {
+int map_entrance(const Map *map, MapSquare square) {
     for (int i = 0; i < DUNGEON_COUNT; i++) {
         const Way *way = dungeon_entrance(i);
-        if (way->room == square.room && way->screen == square.screen) return map->entrances >> i & 1;
+        if (way->room == square.room && way->screen == square.screen) return map->entrances >> i & 1 ? i : -1;
     }
+    return -1;
+}
+
+bool map_only_shop(const Map *map, int dungeon) {
+    for (int i = 0; i < 2; i++)
+        if (SHOPS[i].dungeon == dungeon) return !map->gate_open;
     return false;
 }

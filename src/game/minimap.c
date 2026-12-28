@@ -65,7 +65,9 @@ static void draw_square(Pen pen, const Game *g, MapPlace at, int x, int y, bool 
     /* A hidden double takes the place of the room it copies, in its own color. */
     const int room = map_original(g->map.room) == square.room ? g->map.room : square.room;
     const bool doubled = room != square.room;
-    const MapMark mark = here ? MARK_NONE : map_mark(&g->map, square);
+    const int entrance = map_entrance(&g->map, square);
+    const bool shop = entrance >= 0 && change_on(g, CHANGE_SHOP_ICONS) && map_only_shop(&g->map, entrance);
+    const MapMark mark = here ? MARK_NONE : shop ? MARK_SHOP : map_mark(&g->map, square);
     const MapSeen seen = map_seen(&g->map, room, square.screen);
     if (seen != SEEN_VISITED) {
         if (seen == SEEN_ON_MAP) draw_unexplored(pen, g, at, x, y);
@@ -85,7 +87,7 @@ static void draw_square(Pen pen, const Game *g, MapPlace at, int x, int y, bool 
 
     if (here) {
         box(pen, x + 2, y + 2, 4, 4, doubled ? WHITE : ORANGE); /* orange is lost on the red */
-    } else if (map_entrance(&g->map, square)) { /* a round hole */
+    } else if (entrance >= 0 && !shop) { /* a round hole */
         box(pen, x + 3, y + 2, 2, 4, BLACK);
         box(pen, x + 2, y + 3, 4, 2, BLACK);
     }

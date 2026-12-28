@@ -229,7 +229,9 @@ white passage in the courtyard's wall shows where the castle comes out. Each dun
 joined by an orange line to the place that drops you in. The passage between the first and fifth towers runs
 behind the others; the towers' small side rooms and the hidden doubles are not drawn. The flashing helmet is where you
 are, and the name at the top says the same. In the final tower, it is in the middle of the moon.
-Dungeons are drawn once you have fallen into them;
+Dungeons are drawn once you have fallen into them. The entrances of Dungeons 3 and 8 lead only to a shop
+until all seven bells are burned, so until then they are drawn as the shop's house with a red roof,
+here and on the minimap (switch `shopicons`);
 `SHOW_ALL_DUNGEONS` in `src/game/worldmap.c` draws all ten from the start. The picture is
 made by `tools/art/worldmap.py` from the same tables as the minimap, within the NES's
 limits: 256 tiles and four palettes. Run it again when the rooms or their ways change.

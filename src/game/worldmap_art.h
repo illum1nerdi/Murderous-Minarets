@@ -6,10 +6,11 @@
 enum { WORLDMAP_ROWS = 50, WORLDMAP_PANEL_ROWS = 4 };
 
 /* A dungeon's cave and the way to it are tiles laid over the picture, and so is the
- * final tower's gate once it is open. */
-enum { WORLDMAP_OPEN_GATE = DUNGEON_COUNT };
+ * final tower's gate once it is open. An entrance that leads to a shop at first has a
+ * second set, with only the way: the house at its end is drawn by worldmap.c. */
+enum { WORLDMAP_OPEN_GATE = DUNGEON_COUNT, WORLDMAP_SHOP };
 typedef struct {
-    uint8_t dungeon; /* or WORLDMAP_OPEN_GATE */
+    uint8_t part; /* a dungeon, WORLDMAP_OPEN_GATE, or WORLDMAP_SHOP and the dungeon added */
     uint16_t cell; /* row * 32 + column */
     uint8_t tile;
 } WorldmapPatch;
