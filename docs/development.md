@@ -452,7 +452,8 @@ A beaten boss leaves a shower of
 them. A chest stands in every dead end of the dungeons without a ring; a sword
 breaks it for good, and 5 to 15 coins of one value fly out. All these odds stand
 at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
-tests them.
+tests them. No enemies are in these rooms, also once the chest is broken (`chestpeace`); with `chests` off the
+original's are back.
 
 ## Items
 

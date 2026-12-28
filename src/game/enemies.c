@@ -96,7 +96,8 @@ static bool worm_lies(const Game *g, const Enemy *e) {
 }
 
 static void enter_maze(Game *g, const Rom *rom) {
-    const MazeEnemies all = maze_enemies(rom, g->map.seed, g->map.cell);
+    MazeEnemies all = maze_enemies(rom, g->map.seed, g->map.cell);
+    if (change_on(g, CHANGE_CHEST_PEACE) && map_chest_room(&g->map, g->map.cell)) all.count = all.helpers = 0; /* their colors stay: the room uses them */
     for (int i = 0; i < all.count; i++) enter_maze_enemy(g, rom, i, all.type, all.type, all.at[i]);
     for (int i = 0; i < all.helpers; i++) {
         const int at = (all.helpers_apart ? TWIN_APART : all.count) + i;
@@ -106,7 +107,7 @@ static void enter_maze(Game *g, const Rom *rom) {
             g->enemy[at].twin = (int8_t)i;
         }
     }
-    if (all.type == KIND_WORM && worm_waits(g)) {
+    if (all.count && all.type == KIND_WORM && worm_waits(g)) {
         g->enemy[0].heading = g->x;
         g->enemy[0].timer = g->y;
     }

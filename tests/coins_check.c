@@ -100,19 +100,33 @@ static void pick_up_all(void) {
 
 static int chests, chest_coins[COIN_VALUES], chests_of[COIN_VALUES], count_of[SHOWER_MOST + 1];
 
+static int foes(void) {
+    int count = 0;
+    for (int i = 0; i < ENEMY_MAX; i++) count += i != SHOT_SLOT && (g.enemy[i].built || g.enemy[i].type != KIND_NONE);
+    return count;
+}
+
 static void check_chest(int dungeon, int cell) {
     static const struct { uint8_t x, y; } from[SIDES] = { [SIDE_UP] = { 0x78, 0x87 }, [SIDE_RIGHT] = { 0xC0, 0x94 }, [SIDE_DOWN] = { 0x78, 0xA8 }, [SIDE_LEFT] = { 0x30, 0x94 } };
     const MazeCell here = maze_cell(g.map.seed, (uint8_t)cell);
     int side = 0;
     while (!here.open[side]) side++;
     const Warp warp = { .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)dungeon, .cell = (uint8_t)cell, .x = from[side].x, .y = from[side].y };
+    change_set(&g, CHANGE_CHEST_PEACE, false);
     game_enter(&g, &rom, warp);
+    check(foes() > 0, "the original's enemies are there with chestpeace off");
+    change_set(&g, CHANGE_CHEST_PEACE, true);
+    change_set(&g, CHANGE_CHESTS, false);
+    game_enter(&g, &rom, warp);
+    check(foes() > 0, "and with chests off");
+    change_set(&g, CHANGE_CHESTS, true);
+    game_enter(&g, &rom, warp);
+    check(!foes(), "no enemies beside a chest");
     for (int i = 0; i < 3; i++) hold(warp.x, warp.y);
     g.hurt = 0;
     walk_all();
     const bool shown = chests == 0 || chests == 1 || chests == 60 || chests == 120;
     if (shown) g.new_art = chests != 1, shoot("chest", chests), g.new_art = false;
-    for (int i = 0; i < ENEMY_MAX; i++) g.enemy[i].built = false;
     g.coins = 0;
     g.hurt = 0;
     int steps = 0;
@@ -141,6 +155,7 @@ static void check_chest(int dungeon, int cell) {
     check(g.coins == (sum < 999 ? sum : 999) && !coins_lie_about(&g), "he gets what the chest held");
     game_enter(&g, &rom, warp);
     check(!chest_here(&g), "a broken chest stays gone");
+    check(!foes(), "no enemies come once the chest is broken");
     chests++;
     chests_of[coin_index(value)]++;
     chest_coins[coin_index(value)] += count;
@@ -154,8 +169,16 @@ static void check_chests(void) {
         dungeon_load(&dungeon, &rom, d);
         game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = dungeon.start, .x = 0x78, .y = 0xA0, .face_out = true });
         const int before = chests;
-        for (int cell = 0; cell < MAZE_CELLS; cell++) if (map_chest(&g.map, cell)) check_chest(d, cell);
-        printf("dungeon %d: %d chests\n", d + 1, chests - before);
+        int enemies = 0, spared = 0;
+        for (int cell = 0; cell < MAZE_CELLS; cell++) {
+            if (!(g.map.maze_reach[cell / 8] >> cell % 8 & 1)) continue;
+            const int here = maze_enemies(&rom, dungeon.seed, (uint8_t)cell).count;
+            enemies += here;
+            if (!map_chest(&g.map, cell)) continue;
+            spared += here;
+            check_chest(d, cell);
+        }
+        printf("dungeon %d: %d chests, which keep away %d of %d enemies\n", d + 1, chests - before, spared, enemies);
     }
     printf("%d chests; of 5: %d, of 10: %d, of 25: %d, of 50: %d; with 5 to 15 coins:", chests, chests_of[1], chests_of[2], chests_of[3], chests_of[4]);
     for (int i = 5; i <= 15; i++) printf(" %d", count_of[i]);

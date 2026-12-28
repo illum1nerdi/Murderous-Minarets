@@ -89,8 +89,11 @@ bool map_exit_shown(const Map *map);
 /* The Map or else the Compass that was dropped in a cell of the dungeon he is in; a DungeonFind. */
 int map_find(const Map *map, int cell);
 
-/* Whether a chest stands in a cell of the dungeon he is in: in every dead end with nothing
- * else, until he breaks it. */
+/* Whether a cell of the dungeon he is in is for a chest, broken or not: every dead end with
+ * nothing else. */
+bool map_chest_room(const Map *map, int cell);
+
+/* Whether a chest stands there: until he breaks it. */
 bool map_chest(const Map *map, int cell);
 
 /* The room that this one is a hidden double of, else the room itself. */
