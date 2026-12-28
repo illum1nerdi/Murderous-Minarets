@@ -60,7 +60,7 @@ int main(int argc, char **argv) {
 
     if (argc > 3) {
         change_set(&g, CHANGE_TITLE, false);
-        title_open(&t, &g, false);
+        title_open(&t, &g, &rom, false);
         f = fopen(argv[2], "wb");
         if (!f) return puts("can't write"), 2;
         for (int n = atoi(argv[3]); n > 0; n--) {
@@ -73,18 +73,18 @@ int main(int argc, char **argv) {
 
     for (int way = 0; way < 4; way++) { /* new and original, without and with a save */
         change_set(&g, CHANGE_TITLE, way < 2);
-        title_open(&t, &g, way & 1);
+        title_open(&t, &g, &rom, way & 1);
         check(g.music == (way < 2 ? SOUND_TITLE : SOUND_STOP) && !g.jingle, "its music");
         draw();
         const int slide = steps_until(TITLE_WAIT, true), wait = steps_until(TITLE_STORY, true), story = steps_until(TITLE_SLIDE, true);
-        check(slide == 222 && wait == 390 && story == 5706, "how long its scenes take");
+        check(slide == 222 && wait == 390 && story == (rom.release == ROM_JAPAN ? 5038 : 5706), "how long its scenes take");
     }
     change_set(&g, CHANGE_TITLE, true);
     g.music = SOUND_NONE;
     press(0);
     check(g.music == SOUND_TITLE, "the switch brings its music back");
 
-    title_open(&t, &g, false);
+    title_open(&t, &g, &rom, false);
     check(title_step(&t, &g, BTN_START) == TITLE_STAY && t.scene == TITLE_SLIDE, "a button held from before does nothing");
     title_step(&t, &g, 0);
     check(press(BTN_START) == TITLE_STAY && t.scene == TITLE_WAIT, "Start brings the picture down at once");
@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
     check(t.choice == TITLE_NEW_GAME, "without a save there is nothing to choose");
     check(press(BTN_START) == TITLE_NEW_GAME && !t.open, "Start begins a new game");
 
-    title_open(&t, &g, true);
+    title_open(&t, &g, &rom, true);
     steps_until(TITLE_STORY, false);
     check(press(BTN_A) == TITLE_STAY && t.scene == TITLE_WAIT, "a button ends the story");
     check(t.choice == TITLE_CONTINUE, "with a save he is offered to continue");
@@ -105,7 +105,7 @@ int main(int argc, char **argv) {
     press(BTN_UP);
     press(BTN_UP);
     check(press(BTN_START) == TITLE_CONTINUE && !t.open, "and up twice is back at continue");
-    title_open(&t, &g, true);
+    title_open(&t, &g, &rom, true);
     title_step(&t, &g, 0);
     press(BTN_START);
     press(BTN_SELECT);

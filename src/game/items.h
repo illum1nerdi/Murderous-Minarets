@@ -12,8 +12,8 @@ typedef enum {
     ITEM_SHIELD = 0x06, ITEM_LION_SHIELD, ITEM_KINGS_SHIELD,
     ITEM_LEATHER_ARMOR = 0x0A, ITEM_PLATE_ARMOR, ITEM_HYPER_ARMOR,
 
-    ITEM_SHORT_SWORD,   /* strength 6 */
-    ITEM_NORMAL_SWORD,  /* 9 */
+    ITEM_SHORT_SWORD,   /* strength 6; 4 in the Japanese release */
+    ITEM_NORMAL_SWORD,  /* 9; 8 there */
     ITEM_DRAGON_SLAYER, /* 16 */
     ITEM_SPLENDOR,      /* 24 */
 
@@ -56,9 +56,9 @@ typedef enum {
 } ItemId;
 
 /* names.c */
-extern const char *const item_name[ITEM_COUNT];
+const char *item_name(const Rom *rom, int item); /* NULL if there is no such item */
 enum { ITEM_HELP_WIDTH = 28, ITEM_HELP_LINES = 2 };
-extern const char *const item_help[ITEM_COUNT];
+const char *item_help(const Rom *rom, int item);
 
 /* The defense a helmet, a shield and an armor give together; ITEM_NONE for none. */
 int item_defense(const Rom *rom, int helmet, int shield, int armor);

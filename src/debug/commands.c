@@ -108,23 +108,22 @@ static bool contains(const char *text, const char *part) {
 }
 
 static void give(Console *c, Game *g, const Rom *rom, const char *rest) {
-    (void)rom;
     char names[1100] = "";
     size_t used = 0;
     int found = ITEM_NONE, count = 0;
     for (int item = ITEM_NONE + 1; item < ITEM_COUNT; item++) {
-        if (!item_name[item] || !contains(item_name[item], rest)) continue;
-        if (same_text(item_name[item], rest)) {
+        if (!item_name(rom, item) || !contains(item_name(rom, item), rest)) continue;
+        if (same_text(item_name(rom, item), rest)) {
             found = item;
             count = 1;
             break;
         }
         found = item;
-        used += (size_t)snprintf(names + used, sizeof names - used, "%s%s", count++ ? ", " : "", item_name[item]);
+        used += (size_t)snprintf(names + used, sizeof names - used, "%s%s", count++ ? ", " : "", item_name(rom, item));
     }
     if (!count) console_say(c, "There is no %s.", rest);
     else if (count > 1) console_say(c, "Which one? %s.", names);
-    else if (item_take(g, found)) console_say(c, "He has the %s.", item_name[found]);
+    else if (item_take(g, found)) console_say(c, "He has the %s.", item_name(rom, found));
     else console_say(c, "His hands are full.");
 }
 
@@ -159,6 +158,7 @@ static void bells(Console *c, Game *g, const Rom *rom, const char *rest) {
     }
     g->bells_taken = (uint8_t)((1 << taken) - 1);
     g->bells_burned = (uint8_t)((1 << burned) - 1);
+    g->bells_again = g->again_burned = 0;
     g->map.gate_open = burned == BELL_COUNT;
     console_say(c, "The rooms follow when he next enters one.");
 }

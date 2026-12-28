@@ -133,7 +133,7 @@ void render_found(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
 
     enum { TOP = 40, HEIGHT = 24 };
     const char *text = g->found == FIND_MAP ? "DUNGEON MAP" : g->found ? "COMPASS"
-                     : g->found_item ? item_name[g->found_item] : "YOUR HANDS ARE FULL";
+                     : g->found_item ? item_name(rom, g->found_item) : "YOUR HANDS ARE FULL";
     int length = 0;
     while (text[length]) length++;
     const int width = length * 8 + 16, left = (VIEW_W - width) / 2;

@@ -56,7 +56,7 @@ static bool try_zip(Rom *rom, const uint8_t *data, size_t size, const char **err
         if (result == ZIP_OK && rom_load(rom, image, sizeof image, &unused)) return true;
         if (result != ZIP_OK) problem = problems[result];
     }
-    *error = problem ? problem : any ? "The .nes file in this zip is not the USA release of Deadly Towers, or it was changed."
+    *error = problem ? problem : any ? "The .nes file in this zip is not the USA or Japanese release of Deadly Towers, or it was changed."
                                      : "There is no .nes file in this zip.";
     return false;
 }

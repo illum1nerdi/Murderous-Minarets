@@ -162,7 +162,7 @@ static const ItemPicture *picture(const Rom *rom, int item) {
     if (made_from != rom) {
         memset(made, ART_CLEAR, sizeof made);
         for (int i = 0; i < PICTURES; i++) {
-            if (i < ITEM_COUNT && !item_name[i]) continue;
+            if (i < ITEM_COUNT && !item_name(rom, i)) continue;
             if (own_drawing(i)) copy_drawing(i, made[i]);
             else if (i != ITEM_NONE) paint(rom, i, made[i]);
         }

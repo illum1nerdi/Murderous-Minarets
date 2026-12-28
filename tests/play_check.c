@@ -168,6 +168,34 @@ static void tower(int i) {
     check(!take_way(i + 1), "a tower is closed once its bell is taken");
 }
 
+/* With the original's bosses, which come back: the Japanese release counts a bell taken again. */
+static void take_again(void) {
+    game_start(&g, &rom);
+    g.hp_max = 299;
+    change_set(&g, CHANGE_BOSSES, false);
+    const bool counts = rom.release == ROM_JAPAN;
+    for (int times = 1; times <= BELL_COUNT + 1; times++) {
+        game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = world_bells[0].room, .fixed_screen = link_record(&rom, 0).fixed_screen });
+        for (int n = 0; n < 200; n++) step(0);
+        check(beat_boss(), "the boss is back");
+        for (int n = 0; n < 1000 && g.bell_scene != BELL_HANGS; n++) step(0);
+        g.x = g.enemy[HEART_SLOT].x;
+        g.y = g.enemy[HEART_SLOT].y + 8;
+        for (int n = 0; n < 300 && g.bell_scene != BELL_NONE; n++) step(0);
+        const int most = times < BELL_COUNT ? times : BELL_COUNT;
+        check(g.bells_taken == 1 && bells_taken(&g) == (counts ? most : 1), "how many bells he has");
+        check(bells_shown(&g) == (counts ? (1 << most) - 1 : 1), "and is shown to have");
+    }
+    for (int times = 1; times <= (counts ? BELL_COUNT : 1); times++) {
+        check(!g.map.gate_open, "the gate waits for seven");
+        enter(0);
+        g.screen = 1, g.x = 0x58, g.y = 0x50;
+        for (int i = 0; i < 1500 && bells_burned(&g) < times; i++) step(g.bell_scene == BELL_NONE ? BTN_UP : 0);
+        check(bells_burned(&g) == times, "each burns");
+    }
+    check(g.map.gate_open == counts && bells_shown_burned(&g) == (counts ? 127 : 1), "seven open the gate");
+}
+
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: play_check ROM [FOLDER]\n"), 2;
@@ -227,6 +255,7 @@ int main(int argc, char **argv) {
     g = waits;
     step(BTN_A);
     check(!g.ending && g.room.id == ROOM_START && !g.bells_taken && !g.bells_burned, "a new game starts");
+    take_again();
     printf("%d problems, %d steps\n", problems, steps);
     return problems != 0;
 }

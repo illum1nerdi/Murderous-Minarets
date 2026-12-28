@@ -129,7 +129,7 @@ static void print_shops(void) {
         for (int stage = 0; stage < SHOP_STAGES; stage++)
             for (int place = 0; place < SHOP_GOODS; place++) {
                 const ShopGood good = shop_good(&rom, shop, stage, place);
-                printf("shop %d stage %d place %d item %02X price %d %s\n", shop, stage, place, good.item, good.price, item_name[good.item]);
+                printf("shop %d stage %d place %d item %02X price %d %s\n", shop, stage, place, good.item, good.price, item_name(&rom, good.item));
             }
 }
 
@@ -179,8 +179,8 @@ static void check_bells(void) {
 /* Every item is explained, and the text fits its box when wrapped at spaces. */
 static void check_items(void) {
     for (int item = ITEM_NONE + 1; item < ITEM_COUNT; item++) {
-        if (!item_name[item]) continue; /* the original's numbers for wearing nothing */
-        const char *help = item_help[item];
+        if (!item_name(&rom, item)) continue; /* the original's numbers for wearing nothing */
+        const char *help = item_help(&rom, item);
         int lines = 0;
         while (help && *help) {
             int end = 0;

@@ -44,6 +44,8 @@ static void belongings(Game *g) {
     g->coins = (uint16_t)(rand() % 1000);
     g->bells_taken = any(0, 127);
     g->bells_burned = g->bells_taken & any(0, 127);
+    g->bells_again = any(0, BELL_COUNT - bells_taken(g));
+    g->again_burned = any(0, g->bells_again);
     g->map.gate_open = bells_burned(g) == BELL_COUNT;
     any_bytes((uint8_t *)&g->hearts_taken, sizeof g->hearts_taken);
     g->maze_treasures_taken = (uint16_t)(rand() & 0x3FF);
@@ -89,7 +91,7 @@ static bool same(const Game *a, const Game *b) {
     }
     return a->room.id == b->room.id && a->x == b->x && a->y == b->y && a->screen == b->screen && a->scroll == b->scroll &&
            a->hp == b->hp && a->hp_max == b->hp_max && a->coins == b->coins && a->hearts_taken == b->hearts_taken &&
-           a->bells_taken == b->bells_taken && a->bells_burned == b->bells_burned && a->maze_treasures_taken == b->maze_treasures_taken &&
+           a->bells_taken == b->bells_taken && a->bells_burned == b->bells_burned && a->bells_again == b->bells_again && a->again_burned == b->again_burned && a->maze_treasures_taken == b->maze_treasures_taken &&
            memcmp(&a->inv, &b->inv, sizeof a->inv) == 0 && a->leaving == b->leaving && a->map.sheet == b->map.sheet &&
            a->map.cell == b->map.cell && (!in_dungeon(a) || (a->map.seed == b->map.seed && a->map.way_out == b->map.way_out)) && a->map.gate_open == b->map.gate_open &&
            a->map.entrances == b->map.entrances && a->map.dungeon_maps == b->map.dungeon_maps && a->map.compasses == b->map.compasses &&
@@ -193,30 +195,32 @@ static void check_damage(void) {
     check(memcmp(&before, &game, sizeof game) == 0, "a bad save changes nothing");
 
     /* The last field is the last byte. */
+    game.bells_again = 2, game.again_burned = 1;
     save_store(&game, 0x5A33, data);
-    check(data[SAVE_SIZE - 2] == 0x33 && data[SAVE_SIZE - 1] == 0x5A && !data[SAVE_SIZE], "SAVE_SIZE fits the fields");
+    check(data[SAVE_SIZE_2 - 2] == 0x33 && data[SAVE_SIZE_2 - 1] == 0x5A && data[SAVE_SIZE - 2] == 2 && data[SAVE_SIZE - 1] == 1 && !data[SAVE_SIZE], "SAVE_SIZE fits the fields");
 }
 
-/* The saves of version 1 are the start of today's, without the last fields. */
-static void check_version_1(void) {
+/* The saves of older versions are the start of today's, without the last fields. */
+static void check_older(int version, int size) {
     uint8_t data[SAVE_SIZE];
     game_start(&game, &rom);
     belongings(&game);
     game_enter(&game, &rom, (Warp){ .mode = MODE_TALL, .room = 3, .spawn = 3 });
+    game.played = 600;
     save_store(&game, 9, data);
-    data[2] = 1;
+    data[2] = (uint8_t)version;
     unsigned sum = 0xFFFF;
-    for (int i = SAVE_HEAD; i < SAVE_SIZE_1; i++)
+    for (int i = SAVE_HEAD; i < size; i++)
         for (int bit = 7; bit >= 0; bit--) {
             const unsigned out = (sum >> 15 ^ (unsigned)data[i] >> bit) & 1;
             sum = (sum << 1 & 0xFFFF) ^ (out ? 0x1021 : 0);
         }
     data[3] = (uint8_t)sum;
     data[4] = (uint8_t)(sum >> 8);
-    check(!save_good(data, SAVE_SIZE) && save_good(data, SAVE_SIZE_1), "a save of version 1 is good");
-    const SaveSlot slot = save_describe(data, SAVE_SIZE_1);
-    check(slot.state == SLOT_GOOD && slot.area == AREA_TOWER_3 && !slot.seconds && !slot.order && slot.hp == game.hp, "and can be described");
-    check(save_load(&again, &rom, data, SAVE_SIZE_1) && !again.played && !again.own_slot, "and loaded");
+    check(!save_good(data, SAVE_SIZE) && save_good(data, (size_t)size), "an older save is good");
+    const SaveSlot slot = save_describe(data, (size_t)size);
+    check(slot.state == SLOT_GOOD && slot.area == AREA_TOWER_3 && slot.seconds == (version < 2 ? 0 : 10) && slot.order == (version < 2 ? 0 : 9) && slot.hp == game.hp, "and can be described");
+    check(save_load(&again, &rom, data, (size_t)size) && again.played == (version < 2 ? 0u : 600u) && !again.bells_again && !again.again_burned, "and loaded");
     check(again.room.id == 3 && again.coins == game.coins && again.hearts_taken == game.hearts_taken &&
           memcmp(again.map.dropped, game.map.dropped, sizeof again.map.dropped) == 0, "with all it holds");
 }
@@ -350,7 +354,8 @@ int main(int argc, char **argv) {
         go((Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)(i % 10), .cell = any(0, 255), .x = 0x78, .y = 0x87 });
     check_damage();
     check_moments();
-    check_version_1();
+    check_older(1, SAVE_SIZE_1);
+    check_older(2, SAVE_SIZE_2);
     check_slots();
     check_menu(argc > 2 ? argv[2] : NULL);
     printf("%d saves of %d bytes, %d problems\n", saves, SAVE_SIZE, problems);

@@ -98,9 +98,9 @@ static void draw_status(const Menu *m, const Game *g, const Rom *rom, uint8_t ou
     }
     char change[MENU_CHANGE_MAX];
     menu_change(g, rom, item, change);
-    menu_draw_words(item_name[item], TEXT_COL, NAME, GOLD_TEXT, out);
+    menu_draw_words(item_name(rom, item), TEXT_COL, NAME, GOLD_TEXT, out);
     menu_draw_words(change, TEXT_COL + ITEM_HELP_WIDTH - menu_text_length(change), NAME, WHITE_TEXT, out);
-    menu_draw_help(item_help[item], HELP, out);
+    menu_draw_help(item_help(rom, item), HELP, out);
 }
 
 /* The four torches don't flicker together. */
@@ -130,9 +130,9 @@ static void draw_shop(const Menu *m, const Game *g, const Rom *rom, uint8_t out[
     const int item = menu_item(m, g, rom);
     char change[MENU_CHANGE_MAX];
     menu_change(g, rom, item, change);
-    menu_draw_words(item_name[item], TEXT_COL, NAME, GOLD_TEXT, out);
+    menu_draw_words(item_name(rom, item), TEXT_COL, NAME, GOLD_TEXT, out);
     menu_draw_words(change, TEXT_COL + ITEM_HELP_WIDTH - menu_text_length(change), NAME, WHITE_TEXT, out);
-    menu_draw_help(item_help[item], HELP, out);
+    menu_draw_help(item_help(rom, item), HELP, out);
     menu_draw_words(menu_line(m, g, rom), TEXT_COL, LINE, GOLD_TEXT, out);
 }
 

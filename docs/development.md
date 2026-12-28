@@ -96,6 +96,28 @@ made-up files in many ways, damages them too, and checks it with `build/zip_chec
 `build/romfile_check` with the ROM's path and an empty folder checks finding, refusing and
 remembering.
 
+## The Japanese release
+
+The game also takes the ROM of *Mashou*, as the original is called in Japan. `rom_load` tells
+the two apart, `Rom.release` says which it is, and the game follows it:
+
+| | USA | Japan |
+|---|---|---|
+| Strength of the Short and the Normal Sword | 6 and 9 | 4 and 8 |
+| Coins of 5 from ordinary enemies | 2 in 16 | 1 in 16 |
+| A bell from a boss that came back | Counts for nothing | Counts like any other, up to seven in all |
+| Agate Necklace | | Is called Orange Necklace |
+| Title | Deadly Towers | Mashou's own logo and company lines |
+| Story and credits | | Rise faster, with a few other words; the text is English in both |
+
+Rooms, enemies, shops, music and all other rules are the same. Bosses only come back with the switch
+`bosses` off, so only then can a bell be taken twice; `Game.bells_again` counts those.
+
+All addresses in the code are the USA release's. Much of the Japanese one's bank 0 lies a
+little lower, and `rom_byte` makes up for that. What each has in its own place has a table by
+release, in `title.c` and `ending_art.c`. Every test takes either ROM; `reference/README.md`
+says how to build the original of the Japanese one to compare with.
+
 ## Title
 
 The picture slides in, and Start or A begins. When there is a saved game, Up and Down
@@ -245,10 +267,10 @@ carries and wears is kept, his health and running spells too. The debug switches
 part of it. The switch is `save`.
 
 On Windows the saves are `game.sav`, `game2.sav` and `game3.sav` in `%APPDATA%\Murderous Minarets`;
-`--save FILE` keeps them in FILE, FILE2 and FILE3. Each is 861 bytes, small enough for a cartridge's battery RAM: `src/game/save.c`
+`--save FILE` keeps them in FILE, FILE2 and FILE3. Each is 863 bytes, small enough for a cartridge's battery RAM: `src/game/save.c`
 lists them, with a version and a checksum in front, so a damaged save is never loaded. When
 the list changes, raise `SAVE_VERSION` and let `fields` skip what older saves lack; those of
-version 1, from when there was one save, are still read. `src/platform/savefile.c` keeps the file.
+version 1, from when there was one save, and version 2 are still read. `src/platform/savefile.c` keeps the file.
 `build/save_check` with the ROM's path saves and loads in every room and compares.
 
 ## Dungeon Map and Compass
@@ -392,7 +414,7 @@ and step into the Holy Flame in the courtyard to burn it, which also heals you. 
 closes once you have its bell. After the seventh burns, a gate opens in the first room,
 and behind it wait the last three bosses and the ending, with the original's story and
 credits from the ROM. Hold A to hurry those along; at the end A starts a new game.
-A beaten boss stays away; in the original it comes back, without a bell.
+A beaten boss stays away; in the original it comes back, and its bell counts again only in the Japanese release.
 
 `build/play_check` with the ROM's path plays from the first boss to the ending, and
 `tests/compare_enemies.py` with `--beat` or `--burn` compares the fights and the flame

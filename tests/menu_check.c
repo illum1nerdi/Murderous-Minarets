@@ -245,11 +245,11 @@ static void check_shop(void) {
 static void check_texts(void) {
     begin(0x31);
     for (int item = 0; item < ITEM_COUNT; item++) {
-        if (!item_name[item]) continue;
+        if (!item_name(&rom, item)) continue;
         char change[MENU_CHANGE_MAX];
         menu_change(&g, &rom, item, change);
-        check(strlen(item_name[item]) + 1 + strlen(change) <= ITEM_HELP_WIDTH, item_name[item]);
-        const char *help = item_help[item];
+        check(strlen(item_name(&rom, item)) + 1 + strlen(change) <= ITEM_HELP_WIDTH, item_name(&rom, item));
+        const char *help = item_help(&rom, item);
         int lines = 0;
         while (*help) {
             size_t count = strlen(help);
@@ -259,7 +259,7 @@ static void check_texts(void) {
             if (*help == ' ') help++;
             lines++;
         }
-        check(lines <= ITEM_HELP_LINES, item_name[item]);
+        check(lines <= ITEM_HELP_LINES, item_name(&rom, item));
     }
     m.open = MENU_SHOP;
     for (int say = 0; say <= SAY_TOO_DEAR; say++) {
@@ -278,7 +278,7 @@ static void draw_everything(void) {
     for (int sheet = 0; sheet * CARRY_MAX < ITEM_COUNT; sheet++) {
         for (int i = 0; i < CARRY_MAX; i++) {
             const int item = sheet * CARRY_MAX + i;
-            g.inv.carried[i] = item < ITEM_COUNT && item_name[item] ? (uint8_t)item : ITEM_NONE;
+            g.inv.carried[i] = item < ITEM_COUNT && item_name(&rom, item) ? (uint8_t)item : ITEM_NONE;
         }
         m = (Menu){ .look = &menu_look_ledger, .open = MENU_STATUS, .place = 4 };
         char name[20];

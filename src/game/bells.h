@@ -15,6 +15,11 @@ typedef enum {
 int bells_taken(const Game *game);
 int bells_burned(const Game *game);
 
+/* A bit for each bell as the status bar shows them, the first tower's lowest. A bell that he
+ * took again takes the place of one still missing. */
+uint8_t bells_shown(const Game *game);
+uint8_t bells_shown_burned(const Game *game);
+
 /* The tower whose bell hangs in this room, counted from 0, or -1. */
 int bell_tower(int room);
 

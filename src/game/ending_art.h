@@ -3,7 +3,11 @@
 #include "render.h"
 
 /* In steps of the game: how long the story and the credits scroll. */
-enum { STORY_LENGTH = 3420, CREDITS_LENGTH = 6165, CAPTION_LENGTH = 128 };
+enum { STORY_LENGTH = 3420, CREDITS_LENGTH = 6165, CAPTION_LENGTH = 128,
+       STORY_LENGTH_JAPAN = 2983, CREDITS_LENGTH_JAPAN = 5381 }; /* its texts rise faster */
+
+int story_length(const Rom *rom);
+int credits_length(const Rom *rom);
 
 /* What is behind the figures: the story, the captions and the credits. */
 void render_ending_text(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
@@ -17,5 +21,5 @@ bool render_ending_figures(const Game *game, const Rom *rom, uint8_t out[VIEW_H]
 enum { SIGN_LINES = 8 };
 void render_sign(const Rom *rom, int sign, int left, int top, const uint8_t colors[SIGN_LINES], uint8_t out[VIEW_H][VIEW_W]);
 
-/* The story before the game, once it has risen that many lines. */
-void render_prologue(const Game *game, const Rom *rom, bool fancy, int risen, uint8_t out[VIEW_H][VIEW_W]);
+/* The story before the game, after so many steps of rising. */
+void render_prologue(const Game *game, const Rom *rom, bool fancy, int clock, uint8_t out[VIEW_H][VIEW_W]);

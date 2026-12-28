@@ -5,6 +5,7 @@
 #include "world.h"
 
 enum { BELL_FRAME = 0x8A, BELL_Y = 0x48, FLASH_COLORS = 0xF76E, BELL_X = 0xF4D1, CLOSED_SCREENS = 0x835D, GATE_SCREENS = 0x8372, FLAMES_BELOW = 0xB56C, FLAME_TOPS = 0xB570 };
+enum { ALL_BELLS = (1 << BELL_COUNT) - 1 };
 enum { FLASH_LENGTH = 0x80, HOLD_LENGTH = 0x30, OFFER_LENGTH = 0x40, BURN_LENGTH = 0xA0, JUST_NOW = 0xFF };
 enum { FLAME_BOTTOM = 18, FLAME_TOP = 19 }; /* slots of the Holy Flame */
 
@@ -14,8 +15,27 @@ static int count(uint8_t bits) {
     return n;
 }
 
-int bells_taken(const Game *g) { return count(g->bells_taken); }
-int bells_burned(const Game *g) { return count(g->bells_burned); }
+int bells_taken(const Game *g) { return count(g->bells_taken) + g->bells_again; }
+int bells_burned(const Game *g) { return count(g->bells_burned) + g->again_burned; }
+
+/* The bits, and as many more from the lowest free ones. */
+static uint8_t filled(uint8_t bits, uint8_t free, int more) {
+    for (; more > 0 && free; more--, free &= free - 1) bits |= free & (uint8_t)-free;
+    return bits;
+}
+
+uint8_t bells_shown(const Game *g) { return filled(g->bells_taken, ALL_BELLS & ~g->bells_taken, g->bells_again); }
+uint8_t bells_shown_burned(const Game *g) { return filled(g->bells_burned, ALL_BELLS & ~g->bells_taken, g->again_burned); }
+
+/* In the Japanese release a boss that came back has a bell again, and it counts like any
+ * other. The USA release counts each tower's once. */
+static void take(Game *g, const Rom *rom) {
+    const uint8_t bell = (uint8_t)(1 << bell_tower(g->room.id));
+    if (!(g->bells_taken & bell)) {
+        if (bells_taken(g) < BELL_COUNT) g->bells_taken |= bell;
+        else if (g->bells_again > g->again_burned) g->bells_again--, g->bells_taken |= bell; /* its own is better */
+    } else if (rom->release == ROM_JAPAN && bells_taken(g) < BELL_COUNT) g->bells_again++;
+}
 
 int bell_tower(int room) {
     for (int i = 0; i < BELL_COUNT; i++) if (world_bells[i].room == room) return i;
@@ -43,7 +63,7 @@ bool bells_watch(Game *g) {
 }
 
 void bells_offer(Game *g) {
-    if (g->room.id != 0 || g->bell_scene != BELL_NONE || g->bells_taken == g->bells_burned) return;
+    if (g->room.id != 0 || g->bell_scene != BELL_NONE || bells_taken(g) == bells_burned(g)) return;
     g->bell_scene = BELL_OFFERED;
     g->bell_clock = JUST_NOW;
 }
@@ -97,7 +117,7 @@ bool bells_hold(Game *g, const Rom *rom) {
         g->frame_top = PRINCE_TOP;
         g->frame_between = false;
         if (g->bell_clock < HOLD_LENGTH) return true;
-        g->bells_taken |= (uint8_t)(1 << bell_tower(g->room.id));
+        take(g, rom);
         g->bell_scene = BELL_NONE;
         g->enemy[0].slain = false;
         g->music = SOUND_BOSS;
@@ -117,7 +137,8 @@ bool bells_hold(Game *g, const Rom *rom) {
             burn(g, rom);
         } else {
             const uint8_t carried = g->bells_taken & (uint8_t)~g->bells_burned;
-            g->bells_burned |= carried & (uint8_t)-carried;
+            if (carried) g->bells_burned |= carried & (uint8_t)-carried;
+            else g->again_burned++;
             g->map.gate_open = bells_burned(g) == BELL_COUNT;
             g->hp = g->hp_max;
             if (change_on(g, CHANGE_FLAME_MUSIC)) game_music(g, rom);

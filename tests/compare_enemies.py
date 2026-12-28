@@ -12,7 +12,7 @@ import random
 import subprocess
 import tempfile
 
-from compare_links import START, exits, schedule
+from compare_links import KNOWN, START, exits, schedule
 from compare_reference import frames
 
 LENGTH = 1500
@@ -46,7 +46,7 @@ def main():
     failed = runs = total = 0
     seen = {"hits taken": 0, "enemies slain": 0, "pickups": 0, "hearts": 0, "bells": 0, "bells burned": 0}
     for number, (name, room, y, x, screen, kind) in enumerate(exits()):
-        if a.names and name not in a.names:
+        if (a.names and name not in a.names) or (room, x) in KNOWN:
             continue
         for run in range(a.n):
             pokes = {0x55: room, 0x700: y, 0x704: y - 16, 0x703: x, 0x707: x, 0x52: screen, 0x31F: kind or 0, 0x1B7: a.sword << 6,

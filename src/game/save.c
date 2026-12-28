@@ -97,6 +97,9 @@ static void fields(Tape *t, Game *g, int version, uint16_t *order) {
     g->played = low | (uint32_t)high << 16;
     byte(t, &g->own_slot);
     word(t, order);
+    if (version < 3) return;
+    byte(t, &g->bells_again);
+    byte(t, &g->again_burned);
 }
 
 /* CRC-16 (CCITT). */
@@ -133,7 +136,8 @@ void save_store(const Game *g, uint16_t order, uint8_t out[SAVE_SIZE]) {
 
 bool save_good(const uint8_t *data, size_t size) {
     if (size < SAVE_HEAD || data[0] != 'M' || data[1] != 'M') return false;
-    if (!(data[2] == 1 && size == SAVE_SIZE_1) && !(data[2] == SAVE_VERSION && size == SAVE_SIZE)) return false;
+    static const uint16_t sizes[] = { 0, SAVE_SIZE_1, SAVE_SIZE_2, SAVE_SIZE };
+    if (data[2] == 0 || data[2] > SAVE_VERSION || size != sizes[data[2]]) return false;
     return checksum(data + SAVE_HEAD, (int)size - SAVE_HEAD) == (data[SUM_AT] | data[SUM_AT + 1] << 8);
 }
 
@@ -165,8 +169,8 @@ SaveSlot save_describe(const uint8_t *data, size_t size) {
     slot.hp = g.hp;
     slot.hp_max = g.hp_max;
     slot.coins = g.coins;
-    slot.bells_taken = g.bells_taken;
-    slot.bells_burned = g.bells_burned;
+    slot.bells_taken = bells_shown(&g);
+    slot.bells_burned = bells_shown_burned(&g);
     memcpy(slot.worn, g.inv.worn, sizeof slot.worn);
     slot.seconds = g.played / STEPS_A_SECOND;
     return slot;

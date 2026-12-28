@@ -104,7 +104,7 @@ static void check_pictures(void) {
             for (; colors; colors &= colors - 1) count++;
             check(count <= 3, "three colors to a tile");
         }
-        check(!item_name[item] || dots > 20, "a picture for every item");
+        check(!item_name(&rom, item) || dots > 20, "a picture for every item");
     }
 }
 

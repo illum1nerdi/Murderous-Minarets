@@ -33,7 +33,7 @@ const char *const area_name[AREA_COUNT] = {
 };
 
 /* As the original has them, but for one spelling. */
-const char *const item_name[ITEM_COUNT] = {
+static const char *const names[ITEM_COUNT] = {
     [ITEM_NONE] = "Nothing",
     [ITEM_CHAIN_HELMET] = "Chain Helmet",
     [ITEM_IRON_HELMET] = "Iron Helmet",
@@ -82,7 +82,7 @@ const char *const item_name[ITEM_COUNT] = {
 
 /* What the status screen and the merchants say an item does. At most ITEM_HELP_LINES
  * lines of ITEM_HELP_WIDTH characters. The last two are tricks, and only hint at it. */
-const char *const item_help[ITEM_COUNT] = {
+static const char *const help[ITEM_COUNT] = {
     [ITEM_NONE] = "",
     [ITEM_CHAIN_HELMET] = "Head armor. The weakest helmet, better than none.",
     [ITEM_IRON_HELMET] = "Head armor. A solid, middling helmet.",
@@ -128,3 +128,13 @@ const char *const item_help[ITEM_COUNT] = {
     [ITEM_CURSED_SHIELD] = "Cold, dull and thin. Hold " SIGN_SHIELD " to raise it.",
     [ITEM_EMPTY_CUP] = "A thirsty old cup. It smells of other people's money.",
 };
+
+const char *item_name(const Rom *rom, int item) {
+    return rom->release == ROM_JAPAN && item == ITEM_AGATE_NECKLACE ? "Orange Necklace" : names[item];
+}
+
+const char *item_help(const Rom *rom, int item) {
+    if (rom->release == ROM_JAPAN && item == ITEM_SHORT_SWORD) return "The sword you set out with. Strength 4.";
+    if (rom->release == ROM_JAPAN && item == ITEM_NORMAL_SWORD) return "A good match for most foes. Strength 8.";
+    return help[item];
+}

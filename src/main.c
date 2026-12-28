@@ -188,7 +188,7 @@ static int selftest_step(SelfTest *t) {
         SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, false);
         console.open = false;
         game_start(&game, &rom);
-        title_open(&title, &game, savefile_exists());
+        title_open(&title, &game, &rom, savefile_exists());
         break;
     }
     case 285: case 295: case 325: case 335: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
@@ -198,7 +198,7 @@ static int selftest_step(SelfTest *t) {
         SDL_Log("selftest: Continue %s", ok ? "loads the saved game" : "fails");
         if (!ok || !savefile_store(&game, 2)) return 1;
         game_start(&game, &rom);
-        title_open(&title, &game, true);
+        title_open(&title, &game, &rom, true);
         break;
     }
     case 310: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
@@ -321,7 +321,7 @@ static void tap_pause(const Screen *screen) {
 /* The title's choice, if he made one. */
 static void leave_title(TitleChoice choice) {
     if (choice == TITLE_NEW_GAME) game_start(&game, &rom);
-    else if (choice == TITLE_CONTINUE && !savefile_load_latest(&game, &rom)) title_open(&title, &game, savefile_exists());
+    else if (choice == TITLE_CONTINUE && !savefile_load_latest(&game, &rom)) title_open(&title, &game, &rom, savefile_exists());
     else if (choice == TITLE_LOAD) {
         SaveSlot slot[SAVE_SLOTS];
         savefile_slots(slot);
@@ -513,7 +513,7 @@ int main(int argc, char **argv) {
     change_set(&game, CHANGE_CRT, settings.crt && !no_crt);
     game_start(&game, &rom);
     if (PHONE && suspend_load(&game, &rom)) paused = true;
-    else title_open(&title, &game, savefile_exists());
+    else title_open(&title, &game, &rom, savefile_exists());
     if (PHONE) SDL_AddEventWatch(app_event, NULL);
     uint8_t before = 0, chose_with = 0, asked = 0; /* asked for by something other than a button */
     if (test.on && !selftest_begin(&test)) {
@@ -627,7 +627,7 @@ int main(int argc, char **argv) {
                 const bool ending = game.ending != ENDING_NONE;
                 console_tick(&console, &game);
                 game_step(&game, &rom, buttons & (uint8_t)~chose_with);
-                if (ending && game.ending == ENDING_NONE) title_open(&title, &game, savefile_exists()); /* after the credits */
+                if (ending && game.ending == ENDING_NONE) title_open(&title, &game, &rom, savefile_exists()); /* after the credits */
             }
             play_sound(paused);
             steps++;

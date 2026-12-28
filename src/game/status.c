@@ -1,5 +1,6 @@
 #include "status.h"
 
+#include "bells.h"
 #include "status_art.h"
 #include "world.h"
 
@@ -43,7 +44,7 @@ static void put_sword(Names names, int kind) {
 /* Bells are a tile and a half apart: two of them take three tiles. */
 static void put_bells(Names names, const Game *g) {
     for (int i = 0; i < BELL_COUNT; i++) {
-        const int state = g->bells_burned >> i & 1 ? BELL_BURNED : g->bells_taken >> i & 1 ? BELL_CARRIED : BELL_IN_TOWER;
+        const int state = bells_shown_burned(g) >> i & 1 ? BELL_BURNED : bells_shown(g) >> i & 1 ? BELL_CARRIED : BELL_IN_TOWER;
         const int first = i & 1 ? 2 : 0, count = i & 1 ? 1 : 2;
         for (int part = first; part < first + count; part++)
             for (int row = 0; row < 2; row++) names[2 + row][BELL_COL + i / 2 * 3 + part] = status_bell[state * 6 + row * 3 + part];

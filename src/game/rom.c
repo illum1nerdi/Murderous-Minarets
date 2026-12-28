@@ -2,30 +2,52 @@
 
 #include <string.h>
 
-#define ROM_EXPECTED_HASH 0xF4DAD166u
+static const uint32_t release_hash[] = { [ROM_USA] = 0xF4DAD166u, [ROM_JAPAN] = 0xA2E4208Fu };
 
 bool rom_load(Rom *rom, const uint8_t *image, size_t size, const char **error) {
     if (size != 16 + ROM_PRG_SIZE || memcmp(image, "NES\x1A", 4) != 0) {
         *error = "This is not the ROM of Deadly Towers, which is a .nes file of 128 KiB.";
         return false;
     }
-    /* FNV-1a over the program data identifies the one supported release. */
+    /* FNV-1a over the program data tells the releases apart. */
     uint32_t hash = 2166136261u;
     for (size_t i = 16; i < size; i++) hash = (hash ^ image[i]) * 16777619u;
-    if (hash != ROM_EXPECTED_HASH) {
-        *error = "This is an NES game, but not the USA release of Deadly Towers, or it was changed.";
+    int release = ROM_USA;
+    while (release <= ROM_JAPAN && release_hash[release] != hash) release++;
+    if (release > ROM_JAPAN) {
+        *error = "This is an NES game, but not the USA or Japanese release of Deadly Towers, or it was changed.";
         return false;
     }
+    rom->release = (uint8_t)release;
     memcpy(rom->prg, image + 16, ROM_PRG_SIZE);
     return true;
 }
 
+/* How much lower the Japanese release has what lies below each address in bank 0, down to
+ * the entry before. From A2E1 to A556 each has the texts of its own title, so title.c knows
+ * where they are in both. */
+typedef struct { unsigned end, lower; } Shift;
+static const Shift japan[] = { { 0xA556, 0 }, { 0xE5CB, 66 }, { 0xF2C0, 76 }, { 0xF576, 75 }, { 0xFBEC, 102 }, { 0x10000, 0 } };
+
 uint8_t rom_byte(const Rom *rom, int bank, unsigned addr) {
+    if (rom->release == ROM_JAPAN && bank == 0) {
+        const Shift *s = japan;
+        while ((addr & 0xFFFF) >= s->end) s++;
+        addr -= s->lower;
+    }
     return rom->prg[(size_t)bank * ROM_BANK_SIZE + (addr & 0x7FFF)];
 }
 
 unsigned rom_word(const Rom *rom, int bank, unsigned addr) {
     return rom_byte(rom, bank, addr) | (unsigned)rom_byte(rom, bank, addr + 1) << 8;
+}
+
+unsigned rom_pointer(const Rom *rom, unsigned addr) {
+    const unsigned to = rom_word(rom, 0, addr);
+    if (rom->release != ROM_JAPAN) return to;
+    const Shift *s = japan;
+    while (to + s->lower >= s->end) s++;
+    return to + s->lower;
 }
 
 /* Format: destination address (high, low), then bytes. In the background bank

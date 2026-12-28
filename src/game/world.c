@@ -123,7 +123,7 @@ MazeEnemies maze_enemies(const Rom *rom, uint8_t seed, uint8_t cell) {
     for (int i = left ? left : MAZE_CELLS; i > 1; i--) before = (uint8_t)(before * 5 + 1);
     const uint8_t mix = (uint8_t)(((down & 0xF0) | here.value[SIDE_LEFT] >> 4) + before);
 
-    unsigned at = rom_word(rom, BANK, LAYOUTS + (mix & 15u) * 2);
+    unsigned at = rom_pointer(rom, LAYOUTS + (mix & 15u) * 2);
     int group = rom_byte(rom, BANK, at++);
     if (group == GROUP_EITHER) group = GROUP_APART + (up >> 4 & 1);
     int set = group * 8 + (mix >> 4 & 7);

@@ -12,13 +12,14 @@ typedef struct {
     bool has_save; /* offer to continue or load; else there is only a new game */
     TitleScene scene;
     uint16_t scene_clock;
+    uint16_t rise, rest; /* how long the story rises, and stays then */
     uint8_t clock; /* for what moves */
     TitleChoice choice; /* highlighted */
     uint8_t before;
     bool plays; /* its music */
 } Title;
 
-void title_open(Title *title, Game *game, bool has_save);
+void title_open(Title *title, Game *game, const Rom *rom, bool has_save);
 
 /* Says once what he chose, and is closed then; but it stays open behind the list of saves
  * that TITLE_LOAD asks for. Sounds are asked for through the game,

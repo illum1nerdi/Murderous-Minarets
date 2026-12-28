@@ -7,9 +7,9 @@
 
 #include <string.h>
 
-/* As long as in the original. The picture comes down a line a step, and the story rises 11
- * lines in 32 steps until its last picture is on the screen, which stays a while. */
-enum { SLIDE_LENGTH = 222, WAIT_LENGTH = 385, DARK_LENGTH = 5, STORY_RISE = 5590, STORY_LAST = 116 };
+/* As long as in the original. The picture comes down a line a step, and the story rises until
+ * its last picture is on the screen, which stays a while. */
+enum { SLIDE_LENGTH = 222, WAIT_LENGTH = 385, DARK_LENGTH = 5, STORY_RISE = 5590, STORY_LAST = 116, STORY_RISE_JAPAN = 4830, STORY_LAST_JAPAN = 208 };
 enum { CHOICES = 3 };
 
 static void next(Title *t, TitleScene scene) {
@@ -25,15 +25,16 @@ static void play_music(Title *t, Game *g) {
     g->music = t->plays ? SOUND_TITLE : SOUND_STOP;
 }
 
-void title_open(Title *t, Game *g, bool has_save) {
-    *t = (Title){ .open = true, .has_save = has_save, .choice = has_save ? TITLE_CONTINUE : TITLE_NEW_GAME, .before = 0xFF };
+void title_open(Title *t, Game *g, const Rom *rom, bool has_save) {
+    *t = (Title){ .open = true, .has_save = has_save, .choice = has_save ? TITLE_CONTINUE : TITLE_NEW_GAME, .before = 0xFF, .rise = STORY_RISE, .rest = STORY_LAST };
+    if (rom->release == ROM_JAPAN) t->rise = STORY_RISE_JAPAN, t->rest = STORY_LAST_JAPAN;
     g->jingle = g->effect = SOUND_NONE;
     play_music(t, g);
 }
 
 TitleChoice title_step(Title *t, Game *g, uint8_t buttons) {
-    static const uint16_t length[] = {
-        [TITLE_SLIDE] = SLIDE_LENGTH, [TITLE_WAIT] = WAIT_LENGTH, [TITLE_DARK] = DARK_LENGTH, [TITLE_STORY] = STORY_RISE + STORY_LAST,
+    const uint16_t length[] = {
+        [TITLE_SLIDE] = SLIDE_LENGTH, [TITLE_WAIT] = WAIT_LENGTH, [TITLE_DARK] = DARK_LENGTH, [TITLE_STORY] = t->rise + t->rest,
     };
     const uint8_t fresh = buttons & (uint8_t)~t->before;
     t->before = buttons;
@@ -67,39 +68,55 @@ TitleChoice title_step(Title *t, Game *g, uint8_t buttons) {
 enum { BLACK = 0x0F, TILE = 8, BANK_CODE = 0, BANK_TILES = 3, NEW_ROW = 0x2A };
 typedef uint8_t Picture[VIEW_H][VIEW_W];
 
-/* The original's logo: rows of tiles, each with its place in the NES's video memory. */
-enum {
-    STRINGS = 0xA2E1, FIRST_LOGO = 0x09, LAST_LOGO = 0x11, FIRST_LINE = 0x1E, LAST_LINE = 0x24, PUSH_START = 0x20,
-    LOGO_TILES = 0xCA23, LOGO_TILES_2 = 0xD304, LETTER_BASE = 0x1000
+/* The original's logo and the lines under it: rows of tiles, each with its place in the
+ * NES's video memory. The Japanese release has a logo and lines of its own. */
+enum { TILE_LISTS = 0x811C, LOGO_LISTS = 11, FIRST_LOGO = 0x09, LAST_LOGO = 0x14, LETTER_BASE = 0x1000 };
+typedef struct {
+    uint16_t strings; /* the table of them all */
+    uint8_t first_line, last_line, push_start;
+    uint8_t push_down; /* from the original's place to ours */
+} Lines;
+static const Lines release_lines[] = {
+    [ROM_USA] = { .strings = 0xA2E1, .first_line = 0x1E, .last_line = 0x24, .push_start = 0x20, .push_down = 70 },
+    [ROM_JAPAN] = { .strings = 0xA2F4, .first_line = 0, .last_line = 2, .push_start = 1, .push_down = 78 },
 };
-enum { NOTHING, FACE, RIM, RING }; /* the logo's colors */
 
-/* "TM" stands beside the last letters. */
-static bool is_tm(int x, int y) { return x >= 170 && y >= 84; }
+static unsigned line_at(const Rom *rom, int line) {
+    return rom_word(rom, BANK_CODE, release_lines[rom->release].strings + (unsigned)line * 2);
+}
+
+enum { NOTHING, FACE, RIM, RING }; /* the logo's colors; the Japanese one has blue for the ring and purple for the face */
+
+/* "TM" stands beside the USA logo's last letters. */
+static bool is_tm(const Rom *rom, int x, int y) { return rom->release == ROM_USA && x >= 170 && y >= 84; }
 
 typedef uint8_t Logo[VIEW_H][VIEW_W];
+
+static void put_logo_tile(const uint8_t *tile, int cell, Logo logo) {
+    for (int y = 0; y < TILE; y++)
+        for (int x = 0; x < TILE; x++)
+            logo[cell / 32 * TILE + y][cell % 32 * TILE + x] = (uint8_t)((tile[y] >> (7 - x) & 1) | (tile[y + 8] >> (7 - x) & 1) << 1);
+}
 
 static void load_logo(const Rom *rom, Logo logo) {
     static uint8_t chr[CHR_SIZE];
     memset(chr, 0, sizeof chr);
     memset(logo, NOTHING, sizeof(Logo));
-    rom_unpack_tiles(rom, BANK_TILES, LOGO_TILES, chr);
-    rom_unpack_tiles(rom, BANK_TILES, LOGO_TILES_2, chr);
+    for (unsigned i = 0; i < 2; i++) rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + (LOGO_LISTS + i) * 2), chr);
     for (int s = FIRST_LOGO; s <= LAST_LOGO; s++) {
-        unsigned at = rom_word(rom, BANK_CODE, STRINGS + (unsigned)s * 2);
+        unsigned at = line_at(rom, s);
         int cell = (rom_byte(rom, BANK_CODE, at) << 8 | rom_byte(rom, BANK_CODE, at + 1)) & 0x3FF;
-        for (at += 2; rom_byte(rom, BANK_CODE, at) != NEW_ROW; at++, cell++) {
-            const uint8_t *tile = chr + LETTER_BASE + rom_byte(rom, BANK_CODE, at) * 16;
-            for (int y = 0; y < TILE; y++)
-                for (int x = 0; x < TILE; x++)
-                    logo[cell / 32 * TILE + y][cell % 32 * TILE + x] = (uint8_t)((tile[y] >> (7 - x) & 1) | (tile[y + 8] >> (7 - x) & 1) << 1);
-        }
+        for (at += 2; rom_byte(rom, BANK_CODE, at) != NEW_ROW; at++, cell++)
+            put_logo_tile(chr + LETTER_BASE + rom_byte(rom, BANK_CODE, at) * 16, cell, logo);
     }
+    /* This one's tile has the number that ends a row, so the original puts it there by itself. */
+    enum { ALONE = 0x165 };
+    if (rom->release == ROM_JAPAN) put_logo_tile(chr + LETTER_BASE + NEW_ROW * 16, ALONE, logo);
 }
 
 /* One line of what the original says under it. */
 static void draw_line(const Rom *rom, int line, int down, const uint8_t colors[SIGN_LINES], Picture out) {
-    unsigned at = rom_word(rom, BANK_CODE, STRINGS + (unsigned)line * 2);
+    unsigned at = line_at(rom, line);
     const int cell = (rom_byte(rom, BANK_CODE, at) << 8 | rom_byte(rom, BANK_CODE, at + 1)) & 0x3FF;
     int left = cell % 32 * TILE;
     for (at += 2; rom_byte(rom, BANK_CODE, at) != NEW_ROW; at++, left += TILE)
@@ -135,8 +152,9 @@ static void paint_original(const Title *t, const Rom *rom, const Logo logo, Pict
     memset(out, BLACK, sizeof(Picture));
     for (int y = 0; y < VIEW_H; y++)
         for (int x = 0; x < VIEW_W; x++) out[y][x] = colors[logo[y][x]];
-    for (int line = FIRST_LINE; line <= LAST_LINE; line++)
-        if (line != PUSH_START || !t->has_save) draw_line(rom, line, 0, plain, out);
+    const Lines *lines = &release_lines[rom->release];
+    for (int line = lines->first_line; line <= lines->last_line; line++)
+        if (line != lines->push_start || !t->has_save) draw_line(rom, line, 0, plain, out);
     if (t->has_save) draw_choices(t, rom, CHOICES_TOP, false, out);
 }
 
@@ -165,17 +183,19 @@ void render_title_scene(unsigned clock, Picture out) {
 
 /* The logo's own shapes: the letters blue and lit from the upper left, a dark ring where the
  * original's is purple, and the golden rim. No star shines close to it. */
-static void paint_logo(const Logo logo, Picture out) {
-    enum { UP = 10, CLEAR = 3 };
+static void paint_logo(const Rom *rom, const Logo logo, Picture out) {
+    enum { CLEAR = 3 };
+    const bool japan = rom->release == ROM_JAPAN;
+    const int up = japan ? 18 : 10, face = japan ? RING : FACE;
     for (int pass = 0; pass < 2; pass++)
         for (int y = CLEAR; y < VIEW_H - CLEAR; y++)
             for (int x = CLEAR; x < VIEW_W - CLEAR; x++) {
-                const int c = logo[y][x], top = y - UP;
-                if (c == NOTHING || is_tm(x, y) || top < CLEAR) continue;
+                const int c = logo[y][x], top = y - up;
+                if (c == NOTHING || is_tm(rom, x, y) || top < CLEAR) continue;
                 if (pass == 0)
                     for (int i = -CLEAR; i <= CLEAR; i++) memset(&out[top + i][x - CLEAR], BLACK, CLEAR * 2 + 1);
                 else if (c == RIM) out[top][x] = 0x27;
-                else if (c == FACE) out[top][x] = logo[y - 1][x] == FACE && logo[y][x - 1] == FACE ? 0x11 : 0x31;
+                else if (c == face) out[top][x] = logo[y - 1][x] == face && logo[y][x - 1] == face ? 0x11 : 0x31;
             }
 }
 
@@ -192,33 +212,34 @@ static void paint_prince(const Game *g, const Rom *rom, Picture out) {
 }
 
 /* What the original says, but with the button he has for it. */
-static void push_start(const Rom *rom, int down, Picture out) {
+static void push_start(const Rom *rom, Picture out) {
     enum { LEFT = 102, ROW = 0x3E0, COLS = 32 };
+    const int line = release_lines[rom->release].push_start, down = release_lines[rom->release].push_down;
     if (!buttons_known()) {
-        draw_line(rom, PUSH_START, down, gold, out);
+        draw_line(rom, line, down, gold, out);
         return;
     }
-    const unsigned at = rom_word(rom, BANK_CODE, STRINGS + PUSH_START * 2);
+    const unsigned at = line_at(rom, line);
     const int top = ((rom_byte(rom, BANK_CODE, at) << 8 | rom_byte(rom, BANK_CODE, at + 1)) & ROW) / COLS * TILE + down;
     draw_text(rom, "PUSH", LEFT, top, gold, out);
     buttons_draw(SIGN_START, 1, LEFT + 5 * TILE, top, out);
 }
 
 static void paint_new(const Title *t, const Game *g, const Rom *rom, const Logo logo, Picture out) {
-    enum { BLINK = 30, PUSH_DOWN = 70, CHOICES_TOP = 210 };
+    enum { BLINK = 30, CHOICES_TOP = 210 };
     render_title_scene(t->clock, out);
-    paint_logo(logo, out);
+    paint_logo(rom, logo, out);
     paint_prince(g, rom, out);
     if (t->has_save) draw_choices(t, rom, CHOICES_TOP, true, out);
-    else if (t->scene != TITLE_WAIT || t->scene_clock / BLINK % 3 != 2) push_start(rom, PUSH_DOWN, out);
+    else if (t->scene != TITLE_WAIT || t->scene_clock / BLINK % 3 != 2) push_start(rom, out);
 }
 
 void render_title(const Title *t, const Game *g, const Rom *rom, Picture out) {
     static Logo logo;
     static Picture whole;
     if (t->scene == TITLE_STORY) {
-        const int clock = t->scene_clock < STORY_RISE ? t->scene_clock : STORY_RISE;
-        render_prologue(g, rom, painted(g), clock * 11 / 32, out);
+        const int clock = t->scene_clock < t->rise ? t->scene_clock : t->rise;
+        render_prologue(g, rom, painted(g), clock, out);
         return;
     }
     memset(out, BLACK, sizeof(Picture));

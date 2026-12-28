@@ -17,5 +17,11 @@ Build, from the folder above:
 
     powershell -ExecutionPolicy Bypass -File reference\nesrecomp\tools\build_cycle_windows.ps1 -ProjectRoot reference -Rom "Rom\Deadly Towers (USA).nes" -BuildDir build-dev
 
+The Japanese release builds the same way from a folder of its own, say `reference/build-japan`, with
+copies of `CMakeLists.txt` and `game.toml`, and its own `cyc_seeds.txt`:
+
+    python reference/tools/japanese_seeds.py reference/cyc_seeds.txt reference/build-japan/cyc_seeds.txt
+    powershell -ExecutionPolicy Bypass -File reference\nesrecomp\tools\build_cycle_windows.ps1 -ProjectRoot reference\build-japan -Rom "Rom\Mashou (Japan).nes" -BuildDir build -RecompUi reference\recomp-ui
+
 `tools/discover_routes.py` writes input schedules for `--input`. Record a run with
 `--frame-log FILE`, then compare the new game with `tests/compare_reference.py`.

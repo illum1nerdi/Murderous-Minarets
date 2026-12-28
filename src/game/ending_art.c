@@ -353,12 +353,25 @@ bool render_ending_figures(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VI
 /* ---- the text ---- */
 
 enum {
-    STORY = 0xEA0F, CREDITS = 0xED9D, /* in letters like ASCII, up to END */
-    PROLOGUE = 0xE27D,
     LETTERS = 0xBAB0, /* 8 rows each, with a bit for each dot */
     NEW_ROW = 0x2A, END = 0x26, SPACE = 0x24, FIRST_PICTURE = 0x80,
     ROW = 16, SIGN = 8, MARGIN = 8, PICTURE = 16, PICTURE_LEFT = 120
 };
+
+/* In letters like ASCII: the scrolls up to END, and each caption one row, of which the last
+ * two in the USA release come together. The releases differ in a few words. */
+enum { CAPTION_ROWS = 4 };
+typedef struct { uint16_t prologue, story, credits, caption[CAPTION_ROWS]; /* 0 for none */ } Texts;
+static const Texts release_texts[] = {
+    [ROM_USA] = { 0xE27D, 0xEA0F, 0xED9D, { 0xDFAB, 0xDFC8, 0xDFE5, 0xDFFE } },
+    [ROM_JAPAN] = { 0xE423, 0xEBB3, 0xEF41, { 0xE146, 0xE163, 0xE180 } },
+};
+
+int story_length(const Rom *rom) { return rom->release == ROM_JAPAN ? STORY_LENGTH_JAPAN : STORY_LENGTH; }
+int credits_length(const Rom *rom) { return rom->release == ROM_JAPAN ? CREDITS_LENGTH_JAPAN : CREDITS_LENGTH; }
+
+/* How many lines a text has risen after so many steps. */
+static int risen(const Rom *rom, int clock) { return clock * (rom->release == ROM_JAPAN ? 101 : 88) >> 8; }
 
 /* The new colors run down each letter. */
 static const uint8_t white_letters[SIGN] = { 0x30, 0x30, 0x37, 0x37, 0x37, 0x27, 0x27, 0x27 };
@@ -539,6 +552,8 @@ static void draw_item(const Rom *rom, int tile, bool fancy, int left, int top, u
         { 0x9C, ITEM_KINGS_SHIELD, { 0x28, 0x30, 0x12 } }, { 0xDC, ITEM_GAUNTLETS, { 0x00, 0x30, 0x30 } },
         { 0xBC, ITEM_EVIL_BELL, { 0x1C, 0x30, 0x1C } },
     };
+    static const uint8_t golden[] = { 0x28, 0x30, 0x12 };
+    const bool gold = rom->release == ROM_JAPAN && tile == 0xBC; /* the bell, which is on another line there */
     if (top <= -PICTURE || top >= VIEW_H) return;
     for (size_t i = 0; i < sizeof items / sizeof *items; i++) {
         if (items[i].tile != tile) continue;
@@ -550,12 +565,12 @@ static void draw_item(const Rom *rom, int tile, bool fancy, int left, int top, u
             const int c = (chr[at] >> bit & 1) | (chr[at + 8] >> bit & 1) << 1;
             if (top + y < 0 || top + y >= VIEW_H) continue;
             if (picture && (*picture)[y][x] != ART_CLEAR) out[top + y][left + x] = (*picture)[y][x];
-            else if (!picture && c) out[top + y][left + x] = items[i].colors[c - 1];
+            else if (!picture && c) out[top + y][left + x] = (gold ? golden : items[i].colors)[c - 1];
         }
     }
 }
 
-static void draw_scroll(const Game *g, const Rom *rom, unsigned text, bool fancy, int top, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_scroll(const Game *g, const Rom *rom, unsigned text, bool items, bool fancy, int top, uint8_t out[VIEW_H][VIEW_W]) {
     static const uint8_t plain[SIGN] = { 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30 };
     int left = MARGIN, height = ROW;
     for (int sign; top < VIEW_H && (sign = rom_byte(rom, BANK_TEXT, text)) != END; text++) {
@@ -565,7 +580,7 @@ static void draw_scroll(const Game *g, const Rom *rom, unsigned text, bool fancy
             continue;
         }
         if (sign >= FIRST_PICTURE) {
-            if (text < STORY) draw_item(rom, sign, fancy, PICTURE_LEFT, top, out);
+            if (items) draw_item(rom, sign, fancy, PICTURE_LEFT, top, out);
             else draw_small(g, rom, sign, PICTURE_LEFT, top, out);
             height = ROW * 2;
         } else {
@@ -577,10 +592,10 @@ static void draw_scroll(const Game *g, const Rom *rom, unsigned text, bool fancy
 
 static void draw_caption(const Game *g, const Rom *rom, int number, uint8_t out[VIEW_H][VIEW_W]) {
     /* Each begins with its place in the NES's video memory, a cell of 32 in a row. */
-    static const uint16_t captions[] = { 0xDFAB, 0xDFC8, 0xDFE5, 0xDFFE };
     static const uint8_t gray[SIGN] = { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10 };
-    for (int i = number; i < (number == 2 ? 4 : number + 1); i++) { /* the last has two rows */
-        unsigned at = captions[i];
+    for (int i = number; i < (number == 2 ? CAPTION_ROWS : number + 1); i++) {
+        unsigned at = release_texts[rom->release].caption[i];
+        if (!at) continue;
         const int cell = (rom_byte(rom, BANK_TEXT, at) << 8 | rom_byte(rom, BANK_TEXT, at + 1)) & 0x3FF;
         int left = cell % 32 * 8;
         for (at += 2; rom_byte(rom, BANK_TEXT, at) != NEW_ROW; at++, left += SIGN)
@@ -589,12 +604,12 @@ static void draw_caption(const Game *g, const Rom *rom, int number, uint8_t out[
 }
 
 void render_ending_text(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { STORY_TOP = 260, CREDITS_TOP = 278, FADE_CLOCK = 8, LAST_CAPTION = 2 };
-    const int risen = g->ending_clock * 11 / 32;
+    enum { STORY_TOP = 260, CREDITS_TOP_USA = 278, CREDITS_TOP_JAPAN = 282, FADE_CLOCK = 8, LAST_CAPTION = 2 };
+    const int credits_top = rom->release == ROM_JAPAN ? CREDITS_TOP_JAPAN : CREDITS_TOP_USA;
     switch (g->ending) {
     case ENDING_STORY:
         memset(out, BLACK, VIEW_H * VIEW_W);
-        draw_scroll(g, rom, STORY, repainted(g), STORY_TOP - risen, out);
+        draw_scroll(g, rom, release_texts[rom->release].story, false, repainted(g), STORY_TOP - risen(rom, g->ending_clock), out);
         break;
     case ENDING_TALK:
         draw_caption(g, rom, g->ending_clock / CAPTION_LENGTH > LAST_CAPTION ? LAST_CAPTION : g->ending_clock / CAPTION_LENGTH, out);
@@ -608,18 +623,18 @@ void render_ending_text(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_
             break;
         }
         memset(out, BLACK, VIEW_H * VIEW_W);
-        draw_scroll(g, rom, CREDITS, repainted(g), CREDITS_TOP - risen, out);
+        draw_scroll(g, rom, release_texts[rom->release].credits, false, repainted(g), credits_top - risen(rom, g->ending_clock), out);
         break;
     case ENDING_DONE:
         memset(out, BLACK, VIEW_H * VIEW_W);
-        draw_scroll(g, rom, CREDITS, repainted(g), CREDITS_TOP - CREDITS_LENGTH * 11 / 32, out);
+        draw_scroll(g, rom, release_texts[rom->release].credits, false, repainted(g), credits_top - risen(rom, credits_length(rom)), out);
         break;
     default: break;
     }
 }
 
-void render_prologue(const Game *g, const Rom *rom, bool fancy, int risen, uint8_t out[VIEW_H][VIEW_W]) {
+void render_prologue(const Game *g, const Rom *rom, bool fancy, int clock, uint8_t out[VIEW_H][VIEW_W]) {
     enum { PROLOGUE_TOP = 240 };
     memset(out, BLACK, VIEW_H * VIEW_W);
-    draw_scroll(g, rom, PROLOGUE, fancy, PROLOGUE_TOP - risen, out);
+    draw_scroll(g, rom, release_texts[rom->release].prologue, true, fancy, PROLOGUE_TOP - risen(rom, clock), out);
 }

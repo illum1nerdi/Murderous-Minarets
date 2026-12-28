@@ -93,7 +93,7 @@ bool ending_hold(Game *g, const Rom *rom, uint8_t buttons) {
         next(g, ENDING_STORY);
         break;
     case ENDING_STORY:
-        if (g->ending_clock < STORY_LENGTH) break;
+        if (g->ending_clock < story_length(rom)) break;
         enter_throne_room(g, rom);
         next(g, ENDING_THRONE);
         break;
@@ -112,7 +112,7 @@ bool ending_hold(Game *g, const Rom *rom, uint8_t buttons) {
         if (g->ending == ENDING_TALK) {
             if (g->ending_clock == TALK_LENGTH) next(g, ENDING_CREDITS);
         } else if (g->ending == ENDING_CREDITS) {
-            if (g->ending_clock >= CREDITS_LENGTH) next(g, ENDING_DONE);
+            if (g->ending_clock >= credits_length(rom)) next(g, ENDING_DONE);
         } else if (buttons & BTN_A) {
             if (g->ending_clock > READ) game_start(g, rom);
             else g->ending_clock = 0; /* he may still be hurrying the credits along */

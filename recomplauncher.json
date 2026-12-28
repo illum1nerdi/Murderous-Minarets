@@ -6,9 +6,12 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your ROM of Deadly Towers for the NES, USA release (.nes, or a .zip with it).",
+      "label": "Your ROM of Deadly Towers for the NES, USA or Japanese release (.nes, or a .zip with it).",
       "formats": [{ "type": "file", "extensions": ["nes", "zip"] }],
-      "dumps": [{ "name": "USA", "size": 131088, "crc32": "25225c70" }]
+      "dumps": [
+        { "name": "USA", "size": 131088, "crc32": "25225c70" },
+        { "name": "Japan (Mashou)", "size": 131088, "crc32": "454f371c" }
+      ]
     }
   ],
   "start": {
@@ -44,5 +47,5 @@
       ]
     }
   ],
-  "exit_codes": { "20": "Your ROM can't be read or isn't the USA release of Deadly Towers. Pick it again on the game's page." }
+  "exit_codes": { "20": "Your ROM can't be read or isn't the USA or Japanese release of Deadly Towers. Pick it again on the game's page." }
 }

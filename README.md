@@ -5,7 +5,7 @@ list of fixes. It is written from scratch in C on [SDL3](https://www.libsdl.org/
 with a controller or the keyboard.
 
 **You need your own copy of the game.** Murderous Minarets reads the rooms, sprites, music
-and text from your ROM file of the USA release each time it starts. No ROM and none of the
+and text from your ROM file of the USA or Japanese release each time it starts. No ROM and none of the
 original's graphics, music or story are included here.
 
 The game can be played from the title screen to the ending. [Download it](https://github.com/illum1nerdi/Murderous-Minarets/releases/latest)
@@ -57,7 +57,7 @@ There is no Android download yet. To build any of them yourself, see [Building](
 ### 2. Add your ROM
 
 The first time you start the game, it asks for your `.nes` file. Choose it, or drop it on the
-window. It must be the unmodified USA release of *Deadly Towers*, with the usual 16-byte header:
+window. It must be an unmodified USA release of *Deadly Towers*, or the Japanese one, *Mashou*, with the usual 16-byte header:
 131,088 bytes in all. A `.zip` file with it inside works as well. The game checks this and says so if the file is another. It remembers where
 the file is, and only asks again if it is gone.
 

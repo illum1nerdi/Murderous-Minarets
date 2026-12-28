@@ -75,6 +75,7 @@ typedef struct Game {
     uint8_t shield; /* the one he holds up: 1 to 3, SHIELD_CURSED or 0; see shield.h */
     uint8_t shield_pace, shield_rings; /* rings: counts down after it stops a shot */
     uint8_t bells_taken, bells_burned; /* bit 0 is Tower 1's, as in world_bells */
+    uint8_t bells_again, again_burned; /* how many more he took from towers whose bell he had; see bells.c */
     /* Set before game_start to play exactly as the original does. Only the tests set it,
      * and only change_on reads it: rules ask that about the one change they are. */
     bool original;
