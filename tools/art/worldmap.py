@@ -41,6 +41,9 @@ PLANS = {int(m[0], 16): tuple(map(int, m[1:])) for m in re.findall(
 WAYS = [m.split(", ") for m in re.findall(r"^ *\{ (0x\w\w, .*?) \},", re.sub(r" +", " ", source("ways.c")), re.M)]
 WAYS = [[int(w[0], 16)] + [int(v) for v in w[1:4]] + w[4:7] + [int(v, 0) for v in w[7:]] for w in WAYS]
 COURTYARD, HALL, BRIDGE = 0x00, 0x26, 0x1C  # the bridge joins the first and fifth towers
+# The entrances that lead to a shop until the bells are burned, numbered from 0.
+SHOPS = [int(m) for m in re.findall(r"\{ 0x\w\w, (\d+) \}", re.search(r" SHOPS\[2\] = (.*);", source("map.c"))[1])]
+assert len(SHOPS) == 2
 CASTLE_ROOMS = [room for room, plan in PLANS.items() if plan[0] == 0 and room != COURTYARD]
 assert len(CASTLE_ROOMS) == 9
 
@@ -356,8 +359,9 @@ def line(x0, x1, y):
     box(x0, y + 3, x1 - x0, 2, 2)
 
 
-def dungeon(number):
-    """A cave with its number, and the way to it from the room he falls out of."""
+def dungeon(number, shop=False):
+    """A cave with its number, and the way to it from the room he falls out of. A shop is
+    only the way, to the middle of where the cave would be: worldmap.c puts the house there."""
     room, screen = next((w[0], w[1]) for w in WAYS if w[5] == "WAY_DUNGEON" and w[8] == number)
     text = str(number + 1)
     col, width = CAVES[number], len(text) + 2
@@ -372,10 +376,13 @@ def dungeon(number):
         left = col < screen_col(room, screen)
         x, y = (screen_col(room, screen) + (0 if left else 2)) * 8, (row + 1) * 8
         if left:
-            line((col + width) * 8 - 1, x + 4, y)
+            line(col * 8 + width * 4 if shop else (col + width) * 8 - 1, x + 4, y)
         else:
-            line(x + 4, col * 8 + 2, y)
+            line(x + 4, col * 8 + (width * 4 if shop else 2), y)
     box(x + 2, y + 2, 4, 4, 2)  # a small dot where he falls
+    if shop:
+        assert room != COURTYARD
+        return ladders()
     for j, (a, b, c) in enumerate(CAVE):
         for i, color in enumerate(a + b * len(text) + c):
             at = col * 8 + i, row * 8 + j
@@ -479,7 +486,7 @@ def write(path, tiles, frame, names, patches):
     for t in tiles:
         for plane in (0, 1):
             chr_bytes += [sum((t[y][x] >> plane & 1) << (7 - x) for x in range(8)) for y in range(8)]
-    flat = [(d, cell, tile) for d, patch in enumerate(patches) for cell, tile in patch]
+    flat = [(d, cell, tile) for d, patch in patches.items() for cell, tile in patch]
     caves = [((col + 1) * 8 + 4 * len(str(d + 1)), CAVE_ROWS[d] * 8 + 12) for d, col in enumerate(CAVES)]
     with open(path, "w", newline="\n") as f:
         f.write('/* Made by tools/art/worldmap.py: change the drawing there, not here. */\n#include "worldmap_art.h"\n\n')
@@ -524,20 +531,25 @@ def main():
     castle()
     bare = tiles_of()
     names = [bank.number(t) for t in bare]
-    patches, taken, clean = [], {}, [row[:] for row in px]
-    for d in range(len(CAVES) + 1):
+    patches, taken, clean = {}, {}, [row[:] for row in px]
+    gate = len(CAVES)  # as WORLDMAP_OPEN_GATE; the shops follow it
+    for d in [*range(gate + 1), *(gate + 1 + n for n in SHOPS)]:
         for y in range(H):
             px[y][:] = clean[y]
-        if d < len(CAVES):
+        if d < gate:
             dungeon(d)
-        else:
+        elif d == gate:
             final_gate(True)
+        else:
+            dungeon(d - gate - 1, shop=True)
         tiles = tiles_of()
         changed = [cell for cell in range(len(bare)) if bare[cell] != tiles[cell]]
         for cell in changed:
+            if d > gate and taken.get(cell) == d - gate - 1:  # a shop takes its dungeon's place
+                continue
             assert cell not in taken, "patches %d and %d share a tile" % (taken[cell] + 1, d + 1)
             taken[cell] = d
-        patches.append([(cell, bank.number(tiles[cell])) for cell in changed])
+        patches[d] = [(cell, bank.number(tiles[cell])) for cell in changed]
     print(len(bank.tiles), "tiles")
     if len(sys.argv) > 1:
         for cell, d in taken.items():

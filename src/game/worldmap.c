@@ -40,6 +40,28 @@ static const char HELMET[16][17] = {
 };
 static const uint8_t HELMET_COLORS[4] = { 0, 0x0F, 0x11, 0x30 };
 
+/* A shop: the dungeon map's house with a red roof, twice as large. Sprites too, as the
+ * castle's palette has no red. */
+static const char HOUSE[16][17] = {
+    ".......11.......",
+    "......1221......",
+    ".....122221.....",
+    "....12222221....",
+    "...1222222221...",
+    "..122222222221..",
+    ".12222222222221.",
+    "1222222222222221",
+    "1111111111111111",
+    ".13333333333331.",
+    ".13333111133331.",
+    ".13333111133331.",
+    ".13333111133331.",
+    ".13333111133331.",
+    ".13333111133331.",
+    ".11111111111111.",
+};
+static const uint8_t HOUSE_COLORS[4] = { 0, 0x0F, 0x16, 0x30 };
+
 WorldmapSpot worldmap_spot(const Map *map, int room, int screen) {
     static const uint8_t court_x[8] = { 32, 48, 64, 96, 128, 160, 192, 224 }; /* the way in lies between two towers */
     if (room == ROOM_MAZE || room == ROOM_MAZE_SHOP)
@@ -91,12 +113,12 @@ static void draw_name(const char *name, uint8_t out[VIEW_H][VIEW_W]) {
     for (int i = 0; i < length; i++) draw_tile((16 - length / 2 + i) * 8, TABS_H + NAME_ROW * 8, letter(name[i]), PANEL_PALETTE, 0, out);
 }
 
-static void draw_marker(WorldmapSpot at, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_sprite(const char art[16][17], const uint8_t colors[4], WorldmapSpot at, uint8_t out[VIEW_H][VIEW_W]) {
     for (int y = 0; y < 16; y++) {
         for (int x = 0; x < 16; x++) {
-            const char c = HELMET[y][x];
+            const char c = art[y][x];
             const int px = at.x - 8 + x, py = at.y - 8 + y;
-            if (c >= '1' && c <= '3' && px >= 0 && px < VIEW_W && py >= PANEL_H && py < VIEW_H) out[py][px] = HELMET_COLORS[c - '0'];
+            if (c >= '1' && c <= '3' && px >= 0 && px < VIEW_W && py >= PANEL_H && py < VIEW_H) out[py][px] = colors[c - '0'];
         }
     }
 }
@@ -122,16 +144,33 @@ void worldmap_step(WorldmapView *view, uint8_t buttons) {
     if (buttons & BTN_DOWN) view->scroll = clamp_scroll(view->scroll + SCROLL_SPEED);
 }
 
+static bool found(const Game *g, int dungeon) {
+    return SHOW_ALL_DUNGEONS || g->map.entrances >> dungeon & 1;
+}
+
+static bool is_shop(const Game *g, int dungeon) {
+    return change_on(g, CHANGE_SHOP_ICONS) && map_only_shop(&g->map, dungeon);
+}
+
+static bool patch_shown(const Game *g, int part) {
+    if (part == WORLDMAP_OPEN_GATE) return g->map.gate_open;
+    if (part >= WORLDMAP_SHOP) return found(g, part - WORLDMAP_SHOP) && is_shop(g, part - WORLDMAP_SHOP);
+    return found(g, part) && !is_shop(g, part);
+}
+
 void render_worldmap(const Game *g, const WorldmapView *view, uint8_t out[VIEW_H][VIEW_W]) {
     for (int cell = 0; cell < WORLDMAP_ROWS * 32; cell++) draw_cell(cell, worldmap_name[cell], view->scroll, out);
     for (int i = 0; i < worldmap_patch_count; i++) {
         const WorldmapPatch *patch = &worldmap_patch[i];
-        if (patch->dungeon == WORLDMAP_OPEN_GATE ? g->map.gate_open : SHOW_ALL_DUNGEONS || g->map.entrances >> patch->dungeon & 1) draw_cell(patch->cell, patch->tile, view->scroll, out);
+        if (patch_shown(g, patch->part)) draw_cell(patch->cell, patch->tile, view->scroll, out);
     }
+    for (int i = 0; i < DUNGEON_COUNT; i++)
+        if (found(g, i) && is_shop(g, i))
+            draw_sprite(HOUSE, HOUSE_COLORS, (WorldmapSpot){ worldmap_cave[i].x, worldmap_cave[i].y + PANEL_H - view->scroll }, out);
     WorldmapSpot at = here(g);
     at.y += PANEL_H - view->scroll;
     /* It blinks, so that the map under it can be seen. */
-    if (at.x >= 0 && view->clock % (SHOWN + HIDDEN) < SHOWN) draw_marker(at, out);
+    if (at.x >= 0 && view->clock % (SHOWN + HIDDEN) < SHOWN) draw_sprite(HELMET, HELMET_COLORS, at, out);
 
     for (int cell = 0; cell < WORLDMAP_PANEL_ROWS * 32; cell++)
         draw_tile(cell % 32 * 8, TABS_H + cell / 32 * 8, worldmap_panel[cell], PANEL_PALETTE, 0, out);

@@ -64,8 +64,11 @@ bool map_wall(MapPlace place, int side);
  * the one he is in. */
 bool map_door(const Map *map, MapPlace place, int side);
 
-/* An entrance the player has found on this screen. */
-bool map_entrance(const Map *map, MapSquare square);
+/* The dungeon whose entrance the player has found on this screen, or -1. */
+int map_entrance(const Map *map, MapSquare square);
+
+/* Whether that entrance leads to a shop and nothing else: two do, until all bells are burned. */
+bool map_only_shop(const Map *map, int dungeon);
 
 /* How much of a screen the maps may show. */
 typedef enum {

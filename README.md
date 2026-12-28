@@ -9,7 +9,7 @@ and text from your ROM file of the USA or Japanese release each time it starts. 
 original's graphics, music or story are included here.
 
 The game can be played from the title screen to the ending. [Download it](https://github.com/illum1nerdi/Murderous-Minarets/releases/latest)
-for Windows or [Linux](#linux), or build it yourself, also for [Android](#android).
+for Windows, [Linux](#linux) or [Android](#android), or build it yourself.
 
 ## What's new
 
@@ -51,8 +51,9 @@ Take the file for your system from the [latest release](https://github.com/illum
 
 - **Windows:** unpack `...-Windows-x64.zip` into a folder of its own and start `MurderousMinarets.exe`. The program isn't signed, so Windows may warn you the first time.
 - **Linux:** make `...-Linux-x64.AppImage` executable and start it. It is for 64-bit PCs with a system from 2022 or later.
+- **Android:** open `...-Android.apk` on a phone or handheld with Android 7 or later. Android asks you to allow installing apps from the browser or file manager you open it with.
 
-There is no Android download yet. To build any of them yourself, see [Building](#building).
+To build any of them yourself, see [Building](#building).
 
 ### 2. Add your ROM
 
@@ -102,13 +103,13 @@ sudo apt install git gcc cmake ninja-build pkg-config squashfs-tools curl libaso
   libdbus-1-dev libudev-dev
 ```
 
-Then `packaging/linux/appimage.sh` makes `build-linux/MurderousMinarets-v0.1.0-Linux-x64.AppImage`.
+Then `packaging/linux/appimage.sh` makes `build-linux/MurderousMinarets-v0.1.1-Linux-x64.AppImage`.
 
 To build only the program, use the two `cmake` commands above and add `-DSDL_X11_XTEST=OFF` to the first.
 
 ### Android
 
-[android/README.md](android/README.md) tells how to build the app, for Android 7 or later. The first
+[android/README.md](android/README.md) tells how to build the app. The first
 time, it asks for your `.nes` file with the phone's file selector and keeps a copy for itself.
 
 - The buttons on the glass are named as in the game: **A** throws the sword, trades and wears; **B** raises the shield, drops and leaves. Tap the picture to start or go on.
@@ -201,7 +202,7 @@ You can also type commands there, such as `original`, `new`, `minimap`, `tower 3
 
 ## Planned
 
-- An Android app to download, and a place in RecompLauncher's catalog
+- A place in RecompLauncher's catalog
 - Later, bringing the changes back to the original NES hardware
 
 ## Building
