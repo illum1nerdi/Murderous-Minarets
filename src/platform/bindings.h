@@ -13,7 +13,7 @@ enum { PAD_TRIGGERS = SDL_GAMEPAD_BUTTON_COUNT + 1, PAD_CODES = PAD_TRIGGERS + 2
 void controls_usual(Controls *controls, ControlSide side);
 
 /* controls_set, with spares. */
-bool bind(Controls *controls, ControlSide side, Action action, uint16_t code);
+bool controls_bind(Controls *controls, ControlSide side, Action action, uint16_t code);
 
 /* Some keys do the same everywhere, such as Escape, and can't be chosen. */
 bool key_may_bind(SDL_Scancode key);

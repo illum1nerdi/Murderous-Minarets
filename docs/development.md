@@ -85,6 +85,7 @@ far Ubuntu 22.04, which WSL has as well.
 - The file begins with the AppImage project's starter program. The script checks its SHA-256, and stops when the project has a newer one: try that, then put its sum in the script.
 - In WSL, always pass `-DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON` as the script does, else CMake finds the SDL3 of MSYS2 on the Windows side. A build folder inside WSL is much faster than one under `/mnt/c`.
 - The name `MurderousMinarets` in `SDL_SetAppMetadata` ties the window to the `.desktop` file, for its icon.
+- Never give a function a name the C library has, such as `bind`: other libraries then call ours, and the game crashes on Linux only. `nm -D --defined-only` on the program should list nothing.
 - An AppImage can't write beside itself, so the game keeps everything in `data_folder()`.
 
 ## Android

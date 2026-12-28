@@ -145,7 +145,7 @@ static void check_own(void) {
     check(!input.chosen && step() == 0, "a key is no button");
     SDL_SetJoystickVirtualAxis(pad.stick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767);
     check(step() == 0 && input.chosen == PAD_TRIGGERS + 1, "a trigger can be chosen, and does nothing yet");
-    check(!bind(&input.controls, ON_PAD, ACT_ATTACK, input.chosen), "nobody else had it");
+    check(!controls_bind(&input.controls, ON_PAD, ACT_ATTACK, input.chosen), "nobody else had it");
     input_wait_end(&input);
     input_use(&input, false);
     check(step() == 0, "still held, it does not attack");
@@ -159,7 +159,7 @@ static void check_own(void) {
     input_faces(&input, BUTTONS_XBOX, face);
     check(face[2].kind == CAP_TEXT && SDL_strcmp(face[2].text, "RT") == 0, "its sign says so");
 
-    check(bind(&input.controls, ON_PAD, ACT_CONFIRM, PAD_CODE(SDL_GAMEPAD_BUTTON_EAST)), "Confirm on the button of Back moves Back");
+    check(controls_bind(&input.controls, ON_PAD, ACT_CONFIRM, PAD_CODE(SDL_GAMEPAD_BUTTON_EAST)), "Confirm on the button of Back moves Back");
     check(first(ON_PAD, ACT_BACK) == PAD_CODE(SDL_GAMEPAD_BUTTON_SOUTH), "to the one that is free now");
     input_changed(&input);
     input_use(&input, true);
@@ -175,7 +175,7 @@ static void check_own(void) {
     input_wait(&input, ON_KEYS);
     press_key(SDL_SCANCODE_LSHIFT);
     check(input.chosen == SDL_SCANCODE_LSHIFT, "Shift can be");
-    bind(&input.controls, ON_KEYS, ACT_ATTACK, input.chosen);
+    controls_bind(&input.controls, ON_KEYS, ACT_ATTACK, input.chosen);
     input_wait_end(&input);
     press_key(SDL_SCANCODE_LSHIFT);
     check(step() == BTN_A, "and attacks");
@@ -188,11 +188,11 @@ static void check_own(void) {
     for (int n = 0; n < 20000; n++) {
         const Action action = (Action)SDL_rand_r(&seed, ACTION_COUNT);
         const uint16_t code = (uint16_t)(1 + SDL_rand_r(&seed, PAD_CODES - 1));
-        bind(&input.controls, ON_PAD, action, code);
+        controls_bind(&input.controls, ON_PAD, action, code);
         fit &= controls_fit(&input.controls, ON_PAD) && first(ON_PAD, action) == code;
         const SDL_Scancode key = (SDL_Scancode)(4 + SDL_rand_r(&seed, 80));
         if (!key_may_bind(key)) continue;
-        bind(&input.controls, ON_KEYS, action, (uint16_t)key);
+        controls_bind(&input.controls, ON_KEYS, action, (uint16_t)key);
         fit &= controls_fit(&input.controls, ON_KEYS) && first(ON_KEYS, action) == key;
     }
     check(fit, "whatever he chooses, every action has a button of its own");
@@ -206,7 +206,7 @@ static void check_own(void) {
     SDL_RemovePath("pad-check-options.txt");
 
     for (int side = 0; side < CONTROL_SIDES; side++) controls_usual(&input.controls, (ControlSide)side);
-    bind(&input.controls, ON_PAD, ACT_CONFIRM, PAD_CODE(SDL_GAMEPAD_BUTTON_NORTH));
+    controls_bind(&input.controls, ON_PAD, ACT_CONFIRM, PAD_CODE(SDL_GAMEPAD_BUTTON_NORTH));
     unplug(pad);
     /* One with a cross and two buttons, and no upper one. */
     const Pad small = plug("a:b0,b:b1,x:b2,back:b4,start:b6,dpup:b11,dpdown:b12,dpleft:b13,dpright:b14,leftshoulder:b9,rightshoulder:b10,type:xbox360");

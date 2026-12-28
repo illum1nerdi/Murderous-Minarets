@@ -20,7 +20,7 @@ static const Controls USUAL = { {
 
 void controls_usual(Controls *c, ControlSide side) { SDL_memcpy(c->code[side], USUAL.code[side], sizeof c->code[side]); }
 
-bool bind(Controls *c, ControlSide side, Action action, uint16_t code) {
+bool controls_bind(Controls *c, ControlSide side, Action action, uint16_t code) {
     static const uint16_t pads[] = {
         PAD(SOUTH), PAD(EAST), PAD(WEST), PAD(NORTH), PAD(BACK), PAD(START), PAD(LEFT_SHOULDER), PAD(RIGHT_SHOULDER),
         PAD(DPAD_UP), PAD(DPAD_DOWN), PAD(DPAD_LEFT), PAD(DPAD_RIGHT), PAD_TRIGGERS, PAD_TRIGGERS + 1, PAD(LEFT_STICK), PAD(RIGHT_STICK), 0,

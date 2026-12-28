@@ -587,7 +587,7 @@ static void follow_bind(Input *input) {
     if (still && !input->chosen && !input->refused) return;
     if (still) {
         const bool done = input->chosen != 0;
-        const bool moved = done && bind(&input->controls, input->wanted, (Action)pause.bind.place, input->chosen);
+        const bool moved = done && controls_bind(&input->controls, input->wanted, (Action)pause.bind.place, input->chosen);
         bindmenu_answer(&pause.bind, &game, done, moved);
         if (done) keep_controls(input);
     }

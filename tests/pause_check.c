@@ -312,12 +312,12 @@ static void show_faces(ButtonStyle style, bool keys) {
     static const Action sign[SIGNS] = { ACT_CONFIRM, ACT_BACK, ACT_ATTACK, ACT_SHIELD, ACT_MAP, ACT_PAUSE };
     for (int side = 0; side < CONTROL_SIDES; side++) controls_usual(&c, (ControlSide)side);
     if (keys) {
-        bind(&c, ON_KEYS, ACT_SHIELD, SDL_SCANCODE_LSHIFT);
-        bind(&c, ON_KEYS, ACT_MAP, SDL_SCANCODE_KP_7);
-        bind(&c, ON_KEYS, ACT_PAGE_LEFT, SDL_SCANCODE_PAGEUP);
-        bind(&c, ON_KEYS, ACT_PAGE_RIGHT, SDL_SCANCODE_SPACE);
-        bind(&c, ON_PAD, ACT_MAP, PAD_TRIGGERS);
-        bind(&c, ON_PAD, ACT_ATTACK, PAD_CODE(SDL_GAMEPAD_BUTTON_NORTH));
+        controls_bind(&c, ON_KEYS, ACT_SHIELD, SDL_SCANCODE_LSHIFT);
+        controls_bind(&c, ON_KEYS, ACT_MAP, SDL_SCANCODE_KP_7);
+        controls_bind(&c, ON_KEYS, ACT_PAGE_LEFT, SDL_SCANCODE_PAGEUP);
+        controls_bind(&c, ON_KEYS, ACT_PAGE_RIGHT, SDL_SCANCODE_SPACE);
+        controls_bind(&c, ON_PAD, ACT_MAP, PAD_TRIGGERS);
+        controls_bind(&c, ON_PAD, ACT_ATTACK, PAD_CODE(SDL_GAMEPAD_BUTTON_NORTH));
     }
     for (int i = 0; i < SIGNS; i++) face[i] = keys ? key_face(c.code[ON_KEYS][sign[i]][0]) : pad_face(c.code[ON_PAD][sign[i]][0], style);
     buttons_show(keys ? BUTTONS_KEYBOARD : style, true, face);
