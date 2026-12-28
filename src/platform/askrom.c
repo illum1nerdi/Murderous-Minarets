@@ -90,7 +90,7 @@ static SDL_FRect draw(SDL_Window *window, SDL_Renderer *r, const char *error) {
     SDL_FRect button;
     const float height = draw_panel(NULL, 0, 0, error, &button);
     float scale = SDL_min(safe.w / WIDTH, safe.h / height);
-    if (scale > 1) scale = SDL_floorf(SDL_max(1, scale * 0.9f)); /* whole dots, with some picture around */
+    if (scale > 1) scale = SDL_floorf(SDL_max(1, scale * 0.95f)); /* whole dots, with some picture around */
     const float x = SDL_floorf((safe.x + (safe.w - WIDTH * scale) / 2) / scale), y = SDL_floorf((safe.y + (safe.h - height * scale) / 2) / scale);
     SDL_SetRenderScale(r, scale, scale);
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
@@ -106,7 +106,11 @@ static SDL_FRect draw(SDL_Window *window, SDL_Renderer *r, const char *error) {
 static bool pressed(SDL_Renderer *r, const SDL_Event *event, const SDL_FRect *button) {
     SDL_Event e = *event;
     SDL_ConvertEventToRenderCoordinates(r, &e);
-    if (e.type == SDL_EVENT_FINGER_DOWN) return SDL_PointInRectFloat(&(SDL_FPoint){ e.tfinger.x, e.tfinger.y }, button);
+    if (e.type == SDL_EVENT_FINGER_DOWN) { /* a thumb may miss it by a little */
+        const float more = button->h / 2;
+        const SDL_FRect around = { button->x - more, button->y - more, button->w + more * 2, button->h + more * 2 };
+        return SDL_PointInRectFloat(&(SDL_FPoint){ e.tfinger.x, e.tfinger.y }, &around);
+    }
     return e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT && e.button.which != SDL_TOUCH_MOUSEID
         && SDL_PointInRectFloat(&(SDL_FPoint){ e.button.x, e.button.y }, button);
 }
