@@ -227,7 +227,7 @@ int main(int argc, char **argv) {
             kept = game;
             int stays = drop.age; /* the Compass may have come while he still looked for the Map */
             for (; lies(d, item) && stays < 1000; stays++) step(0);
-            check(stays >= DROP_STEPS - 1 && stays <= DROP_STEPS + 1, d, "it does not lie there for 10 seconds");
+            check(stays >= FIND_STAYS - 1 && stays <= FIND_STAYS + 1, d, "it does not lie there for 15 seconds");
             game.map.maze_kills[d] = FIND_ODDS - 1;
             slay(0x40, 0xA8);
             check(lies(d, item), d, "one that vanished doesn't drop again in the same cell");

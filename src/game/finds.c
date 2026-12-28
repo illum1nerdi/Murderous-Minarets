@@ -97,7 +97,7 @@ void finds_enter(Game *g) {
 static void grow_old(Game *g) {
     for (int k = 0; k < FIND_KINDS; k++) {
         Dropped *drop = &g->map.dropped[g->map.dungeon][k];
-        if (drop->lies && ++drop->age >= DROP_STEPS) drop->lies = false;
+        if (drop->lies && ++drop->age >= FIND_STAYS) drop->lies = false;
     }
 }
 
@@ -156,7 +156,7 @@ void draw_find(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
 
 void render_find(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     const int item = item_here(g);
-    if (item == FIND_NONE || (dropped(g, item)->age > DROP_STEPS - DROP_BLINK && (g->clock >> 2 & 1))) return;
+    if (item == FIND_NONE || (dropped(g, item)->age > FIND_STAYS - DROP_BLINK && (g->clock >> 2 & 1))) return;
     draw_find(item, dropped(g, item)->x, dropped(g, item)->y, out);
 }
 
