@@ -22,6 +22,7 @@ SDL3 is taken from the system when installed, else downloaded and built.
 | Trade, close to a merchant; then buy, and leave | Bottom face button; then bottom and right | Z; then Z and X |
 | Map: the dungeon's in a dungeon, else the world map (up and down scroll it) | Back (Select) | M or Backspace |
 | Dungeon map or world map, while a map is open in a dungeon | Bottom face button | Z or Space |
+| Save the game, while a map is open | Right face button | X |
 | New or original graphics | | F9 |
 | CRT filter on or off | | F10 |
 | Full screen | | F11 or Alt+Enter |
@@ -48,6 +49,7 @@ You can also type a command and press Enter; Tab brings back the last one.
 | `ludder 500`, `health 80 150`, `bells 5 2` | Sets his Ludder, his health and the most he can have, or the bells taken and burned |
 | `safe` | Nothing hurts him, until you say it again |
 | `slay` | Slays the enemies in the room |
+| `load` | Goes on with the saved game |
 | `help`, `close` | |
 
 One thing has no switch, since the original's are not in this game: its own item and
@@ -111,6 +113,21 @@ Dungeons are drawn once you have fallen into them;
 `SHOW_ALL_DUNGEONS` in `src/game/worldmap.c` draws all ten from the start. The picture is
 made by `tools/art/worldmap.py` from the same tables as the minimap, within the NES's
 limits: 256 tiles and four palettes. Run it again when the rooms or their ways change.
+
+## Saving
+
+B saves while a map is open. There is one save. If it is from another game, B asks first,
+and a second press replaces it. It can't be done in the middle of a scene or on the way out
+of a room, nor between beating a boss and taking its bell. A loaded game begins where the
+prince came into the room he saved in, with that room's enemies back. All he has found,
+carries and wears is kept, his health and running spells too. The debug switches are not
+part of it. The switch is `save`.
+
+On Windows the save is `game.sav` in `%APPDATA%\Murderous Minarets`; `--save FILE` keeps it
+elsewhere. It is 854 bytes, small enough for a cartridge's battery RAM: `src/game/save.c`
+lists them, with a version and a checksum in front, so a damaged save is never loaded. When
+the list changes, raise `SAVE_VERSION`. `src/platform/savefile.c` keeps the file.
+`build/save_check` with the ROM's path saves and loads in every room and compares.
 
 ## Dungeon Map and Compass
 

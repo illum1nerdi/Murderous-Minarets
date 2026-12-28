@@ -11,6 +11,7 @@
 #include "platform/audio.h"
 #include "platform/input.h"
 #include "platform/overlay.h"
+#include "platform/savefile.h"
 #include "platform/screen.h"
 
 #define TITLE "Murderous Minarets"
@@ -27,7 +28,11 @@ static uint8_t view[VIEW_H][VIEW_W];
 static bool map_open, dungeon_map;
 static WorldmapView map_view;
 
-static Console console;
+/* What the map says about saving, and for how many more steps. */
+static SaveNote save_note;
+static int save_note_left;
+
+static Console console = { .load = savefile_load };
 
 static Sound sound;
 static Audio audio;
@@ -95,6 +100,8 @@ typedef struct {
     int map_scroll;
 } SelfTest;
 
+#define SELFTEST_SAVE "selftest.sav"
+
 static bool selftest_begin(SelfTest *t) {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
@@ -130,6 +137,14 @@ static int selftest_step(SelfTest *t) {
         t->map_scroll = map_view.scroll;
         SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, true);
         break;
+    case 135: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_EAST, true); break;
+    case 140: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_EAST, false); break;
+    case 150: {
+        const bool ok = map_open && save_note == SAVE_NOTE_DONE && savefile_exists() && savefile_load(&game, &rom);
+        SDL_Log("selftest: game %s", ok ? "saved and loaded" : "not saved");
+        if (!ok) return 1;
+        break;
+    }
     case 160: {
         const bool ok = map_open && map_view.scroll < t->map_scroll;
         SDL_Log("selftest: map %s, scrolled %d", map_open ? "open" : "missing", t->map_scroll - map_view.scroll);
@@ -173,6 +188,17 @@ static int selftest_step(SelfTest *t) {
 static bool has_dungeon_map(void) { return in_dungeon(&game) && change_on(&game, CHANGE_DUNGEON_MAP); }
 static bool has_both_maps(void) { return has_dungeon_map() && change_on(&game, CHANGE_WORLD_MAP); }
 
+/* B on a map. A save of another game is only replaced when he presses it again. */
+static void save_from_map(void) {
+    enum { SHOWN = 120, ASKED = 300 };
+    const SaveAnswer answer = save_check(&game);
+    if (answer != SAVE_READY) save_note = answer == SAVE_TAKE_BELL ? SAVE_NOTE_TAKE_BELL : SAVE_NOTE_NOT_NOW;
+    else if (!game.own_save && save_note != SAVE_NOTE_REPLACE && savefile_exists()) save_note = SAVE_NOTE_REPLACE;
+    else save_note = savefile_store(&game) ? SAVE_NOTE_DONE : SAVE_NOTE_FAILED;
+    if (save_note == SAVE_NOTE_DONE) game.effect = SOUND_FOUND;
+    save_note_left = save_note == SAVE_NOTE_REPLACE ? ASKED : SHOWN;
+}
+
 /* Keys for the open console. False for those that do what they always do. */
 static bool console_event(const SDL_Event *event) {
     if (event->type == SDL_EVENT_TEXT_INPUT) {
@@ -206,7 +232,7 @@ static void play_sound(bool paused) {
 }
 
 int main(int argc, char **argv) {
-    const char *rom_path = NULL, *screenshot = NULL, *error = NULL;
+    const char *rom_path = NULL, *screenshot = NULL, *save_path = NULL, *error = NULL;
     bool no_crt = false, old_art = false;
     SelfTest test = { 0 };
     for (int i = 1; i < argc; i++) {
@@ -214,9 +240,15 @@ int main(int argc, char **argv) {
         else if (SDL_strcmp(argv[i], "--no-crt") == 0) no_crt = true;
         else if (SDL_strcmp(argv[i], "--old-art") == 0) old_art = true;
         else if (SDL_strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) screenshot = argv[++i];
+        else if (SDL_strcmp(argv[i], "--save") == 0 && i + 1 < argc) save_path = argv[++i];
         else rom_path = argv[i];
     }
     SDL_SetAppMetadata(TITLE, "0.1.0", NULL);
+    if (test.on) { /* never the player's own save */
+        save_path = SELFTEST_SAVE;
+        SDL_RemovePath(save_path);
+    }
+    savefile_at(save_path);
     if (test.on) SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"); /* its window stays hidden */
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_Log("SDL could not start: %s", SDL_GetError());
@@ -307,11 +339,15 @@ int main(int argc, char **argv) {
             } else if (map_open) {
                 worldmap_step(&map_view, dungeon_map ? 0 : buttons);
                 if (fresh & BTN_A && has_both_maps()) dungeon_map = !dungeon_map;
-                if (fresh & (BTN_SELECT | BTN_START | BTN_B)) map_open = false;
+                if (save_note_left && --save_note_left == 0) save_note = SAVE_NOTE_NONE;
+                if (fresh & BTN_B && change_on(&game, CHANGE_SAVE)) save_from_map();
+                else if (fresh & (BTN_SELECT | BTN_START | BTN_B)) map_open = false;
             } else if (paused) { /* a controller was unplugged */
                 if (fresh & BTN_START) paused = false;
             } else if (fresh & BTN_SELECT && !ending_fills_view(&game) && (has_dungeon_map() || change_on(&game, CHANGE_WORLD_MAP))) {
                 map_open = true;
+                save_note = SAVE_NOTE_NONE;
+                save_note_left = 0;
                 dungeon_map = has_dungeon_map();
                 worldmap_open(&map_view, &game);
             } else if (fresh & BTN_START) {
@@ -329,6 +365,7 @@ int main(int argc, char **argv) {
         if (map_open) {
             if (dungeon_map) render_dungeonmap(&game, map_view.clock, view);
             else render_worldmap(&game, &map_view, view);
+            if (change_on(&game, CHANGE_SAVE)) render_save_note(save_note, dungeon_map, view);
         } else {
             render_game(&game, &rom, view);
             render_menu(&menu, &game, &rom, view);
@@ -349,6 +386,7 @@ int main(int argc, char **argv) {
         SDL_RenderPresent(renderer);
     }
 
+    if (test.on) SDL_RemovePath(SELFTEST_SAVE);
     if (test.stick) SDL_CloseJoystick(test.stick);
     input_close(&input);
     audio_close(&audio);

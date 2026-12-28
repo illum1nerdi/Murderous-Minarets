@@ -115,6 +115,8 @@ static void check_commands(void) {
         run(command);
         check(is_boss(g.enemy[0].type), command);
         run("slay");
+        run("load");
+        check(!strcmp(c.line[CONSOLE_LINES - 1], "There is no saved game."), "load without a save says so");
         play(600);
         if (n > 8) continue;
         snprintf(command, sizeof command, "tower %d", n);

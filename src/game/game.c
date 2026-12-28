@@ -441,6 +441,8 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     g->entered = warp;
     if (warp.room == ROOM_MAZE) {
         maze_enter(g, rom, warp);
+        g->entered.x = g->x; /* where he ends up, for a warp that leaves it open */
+        g->entered.y = g->y;
     } else {
         room_load(&g->room, rom, warp.room, (RoomMode)warp.mode, warp.fixed_screen);
         bells_change_room(g, rom);

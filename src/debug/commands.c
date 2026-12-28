@@ -182,6 +182,12 @@ static void slay(Console *c, Game *g, const Rom *rom, const char *rest) {
     console_say(c, count ? "Every enemy here is slain." : "There is no enemy here.");
 }
 
+static void load(Console *c, Game *g, const Rom *rom, const char *rest) {
+    (void)rest;
+    if (c->load && c->load(g, rom)) c->open = false;
+    else console_say(c, "There is no saved game.");
+}
+
 static void leave(Console *c, Game *g, const Rom *rom, const char *rest) {
     (void)g, (void)rom, (void)rest;
     c->open = false;
@@ -205,6 +211,7 @@ static const struct {
     { "bells", "5 2: taken, and burned", bells },
     { "safe", "enemies can't hurt him", safe },
     { "slay", "the enemies here", slay },
+    { "load", "the saved game", load },
     { "close", "back to the game", leave },
 };
 
