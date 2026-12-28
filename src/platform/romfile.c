@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include "folder.h"
+#include "zip.h"
 
 #define MEMORY "rom.txt"    /* holds the path of the chosen file */
 #define COPY "rom/game.nes" /* or this holds the file itself, where a path does not last */
@@ -10,6 +11,55 @@
 static const char *only;
 
 void romfile_at(const char *folder) { only = folder; }
+
+/* The bytes that are not read yet, after those that are. To be freed; NULL if it is too long. */
+static uint8_t *read_rest(SDL_IOStream *file, const uint8_t *start, size_t *size) {
+    enum { MOST = 64 << 20 };
+    size_t room = *size * 2;
+    uint8_t *data = SDL_malloc(room);
+    if (data) SDL_memcpy(data, start, *size);
+    for (size_t got; data && (got = SDL_ReadIO(file, data + *size, room - *size)) > 0;) {
+        *size += got;
+        if (*size < room) continue;
+        uint8_t *more = room < MOST ? SDL_realloc(data, room *= 2) : NULL;
+        if (!more) SDL_free(data);
+        data = more;
+    }
+    return data;
+}
+
+static bool is_nes(const ZipFile *file) {
+    return file->name_length >= 4 && SDL_strncasecmp(file->name + file->name_length - 4, ".nes", 4) == 0;
+}
+
+/* The first right one in it, whatever its name and folder. */
+static bool try_zip(Rom *rom, const uint8_t *data, size_t size, const char **error) {
+    static uint8_t image[16 + ROM_PRG_SIZE];
+    static const char *const problems[] = {
+        [ZIP_LOCKED] = "This zip file needs a password. Unpack it, then choose the .nes file that was inside.",
+        [ZIP_UNKNOWN_METHOD] = "This zip file is packed in a way the game can't read. Unpack it, then choose the .nes file that was inside.",
+        [ZIP_DAMAGED] = "This zip file is damaged.",
+    };
+    Zip zip;
+    ZipFile file;
+    if (!zip_open(&zip, data, size)) {
+        *error = problems[ZIP_DAMAGED];
+        return false;
+    }
+    const char *problem = NULL;
+    bool any = false;
+    while (zip_next(&zip, &file)) {
+        any |= is_nes(&file);
+        if (file.size != sizeof image) continue;
+        const ZipResult result = zip_unpack(&zip, &file, image);
+        const char *unused;
+        if (result == ZIP_OK && rom_load(rom, image, sizeof image, &unused)) return true;
+        if (result != ZIP_OK) problem = problems[result];
+    }
+    *error = problem ? problem : any ? "The .nes file in this zip is not the USA release of Deadly Towers, or it was changed."
+                                     : "There is no .nes file in this zip.";
+    return false;
+}
 
 static bool try_file(Rom *rom, const char *path, const char **error) {
     /* A byte more than the right file has, so that a longer one shows without being read whole. */
@@ -21,30 +71,32 @@ static bool try_file(Rom *rom, const char *path, const char **error) {
     }
     size_t size = 0;
     for (size_t got; size < sizeof image && (got = SDL_ReadIO(file, image + size, sizeof image - size)) > 0;) size += got;
+    const bool zipped = size >= 4 && (SDL_memcmp(image, "PK\3\4", 4) == 0 || SDL_memcmp(image, "PK\5\6", 4) == 0);
+    uint8_t *zip = zipped ? read_rest(file, image, &size) : NULL;
     const bool broken = SDL_GetIOStatus(file) == SDL_IO_STATUS_ERROR;
     SDL_CloseIO(file);
-    if (broken) {
-        *error = "The file could not be read.";
-        return false;
-    }
-    if (size >= 4 && SDL_memcmp(image, "PK\3\4", 4) == 0) {
-        *error = "This is a zip file. Unpack it, then choose the .nes file that was inside.";
-        return false;
-    }
-    return rom_load(rom, image, size, error);
+    bool ok = false;
+    if (broken) *error = "The file could not be read.";
+    else if (zipped && !zip) *error = "This zip file is too big. Unpack it, then choose the .nes file that was inside.";
+    else ok = zipped ? try_zip(rom, zip, size, error) : rom_load(rom, image, size, error);
+    SDL_free(zip);
+    return ok;
 }
 
 static bool try_folder(Rom *rom, const char *folder, const char **error) {
-    int count = 0;
+    static const char *const patterns[] = { "*.nes", "*.zip" };
     bool ok = false;
-    char **names = SDL_GlobDirectory(folder, "*.nes", SDL_GLOB_CASEINSENSITIVE, &count);
-    for (int i = 0; names && i < count && !ok; i++) {
-        char *path = NULL;
-        if (SDL_asprintf(&path, "%s/%s", folder, names[i]) < 0) continue;
-        ok = try_file(rom, path, error);
-        SDL_free(path);
+    for (size_t p = 0; p < SDL_arraysize(patterns) && !ok; p++) {
+        int count = 0;
+        char **names = SDL_GlobDirectory(folder, patterns[p], SDL_GLOB_CASEINSENSITIVE, &count);
+        for (int i = 0; names && i < count && !ok; i++) {
+            char *path = NULL;
+            if (SDL_asprintf(&path, "%s/%s", folder, names[i]) < 0) continue;
+            ok = try_file(rom, path, error);
+            SDL_free(path);
+        }
+        SDL_free(names);
     }
-    SDL_free(names);
     return ok;
 }
 

@@ -58,17 +58,17 @@ There is no Android download yet. To build any of them yourself, see [Building](
 
 The first time you start the game, it asks for your `.nes` file. Choose it, or drop it on the
 window. It must be the unmodified USA release of *Deadly Towers*, with the usual 16-byte header:
-131,088 bytes in all. The game checks this and says so if the file is another. It remembers where
+131,088 bytes in all. A `.zip` file with it inside works as well. The game checks this and says so if the file is another. It remembers where
 the file is, and only asks again if it is gone.
 
-You can also make a folder named `rom` beside the program, or beside this file if you built the game, and put the `.nes` file in it, under any
+You can also make a folder named `rom` beside the program, or beside this file if you built the game, and put the `.nes` or `.zip` file in it, under any
 name. The game finds it there without asking.
 
-Git ignores that folder and every `.nes` file, so your ROM stays out of commits.
+Git ignores that folder and every `.nes` and `.zip` file, so your ROM stays out of commits.
 
 ### 3. Play
 
-You can also give the program the ROM's path, or drop the `.nes` file on the program. It plays with that ROM
+You can also give the program the ROM's path, or drop the file on the program. It plays with that ROM
 this once.
 
 | Option | |

@@ -44,7 +44,7 @@ target_sources(game PRIVATE src/game/title.c src/game/title_art.c)
 add_library(console STATIC src/debug/console.c src/debug/commands.c)
 target_link_libraries(console PUBLIC game)
 
-set(PROGRAM_SOURCES src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/settings.c src/platform/romfile.c src/platform/askrom.c src/platform/suspend.c src/platform/touch.c src/platform/icon.c src/platform/icon_art.c)
+set(PROGRAM_SOURCES src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/settings.c src/platform/romfile.c src/platform/zip.c src/platform/askrom.c src/platform/suspend.c src/platform/touch.c src/platform/icon.c src/platform/icon_art.c)
 if(ANDROID)
     add_library(main SHARED ${PROGRAM_SOURCES}) # the name SDL's activity loads
     target_link_libraries(main PRIVATE console game SDL3::SDL3)
@@ -123,8 +123,12 @@ add_executable(save_check tests/save_check.c)
 target_link_libraries(save_check PRIVATE game)
 
 # Finding, refusing and remembering the ROM file.
-add_executable(romfile_check tests/romfile_check.c src/platform/romfile.c src/platform/folder.c)
+add_executable(romfile_check tests/romfile_check.c src/platform/romfile.c src/platform/zip.c src/platform/folder.c)
 target_link_libraries(romfile_check PRIVATE game SDL3::SDL3)
+
+# Unpacks zip files; tests/compare_zip.py packs and damages them.
+add_executable(zip_check tests/zip_check.c src/platform/zip.c)
+target_include_directories(zip_check PRIVATE src)
 
 # Checks what coins enemies and bosses leave.
 add_executable(coins_check tests/coins_check.c)

@@ -1,6 +1,8 @@
 # Copyrighted game content and anything generated from it
 [Rr]om/
+[Rr]oms/
 *.nes
+*.zip
 
 # Build output (the reference build's contains code generated from the ROM)
 build*/

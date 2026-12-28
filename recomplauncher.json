@@ -6,8 +6,8 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your ROM of Deadly Towers for the NES, USA release (.nes).",
-      "formats": [{ "type": "file", "extensions": ["nes"] }],
+      "label": "Your ROM of Deadly Towers for the NES, USA release (.nes, or a .zip with it).",
+      "formats": [{ "type": "file", "extensions": ["nes", "zip"] }],
       "dumps": [{ "name": "USA", "size": 131088, "crc32": "25225c70" }]
     }
   ],

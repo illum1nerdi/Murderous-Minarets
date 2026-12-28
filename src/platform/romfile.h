@@ -1,4 +1,5 @@
-/* Finds the player's own ROM file, which the game comes without, and remembers it. */
+/* Finds the player's own ROM file, which the game comes without, and remembers it. Wherever
+ * it says .nes file, a zip file with one in it will do. */
 #pragma once
 #include "game/rom.h"
 

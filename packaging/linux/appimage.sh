@@ -32,7 +32,7 @@ ln -s usr/share/icons/hicolor/256x256/apps/MurderousMinarets.png "$APPDIR/"
 ln -s MurderousMinarets.png "$APPDIR/.DirIcon"
 cp "$SOURCE/recomplauncher.json" "$APPDIR/"
 
-if find "$APPDIR" -iname '*.nes' | grep -q .; then
+if find "$APPDIR" \( -iname '*.nes' -o -iname '*.zip' \) | grep -q .; then
     echo "A ROM got into the package." >&2
     exit 1
 fi

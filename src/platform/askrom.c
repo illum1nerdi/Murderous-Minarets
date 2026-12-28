@@ -25,7 +25,7 @@ static void open_selector(SDL_Window *window) {
 #ifdef SDL_PLATFORM_ANDROID /* it knows no type for .nes, and a filter would hide the file */
     SDL_ShowOpenFileDialog(selector_done, NULL, window, NULL, 0, NULL, false);
 #else
-    static const SDL_DialogFileFilter filters[] = { { "NES games", "nes" }, { "All files", "*" } };
+    static const SDL_DialogFileFilter filters[] = { { "NES games", "nes;zip" }, { "All files", "*" } };
     SDL_ShowOpenFileDialog(selector_done, NULL, window, filters, SDL_arraysize(filters), NULL, false);
 #endif
 }
@@ -58,7 +58,7 @@ static float draw_panel(SDL_Renderer *r, float x, float y, const char *error, SD
     const float top = y;
     y += EDGE;
     y += put_wrapped(r, x + EDGE, y, GOLD, "Where is your Deadly Towers ROM?") + GAP;
-    y += put_wrapped(r, x + EDGE, y, WHITE, "The game takes its rooms and sounds from the original, so it needs your own copy: the .nes file of the USA release. It remembers which one you choose.") + GAP;
+    y += put_wrapped(r, x + EDGE, y, WHITE, "The game takes its rooms and sounds from the original, so it needs your own copy: the .nes file of the USA release, or a .zip with it. It remembers which one you choose.") + GAP;
     if (error) y += put_wrapped(r, x + EDGE, y, ORANGE, error) + GAP;
     *button = (SDL_FRect){ x + EDGE, y, WIDTH - EDGE * 2, BUTTON_H };
     if (r) {

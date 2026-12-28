@@ -80,7 +80,7 @@ far Ubuntu 22.04, which WSL has as well. When the version changes, change the fi
 ## Finding the ROM
 
 `src/platform/romfile.c` looks in this order: the path on the command line, the file the
-player chose before, then every `.nes` file in a folder named `rom` in `data_folder()`, where
+player chose before, then every `.nes` and then every `.zip` file in a folder named `rom` in `data_folder()`, where
 the game is started, beside the program and one folder up. If it finds none,
 `src/platform/askrom.c` asks, with the system's file selector or a file dropped on the window.
 A path on the command line is never remembered, and if it is bad, the game ends instead of asking.
@@ -88,6 +88,11 @@ A path on the command line is never remembered, and if it is bad, the game ends 
 The path of the chosen file is kept in `rom.txt` in `data_folder()`. Android hands out
 addresses that don't last, so there the game keeps a copy of the file itself, in
 `rom/game.nes`. `--rom-home FOLDER` looks and remembers in that folder only, for tests.
+A zip file is known by its first bytes, not its name. The game tries each file in it that has the
+right size, so names and folders inside don't matter. `src/platform/zip.c` unpacks it and is our own,
+without a library. It reads stored and deflated files, not those with a password or in the zip64 form. `tests/compare_zip.py` packs
+made-up files in many ways, damages them too, and checks it with `build/zip_check`.
+
 `build/romfile_check` with the ROM's path and an empty folder checks finding, refusing and
 remembering.
 
