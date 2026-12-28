@@ -6,7 +6,7 @@ Writes the sizes to assets/icon, the Windows icon beside them, and src/platform/
 is the window's icon where the program file carries none. All in NES colors, and all drawn here:
 nothing comes from the ROM. Shapes are laid on a fine grid in units of 1/64 of the icon, and each
 dot takes the color that covers most of it; so 24, 32, 48 and 64 dots are drawings of their own.
-At 16 every dot is placed by hand. Larger sizes repeat the dots of a small one, never blur them.
+At 16 every dot is placed by hand. The Android layers have no border, as each phone cuts its own shape. Larger sizes repeat the dots of a small one, never blur them.
 Needs numpy and Pillow.
 """
 import io
@@ -177,7 +177,25 @@ def picture(a, corners=True):
             if np.hypot(r - x - .5, r - y - .5) > r:
                 for i, j in ((y, x), (y, -1 - x), (-1 - y, x), (-1 - y, -1 - x)):
                     out[i, j, 3] = 0
+    if corners:
+        frame(out)
     return Image.fromarray(out, "RGBA")
+
+
+def frame(out):
+    """A gold border like the status bar's panels: light above and on the left, dark below. The
+    largest drawing has room for two rows of it and a black line inside."""
+    n = len(out)
+    y, x = np.mgrid[0:n, 0:n]
+    lit = x + y < n - 1
+    left = out[..., 3] > 0
+    for light, dark in ((0x37, 0x17), (0x27, 0x27), (K, K)) if n == 64 else ((0x27, 0x17),):
+        p = np.pad(left, 1)
+        inner = left & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
+        edge = left & ~inner
+        out[edge & lit, :3] = RGB[light]
+        out[edge & ~lit, :3] = RGB[dark]
+        left = inner
 
 
 def larger(im, k):
