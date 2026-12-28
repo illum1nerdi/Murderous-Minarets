@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-enum { HALL = 0x28, TOWER = 0x01, LINKS = 0x55, FRAMES_TO_TURN = 60 };
+enum { HALL = 0x28, TOWER = 0x01, LINKS = 0x55, TURN_LEAST = 60, TURN_MOST = 100 };
 
 static uint8_t image[16 + ROM_PRG_SIZE + 1];
 static Rom rom;
@@ -60,12 +60,12 @@ static void check_turns(void) {
     steps(BTN_RIGHT, 100);
     check(g.x == AHEAD_RIGHT, "a third in, facing right");
     const int left = turn(BTN_LEFT, &g.x, AHEAD_LEFT), right = turn(BTN_RIGHT, &g.x, AHEAD_RIGHT);
-    check(left < FRAMES_TO_TURN && right < FRAMES_TO_TURN, "turns in time");
+    check(left > TURN_LEAST && left < TURN_MOST && right > TURN_LEAST && right < TURN_MOST, "turns in time");
     enter(MODE_TALL, TOWER, 2);
     steps(BTN_DOWN, 120);
     check(g.y == AHEAD_DOWN, "a third in, facing down");
     const int up = turn(BTN_UP, &g.y, AHEAD_UP), down = turn(BTN_DOWN, &g.y, AHEAD_DOWN);
-    check(up < FRAMES_TO_TURN && down < FRAMES_TO_TURN, "turns in time, up and down");
+    check(up > TURN_LEAST && up < TURN_MOST && down > TURN_LEAST && down < TURN_MOST, "turns in time, up and down");
     printf("turning around takes %d and %d steps sideways, %d and %d up and down\n", left, right, up, down);
 }
 
@@ -88,11 +88,11 @@ static void check_still(void) {
     steps(BTN_RIGHT, 2);
     check(abs(camera() - at) <= 2, "a quick throw behind him doesn't turn it");
     steps(BTN_LEFT, 1);
-    steps(0, 80);
+    steps(0, 120);
     check(g.x == AHEAD_LEFT, "it turns when he goes on facing the other way");
 
     /* Thrown back by a hit, he looks the other way for a while. */
-    steps(BTN_RIGHT, 100);
+    steps(BTN_RIGHT, 120);
     g.hurt = 1;
     g.hurt_buttons = BTN_RIGHT;
     at = camera();
@@ -102,7 +102,7 @@ static void check_still(void) {
 
     /* Straight up and down, sideways stays as it was. */
     g.y = 120;
-    steps(BTN_RIGHT, 60);
+    steps(BTN_RIGHT, 100);
     steps(BTN_UP, 20);
     check(abs(g.x - AHEAD_RIGHT) <= 1, "going up leaves it to the right");
     steps(BTN_DOWN | BTN_LEFT, 100);
@@ -153,7 +153,7 @@ static void check_bounds(void) {
             }
         }
     }
-    check(fastest == GLIDE_MOST && GLIDE_MOST <= 8, "no more than one column of tiles a step");
+    check(fastest <= MOVE_MOST && MOVE_MOST <= 8, "no more than one column of tiles a step");
     printf("%d ways in, at most %d pixels a step\n", room_count, fastest);
 }
 

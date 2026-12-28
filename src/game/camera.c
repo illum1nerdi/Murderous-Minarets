@@ -4,6 +4,7 @@
 #include "world.h"
 
 enum { NEAR_EDGE = 0x30 }; /* a hit may throw him toward the edge behind him; from here the camera follows at once */
+enum { SLOW_FROM = 8 }; /* the last pixels go at half speed */
 enum { SCREEN_H = SCREEN_ROWS * 8 };
 
 /* A sword that would leave the picture is gone. The mace whirls over its edges, and is
@@ -52,7 +53,8 @@ void view_up(Game *g) {
 }
 
 void camera_enter(Game *g) {
-    g->camera_h = g->camera_v = (CameraAxis){ 0 };
+    g->camera_h = (CameraAxis){ .at = g->x };
+    g->camera_v = (CameraAxis){ .at = g->y };
 }
 
 /* Notes the way he faces on one axis: 0 if neither. */
@@ -64,26 +66,29 @@ static void watch(CameraAxis *axis, int faces, bool walking, int length) {
     }
     axis->turn += walking ? WALKING : 1;
     if (axis->turn < length) return;
-    *axis = (CameraAxis){ .look = (uint8_t)faces };
+    *axis = (CameraAxis){ .look = (uint8_t)faces, .at = axis->at };
 }
 
 /* How far to move this step, right or down if positive, for where he is on the screen.
  * It never moves back while he looks the same way, so steps back and forth don't sway it. */
 static int glide(CameraAxis *axis, int at, int ahead_first, int ahead_second, int last) {
     int way = axis->look == 1 ? 1 : -1, far = axis->look == 0 ? 0 : axis->look == 1 ? at - ahead_first : ahead_second - at;
-    if (far <= 0 && at < NEAR_EDGE) way = -1, far = NEAR_EDGE - at;
-    if (far <= 0 && at > last - NEAR_EDGE) way = 1, far = at - (last - NEAR_EDGE);
+    int walked = (at - axis->at) * way;
+    if (far <= 0 && at < NEAR_EDGE) way = -1, far = walked = NEAR_EDGE - at;
+    if (far <= 0 && at > last - NEAR_EDGE) way = 1, far = walked = at - (last - NEAR_EDGE);
     if (far <= 0) {
-        axis->speed = 0;
+        axis->speed = axis->part = 0;
         return 0;
     }
-    /* Sets off and stops gently. */
-    int speed = axis->speed + 1;
-    if (speed > GLIDE_MOST) speed = GLIDE_MOST;
-    const int most = 1 + (far >= 2) + (far >= 6) + (far >= 12);
-    if (speed > most) speed = most;
-    axis->speed = (uint8_t)speed;
-    return way * speed;
+    /* It keeps up with his walk, and gains on him by the glide, which sets off and stops gently. */
+    if (axis->speed < GLIDE_SPEED) axis->speed++;
+    const int most = far < SLOW_FROM ? GLIDE_SPEED / 2 : GLIDE_SPEED;
+    if (axis->speed > most) axis->speed = (uint8_t)most;
+    axis->part += axis->speed;
+    int by = (walked > 0 ? walked : 0) + axis->part / PARTS;
+    axis->part %= PARTS;
+    if (by > far) by = far;
+    return way * (by < MOVE_MOST ? by : MOVE_MOST);
 }
 
 void camera_step(Game *g) {
@@ -102,6 +107,7 @@ void camera_step(Game *g) {
             if (by > 0) view_right(g), g->x--;
             else view_left(g), g->x++;
         }
+        g->camera_h.at = g->x;
         return;
     }
     for (int by = glide(&g->camera_v, g->y, AHEAD_DOWN, AHEAD_UP, STATUS_TOP); by != 0; by += by > 0 ? -1 : 1) {
@@ -109,4 +115,5 @@ void camera_step(Game *g) {
         if (by > 0) view_down(g), g->y--;
         else view_up(g), g->y++;
     }
+    g->camera_v.at = g->y;
 }
