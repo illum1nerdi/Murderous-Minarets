@@ -12,7 +12,7 @@
 typedef enum { TAB_INV, TAB_MAP, TAB_OPTS, TAB_SAVE, TAB_COUNT } PauseTab;
 
 /* What only src/main.c can do. */
-typedef enum { PAUSE_NOTHING, PAUSE_SAVE /* into the slot saves.place, then pause_saved */, PAUSE_OPTION /* act on it, and remember it: see Pause.option */ } PauseAsk;
+typedef enum { PAUSE_NOTHING, PAUSE_SAVE /* into the slot saves.place, then pause_saved */, PAUSE_OPTION /* act on it, and remember it: see Pause.option */, PAUSE_QUIT /* to the title */ } PauseAsk;
 
 typedef struct {
     bool open;
@@ -23,6 +23,7 @@ typedef struct {
     WorldmapView map;
     bool local_map;   /* the map of the dungeon, castle or tower he is in, not the world's */
     Option option;    /* the highlighted one */
+    bool sure;        /* he is asked whether to quit to the title */
     SaveMenu saves;
 } Pause;
 

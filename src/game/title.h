@@ -5,7 +5,7 @@
 
 typedef enum { TITLE_SLIDE, TITLE_WAIT, TITLE_DARK, TITLE_STORY } TitleScene;
 
-typedef enum { TITLE_STAY, TITLE_NEW_GAME, TITLE_CONTINUE, TITLE_LOAD } TitleChoice;
+typedef enum { TITLE_STAY, TITLE_NEW_GAME, TITLE_CONTINUE, TITLE_LOAD, TITLE_QUIT } TitleChoice;
 
 typedef struct {
     bool open;
@@ -23,9 +23,13 @@ typedef struct {
 void title_open(Title *title, Game *game, const Rom *rom, bool has_save);
 
 /* Says once what he chose, and is closed then; but it stays open behind the list of saves
- * that TITLE_LOAD asks for. Sounds are asked for through the game,
- * which otherwise waits. */
+ * that TITLE_LOAD asks for, and until the program ends with TITLE_QUIT. Sounds are asked for
+ * through the game, which otherwise waits. */
 TitleChoice title_step(Title *title, Game *game, uint8_t buttons);
+
+/* A finger at this place in the picture, beside it at -1. True if it counts as Start: anywhere,
+ * but Quit takes a finger on it. */
+bool title_tap(Title *title, const Game *game, int x, int y);
 
 void render_title(const Title *title, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
 

@@ -60,6 +60,7 @@ int main(int argc, char **argv) {
 
     if (argc > 3) {
         change_set(&g, CHANGE_TITLE, false);
+        change_set(&g, CHANGE_QUIT, false);
         title_open(&t, &g, &rom, false);
         f = fopen(argv[2], "wb");
         if (!f) return puts("can't write"), 2;
@@ -84,6 +85,38 @@ int main(int argc, char **argv) {
     press(0);
     check(g.music == SOUND_TITLE, "the switch brings its music back");
 
+    for (int way = 0; way < 4; way++) { /* Quit, by button and by finger */
+        change_set(&g, CHANGE_TITLE, way < 2);
+        title_open(&t, &g, &rom, way & 1);
+        steps_until(TITLE_WAIT, false);
+        const TitleChoice usual = way & 1 ? TITLE_CONTINUE : TITLE_NEW_GAME;
+        check(t.choice == usual && title_tap(&t, &g, -1, -1) && t.choice == usual, "a finger beside the picture is Start");
+        press(BTN_UP);
+        if (way & 1) press(BTN_UP);
+        check(t.choice == TITLE_QUIT, "up from the first is Quit");
+        draw();
+        check(!title_tap(&t, &g, 100, 60), "which a finger anywhere does not choose");
+        const int top = way < 2 ? 212 : 137;
+        static const TitleChoice with[] = { TITLE_NEW_GAME, TITLE_CONTINUE, TITLE_LOAD, TITLE_QUIT }, without[] = { TITLE_NEW_GAME, TITLE_QUIT };
+        for (int i = 0; i < (way & 1 ? 4 : 2); i++)
+            for (int dy = 0; dy < 8; dy++) check(title_tap(&t, &g, way & 1 ? 70 + i / 2 * 80 : 120, top + i % 2 * 10 + dy) && t.choice == (way & 1 ? with : without)[i], "a finger chooses the line it is on");
+        if (way & 1) {
+            press(BTN_LEFT);
+            check(t.choice == TITLE_CONTINUE, "left goes to the other column");
+            press(BTN_RIGHT);
+        }
+        check(press(BTN_START) == TITLE_QUIT && t.open, "and Quit leaves the title up");
+        press(BTN_DOWN);
+        check(t.choice == TITLE_NEW_GAME, "round to the first");
+        press(BTN_UP);
+        change_set(&g, CHANGE_QUIT, false);
+        press(0);
+        check(t.choice == TITLE_NEW_GAME, "switched off, it is gone");
+        draw();
+        change_set(&g, CHANGE_QUIT, true);
+    }
+    change_set(&g, CHANGE_TITLE, true);
+    change_set(&g, CHANGE_QUIT, false);
     title_open(&t, &g, &rom, false);
     check(title_step(&t, &g, BTN_START) == TITLE_STAY && t.scene == TITLE_SLIDE, "a button held from before does nothing");
     title_step(&t, &g, 0);
@@ -92,6 +125,7 @@ int main(int argc, char **argv) {
     check(t.choice == TITLE_NEW_GAME, "without a save there is nothing to choose");
     check(press(BTN_START) == TITLE_NEW_GAME && !t.open, "Start begins a new game");
 
+    change_set(&g, CHANGE_QUIT, true);
     title_open(&t, &g, &rom, true);
     steps_until(TITLE_STORY, false);
     check(press(BTN_A) == TITLE_STAY && t.scene == TITLE_WAIT, "a button ends the story");
@@ -101,13 +135,16 @@ int main(int argc, char **argv) {
     draw();
     check(press(BTN_START) == TITLE_LOAD && t.open && t.scene == TITLE_WAIT, "which keeps the title open");
     press(BTN_DOWN);
-    check(t.choice == TITLE_NEW_GAME, "down again is a new game");
+    press(BTN_DOWN);
+    check(t.choice == TITLE_NEW_GAME, "down again, past Quit, is a new game");
+    press(BTN_UP);
     press(BTN_UP);
     press(BTN_UP);
     check(press(BTN_START) == TITLE_CONTINUE && !t.open, "and up twice is back at continue");
     title_open(&t, &g, &rom, true);
     title_step(&t, &g, 0);
     press(BTN_START);
+    press(BTN_SELECT);
     press(BTN_SELECT);
     press(BTN_SELECT);
     check(press(BTN_A) == TITLE_NEW_GAME, "Select moves too, and A chooses");

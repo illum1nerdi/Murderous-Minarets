@@ -61,6 +61,9 @@ static bool load_open;
 /* The offer of a new version, over the title. */
 static UpdateBox update_box;
 
+/* He chose Quit on the title: the program ends. */
+static bool quitting;
+
 /* The game waits until Start: a controller was unplugged, or a phone showed something else. */
 static bool paused;
 
@@ -111,6 +114,10 @@ static bool selftest_begin(SelfTest *t) {
 
 /* Returns -1 while running, else the exit code. */
 static int selftest_step(SelfTest *t) {
+    if (quitting) {
+        SDL_Log("selftest: Quit ends the program");
+        return t->step > 580 ? 0 : 1;
+    }
     const int walked = game.screen * 256 + game.scroll + game.x;
     switch (t->step++) {
     case 2: case 6: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break; /* the title, then a new game */
@@ -266,11 +273,39 @@ static int selftest_step(SelfTest *t) {
     case 495: {
         const bool ok = pause.open && pause.tab == TAB_SAVE;
         SDL_Log("selftest: a shoulder button %s", ok ? "turns the page" : "fails");
-        return ok ? 0 : 1;
+        if (!ok) return 1;
+        break;
     }
+    /* Back to the options, and out: he is asked first. */
+    case 500: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true); break;
+    case 505: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, false); break;
+    case 510: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
+    case 515: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
+    case 520: pause.option = OPTION_QUIT; break;
+    case 525: case 540: case 560: case 580: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, true); break;
+    case 530: case 545: case 565: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, false); break;
+    case 535:
+        SDL_Log("selftest: Quit to Title %s", pause.open && pause.sure ? "asks" : "does not ask");
+        if (!pause.open || !pause.sure) return 1;
+        break;
+    case 555:
+        SDL_Log("selftest: and %s", title.open && !pause.open ? "leaves the game" : "stays");
+        if (!title.open || pause.open) return 1;
+        break;
+    case 570: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
+    case 573: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
+    case 575: title.choice = TITLE_QUIT; break;
+    case 600: SDL_Log("selftest: Quit fails"); return 1;
     default: break;
     }
     return -1;
+}
+
+/* With Continue if there is a save, or a game that a phone kept. */
+static void show_title(void) {
+    static Game kept;
+    kept = game;
+    title_open(&title, &game, &rom, savefile_exists() || (PHONE && suspend_load(&kept, &rom)));
 }
 
 static void open_pause(PauseTab tab) {
@@ -282,6 +317,7 @@ static void open_pause(PauseTab tab) {
 static void save_from_pause(void) {
     SaveSlot slot[SAVE_SLOTS];
     const bool done = savefile_store(&game, pause.saves.place);
+    if (done && PHONE) suspend_forget();
     savefile_slots(slot);
     pause_saved(&pause, &game, done, slot);
 }
@@ -414,10 +450,18 @@ static void draw_play(const Screen *screen, bool minimap) {
     if (bar) render_status_wide(&game, &picture);
 }
 
+static void quit_to_title(void) {
+    pause_close(&pause, &menu);
+    if (PHONE) suspend_forget();
+    game_start(&game, &rom); /* nothing of the old one is to be seen or heard there */
+    show_title();
+}
+
 /* The title's choice, if he made one. */
 static void leave_title(TitleChoice choice) {
+    if (choice == TITLE_QUIT) quitting = true;
     if (choice == TITLE_NEW_GAME) game_start(&game, &rom);
-    else if (choice == TITLE_CONTINUE && !savefile_load_latest(&game, &rom)) title_open(&title, &game, &rom, savefile_exists());
+    else if (choice == TITLE_CONTINUE && !(PHONE && suspend_load(&game, &rom)) && !savefile_load_latest(&game, &rom)) show_title();
     else if (choice == TITLE_LOAD) {
         SaveSlot slot[SAVE_SLOTS];
         savefile_slots(slot);
@@ -508,7 +552,7 @@ static bool SDLCALL app_event(void *data, SDL_Event *event) {
     (void)data;
     if (event->type != SDL_EVENT_WILL_ENTER_BACKGROUND) return true;
     const bool playing = !title.open;
-    suspend_store(&game, playing);
+    if (playing) suspend_store(&game);
     if (playing && !pause.open && !menu.open && !console.open) paused = true;
     touch_release(&touch);
     return true;
@@ -647,8 +691,7 @@ int main(int argc, char **argv) {
     change_set(&game, CHANGE_CRT, settings.crt && !no_crt);
     change_set(&game, CHANGE_WIDE, settings.wide);
     game_start(&game, &rom);
-    if (PHONE && suspend_load(&game, &rom)) paused = true;
-    else title_open(&title, &game, &rom, savefile_exists());
+    show_title();
     if (PHONE) SDL_AddEventWatch(app_event, NULL);
     if (!test.on) update_begin(settings.updates);
     uint8_t before = 0, chose_with = 0, asked = 0; /* asked for by something other than a button */
@@ -718,7 +761,10 @@ int main(int argc, char **argv) {
             else if (update_box.open && title.open) {
                 if (tap_place(&screen, &x, &y)) answer_update(updatebox_tap(&update_box, x, y));
             }
-            else if (title.open && !load_open) asked |= BTN_START;
+            else if (title.open && !load_open) {
+                if (!tap_place(&screen, &x, &y)) x = y = -1;
+                if (title_tap(&title, &game, x, y)) asked |= BTN_START;
+            }
             else if (!title.open && pause.open) tap_pause(&screen);
         }
         touch.tapped = touch.wants_console = false;
@@ -750,6 +796,7 @@ int main(int argc, char **argv) {
             } else if (pause.open) {
                 const PauseAsk ask = pause_step(&pause, &menu, &display, &game, &rom, buttons, turned);
                 if (ask == PAUSE_SAVE) save_from_pause();
+                if (ask == PAUSE_QUIT) quit_to_title();
                 if (ask == PAUSE_OPTION) option_changed(window, pause.option);
             } else if (menu.open) {
                 menu_step(&menu, &game, &rom, buttons);
@@ -772,11 +819,15 @@ int main(int argc, char **argv) {
                 const bool ending = game.ending != ENDING_NONE;
                 console_tick(&console, &game);
                 game_step(&game, &rom, buttons & (uint8_t)~chose_with);
-                if (ending && game.ending == ENDING_NONE) title_open(&title, &game, &rom, savefile_exists()); /* after the credits */
+                if (ending && game.ending == ENDING_NONE) { /* after the credits */
+                    if (PHONE) suspend_forget();
+                    show_title();
+                }
             }
             play_sound(paused);
             steps++;
             if (test.on && (result = selftest_step(&test)) >= 0) running = false;
+            if (quitting) running = false;
         }
         show_buttons(&input);
         const bool map_away = show_second(steps);

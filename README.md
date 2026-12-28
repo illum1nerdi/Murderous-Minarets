@@ -137,7 +137,7 @@ time, it asks for your `.nes` file with the phone's file selector and keeps a co
 - It plays sideways and upright. The stick for moving appears where your left thumb lands. The buttons go away while a controller is connected.
 - The phone's Back closes what is open, or opens the status screen.
 - A handheld's second screen shows the map while you play. With another screen, such as a television, turn Second Screen on in the options if you want the map there. If the game itself runs on the second screen, the minimap stays.
-- When you leave the app, the game pauses. If Android ends it meanwhile, it goes on from where you came into that room. Your own save is not touched, so do save on the pause screen as well.
+- When you leave the app, the game pauses. If the app is ended meanwhile, by Android or by you, the next start shows the title screen, and Continue goes on from where you came into that room. Your own save is not touched, so do save on the pause screen as well.
 - DEBUG in the corner opens the debug console, and a tap on that the keyboard.
 - Uninstalling the app deletes your save.
 
@@ -189,7 +189,7 @@ Seven towers rise around the courtyard. At the top of each, a boss guards a bell
 the bell and carry it into the Holy Flame in the courtyard, which burns it and heals you. When
 all seven have burned, a gate opens in the first room, and the last three bosses wait behind it.
 
-- **Save on the pause screen.** Its Save page has three slots, and starts on the one this game is in. Before it replaces another game, it asks. On the title screen, Continue goes on from the latest save and Load lets you pick one. You start again where you came into the room you saved in.
+- **Save on the pause screen.** Its Save page has three slots, and starts on the one this game is in. Before it replaces another game, it asks. On the title screen, Continue goes on from the latest save and Load lets you pick one. Quit closes the game, on Android too. You start again where you came into the room you saved in.
 - **Watch the floor.** Ten dungeons lie under hidden spots in the floor, and each is a maze of 256 cells. The glowing rings on a dungeon's floor lead to a shop, back to the castle or nowhere. The broken edges of some castle floors are deadly.
 - **Break the chests.** A sword opens them, and the coins inside pay for better gear.
 - **Expect it to get harder.** Worse creatures move in after the third bell and again after the fifth.
@@ -213,6 +213,7 @@ Press Start and go to Opts. What you choose there is kept for the next start.
 | Modern Music | The new arrangements, or the original's music |
 | Modern Gameplay | The new rules, minimap and fixes, or the original's. The map and saving stay either way |
 | Find Updates | Whether the game looks for a [newer version](#updates) when it starts |
+| Quit to Title | Leaves the game for the title screen, after asking. What you did since you last saved is lost |
 
 If you change single switches in the debug console, an option can say Partly.
 

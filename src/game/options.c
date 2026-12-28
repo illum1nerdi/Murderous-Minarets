@@ -1,5 +1,6 @@
 #include "options.h"
 
+#include "buttons.h"
 #include "menu_art.h"
 #include "menu_draw.h"
 
@@ -17,6 +18,7 @@ bool option_there(const Display *d, const Game *g, Option option) {
     case OPTION_WINDOW: return d->windows && !d->fullscreen;
     case OPTION_UPDATES: return !d->launcher;
     case OPTION_SECOND: return d->second;
+    case OPTION_QUIT: return change_on(g, CHANGE_QUIT);
     default: return true;
     }
 }
@@ -34,7 +36,7 @@ static int next_window(const Display *d, int way) {
 }
 
 void option_change(Display *d, Game *g, Option option, int way) {
-    if (!option_there(d, g, option)) return;
+    if (!option_there(d, g, option) || option == OPTION_QUIT) return;
     g->effect = SOUND_MOVE;
     switch (option) {
     case OPTION_CRT: change_set(g, CHANGE_CRT, !change_on(g, CHANGE_CRT)); break;
@@ -65,6 +67,7 @@ void option_text(const Display *d, const Game *g, Option option, char text[OPTIO
     case OPTION_FULLSCREEN: word = d->fullscreen ? "Fullscreen" : "Window"; break;
     case OPTION_UPDATES: word = d->launcher ? "Launcher" : states[d->updates ? MODERN_ON : MODERN_OFF]; break;
     case OPTION_SECOND: word = states[d->second_map ? MODERN_ON : MODERN_OFF]; break;
+    case OPTION_QUIT: word = ""; break;
     case OPTION_WINDOW: {
         const bool own = !d->window;
         char *at = put_number(text, own ? d->window_w : window_width(d->window, change_on(g, CHANGE_WIDE)));
@@ -91,42 +94,69 @@ static const char *help(const Display *d, const Game *g, Option option) {
     case OPTION_GRAPHICS: return "Repainted art, the status bar and the new title.";
     case OPTION_UPDATES: return "Asks on the title screen when there is a new version.";
     case OPTION_SECOND: return "The map on the other screen, not in the corner.";
+    case OPTION_QUIT: return "Leaves this game. Save it first to keep it.";
     case OPTION_MUSIC: return "New arrangements, and music that plays on.";
     default: return "New rules, minimap and fixes. You can always save.";
     }
 }
 
 /* A machine without windows or a second screen has no rows for them. */
-static bool listed(const Display *d, int option) {
+static bool listed(const Display *d, const Game *g, int option) {
+    if (option == OPTION_QUIT) return change_on(g, CHANGE_QUIT);
     if (option == OPTION_FULLSCREEN || option == OPTION_WINDOW) return d->windows;
     return option != OPTION_SECOND || d->second;
 }
 
-void render_options(const Display *d, const Game *g, Option chosen, bool away, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { FIRST = 5, ROOMY = 8, NAME_COL = 3, VALUE = 19, VALUE_W = 10, STEP = 2, HEADING = 23, HELP = 25, LINE = 28 };
-    static const char *const name[OPTION_COUNT] = { "CRT Filter", "Signal", "Picture", "Display", "Window Size", "Second Screen", "Modern Graphics", "Modern Music", "Modern Gameplay", "Find Updates" };
+/* That there is more above or below, beside the first or the last row that is shown. */
+static void draw_more(int row, bool down, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { MIDDLE = 236, HIGH = 4 };
+    for (int y = 0; y < HIGH; y++)
+        for (int x = -y; x <= y; x++) out[row * 8 + 2 + (down ? HIGH - 1 - y : y)][MIDDLE + x] = menu_palette[GOLD][2];
+}
+
+void render_options(const Display *d, const Game *g, Option chosen, bool away, bool sure, uint8_t out[VIEW_H][VIEW_W]) {
+    /* Ten rows at once; a longer list scrolls. With fewer there is a gap in it. */
+    enum { FIRST = 4, SHOWN = 10, NAME_COL = 3, VALUE = 19, VALUE_W = 10, STEP = 2, HELP = 25, LINE = 28 };
+    enum { LEFT = 8, RIGHT = 247, TOP = 26, MIDDLE = 191, BOTTOM = 237 };
+    static const char *const name[OPTION_COUNT] = { "CRT Filter", "Signal", "Picture", "Display", "Window Size", "Second Screen", "Modern Graphics", "Modern Music", "Modern Gameplay", "Find Updates", "Quit to Title" };
     menu_draw_screen(menu_plain_name, menu_plain_block, out);
-    int rows = 0;
-    for (int i = 0; i < OPTION_COUNT; i++) rows += listed(d, i);
-    const bool full = rows > ROOMY; /* no room for a gap */
-    int row = full ? FIRST - 1 : FIRST;
+    menu_draw_frame(LEFT, TOP, RIGHT, MIDDLE - 1, true, out);
+    menu_draw_frame(LEFT, MIDDLE, RIGHT, BOTTOM, true, out);
+    int rows = 0, place = 0;
     for (int i = 0; i < OPTION_COUNT; i++) {
-        if (!listed(d, i)) continue;
-        if (i == OPTION_GRAPHICS && !full) row++;
+        if (i == (int)chosen && !away) place = rows;
+        rows += listed(d, g, i);
+    }
+    const bool gap = rows < SHOWN;
+    int above = place - SHOWN / 2; /* the rows that are scrolled out at the top */
+    if (above > rows - SHOWN) above = rows - SHOWN;
+    if (above < 0) above = 0;
+    if (above) draw_more(FIRST, false, out);
+    if (rows - above > SHOWN) draw_more(FIRST + (SHOWN - 1) * STEP, true, out);
+    int row = FIRST - above * STEP;
+    for (int i = 0; i < OPTION_COUNT; i++) {
+        if (!listed(d, g, i)) continue;
+        if (i == OPTION_GRAPHICS && gap) row++;
+        if (row < FIRST || row > FIRST + (SHOWN - 1) * STEP) {
+            row += STEP;
+            continue;
+        }
         const bool here = !away && i == (int)chosen;
         const int font = !option_there(d, g, (Option)i) ? DIM_TEXT : here ? GOLD_TEXT : WHITE_TEXT;
         char text[OPTION_TEXT_MAX];
         option_text(d, g, (Option)i, text);
         menu_draw_words(name[i], NAME_COL, row, font, out);
         menu_draw_words(text, VALUE + (VALUE_W - menu_text_length(text)) / 2, row, font, out);
-        if (here) {
-            menu_draw_words(">", NAME_COL - 1, row, GOLD_TEXT, out);
+        if (here) menu_draw_words(">", NAME_COL - 1, row, GOLD_TEXT, out);
+        if (here && i != OPTION_QUIT) {
             menu_draw_words("<", VALUE - 1, row, GOLD_TEXT, out);
             menu_draw_words(">", VALUE + VALUE_W, row, GOLD_TEXT, out);
         }
         row += STEP;
     }
-    menu_draw_words(away ? "Options" : name[chosen], TEXT_COL, HEADING, GOLD_TEXT, out);
-    menu_draw_help(away ? "Down goes to the list." : help(d, g, chosen), HELP, out);
-    if (!away) menu_draw_words("Left and Right change it", TEXT_COL, LINE, GOLD_TEXT, out);
+    menu_draw_help(away ? "Down goes to the list." : sure ? "What you did since you last saved is lost." : help(d, g, chosen), HELP, out);
+    if (away) return;
+    const char *line = "Left and Right change it";
+    if (chosen == OPTION_QUIT) line = sure ? "Quit?   " SIGN_OK " Yes   " SIGN_BACK " No" : SIGN_OK " Quit    " SIGN_BACK " Back";
+    menu_draw_words(line, TEXT_COL, LINE, GOLD_TEXT, out);
 }

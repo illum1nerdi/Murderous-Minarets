@@ -28,7 +28,7 @@ typedef struct {
 int window_width(int window, bool wide);
 int window_height(int window);
 
-typedef enum { OPTION_CRT, OPTION_SIGNAL, OPTION_PICTURE, OPTION_FULLSCREEN, OPTION_WINDOW, OPTION_SECOND, OPTION_GRAPHICS, OPTION_MUSIC, OPTION_GAMEPLAY, OPTION_UPDATES, OPTION_COUNT } Option;
+typedef enum { OPTION_CRT, OPTION_SIGNAL, OPTION_PICTURE, OPTION_FULLSCREEN, OPTION_WINDOW, OPTION_SECOND, OPTION_GRAPHICS, OPTION_MUSIC, OPTION_GAMEPLAY, OPTION_UPDATES, OPTION_QUIT /* no value: it leaves the game, see Pause.sure */, OPTION_COUNT } Option;
 
 /* Whether it can be changed now: the signal only with the CRT, the size only of a window. */
 bool option_there(const Display *display, const Game *game, Option option);
@@ -39,5 +39,5 @@ void option_change(Display *display, Game *game, Option option, int way);
 enum { OPTION_TEXT_MAX = 12 };
 void option_text(const Display *display, const Game *game, Option option, char text[OPTION_TEXT_MAX]);
 
-/* With away the highlight is on the row of buttons above. */
-void render_options(const Display *display, const Game *game, Option chosen, bool away, uint8_t out[VIEW_H][VIEW_W]);
+/* With away the highlight is on the row of buttons above; with sure it asks whether to leave. */
+void render_options(const Display *display, const Game *game, Option chosen, bool away, bool sure, uint8_t out[VIEW_H][VIEW_W]);

@@ -93,7 +93,8 @@ far Ubuntu 22.04, which WSL has as well.
 
 - `src/platform/touch.c` has the buttons on the glass: where they are, what fingers do on them, and how they look. `build/touch_check` tries them on screens of many shapes. On a PC, `--touch` shows them, with the mouse as the finger. The buttons hide when a controller connects. A touch only brings them back until that controller has been played with, since some phones report one that isn't there.
 - A phone can lose power at any moment, so write files with `replace_file` in `src/platform/folder.c`.
-- `src/platform/suspend.c` keeps the game in `suspended.sav` when the app leaves the screen, in the save's own format. The next start goes on from it, paused. Nothing is kept from the title screen, or at a moment when he can't save.
+- `src/platform/suspend.c` keeps the game in `suspended.sav` when the app leaves the screen, in the save's own format. A fresh start shows the title, where Continue goes on from it. Saving, Quit to Title and the end of the credits delete it, so it is always newer than every save. At a moment when he can't save, and on the title, the file stays as it was.
+- Quit on the title ends `main`; SDL then calls `finish()`, and `GameActivity` takes the app off the recent apps and ends its process.
 - SDL stops the program while the app is out of sight, so `app_event` in `src/main.c` has to do its work at once and not in the main loop.
 - `screen.within` is the part of the window that is left for the picture.
 
@@ -152,8 +153,9 @@ says how to build the original of the Japanese one to compare with.
 
 ## Title
 
-The picture slides in, and Start or A begins. When there is a saved game, Up and Down
-choose between New Game, Continue and Load. If nobody presses a button, the story scrolls by
+The picture slides in, and Start or A begins. Up and Down
+choose between New Game and Quit, and Continue and Load when there is a saved game. A finger
+chooses what it is on. If nobody presses a button, the story scrolls by
 and the picture comes back; any button cuts it short. After the credits the title returns.
 
 `src/game/title.c` runs and draws it. The logo, its letters and the story come from your
@@ -246,8 +248,10 @@ every page leaves free. `src/main.c` does what it asks for: saving, and what an 
 window. A page that a switch turns off has no button. Its pictures are made by `tools/art/menus.py`.
 
 `src/game/options.c` is the Options page. Each of the three Modern options sets a group of switches, by
-the group each has in `src/game/changes.def`: LOOK without the CRT and the wide picture, MUSIC, and all the others. `save`,
+the group each has in `src/game/changes.def`: LOOK without the CRT, the wide picture and `quit`, MUSIC, and all the others. `save`,
 `worldmap`, `areamap` and `dungeonmap` are left out, so that the Map and Save pages stay. A new switch joins by itself.
+The page shows ten rows at once and scrolls when a machine has more. Quit to Title asks first (`Pause.sure`), then `quit_to_title` in `src/main.c` starts
+afresh, so that nothing of the old game shows on the title.
 `src/platform/settings.c` keeps the choices in `options.txt` in `data_folder()`; `--options FILE` keeps
 them elsewhere, for tests. Other command line options count for that start only and are not kept.
 

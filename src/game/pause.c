@@ -33,6 +33,7 @@ bool pause_there(const Game *g, PauseTab tab) {
 static void show(Pause *p, Menu *m, const Game *g, PauseTab tab) {
     m->open = MENU_CLOSED;
     p->tab = tab;
+    p->sure = false;
     if (tab == TAB_INV) menu_open_status(m, g);
     if (tab == TAB_MAP) {
         p->local_map = has_local_map(g);
@@ -111,6 +112,16 @@ static void move_option(Pause *p, const Display *d, Game *g, int way) {
 
 static PauseAsk step_options(Pause *p, Menu *m, Display *d, Game *g, uint8_t fresh) {
     if (!option_there(d, g, p->option)) p->option = OPTION_CRT; /* it went away: a key was pressed */
+    const bool was_sure = p->sure && p->option == OPTION_QUIT;
+    if (fresh || p->option != OPTION_QUIT) p->sure = false;
+    if (fresh & BTN_B && was_sure) return PAUSE_NOTHING;
+    if (p->option == OPTION_QUIT && fresh & (BTN_LEFT | BTN_RIGHT | BTN_A) && !(fresh & BTN_B)) {
+        if (!(fresh & BTN_A)) return PAUSE_NOTHING;
+        if (was_sure) return PAUSE_QUIT;
+        p->sure = true;
+        g->effect = SOUND_MOVE;
+        return PAUSE_NOTHING;
+    }
     if (fresh & BTN_B) pause_close(p, m);
     else if (fresh & (BTN_UP | BTN_DOWN)) move_option(p, d, g, fresh & BTN_UP ? -1 : 1);
     else if (fresh & (BTN_LEFT | BTN_RIGHT | BTN_A)) {
@@ -219,7 +230,7 @@ void render_pause(const Pause *p, const Menu *m, const Display *d, const Game *g
     switch (p->tab) {
     case TAB_INV: render_menu(m, g, rom, out); break;
     case TAB_MAP: render_map(p, g, out); break;
-    case TAB_OPTS: render_options(d, g, p->option, p->on_row, out); break;
+    case TAB_OPTS: render_options(d, g, p->option, p->on_row, p->sure, out); break;
     default: render_savemenu(&p->saves, rom, !p->on_row, out); break;
     }
     render_tabs(p->tab, p->on_row || p->tab == TAB_MAP, g, out);

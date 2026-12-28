@@ -201,6 +201,12 @@ public class GameActivity extends SDLActivity {
         super.onStop();
     }
 
+    /** SDL calls this when the game has ended. Takes it off the list of recent apps too. */
+    @Override
+    public void finish() {
+        finishAndRemoveTask();
+    }
+
     @Override
     protected void onDestroy() {
         unregisterReceiver(installAnswer);

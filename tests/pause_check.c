@@ -175,19 +175,44 @@ static void check_items(void) {
 
 static void check_options(void) {
     begin(TAB_OPTS);
-    d.second = true;
     save("options");
+    d.second = true;
+    save("options-long");
     for (int i = 0; i < OPTION_COUNT; i++) {
         check((int)p.option == i, "down goes through all of them");
         press(BTN_DOWN);
     }
-    check(p.option == OPTION_UPDATES, "and stops at the last");
+    check(p.option == OPTION_QUIT, "and stops at the last");
+    save("options-long-end");
+    d.second = false;
+    save("options-quit");
+    check(press(BTN_LEFT) == PAUSE_NOTHING && press(BTN_RIGHT) == PAUSE_NOTHING && !p.sure, "Quit to Title has no value");
+    check(press(BTN_A) == PAUSE_NOTHING && p.sure, "and asks");
+    save("options-sure");
+    check(press(BTN_B) == PAUSE_NOTHING && p.open && !p.sure, "B is no, and stays");
+    press(BTN_A);
+    press(BTN_LEFT);
+    check(!p.sure, "any other button is no too");
+    press(BTN_A);
+    turn(1), turn(-1);
+    check(!p.sure && p.option == OPTION_QUIT, "and going away");
+    press(BTN_DOWN);
+    press(BTN_A);
+    check(press(BTN_A) == PAUSE_QUIT, "A twice quits");
+    press(BTN_A);
+    change_set(&g, CHANGE_QUIT, false);
+    check(press(BTN_A) == PAUSE_OPTION && p.option == OPTION_CRT && !p.sure, "switched off, it is gone");
+    press(BTN_A);
+    change_set(&g, CHANGE_QUIT, true);
+    d.second = true;
+    while (p.option != OPTION_UPDATES) press(BTN_DOWN);
     check(press(BTN_A) == PAUSE_OPTION && !d.updates, "no more looking for updates");
     save("options-updates");
     d.launcher = true;
     save("options-launcher");
     check(press(0) == PAUSE_NOTHING && !d.updates && p.option == OPTION_CRT, "under RecompLauncher there is no such choice");
     for (int i = 0; i < OPTION_COUNT; i++) press(BTN_DOWN);
+    press(BTN_UP);
     check(p.option == OPTION_GAMEPLAY, "and it is passed over");
     d.launcher = false;
     press(BTN_DOWN);
@@ -286,10 +311,10 @@ static void check_words(void) {
             char text[OPTION_TEXT_MAX];
             option_text(&d, &g, (Option)i, text);
             check(strlen(text) <= 10, text);
-            render_options(&d, &g, (Option)i, false, view);
+            render_options(&d, &g, (Option)i, false, i == OPTION_QUIT && value & 1, view);
             /* The explanation has two lines; the third would be in the one below. */
             memcpy(second, view, sizeof second);
-            for (int y = 27 * 8; y < 28 * 8; y++)
+            for (int y = 27 * 8; y < 28 * 8 - 2; y++) /* the signs of buttons start there */
                 for (int x = 16; x < 240; x++) check(second[y][x] == 0x0F, "an explanation is too long");
             option_change(&d, &g, (Option)i, 1);
         }

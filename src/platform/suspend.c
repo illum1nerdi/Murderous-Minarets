@@ -12,14 +12,18 @@ static char *file_path(void) {
     return path;
 }
 
-void suspend_store(const Game *game, bool playing) {
-    char *path = file_path();
+void suspend_store(const Game *game) {
+    char *path = save_check(game) == SAVE_READY ? file_path() : NULL;
     if (!path) return;
     uint8_t data[SAVE_SIZE];
-    const bool keep = playing && save_check(game) == SAVE_READY;
-    if (keep) save_store(game, 0, data);
-    if (!keep) SDL_RemovePath(path);
-    else if (!replace_file(path, data, sizeof data)) SDL_Log("The game could not be kept: %s", SDL_GetError());
+    save_store(game, 0, data);
+    if (!replace_file(path, data, sizeof data)) SDL_Log("The game could not be kept: %s", SDL_GetError());
+    SDL_free(path);
+}
+
+void suspend_forget(void) {
+    char *path = file_path();
+    if (path) SDL_RemovePath(path);
     SDL_free(path);
 }
 
