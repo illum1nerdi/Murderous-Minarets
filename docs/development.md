@@ -36,7 +36,7 @@ arguments at the top. The tools in `tools/art` need Python too, and some need nu
 
 ## Releases and RecompLauncher
 
-This packs `build-release/MurderousMinarets-v0.1.0-Windows-x64.zip`. The option builds SDL3 from source,
+This packs `build-release/MurderousMinarets-v0.1.1-Windows-x64.zip`. The option builds SDL3 from source,
 so that it needs no other library:
 
     cmake -S . -B build-release -G Ninja -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON
@@ -47,8 +47,9 @@ so that it needs no other library:
 which settings to show. Keep it in step with the options in `src/main.c`.
 
 To put out a release, raise the version in `CMakeLists.txt`, `src/main.c` and the AppImage's name in
-`recomplauncher.json`, `README.md` and here. Build the zip and the AppImage from that commit, tag it `v0.1.0` and
-attach both. The top of the zip must hold `recomplauncher.json`.
+`recomplauncher.json`, `README.md` and here. Build the zip, the AppImage and the
+Android app from that commit, the app always with the same key (`android/README.md`), tag it `v0.1.1` and
+attach all three. The top of the zip must hold `recomplauncher.json`.
 
 - It starts the game with `--game` and the ROM. If that ROM is wrong, the game ends with code 20 and the launcher explains.
 - It names a folder in `RECOMPLAUNCHER_DATA`. All the game writes must go there, so ask `data_folder()` in `src/platform/folder.c` for the place. New save files belong in `saves` in `recomplauncher.json`.
@@ -57,7 +58,7 @@ attach both. The top of the zip must hold `recomplauncher.json`.
 ## Linux
 
 `packaging/linux/appimage.sh` builds the game with its own SDL3 and packs both as
-`MurderousMinarets-v0.1.0-Linux-x64.AppImage`, with `recomplauncher.json` at its top. Run it on the
+`MurderousMinarets-v0.1.1-Linux-x64.AppImage`, with `recomplauncher.json` at its top. Run it on the
 oldest system the game should work on, because it needs that system's C library or a newer one: so
 far Ubuntu 22.04, which WSL has as well. When the version changes, change the file's name in
 `recomplauncher.json` too.

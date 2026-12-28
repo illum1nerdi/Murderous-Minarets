@@ -432,7 +432,7 @@ int main(int argc, char **argv) {
         else if (SDL_strcmp(argv[i], "--rom-home") == 0 && i + 1 < argc) romfile_at(argv[++i]);
         else rom_path = argv[i];
     }
-    SDL_SetAppMetadata(TITLE, "0.1.0", "MurderousMinarets");
+    SDL_SetAppMetadata(TITLE, "0.1.1", "MurderousMinarets");
     if (test.on) { /* never the player's own saves and options */
         savefile_at(SELFTEST_SAVE);
         savefile_remove_all();
