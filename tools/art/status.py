@@ -123,7 +123,7 @@ def draw(hp, hp_max, ludder, bells="0200210", weapon=0):
     for i in range(82):
         for j in range(4):
             if i < lit: b.dot(19+i, 20+j-0 if j < 3 else 23, 3 if j == 0 else 1)
-    b.text(19, 9, "LUDDER"); b.text(26, 9, f"{ludder:03d}")
+    b.text(19, 9, "LUDDER"); b.text(27, 9, f"{ludder:03d}")
     for i, state in enumerate(bells): b.art(152+i*12, 18, (BELL_OUT, BELL, FLAME)[int(state)])
     return b
 
@@ -149,7 +149,7 @@ def listing(values, per_line, form=str):
 def main():
     blank = draw(0, 100, 0, "0000000", 0)
     names = [number(blank.tile(c, r)) for r in range(4) for c in range(32)]
-    digits = [number(draw(0, 100, d, "0000000", 0).tile(28, 1)) for d in range(10)]
+    digits = [number(draw(0, 100, d, "0000000", 0).tile(29, 1)) for d in range(10)]
     # The gauge starts 3 pixels into column 2 and ends 5 pixels into column 12.
     full = {n: draw(n, 82, 0, "0000000", 0) for n in range(83)}
     gauge = [[number(full[min(n, 5)].tile(2, 2)) for n in range(9)], [number(full[5+n].tile(3, 2)) for n in range(9)],
