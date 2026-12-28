@@ -30,10 +30,6 @@ SaveSlot save_describe(const uint8_t *data, size_t size);
 int save_latest(const SaveSlot slot[SAVE_SLOTS]);
 uint16_t save_next_order(const SaveSlot slot[SAVE_SLOTS]);
 
-/* Where the game goes when nobody picks a slot: into its own, else an empty one, else the
- * oldest. That one holds another game, so asks says to ask first. */
-int save_pick(const Game *game, const SaveSlot slot[SAVE_SLOTS], bool *asks);
-
 /* Whether he can save at this moment. */
 typedef enum {
     SAVE_READY,
@@ -51,13 +47,8 @@ bool save_good(const uint8_t *data, size_t size);
  * nothing is changed, if the save is not good. */
 bool save_load(Game *game, const Rom *rom, const uint8_t *data, size_t size);
 
-/* Saving from a map, with the B button. */
+/* What came of saving or loading. */
 typedef enum {
     SAVE_NOTE_NONE,
-    SAVE_NOTE_DONE, SAVE_NOTE_FAILED, SAVE_NOTE_NOT_NOW, SAVE_NOTE_TAKE_BELL,
-    SAVE_NOTE_REPLACE /* the save there is another game's: once more replaces it */
+    SAVE_NOTE_DONE, SAVE_NOTE_FAILED, SAVE_NOTE_NOT_NOW, SAVE_NOTE_TAKE_BELL
 } SaveNote;
-
-/* The line that says how to save, or what came of it and in which slot (from 0), on the world
- * map or the dungeon's. */
-void render_save_note(SaveNote note, int slot, bool dungeon_map, uint8_t out[VIEW_H][VIEW_W]);

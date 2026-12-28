@@ -6,13 +6,13 @@
 #pragma once
 #include "menu.h"
 #include "options.h"
-#include "save.h"
+#include "savemenu.h"
 #include "worldmap.h"
 
 typedef enum { TAB_INV, TAB_MAP, TAB_OPTS, TAB_SAVE, TAB_COUNT } PauseTab;
 
 /* What only src/main.c can do. */
-typedef enum { PAUSE_NOTHING, PAUSE_SAVE, PAUSE_OPTION /* act on it, and remember it: see Pause.option */ } PauseAsk;
+typedef enum { PAUSE_NOTHING, PAUSE_SAVE /* into the slot saves.place, then pause_saved */, PAUSE_OPTION /* act on it, and remember it: see Pause.option */ } PauseAsk;
 
 typedef struct {
     bool open;
@@ -23,16 +23,14 @@ typedef struct {
     WorldmapView map;
     bool dungeon_map; /* the dungeon's own map, not the world's */
     Option option;    /* the highlighted one */
-    SaveNote note;    /* what the last try to save came to, */
-    int note_slot;    /* in this slot, */
-    int note_left;    /* and for how many more steps that is shown */
+    SaveMenu saves;
 } Pause;
 
 /* Whether a page can be opened now. */
 bool pause_there(const Game *game, PauseTab tab);
 
-/* Nothing happens if the page can't be opened. */
-void pause_open(Pause *pause, Menu *menu, const Game *game, PauseTab tab);
+/* With what is in the slots. Nothing happens if the page can't be opened. */
+void pause_open(Pause *pause, Menu *menu, const Game *game, const SaveSlot slot[SAVE_SLOTS], PauseTab tab);
 void pause_close(Pause *pause, Menu *menu);
 
 /* Straight to a page, for a finger on its button. */
@@ -42,8 +40,8 @@ void pause_go(Pause *pause, Menu *menu, Game *game, PauseTab tab);
  * before, from wherever the highlight is, else 0. */
 PauseAsk pause_step(Pause *pause, Menu *menu, Display *display, Game *game, const Rom *rom, uint8_t buttons, int turn);
 
-/* What came of saving. */
-void pause_note(Pause *pause, SaveNote note);
+/* What came of PAUSE_SAVE, and what is in the slots now. */
+void pause_saved(Pause *pause, Game *game, bool done, const SaveSlot slot[SAVE_SLOTS]);
 
 void render_pause(const Pause *pause, const Menu *menu, const Display *display, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
 

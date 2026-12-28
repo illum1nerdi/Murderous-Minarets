@@ -22,6 +22,7 @@ static Display d = { .signal = SIGNAL_RCA, .window = 4, .window_w = 1170, .windo
 static uint8_t view[VIEW_H][VIEW_W];
 static const char *folder;
 static int problems;
+static const SaveSlot none[SAVE_SLOTS];
 
 static void check(bool ok, const char *what) {
     if (ok) return;
@@ -56,7 +57,7 @@ static void turn(int way) { pause_step(&p, &m, &d, &g, &rom, 0, way); }
 
 static void begin(PauseTab tab) {
     p = (Pause){ 0 };
-    pause_open(&p, &m, &g, tab);
+    pause_open(&p, &m, &g, none, tab);
     pause_step(&p, &m, &d, &g, &rom, BTN_START | BTN_SELECT, 0); /* still down from opening it */
     pause_step(&p, &m, &d, &g, &rom, 0, 0);
     check(p.open && p.tab == tab, "it opens on that page, and stays open");
@@ -92,14 +93,33 @@ static void check_row(void) {
     check(at(TAB_SAVE, true), "and that is the last");
     check(press(BTN_A) == PAUSE_NOTHING && at(TAB_SAVE, false), "A goes in, and does not save yet");
     save("save");
-    check(press(BTN_A) == PAUSE_SAVE, "A saves");
-    pause_note(&p, SAVE_NOTE_REPLACE);
+    check(p.saves.place == 0 && press(BTN_A) == PAUSE_SAVE, "A saves, first into the first slot");
+    SaveSlot slot[SAVE_SLOTS] = { { .state = SLOT_GOOD, .order = 1, .hp = 100, .hp_max = 100 }, { .state = SLOT_GOOD, .order = 2, .hp = 9, .hp_max = 100 } };
+    g.own_slot = 1;
+    pause_saved(&p, &g, true, slot);
+    check(p.saves.note == SAVE_NOTE_DONE && p.saves.slot[0].state == SLOT_GOOD, "and says so");
+    save("save-done");
+    press(BTN_DOWN);
+    check(p.saves.place == 1 && press(BTN_A) == PAUSE_NOTHING && p.saves.sure, "another game's slot asks");
     save("save-replace");
+    press(BTN_B);
+    check(at(TAB_SAVE, false) && !p.saves.sure, "B is no, and stays");
+    press(BTN_A);
     press(BTN_UP);
-    check(at(TAB_SAVE, true) && p.note == SAVE_NOTE_NONE, "going away is a no");
+    check(at(TAB_SAVE, false) && p.saves.place == 0 && !p.saves.sure, "going away is no too");
+    press(BTN_UP);
+    check(at(TAB_SAVE, true), "up from the first slot goes to the buttons");
+    turn(-1);
+    turn(1);
+    check(at(TAB_SAVE, true) && p.saves.slot[1].state == SLOT_GOOD && p.saves.place == 0, "the slots are still known on the way back");
+    press(BTN_DOWN);
+    press(BTN_B);
+    check(!p.open, "B closes it from the slots");
+    begin(TAB_SAVE);
     press(BTN_SELECT);
     check(at(TAB_MAP, true), "Select goes to the map");
-    check(press(BTN_B) == PAUSE_SAVE && p.open, "where B saves");
+    check(press(BTN_B) == PAUSE_NOTHING && !p.open, "where B closes it, and saves nothing");
+    begin(TAB_MAP);
     const int scroll = p.map.scroll;
     press(BTN_UP | BTN_RIGHT);
     check(at(TAB_MAP, true) && p.map.scroll < scroll, "a slanted push scrolls the map and turns no page");
@@ -129,7 +149,7 @@ static void check_items(void) {
     check(!p.open && !m.open && g.inv.spell[SPELL_BLUE_NECKLACE] == 1, "a spell closes the whole screen");
     g.leaving = LEAVE_FADE;
     p.open = false;
-    pause_open(&p, &m, &g, TAB_INV);
+    pause_open(&p, &m, &g, none, TAB_INV);
     check(!p.open, "no inventory on the way out of a room");
     begin(TAB_MAP);
     press(BTN_LEFT);

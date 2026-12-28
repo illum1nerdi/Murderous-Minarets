@@ -142,7 +142,7 @@ their place, the same on every controller, and `input_use` says which of two job
 | | In play | On a screen, in a shop or in the ending |
 |---|---|---|
 | Lower | `BTN_B`, the shield | `BTN_A`, confirms |
-| Right | | `BTN_B`, drops, leaves, saves |
+| Right | | `BTN_B`, drops, leaves |
 | Left | `BTN_A`, attacks | |
 
 `on_screen` in `src/main.c` chooses, so a new screen must be added there. A button held while
@@ -226,10 +226,10 @@ limits: 256 tiles and four palettes. Run it again when the rooms or their ways c
 
 ## Saving
 
-There are three slots. B saves while a map is open: into the slot this game was last saved
-in or loaded from (`Game.own_slot`), else into an empty one. With none empty it asks, and a
-second press replaces the oldest. Continue on the title goes on from the latest save, and Load
-shows a list (`src/game/savemenu.c`, which can also save, for the pause menu). Saving can't be done in the middle of a scene or on the way out
+There are three slots, on the pause screen's Save page (`src/game/savemenu.c`). It starts on the
+slot this game was last saved in or loaded from (`Game.own_slot`), else on an empty one, and asks
+before it replaces another game. Continue on the title goes on from the latest save, and Load
+shows the same list. Saving can't be done in the middle of a scene or on the way out
 of a room, nor between beating a boss and taking its bell. A loaded game begins where the
 prince came into the room he saved in, with that room's enemies back. All he has found,
 carries and wears is kept, his health and running spells too. The debug switches are not

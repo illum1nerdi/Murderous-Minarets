@@ -6,10 +6,10 @@
 #include "menu_art.h"
 #include "menu_draw.h"
 
+#include <string.h>
+
 /* As drawn by tools/art/menus.py. */
 enum { TAB_X = 8, TAB_Y = 3, TAB_W = 58, TAB_H = 18, TAB_APART = 60 };
-
-enum { NOTE_SHOWN = 120, NOTE_ASKS = 300 };
 
 static bool has_dungeon_map(const Game *g) { return in_dungeon(g) && change_on(g, CHANGE_DUNGEON_MAP); }
 
@@ -26,18 +26,22 @@ bool pause_there(const Game *g, PauseTab tab) {
 static void show(Pause *p, Menu *m, const Game *g, PauseTab tab) {
     m->open = MENU_CLOSED;
     p->tab = tab;
-    p->note = SAVE_NOTE_NONE;
-    p->note_left = 0;
     if (tab == TAB_INV) menu_open_status(m, g);
     if (tab == TAB_MAP) {
         p->dungeon_map = has_dungeon_map(g);
         worldmap_open(&p->map, g);
     }
+    if (tab == TAB_SAVE) {
+        SaveSlot slot[SAVE_SLOTS];
+        memcpy(slot, p->saves.slot, sizeof slot);
+        savemenu_open(&p->saves, SAVEMENU_SAVE, g, slot);
+    }
 }
 
-void pause_open(Pause *p, Menu *m, const Game *g, PauseTab tab) {
+void pause_open(Pause *p, Menu *m, const Game *g, const SaveSlot slot[SAVE_SLOTS], PauseTab tab) {
     if (!pause_there(g, tab)) return;
     *p = (Pause){ .open = true, .on_row = tab == TAB_MAP, .before = 0xFF, .option = p->option };
+    memcpy(p->saves.slot, slot, sizeof p->saves.slot);
     show(p, m, g, tab);
 }
 
@@ -61,10 +65,7 @@ static void turn_page(Pause *p, Menu *m, Game *g, int way) {
     if (tab >= 0 && tab < TAB_COUNT) pause_go(p, m, g, (PauseTab)tab);
 }
 
-void pause_note(Pause *p, SaveNote note) {
-    p->note = note;
-    p->note_left = note == SAVE_NOTE_REPLACE ? NOTE_ASKS : NOTE_SHOWN;
-}
+void pause_saved(Pause *p, Game *g, bool done, const SaveSlot slot[SAVE_SLOTS]) { savemenu_answer(&p->saves, g, done, slot); }
 
 static void step_inventory(Pause *p, Menu *m, Game *g, const Rom *rom, uint8_t buttons, uint8_t fresh) {
     const uint8_t place = m->place;
@@ -78,13 +79,10 @@ static void step_inventory(Pause *p, Menu *m, Game *g, const Rom *rom, uint8_t b
     }
 }
 
-static PauseAsk step_map(Pause *p, Menu *m, const Game *g, uint8_t buttons, uint8_t fresh) {
+static void step_map(Pause *p, Menu *m, const Game *g, uint8_t buttons, uint8_t fresh) {
     worldmap_step(&p->map, p->dungeon_map ? 0 : buttons);
     if (fresh & BTN_A && has_dungeon_map(g) && change_on(g, CHANGE_WORLD_MAP)) p->dungeon_map = !p->dungeon_map;
-    if (!(fresh & BTN_B)) return PAUSE_NOTHING;
-    if (change_on(g, CHANGE_SAVE)) return PAUSE_SAVE;
-    pause_close(p, m);
-    return PAUSE_NOTHING;
+    if (fresh & BTN_B) pause_close(p, m);
 }
 
 /* The next option that way that can be changed, or up to the row. */
@@ -108,13 +106,15 @@ static PauseAsk step_options(Pause *p, Menu *m, Display *d, Game *g, uint8_t fre
     return PAUSE_NOTHING;
 }
 
-static PauseAsk step_save(Pause *p, Menu *m, Game *g, uint8_t fresh) {
-    if (fresh & BTN_A) return PAUSE_SAVE;
-    if (fresh & BTN_B) pause_close(p, m);
-    if (fresh & BTN_UP) {
+static PauseAsk step_save(Pause *p, Menu *m, Game *g, uint8_t buttons) {
+    switch (savemenu_step(&p->saves, g, buttons)) {
+    case ASK_STORE: return PAUSE_SAVE;
+    case ASK_BACK: pause_close(p, m); break;
+    case ASK_UP:
         p->on_row = true;
-        p->note = SAVE_NOTE_NONE;
         g->effect = SOUND_MOVE;
+        break;
+    default: break;
     }
     return PAUSE_NOTHING;
 }
@@ -124,7 +124,6 @@ PauseAsk pause_step(Pause *p, Menu *m, Display *d, Game *g, const Rom *rom, uint
     const uint8_t fresh = buttons & (uint8_t)~p->before, sideways = BTN_LEFT | BTN_RIGHT;
     p->before = buttons;
     p->clock++;
-    if (p->note_left && --p->note_left == 0) p->note = SAVE_NOTE_NONE;
     if (fresh & BTN_START || (fresh & BTN_SELECT && p->tab == TAB_MAP)) {
         pause_close(p, m);
         return PAUSE_NOTHING;
@@ -139,13 +138,16 @@ PauseAsk pause_step(Pause *p, Menu *m, Display *d, Game *g, const Rom *rom, uint
         turn_page(p, m, g, turn);
         return PAUSE_NOTHING;
     }
-    if (p->tab == TAB_MAP) return step_map(p, m, g, buttons, fresh);
+    if (p->tab == TAB_MAP) {
+        step_map(p, m, g, buttons, fresh);
+        return PAUSE_NOTHING;
+    }
     if (p->on_row) {
         if (fresh & BTN_B) {
             pause_close(p, m);
         } else if (fresh & (BTN_DOWN | BTN_A)) {
             p->on_row = m->away = false;
-            m->before = buttons;
+            m->before = p->saves.before = buttons;
             g->effect = SOUND_MOVE;
         }
         return PAUSE_NOTHING;
@@ -153,7 +155,7 @@ PauseAsk pause_step(Pause *p, Menu *m, Display *d, Game *g, const Rom *rom, uint
     switch (p->tab) {
     case TAB_INV: step_inventory(p, m, g, rom, buttons, fresh); return PAUSE_NOTHING;
     case TAB_OPTS: return step_options(p, m, d, g, fresh);
-    default: return step_save(p, m, g, fresh);
+    default: return step_save(p, m, g, buttons);
     }
 }
 
@@ -175,30 +177,15 @@ int tab_at(int x, int y) {
     return tab < TAB_COUNT ? tab : -1;
 }
 
-/* Stands in for the screen with the save slots. */
-static void render_save(const Pause *p, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { NAME = 23, HELP = 25, LINE = 28 };
-    static const char *const text[] = {
-        [SAVE_NOTE_NONE] = "You go on from where you came into this room.", [SAVE_NOTE_DONE] = "Saved.",
-        [SAVE_NOTE_FAILED] = "It could not be saved.", [SAVE_NOTE_NOT_NOW] = "Not at this moment.",
-        [SAVE_NOTE_TAKE_BELL] = "Take the bell first.", [SAVE_NOTE_REPLACE] = "This replaces the save of another game.",
-    };
-    menu_draw_screen(menu_plain_name, menu_plain_block, out);
-    menu_draw_words("Save the Game", TEXT_COL, NAME, GOLD_TEXT, out);
-    menu_draw_help(p->on_row ? "Down goes to it." : text[p->note], HELP, out);
-    if (!p->on_row) menu_draw_words(p->note == SAVE_NOTE_REPLACE ? SIGN_OK " Replace it   " SIGN_BACK " Leave" : SIGN_OK " Save         " SIGN_BACK " Leave", TEXT_COL, LINE, GOLD_TEXT, out);
-}
-
 void render_pause(const Pause *p, const Menu *m, const Display *d, const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     switch (p->tab) {
     case TAB_INV: render_menu(m, g, rom, out); break;
     case TAB_MAP:
         if (p->dungeon_map) render_dungeonmap(g, p->map.clock, out);
         else render_worldmap(g, &p->map, out);
-        if (change_on(g, CHANGE_SAVE)) render_save_note(p->note, p->note_slot, p->dungeon_map, out);
         break;
     case TAB_OPTS: render_options(d, g, p->option, p->on_row, out); break;
-    default: render_save(p, out); break;
+    default: render_savemenu(&p->saves, rom, !p->on_row, out); break;
     }
     render_tabs(p->tab, p->on_row || p->tab == TAB_MAP, g, out);
 }

@@ -1,10 +1,8 @@
 #include "save.h"
 
 #include "bells.h"
-#include "buttons.h"
 #include "maze.h"
 #include "world.h"
-#include "worldmap.h"
 
 #include <string.h>
 
@@ -186,18 +184,6 @@ uint16_t save_next_order(const SaveSlot slot[SAVE_SLOTS]) {
     return latest < 0 ? 1 : (uint16_t)(slot[latest].order + 1);
 }
 
-int save_pick(const Game *g, const SaveSlot slot[SAVE_SLOTS], bool *asks) {
-    *asks = false;
-    if (g->own_slot) return g->own_slot - 1;
-    int oldest = 0;
-    for (int i = 0; i < SAVE_SLOTS; i++) {
-        if (slot[i].state == SLOT_EMPTY) return i;
-        if (slot[i].order < slot[oldest].order) oldest = i;
-    }
-    *asks = true;
-    return oldest;
-}
-
 bool save_load(Game *g, const Rom *rom, const uint8_t *data, size_t size) {
     if (!save_good(data, size)) return false;
     uint16_t order;
@@ -215,35 +201,4 @@ bool save_load(Game *g, const Rom *rom, const uint8_t *data, size_t size) {
     if (in.room == ROOM_MAZE_SHOP) maze_enter(g, rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = in.dungeon, .cell = in.cell });
     game_enter(g, rom, in);
     return true;
-}
-
-static int length_of(const char *text) {
-    int length = 0;
-    while (text[length]) length++;
-    return length;
-}
-
-/* Both maps leave these places free; tests/save_check.c looks. */
-void render_save_note(SaveNote note, int slot, bool dungeon_map, uint8_t out[VIEW_H][VIEW_W]) {
-    static const char *const text[] = {
-        [SAVE_NOTE_DONE] = "SAVED IN SLOT ", [SAVE_NOTE_FAILED] = "SAVING FAILED", [SAVE_NOTE_NOT_NOW] = "NOT NOW",
-        [SAVE_NOTE_TAKE_BELL] = "TAKE THE BELL", [SAVE_NOTE_REPLACE] = "REPLACE SLOT ",
-    };
-    enum { LETTER = 8, LONGEST = 18, BLANK = 0x0F };
-    const bool asks = note == SAVE_NOTE_REPLACE;
-    if (dungeon_map) {
-        worldmap_text(asks ? SIGN_BACK " FOR" : SIGN_BACK " TO", 208, 156, out);
-        worldmap_text(asks ? "YES" : "SAVE", 208, 168, out);
-    } else {
-        worldmap_text(SIGN_BACK, 8, TABS_H + 11, out);
-        worldmap_text(asks ? "YES" : "SAVE", 8, TABS_H + 20, out);
-    }
-    if (note == SAVE_NOTE_NONE) return;
-    /* In place of the name: in the middle of the dungeon's map, or in the world map's frame. */
-    const int middle = dungeon_map ? 104 : 128, top = TABS_H + (dungeon_map ? 0 : 16);
-    for (int y = top; y < top + LETTER; y++) memset(&out[y][middle - LONGEST * LETTER / 2], BLANK, LONGEST * LETTER);
-    const bool numbered = asks || note == SAVE_NOTE_DONE;
-    const int length = length_of(text[note]), left = middle - (length + numbered) / 2 * LETTER;
-    worldmap_text(text[note], left, top, out);
-    if (numbered) worldmap_text((const char[]){ (char)('1' + slot), 0 }, left + length * LETTER, top, out);
 }

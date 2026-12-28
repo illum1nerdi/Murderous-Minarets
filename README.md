@@ -30,7 +30,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - Each dungeon's enemies can drop its Map and its Compass. The Map shows the rooms you haven't been to; the Compass marks shops, chests, items and the exit.
 
 **Playing**
-- You save from the map, instead of writing down a password. Dying sends you back to the first room and costs half your Ludder, the game's money, not all of it as in the original. You keep everything you have found.
+- You save from the pause screen, in one of three slots, instead of writing down a password. Dying sends you back to the first room and costs half your Ludder, the game's money, not all of it as in the original. You keep everything you have found.
 - You can raise your shield to stop shots from the front.
 - The camera shows more of what lies ahead of you.
 - Coins come in five values, you can carry 999 instead of 250, and shops charge twice as much. Beaten bosses burst into coins, and dungeon dead ends hold chests.
@@ -124,10 +124,10 @@ To build only the program, use the two `cmake` commands above and add `-DSDL_X11
 [android/README.md](android/README.md) tells how to build the app, for Android 7 or later. The first
 time, it asks for your `.nes` file with the phone's file selector and keeps a copy for itself.
 
-- The buttons on the glass are named as in the game: **A** throws the sword, trades and wears; **B** raises the shield, drops, leaves and saves on the map. Tap the picture to start or go on.
+- The buttons on the glass are named as in the game: **A** throws the sword, trades and wears; **B** raises the shield, drops and leaves. Tap the picture to start or go on.
 - It plays sideways and upright. The stick for moving appears where your left thumb lands. The buttons go away while a controller is connected.
 - The phone's Back closes what is open, or opens the status screen.
-- When you leave the app, the game pauses. If Android ends it meanwhile, it goes on from where you came into that room. Your own save is not touched, so do save on the map as well.
+- When you leave the app, the game pauses. If Android ends it meanwhile, it goes on from where you came into that room. Your own save is not touched, so do save on the pause screen as well.
 - DEBUG in the corner opens the debug console, and a tap on that the keyboard.
 - Uninstalling the app deletes your save.
 
@@ -158,7 +158,8 @@ of a page goes to them, Left and Right switch, and Down goes back in. On a phone
 | Status: wear or use an item | A | Cross | B | Z |
 | Status: drop it for good (press twice) | B | Circle | A | X |
 | Shop: buy, leave | A, B | Cross, Circle | B, A | Z, X |
-| Map: **save the game** | B | Circle | A | X |
+| Save: choose a slot | Up and down | Up and down | Up and down | Up and down |
+| Save: **save the game** there | A | Cross | B | Z |
 | World map: scroll | Up and down | Up and down | Up and down | Up and down |
 | Map in a dungeon: switch to the world map and back | A | Cross | B | Z |
 
@@ -178,7 +179,7 @@ Seven towers rise around the courtyard. At the top of each, a boss guards a bell
 the bell and carry it into the Holy Flame in the courtyard, which burns it and heals you. When
 all seven have burned, a gate opens in the first room, and the last three bosses wait behind it.
 
-- **Save on the map.** There are three slots, and each game keeps to its own. On the title screen, Continue goes on from the latest save and Load lets you pick one. You start again where you came into the room you saved in.
+- **Save on the pause screen.** Its Save page has three slots, and starts on the one this game is in. Before it replaces another game, it asks. On the title screen, Continue goes on from the latest save and Load lets you pick one. You start again where you came into the room you saved in.
 - **Watch the floor.** Ten dungeons lie under hidden spots in the floor, and each is a maze of 256 cells. The glowing rings on a dungeon's floor lead to a shop, back to the castle or nowhere. The broken edges of some castle floors are deadly.
 - **Break the chests.** A sword opens them, and the coins inside pay for better gear.
 - **Expect it to get harder.** Worse creatures move in after the third bell and again after the fifth.

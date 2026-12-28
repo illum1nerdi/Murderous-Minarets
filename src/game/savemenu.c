@@ -133,7 +133,8 @@ static void draw_slot(const SaveMenu *m, const Rom *rom, int place, bool here, P
         if (slot->worn[shown[i]]) draw_icon(rom, slot->worn[shown[i]], ICONS_X + i * ICONS_APART, (row + 3) * TILE + 4, out);
 }
 
-static const char *line(const SaveMenu *m) {
+static const char *line(const SaveMenu *m, bool active) {
+    if (!active) return "Down goes to the slots.";
     switch (m->note) {
     case SAVE_NOTE_DONE: return m->use == SAVEMENU_SAVE ? "Game saved." : "";
     case SAVE_NOTE_FAILED: return m->use == SAVEMENU_SAVE ? "Saving failed." : "Loading failed.";
@@ -151,5 +152,5 @@ void render_savemenu(const SaveMenu *m, const Rom *rom, bool active, Picture out
     if (m->use == SAVEMENU_LOAD) draw_words("LOAD GAME", 12, 1, GOLD_TEXT, false, out);
     for (int i = 0; i < SAVE_SLOTS; i++) draw_slot(m, rom, i, active && i == m->place, out);
     draw_frame(LINE_ROW * TILE - 12, LINE_ROW * TILE + 19, true, out);
-    draw_words(line(m), 2, LINE_ROW, GOLD_TEXT, false, out);
+    draw_words(line(m, active), 2, LINE_ROW, GOLD_TEXT, false, out);
 }

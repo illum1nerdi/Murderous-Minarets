@@ -128,27 +128,42 @@ static int selftest_step(SelfTest *t) {
         t->map_scroll = pause.map.scroll;
         SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, true);
         break;
-    case 135: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_EAST, true); break;
-    case 140: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_EAST, false); break;
-    case 150: {
-        const bool ok = pause.open && pause.note == SAVE_NOTE_DONE && savefile_exists() && savefile_load(&game, &rom, 0);
-        SDL_Log("selftest: game %s", ok ? "saved and loaded" : "not saved");
-        if (!ok) return 1;
-        break;
-    }
-    case 160: {
+    case 135: {
         const bool ok = pause.open && pause.tab == TAB_MAP && pause.map.scroll < t->map_scroll;
         SDL_Log("selftest: map %s, scrolled %d", pause.open ? "open" : "missing", t->map_scroll - pause.map.scroll);
         if (!ok) return 1;
         SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, false);
+        break;
+    }
+    /* Two pages on is Save, down go the slots. */
+    case 140: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true); break;
+    case 145: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false); break;
+    case 150: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true); break;
+    case 155: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false); break;
+    case 160: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
+    case 165: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
+    case 170: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, true); break;
+    case 175: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, false); break;
+    case 180: {
+        const bool ok = pause.open && pause.tab == TAB_SAVE && pause.saves.note == SAVE_NOTE_DONE && savefile_load(&game, &rom, 0);
+        SDL_Log("selftest: game %s", ok ? "saved and loaded" : "not saved");
+        if (!ok) return 1;
+        break;
+    }
+    case 190: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, true); break;
+    case 195: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, false); break;
+    case 200: { /* back on the map, which closes with the same button */
+        const bool ok = pause.open && pause.tab == TAB_MAP;
+        SDL_Log("selftest: %s", ok ? "from the slots to the map" : "the map button fails on the slots");
+        if (!ok) return 1;
         SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, true);
         break;
     }
-    case 165: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, false); break;
-    case 170: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
-    case 175: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
-    case 180: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
-    case 190: {
+    case 215: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_BACK, false); break;
+    case 220: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
+    case 225: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
+    case 230: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
+    case 240: {
         const bool ok = pause.open && pause.tab == TAB_INV && menu.open == MENU_STATUS && menu.place == 1;
         SDL_Log("selftest: status screen %s", ok ? "open, moved to the second item" : "missing");
         if (!ok) return 1;
@@ -156,17 +171,17 @@ static int selftest_step(SelfTest *t) {
         SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true);
         break;
     }
-    case 195: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
-    case 200: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true); break;
-    case 205: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true); break;
-    case 210: /* down to "Everything original" */
+    case 245: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
+    case 250: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true); break;
+    case 255: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true); break;
+    case 260: /* down to "Everything original" */
         SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, false);
         SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false);
         SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true);
         break;
-    case 215: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
-    case 220: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, true); break;
-    case 230: {
+    case 265: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
+    case 270: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, true); break;
+    case 280: {
         const bool ok = !pause.open && !menu.open && console.open && !change_on(&game, CHANGE_GRAPHICS) && !change_on(&game, CHANGE_MINIMAP);
         SDL_Log("selftest: debug console %s", ok ? "open, set everything to the original" : "missing");
         if (!ok) return 1;
@@ -176,9 +191,9 @@ static int selftest_step(SelfTest *t) {
         title_open(&title, &game, savefile_exists());
         break;
     }
-    case 235: case 245: case 275: case 285: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
-    case 240: case 250: case 280: case 290: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
-    case 255: {
+    case 285: case 295: case 325: case 335: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
+    case 290: case 300: case 330: case 340: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
+    case 305: {
         const bool ok = !title.open && game.own_slot == 1;
         SDL_Log("selftest: Continue %s", ok ? "loads the saved game" : "fails");
         if (!ok || !savefile_store(&game, 2)) return 1;
@@ -186,33 +201,33 @@ static int selftest_step(SelfTest *t) {
         title_open(&title, &game, true);
         break;
     }
-    case 260: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
-    case 263: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
-    case 266: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
-    case 270: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
-    case 283:
+    case 310: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
+    case 313: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
+    case 316: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
+    case 320: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
+    case 333:
         SDL_Log("selftest: Load %s", load_open ? "lists the saves" : "fails");
         if (!load_open) return 1;
         break;
-    case 295: { /* the one saved last is highlighted */
+    case 345: { /* the one saved last is highlighted */
         const bool ok = !title.open && !load_open && game.own_slot == 3;
         SDL_Log("selftest: the third slot %s", ok ? "is loaded" : "is not loaded");
         if (!ok) return 1;
         break;
     }
     /* The pause screen: up to the buttons, right to Options, and the first option flipped. */
-    case 305: change_set_all(&game, true); break; /* the original has no map or Save page */
-    case 310: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
-    case 315: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
-    case 320: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, true); break;
-    case 325: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, false); break;
-    case 330: case 340: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
-    case 335: case 345: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false); break;
-    case 350: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
-    case 355: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
-    case 360: t->crt = change_on(&game, CHANGE_CRT); SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
-    case 365: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false); break;
-    case 370: {
+    case 355: change_set_all(&game, true); break; /* the original has no map or Save page */
+    case 360: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
+    case 365: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
+    case 370: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, true); break;
+    case 375: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, false); break;
+    case 380: case 390: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
+    case 385: case 395: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false); break;
+    case 400: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
+    case 405: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
+    case 410: t->crt = change_on(&game, CHANGE_CRT); SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
+    case 415: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false); break;
+    case 420: {
         const bool now = change_on(&game, CHANGE_CRT);
         bool ok = pause.open && pause.tab == TAB_OPTS && now != t->crt && settings_load().crt == now;
         SDL_Log("selftest: options %s", ok ? "changed and kept" : "fail");
@@ -220,8 +235,8 @@ static int selftest_step(SelfTest *t) {
         SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true);
         break;
     }
-    case 375: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false); break;
-    case 380: {
+    case 425: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false); break;
+    case 430: {
         const bool ok = pause.open && pause.tab == TAB_SAVE;
         SDL_Log("selftest: a shoulder button %s", ok ? "turns the page" : "fails");
         return ok ? 0 : 1;
@@ -231,19 +246,17 @@ static int selftest_step(SelfTest *t) {
     return -1;
 }
 
-/* From the map or the Save page. If every slot holds another game, he is asked, and has to press it again. */
-static void save_from_pause(void) {
-    const SaveAnswer answer = save_check(&game);
+static void open_pause(PauseTab tab) {
     SaveSlot slot[SAVE_SLOTS];
-    SaveNote note;
-    bool asks;
     savefile_slots(slot);
-    pause.note_slot = save_pick(&game, slot, &asks);
-    if (answer != SAVE_READY) note = answer == SAVE_TAKE_BELL ? SAVE_NOTE_TAKE_BELL : SAVE_NOTE_NOT_NOW;
-    else if (asks && pause.note != SAVE_NOTE_REPLACE) note = SAVE_NOTE_REPLACE;
-    else note = savefile_store(&game, pause.note_slot) ? SAVE_NOTE_DONE : SAVE_NOTE_FAILED;
-    if (note == SAVE_NOTE_DONE) game.effect = SOUND_FOUND;
-    pause_note(&pause, note);
+    pause_open(&pause, &menu, &game, slot, tab);
+}
+
+static void save_from_pause(void) {
+    SaveSlot slot[SAVE_SLOTS];
+    const bool done = savefile_store(&game, pause.saves.place);
+    savefile_slots(slot);
+    pause_saved(&pause, &game, done, slot);
 }
 
 /* The largest window that fits on the screen it is on, with some room for its frame. */
@@ -600,9 +613,9 @@ int main(int argc, char **argv) {
             } else if (paused) { /* a controller was unplugged */
                 if (fresh & BTN_START) paused = false;
             } else if (fresh & BTN_SELECT) {
-                pause_open(&pause, &menu, &game, TAB_MAP);
+                open_pause(TAB_MAP);
             } else if (fresh & BTN_START) {
-                pause_open(&pause, &menu, &game, TAB_INV);
+                open_pause(TAB_INV);
             } else if (fresh & BTN_A) {
                 menu_open_shop(&menu, &game);
             }

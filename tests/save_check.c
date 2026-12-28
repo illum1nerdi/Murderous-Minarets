@@ -223,27 +223,22 @@ static void check_version_1(void) {
 
 static void check_slots(void) {
     uint8_t data[SAVE_SIZE];
-    bool asks;
     SaveSlot slot[SAVE_SLOTS] = { { 0 } };
     game_start(&game, &rom);
     check(save_latest(slot) < 0 && save_next_order(slot) == 1, "no save is the latest of none");
-    check(save_pick(&game, slot, &asks) == 0 && !asks, "the first save goes into the first slot");
     game.played = 3725 * 60;
     game.bells_taken = 3;
     save_store(&game, 5, data);
     slot[0] = save_describe(data, SAVE_SIZE);
     check(slot[0].state == SLOT_GOOD && slot[0].order == 5 && slot[0].seconds == 3725 && slot[0].area == AREA_CASTLE &&
           slot[0].bells_taken == 3 && slot[0].worn[WORN_SWORD] == ITEM_SHORT_SWORD, "what a slot says");
-    check(save_pick(&game, slot, &asks) == 1 && !asks, "another game goes into an empty slot");
     data[100] ^= 1;
     slot[1] = save_describe(data, SAVE_SIZE);
     check(slot[1].state == SLOT_BAD && save_describe(data, 0).state == SLOT_BAD, "a damaged save is no empty slot");
     slot[2] = slot[0];
     slot[2].order = 2;
     check(save_latest(slot) == 0 && save_next_order(slot) == 6, "the latest is found");
-    check(save_pick(&game, slot, &asks) == 1 && asks, "with no slot empty he is asked");
     game.own_slot = 3;
-    check(save_pick(&game, slot, &asks) == 2 && !asks, "his own slot needs no question");
 }
 
 static void picture(const char *folder, const char *name) {
@@ -337,35 +332,6 @@ static void check_moments(void) {
     check(save_check(&game) == SAVE_NOT_NOW, "not after the end");
 }
 
-/* The words may only cover black, or the name. */
-static void check_words(const char *folder) {
-    WorldmapView world;
-    game_start(&game, &rom);
-    game_enter(&game, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = 0x77, .x = 0x78, .y = 0x87 });
-    game.map.dungeon_maps = game.map.compasses = game.map.exits_shown = 0x3FF;
-    worldmap_open(&world, &game);
-    for (int dungeon = 0; dungeon < 2; dungeon++)
-        for (int note = SAVE_NOTE_NONE; note <= SAVE_NOTE_REPLACE; note++) {
-            if (dungeon) render_dungeonmap(&game, 0, view);
-            else render_worldmap(&game, &world, view);
-            memcpy(other_view, view, sizeof view);
-            render_save_note((SaveNote)note, 2, dungeon, view);
-            bool clear = true, changed = false;
-            const int name_top = dungeon ? 24 : 40;
-            for (int y = 0; y < VIEW_H; y++)
-                for (int x = 0; x < VIEW_W; x++) {
-                    if (view[y][x] == other_view[y][x]) continue;
-                    changed = true;
-                    const bool name = y >= name_top && y < name_top + 8 && x >= (dungeon ? 32 : 56) && x < (dungeon ? 176 : 200);
-                    if (!name && other_view[y][x] != 0x0F) clear = false;
-                }
-            check(clear && changed, "the words cover nothing");
-            char file[32];
-            snprintf(file, sizeof file, "%s%d", dungeon ? "dungeon" : "world", note);
-            picture(folder, file);
-        }
-}
-
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: save_check ROM [folder]\n"), 2;
@@ -387,7 +353,6 @@ int main(int argc, char **argv) {
     check_version_1();
     check_slots();
     check_menu(argc > 2 ? argv[2] : NULL);
-    check_words(argc > 2 ? argv[2] : NULL);
     printf("%d saves of %d bytes, %d problems\n", saves, SAVE_SIZE, problems);
     return problems > 0;
 }
