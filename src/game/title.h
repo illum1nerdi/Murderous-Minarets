@@ -25,3 +25,6 @@ void title_open(Title *title, Game *game, bool has_save);
 TitleChoice title_step(Title *title, Game *game, uint8_t buttons);
 
 void render_title(const Title *title, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
+
+/* Only the towers and the moving water, which need no ROM. */
+void render_title_scene(unsigned clock, uint8_t out[VIEW_H][VIEW_W]);

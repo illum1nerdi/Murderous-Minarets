@@ -153,6 +153,11 @@ static void paint_scene(int frame, Picture out) {
     }
 }
 
+void render_title_scene(unsigned clock, Picture out) {
+    enum { WATER_CLOCK = 11 };
+    paint_scene((int)(clock / WATER_CLOCK % TITLE_FRAMES), out);
+}
+
 /* The logo's own shapes: the letters blue and lit from the upper left, a dark ring where the
  * original's is purple, and the golden rim. No star shines close to it. */
 static void paint_logo(const Logo logo, Picture out) {
@@ -182,8 +187,8 @@ static void paint_prince(const Game *g, const Rom *rom, Picture out) {
 }
 
 static void paint_new(const Title *t, const Game *g, const Rom *rom, const Logo logo, Picture out) {
-    enum { WATER_CLOCK = 11, BLINK = 30, PUSH_DOWN = 70, CHOICES_TOP = 212 };
-    paint_scene(t->clock / WATER_CLOCK % TITLE_FRAMES, out);
+    enum { BLINK = 30, PUSH_DOWN = 70, CHOICES_TOP = 212 };
+    render_title_scene(t->clock, out);
     paint_logo(logo, out);
     paint_prince(g, rom, out);
     if (t->has_save) draw_choices(t, rom, CHOICES_TOP, true, out);
