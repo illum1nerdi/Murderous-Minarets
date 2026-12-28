@@ -39,6 +39,7 @@ CHANGE(DEATH_SAVE, "deathsave", RULES, "A Red Necklace he carries saves him from
 CHANGE(CAMERA, "camera", RULES, "The camera moves sooner on the way down a tower, clear of the status bar.")
 CHANGE(LOOK_AHEAD, "lookahead", RULES, "The camera shows more of what lies ahead of him, and glides over when he turns around. Without it he pushes the camera along.")
 CHANGE(BAR_WALL, "barwall", RULES, "Walking enemies and swords stop at the status bar.")
+CHANGE(NEW_MUSIC, "newmusic", RULES, "New arrangements of the music, with two more channels and sampled bass and drums. The original's tunes are in them.")
 CHANGE(MUSIC, "music", RULES, "Music plays on into a room that has the same, and a jingle to its end. The original starts and cuts it at every door.")
 CHANGE(FLAME_MUSIC, "flamemusic", RULES, "The courtyard's music comes back once a bell has burned.")
 CHANGE(HURRY, "hurry", RULES, "Holding A hurries the ending's story and credits along.")

@@ -11,6 +11,7 @@ How each part works, where it is, and how it is tested. For playing, see the
 - `tools/re`: tools for reading the original
 - `reference`: the original recompiled for Windows, for comparison only
 - `tools/art`: draws the new pictures and writes them as C
+- `tools/sound`: makes the samples of the new music
 
 ## Tests
 
@@ -330,3 +331,17 @@ original.
 `tests/compare_sound.py` plays every piece in the original and here, and compares each
 note; `tests/compare_enemies.py` also compares when each sound starts. `build/sound_check`
 with the ROM's path tests how the music follows the prince from room to room.
+
+The new music (switch `newmusic`) is arranged when a piece starts. The tunes are read from
+your ROM by `sound_read`; `src/game/arrangements.c` holds what is ours, the plan for each piece:
+its chords, which channel plays which part in each section, and the drums. `src/game/arranger.h`
+explains the words of a plan, and `src/game/arrange.c` carries it out, including a second melody or
+harmony worked out to fit under the tune. The result, a `Score`, says what each channel does at
+each step for up to 4096 steps, then it repeats. A cartridge would hold that instead.
+
+It uses the console's five channels and the two extra square waves of the MMC5, which only add
+echoes, harps and chords: without them a piece still has its tune, second voice, bass and drums.
+The samples in `src/game/samples.c` are our own, made by `tools/sound/samples.py`. An effect
+borrows its channels from the music until its last note has died away. The jingle of a bell taken, the
+music while it burns and the fire at the start of the ending have no arrangement yet and play as in
+the original.

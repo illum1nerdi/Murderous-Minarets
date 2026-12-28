@@ -20,6 +20,9 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - A status bar shows health, sword, money, spells and the seven bells.
 - The picture can look like a CRT television's, or be plain pixels.
 
+**Sounds**
+- 25 of the pieces of music have new arrangements around the original's tunes, with sampled bass and drums. They keep to what an NES cartridge with an MMC5 chip could play.
+
 **Finding your way**
 - A minimap fills in as you explore, and a full-screen map shows the whole palace.
 - Dungeon entrances stay marked once you have found them.
@@ -152,7 +155,6 @@ You can also type commands there, such as `original`, `new`, `minimap`, `tower 3
 
 - Linux and Android versions
 - A release to download, also from RecompLauncher
-- New arrangements of the music
 - Later, bringing the changes back to the original NES hardware
 
 ## Development

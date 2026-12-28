@@ -212,6 +212,7 @@ static bool console_event(const SDL_Event *event) {
 static void play_sound(bool paused) {
     sound.flows = change_on(&game, CHANGE_MUSIC);
     sound.clean = change_on(&game, CHANGE_TUNES);
+    sound.arranged = change_on(&game, CHANGE_NEW_MUSIC);
     sound_music(&sound, &rom, game.jingle);
     sound_music(&sound, &rom, game.music);
     sound_effect(&sound, &rom, game.effect);

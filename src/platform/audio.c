@@ -1,5 +1,7 @@
 #include "audio.h"
 
+#include "chip.h"
+
 /* How much sound waits to be played: enough to ride out an uneven step. */
 enum { WAITING = APU_STEP_SAMPLES * 3, TOO_MUCH = APU_STEP_SAMPLES * 10 };
 
@@ -26,9 +28,7 @@ void audio_close(Audio *a) {
 
 void audio_step(Audio *a, const Sound *s) {
     float samples[APU_STEP_SAMPLES];
-    for (int i = 0; i < SOUND_REGISTERS; i++)
-        if (s->written >> i & 1) apu_write(&a->apu, i, s->reg[i]);
-    if (s->level_written) a->apu.level = s->level & 0x7F;
+    chip_write(&a->apu, s);
     apu_run(&a->apu, samples);
     if (!a->stream) return;
     /* The sound card's clock and the game's differ a little, so the speed gives way a little. */
