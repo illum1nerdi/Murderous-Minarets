@@ -17,6 +17,7 @@ typedef struct {
     TitleChoice choice; /* highlighted */
     uint8_t before;
     bool plays; /* its music */
+    const char *version; /* shown in the corner, if there is one; stays when the title is opened again */
 } Title;
 
 void title_open(Title *title, Game *game, const Rom *rom, bool has_save);

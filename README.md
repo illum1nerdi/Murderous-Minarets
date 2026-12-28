@@ -37,6 +37,9 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - Coins come in five values, you can carry 999 instead of 250, and shops charge twice as much. Beaten bosses burst into coins, and dungeon dead ends hold chests.
 - Fire Magic, the Blue Crystal, the Orange Crystal and the Red Necklace have new or repaired uses, and shops and the status screen explain every item.
 
+**Updates**
+- The title screen shows the game's version and tells you when a newer one is out. If you say yes, the game [updates itself](#updates).
+
 **Fixes**
 - Many of the original's bugs are gone, such as a door that led back into its own room.
 
@@ -53,6 +56,8 @@ Take the file for your system from the [latest release](https://github.com/illum
 - **Windows:** unpack `...-Windows-x64.zip` into a folder of its own and start `MurderousMinarets.exe`. The program isn't signed, so Windows may warn you the first time.
 - **Linux:** make `...-Linux-x64.AppImage` executable and start it. It is for 64-bit PCs with a system from 2022 or later.
 - **Android:** open `...-Android.apk` on a phone or handheld with Android 7 or later. Android asks you to allow installing apps from the browser or file manager you open it with.
+
+Version 0.1.1 and older can't update themselves, so get the next one this way too.
 
 To build any of them yourself, see [Building](#building).
 
@@ -82,12 +87,24 @@ this once.
 | `--game FILE` | Plays with this ROM |
 | `--save FILE` | Keeps the saved games in other files: FILE, FILE2 and FILE3 |
 
+### Updates
+
+When the title screen opens, the game looks on GitHub for a newer release. If there is one, a box asks
+whether you want it. Choose Not now to go on playing; it asks again the next time you start.
+
+- **Windows and Linux:** the game downloads the new version, checks it, puts it in place and starts again.
+- **Android:** the game downloads it and Android asks you to confirm. The first time, you also have to allow the game to install apps. Open the game again afterwards.
+
+Your saved games, options and ROM stay as they are. If anything goes wrong, you keep the version you
+have. Without internet the game starts as always. To stop it from looking, turn Find Updates off on the
+Options page. All it asks GitHub for is the latest release; it sends nothing about you or your game.
+
 ### RecompLauncher
 
 The game works with [RecompLauncher](https://github.com/elripalda/RecompLauncher), which asks for
 your ROM, starts the game and backs up your save. It isn't in the launcher's catalog yet, so add
 it as a build: in its Settings, open Developers, turn on Developer tools and use "Add a build".
-Pick the folder you unpacked the release's zip into.
+Pick the folder you unpacked the release's zip into. The launcher takes care of updates then, so the game doesn't look for them.
 
 ### Linux
 
@@ -104,7 +121,7 @@ sudo apt install git gcc cmake ninja-build pkg-config squashfs-tools curl libaso
   libdbus-1-dev libudev-dev
 ```
 
-Then `packaging/linux/appimage.sh` makes `build-linux/MurderousMinarets-v0.1.1-Linux-x64.AppImage`.
+Then `packaging/linux/appimage.sh` makes `build-linux/MurderousMinarets-Linux-x64.AppImage`.
 
 To build only the program, use the two `cmake` commands above and add `-DSDL_X11_XTEST=OFF` to the first.
 
@@ -189,6 +206,7 @@ Press Start and go to Opts. What you choose there is kept for the next start.
 | Modern Graphics | The new art, title and status bar, or the original's |
 | Modern Music | The new arrangements, or the original's music |
 | Modern Gameplay | The new rules, minimap and fixes, or the original's. The map and saving stay either way |
+| Find Updates | Whether the game looks for a [newer version](#updates) when it starts |
 
 If you change single switches in the debug console, an option can say Partly.
 

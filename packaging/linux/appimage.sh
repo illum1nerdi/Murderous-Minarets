@@ -22,6 +22,10 @@ cmake -S "$SOURCE" -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS="-ffile-prefix-map=$(pwd)=." # keeps your folders' names out of it
 cmake --build "$BUILD" --target MurderousMinarets
 BUILD=$(cd "$BUILD" && pwd)
+if "$BUILD/MurderousMinarets" --is-version ""; then
+    echo "It has no version number. Is the whole git history there, and may git read it here?" >&2
+    exit 1
+fi
 
 APPDIR=$BUILD/AppDir
 rm -rf "$APPDIR"
@@ -43,8 +47,8 @@ if [ -z "${RUNTIME:-}" ]; then
 fi
 echo "$SHA256  $RUNTIME" | sha256sum -c - || { echo "See SHA256 in $0." >&2; exit 1; }
 
-VERSION=$(sed -n 's/^project(.* VERSION \([0-9.]*\).*/\1/p' "$SOURCE/CMakeLists.txt")
-OUT=$BUILD/MurderousMinarets-v$VERSION-Linux-x64.AppImage
+# No version in the name: the file keeps it when the game updates itself, and recomplauncher.json names it.
+OUT=$BUILD/MurderousMinarets-Linux-x64.AppImage
 rm -f "$BUILD/files.squashfs"
 mksquashfs "$APPDIR" "$BUILD/files.squashfs" -root-owned -noappend -comp zstd -quiet -no-progress
 cat "$RUNTIME" "$BUILD/files.squashfs" > "$OUT"

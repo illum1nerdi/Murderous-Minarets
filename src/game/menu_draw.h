@@ -19,3 +19,6 @@ void menu_draw_number(int value, int end, int row, uint8_t out[VIEW_H][VIEW_W]);
 
 /* An explanation, broken between words. */
 void menu_draw_help(const char *text, int row, uint8_t out[VIEW_H][VIEW_W]);
+
+/* A black panel in the status bar's gold frame, or in a dull one. All four edges belong to it. */
+void menu_draw_frame(int left, int top, int right, int bottom, bool bright, uint8_t out[VIEW_H][VIEW_W]);

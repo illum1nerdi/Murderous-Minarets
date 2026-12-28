@@ -9,6 +9,7 @@
 #include "game/savemenu.h"
 #include "game/status.h"
 #include "game/title.h"
+#include "game/updatebox.h"
 #include "platform/askrom.h"
 #include "platform/audio.h"
 #include "platform/icon.h"
@@ -20,6 +21,7 @@
 #include "platform/settings.h"
 #include "platform/suspend.h"
 #include "platform/touch.h"
+#include "platform/update.h"
 
 #define TITLE "Murderous Minarets"
 
@@ -52,6 +54,9 @@ static Title title;
 /* The list of saves, over the title. */
 static SaveMenu load_menu;
 static bool load_open;
+
+/* The offer of a new version, over the title. */
+static UpdateBox update_box;
 
 /* The game waits until Start: a controller was unplugged, or a phone showed something else. */
 static bool paused;
@@ -301,6 +306,7 @@ static void option_changed(SDL_Window *window, Option option) {
         if (display.window) settings.window = display.window;
         size_window(window);
         break;
+    case OPTION_UPDATES: settings.updates = display.updates; break;
     default: {
         const Modern modern = (Modern)(MODERN_GRAPHICS + option - OPTION_GRAPHICS);
         settings.modern[modern] = modern_state(&game, modern) == MODERN_ON;
@@ -310,11 +316,20 @@ static void option_changed(SDL_Window *window, Option option) {
     settings_store(&settings);
 }
 
+/* Where in the picture a finger tapped. False beside it. */
+static bool tap_place(const Screen *screen, int *x, int *y) {
+    const SDL_FRect a = screen->area;
+    if (a.w <= 0 || a.h <= 0 || touch.tap.x < a.x || touch.tap.y < a.y) return false;
+    *x = (int)((touch.tap.x - a.x) * VIEW_W / a.w);
+    *y = (int)((touch.tap.y - a.y) * VIEW_H / a.h);
+    return true;
+}
+
 /* A finger on one of the buttons across the top of the pause screen. */
 static void tap_pause(const Screen *screen) {
-    const SDL_FRect a = screen->area;
-    if (a.w <= 0 || a.h <= 0 || touch.tap.x < a.x || touch.tap.y < a.y) return;
-    const int tab = tab_at((int)((touch.tap.x - a.x) * VIEW_W / a.w), (int)((touch.tap.y - a.y) * VIEW_H / a.h));
+    int x, y;
+    if (!tap_place(screen, &x, &y)) return;
+    const int tab = tab_at(x, y);
     if (tab >= 0) pause_go(&pause, &menu, &game, (PauseTab)tab);
 }
 
@@ -328,6 +343,38 @@ static void leave_title(TitleChoice choice) {
         savemenu_open(&load_menu, SAVEMENU_LOAD, &game, slot);
         load_open = true;
     }
+}
+
+static void answer_update(UpdateBoxAsk ask) {
+    if (ask == BOX_CLOSED) update_cancel();
+    if (ask != BOX_UPDATE) return;
+    updatebox_show(&update_box, BOX_LOAD);
+    update_load();
+}
+
+/* Offers the new version once the title's picture stands still, and never in a game. Says
+ * whether to leave, so that the new version can start. */
+static bool follow_update(void) {
+    const UpdateState now = update_now();
+    if (now == UPDATE_FOUND && !update_box.open && title.open && title.scene == TITLE_WAIT && !load_open && !console.open && !paused)
+        updatebox_open(&update_box, GAME_VERSION, update_version(), PHONE);
+    if (!update_box.open) return false;
+#ifdef UPDATE_SOURCE /* only in the builds for tests/compare_update.py, which has no fingers */
+    const char *answer = SDL_getenv("UPDATE_ANSWER");
+    if (answer && update_box.page == BOX_ASK && update_box.clock > 60) answer_update(SDL_strcmp(answer, "yes") == 0 ? BOX_UPDATE : BOX_CLOSED);
+#endif
+    switch (now) {
+    case UPDATE_NOTHING: update_box.open = false; break;
+    case UPDATE_LOADING: update_box.percent = update_percent(); break;
+    case UPDATE_READY: update_install(); break;
+    case UPDATE_CONFIRM: if (update_box.page != BOX_CONFIRM) updatebox_show(&update_box, BOX_CONFIRM); break;
+    case UPDATE_FAILED:
+        update_box.problem = update_problem();
+        if (update_box.page != BOX_FAILED) updatebox_show(&update_box, BOX_FAILED);
+        break;
+    default: break;
+    }
+    return update_now() == UPDATE_INSTALLED;
 }
 
 static void step_load_menu(uint8_t buttons) {
@@ -389,7 +436,7 @@ static bool SDLCALL app_event(void *data, SDL_Event *event) {
 /* A phone's Back: closes what is open, else opens the pause screen. */
 static uint8_t go_back(SDL_Window *window) {
     if (console.open) console.open = false;
-    else if (title.open && load_open) return BTN_B;
+    else if (title.open && (load_open || update_box.open)) return BTN_B;
     else if (title.open) SDL_MinimizeWindow(window);
     else if (pause.open) return BTN_START;
     else if (menu.open == MENU_SHOP) return BTN_B;
@@ -412,6 +459,8 @@ static void play_sound(bool paused) {
 }
 
 int main(int argc, char **argv) {
+    /* A version that was just downloaded is asked this before it replaces the one that asks. */
+    if (argc == 3 && SDL_strcmp(argv[1], "--is-version") == 0) return SDL_strcmp(argv[2], GAME_VERSION) != 0;
     const char *rom_path = NULL, *screenshot = NULL, *save_path = NULL, *options_path = NULL, *error = NULL;
     bool no_crt = false, old_art = false, touch_on = PHONE, windowed = false;
     /* RecompLauncher's view for a television and a controller. */
@@ -432,7 +481,7 @@ int main(int argc, char **argv) {
         else if (SDL_strcmp(argv[i], "--rom-home") == 0 && i + 1 < argc) romfile_at(argv[++i]);
         else rom_path = argv[i];
     }
-    SDL_SetAppMetadata(TITLE, "0.1.1", "MurderousMinarets");
+    SDL_SetAppMetadata(TITLE, GAME_VERSION, "MurderousMinarets");
     if (test.on) { /* never the player's own saves and options */
         savefile_at(SELFTEST_SAVE);
         savefile_remove_all();
@@ -470,6 +519,9 @@ int main(int argc, char **argv) {
     SDL_Renderer *renderer = NULL;
     display.signal = settings.signal;
     display.windows = !PHONE;
+    display.updates = settings.updates;
+    display.launcher = SDL_getenv("RECOMPLAUNCHER") != NULL;
+    title.version = GAME_VERSION;
     display.window = SDL_min(settings.window, largest_window(NULL));
     if (!SDL_CreateWindowAndRenderer(TITLE, window_width(display.window), window_height(display.window),
                                      SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (test.on ? SDL_WINDOW_HIDDEN : fullscreen ? SDL_WINDOW_FULLSCREEN : 0),
@@ -515,6 +567,7 @@ int main(int argc, char **argv) {
     if (PHONE && suspend_load(&game, &rom)) paused = true;
     else title_open(&title, &game, &rom, savefile_exists());
     if (PHONE) SDL_AddEventWatch(app_event, NULL);
+    if (!test.on) update_begin(settings.updates);
     uint8_t before = 0, chose_with = 0, asked = 0; /* asked for by something other than a button */
     if (test.on && !selftest_begin(&test)) {
         SDL_Log("selftest: no virtual controller: %s", SDL_GetError());
@@ -577,11 +630,16 @@ int main(int argc, char **argv) {
             else SDL_StopTextInput(window);
         }
         if (touch.tapped && !console.open) {
+            int x, y;
             if (paused) paused = false;
+            else if (update_box.open && title.open) {
+                if (tap_place(&screen, &x, &y)) answer_update(updatebox_tap(&update_box, x, y));
+            }
             else if (title.open && !load_open) asked |= BTN_START;
             else if (!title.open && pause.open) tap_pause(&screen);
         }
         touch.tapped = touch.wants_console = false;
+        if (follow_update()) running = false;
         const Uint64 now = SDL_GetTicksNS();
         due += (double)(now - last) / 1e9;
         last = now;
@@ -601,6 +659,7 @@ int main(int argc, char **argv) {
                 console_step(&console, &game, &rom, buttons);
             } else if (title.open && !paused) {
                 if (load_open) step_load_menu(buttons);
+                else if (update_box.open) answer_update(updatebox_step(&update_box, &game, buttons)); /* the title waits */
                 else leave_title(title_step(&title, &game, buttons));
                 title.before = buttons; /* what closed the list does nothing on the title */
                 if (!title.open) chose_with = buttons;
@@ -621,6 +680,8 @@ int main(int argc, char **argv) {
             }
             if (console.went) {
                 title.open = load_open = console.went = false;
+                if (update_box.open) update_cancel();
+                update_box.open = false;
                 pause_close(&pause, &menu); /* its page shows another place */
             }
             if (!paused && !waited && !pause.open && !menu.open && !console_was_open && !title_was_open) {
@@ -637,6 +698,7 @@ int main(int argc, char **argv) {
         if (title.open) {
             if (load_open) render_savemenu(&load_menu, &rom, true, view);
             else render_title(&title, &game, &rom, view);
+            if (update_box.open) render_updatebox(&update_box, view);
         } else if (pause.open) {
             render_pause(&pause, &menu, &display, &game, &rom, view);
         } else {
@@ -672,6 +734,7 @@ int main(int argc, char **argv) {
     }
 
     if (PHONE) SDL_RemoveEventWatch(app_event, NULL);
+    update_end();
     if (test.on) {
         savefile_remove_all();
         SDL_RemovePath(SELFTEST_OPTIONS);
@@ -682,6 +745,7 @@ int main(int argc, char **argv) {
     screen_close(&screen);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
+    update_restart(argc, argv);
     SDL_Quit();
     return result;
 }

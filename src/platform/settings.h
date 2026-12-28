@@ -5,12 +5,13 @@
 
 typedef struct {
     bool crt, fullscreen;
+    bool updates; /* look for a new version at each start */
     SignalQuality signal;
     int window;
     bool modern[MODERN_COUNT];
 } Settings;
 
-#define SETTINGS_USUAL ((Settings){ .crt = true, .signal = SIGNAL_RCA, .window = WINDOW_USUAL, .modern = { true, true, true } })
+#define SETTINGS_USUAL ((Settings){ .crt = true, .signal = SIGNAL_RCA, .window = WINDOW_USUAL, .updates = true, .modern = { true, true, true } })
 
 /* Keeps them there instead, for tests; NULL for the usual place. */
 void settings_at(const char *path);

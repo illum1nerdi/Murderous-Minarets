@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
-project(MurderousMinarets VERSION 0.1.1 LANGUAGES C)
+include(cmake/version.cmake)
+project(MurderousMinarets LANGUAGES C)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
@@ -38,13 +39,18 @@ endif()
 target_sources(game PRIVATE src/game/finds.c src/game/dungeonmap.c)
 target_sources(game PRIVATE src/game/sound.c src/game/arrange.c src/game/arrangements.c src/game/samples.c)
 target_sources(game PRIVATE src/game/save.c src/game/savemenu.c)
-target_sources(game PRIVATE src/game/title.c src/game/title_art.c)
+target_sources(game PRIVATE src/game/title.c src/game/title_art.c src/game/updatebox.c)
 
 # The debug console, but for its window: also plain C.
 add_library(console STATIC src/debug/console.c src/debug/commands.c)
 target_link_libraries(console PUBLIC game)
 
 set(PROGRAM_SOURCES src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/settings.c src/platform/romfile.c src/platform/zip.c src/platform/askrom.c src/platform/suspend.c src/platform/touch.c src/platform/icon.c src/platform/icon_art.c)
+list(APPEND PROGRAM_SOURCES src/platform/update.c src/platform/release.c src/platform/sha256.c src/platform/fetch.c)
+set_source_files_properties(src/main.c src/platform/update.c PROPERTIES COMPILE_DEFINITIONS "GAME_VERSION=\"${VERSION}\"")
+if(UPDATE_SOURCE)
+    add_compile_definitions(UPDATE_SOURCE="${UPDATE_SOURCE}")
+endif()
 if(ANDROID)
     add_library(main SHARED ${PROGRAM_SOURCES}) # the name SDL's activity loads
     target_link_libraries(main PRIVATE console game SDL3::SDL3)
@@ -53,6 +59,7 @@ endif()
 add_executable(MurderousMinarets WIN32 ${PROGRAM_SOURCES})
 target_link_libraries(MurderousMinarets PRIVATE console game SDL3::SDL3)
 if(WIN32)
+    target_link_libraries(MurderousMinarets PRIVATE winhttp)
     enable_language(RC)
     target_sources(MurderousMinarets PRIVATE src/platform/icon.rc)
     set_source_files_properties(src/platform/icon.rc PROPERTIES INCLUDE_DIRECTORIES ${CMAKE_SOURCE_DIR} OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/assets/icon/MurderousMinarets.ico)
@@ -146,6 +153,11 @@ target_link_libraries(play_check PRIVATE game)
 add_executable(title_check tests/title_check.c)
 target_link_libraries(title_check PRIVATE game)
 
+# What GitHub says about a release, checksums, and the box that asks; tests/compare_update.py
+# updates whole packages from a stand-in for GitHub.
+add_executable(update_check tests/update_check.c src/platform/release.c src/platform/sha256.c)
+target_link_libraries(update_check PRIVATE game SDL3::SDL3)
+
 # The debug console: every switch flipped, every command, played with buttons and keys.
 add_executable(console_check tests/console_check.c)
 target_link_libraries(console_check PRIVATE console)
@@ -182,8 +194,10 @@ if(WIN32)
     install(FILES recomplauncher.json README.md DESTINATION .)
     set(CPACK_GENERATOR ZIP)
     set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF)
-    set(CPACK_PACKAGE_FILE_NAME "MurderousMinarets-v${PROJECT_VERSION}-Windows-x64")
-    include(CPack)
+    set(CPACK_PACKAGE_FILE_NAME "MurderousMinarets-v${VERSION}-Windows-x64")
+    if(VERSION) # else there is nothing to call it
+        include(CPack)
+    endif()
 endif()
 
 # On Linux packaging/linux/appimage.sh packs what these install.

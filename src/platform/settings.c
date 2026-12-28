@@ -28,6 +28,7 @@ static void read_switch(const char *value, bool *on) {
 static void read_line(Settings *s, const char *name, const char *value) {
     if (SDL_strcasecmp(name, "crt") == 0) read_switch(value, &s->crt);
     if (SDL_strcasecmp(name, "fullscreen") == 0) read_switch(value, &s->fullscreen);
+    if (SDL_strcasecmp(name, "updates") == 0) read_switch(value, &s->updates);
     if (SDL_strcasecmp(name, "window") == 0) {
         const int window = SDL_atoi(value);
         if (window >= WINDOW_LEAST && window <= WINDOW_MOST) s->window = window;
@@ -56,9 +57,9 @@ Settings settings_load(void) {
 void settings_store(const Settings *s) {
     char text[300];
 #define WORD(on) ((on) ? "on" : "off")
-    SDL_snprintf(text, sizeof text, "crt=%s\nsignal=%s\nfullscreen=%s\nwindow=%d\n%s=%s\n%s=%s\n%s=%s\n",
+    SDL_snprintf(text, sizeof text, "crt=%s\nsignal=%s\nfullscreen=%s\nwindow=%d\n%s=%s\n%s=%s\n%s=%s\nupdates=%s\n",
                  WORD(s->crt), SIGNALS[s->signal], WORD(s->fullscreen), s->window, MODERNS[MODERN_GRAPHICS], WORD(s->modern[MODERN_GRAPHICS]),
-                 MODERNS[MODERN_MUSIC], WORD(s->modern[MODERN_MUSIC]), MODERNS[MODERN_GAMEPLAY], WORD(s->modern[MODERN_GAMEPLAY]));
+                 MODERNS[MODERN_MUSIC], WORD(s->modern[MODERN_MUSIC]), MODERNS[MODERN_GAMEPLAY], WORD(s->modern[MODERN_GAMEPLAY]), WORD(s->updates));
 #undef WORD
     char *path = file_path();
     if (!path || !replace_file(path, text, SDL_strlen(text))) SDL_Log("The options could not be kept: %s", SDL_GetError());

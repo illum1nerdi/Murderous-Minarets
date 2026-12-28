@@ -36,20 +36,39 @@ arguments at the top. The tools in `tools/art` need Python too, and some need nu
 
 ## Releases and RecompLauncher
 
-This packs `build-release/MurderousMinarets-v0.1.1-Windows-x64.zip`. The option builds SDL3 from source,
-so that it needs no other library:
+### The version
 
-    cmake -S . -B build-release -G Ninja -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON
-    cmake --build build-release --target package
+Nobody writes the version down. It is `0.X`, and `cmake/version.cmake` counts X in git: one more for
+each commit on `main` since 0.1.1 that changes `src`, `android`, `packaging` or `assets`. Merges, and
+commits that only touch notes, tests or tools, don't count. So give each feature one commit. CMake prints
+the version, and works it out again after each commit. A copy without the history has no version: the
+title shows none, it looks for no updates, and it can't be packed. Clone all of it, not with `--depth`.
+
+### Putting out a release
+
+Build all three from the same commit on `main`, with nothing changed since:
+
+- The zip. The option builds SDL3 from source, so that it needs no other library:
+
+      cmake -S . -B build-release -G Ninja -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON
+      cmake --build build-release --target package
+
+- The AppImage, with `packaging/linux/appimage.sh`.
+- The Android app, always with the same key (`android/README.md`).
+
+The tag is `v` and the version CMake printed, such as `v0.5`. It may skip numbers. Games that are already
+out there update from this release, so:
+
+- The files' names must end in `-Windows-x64.zip`, `-Linux-x64.AppImage` and `-Android.apk`.
+- The zip must hold plain files with no folders, `MurderousMinarets.exe` and `recomplauncher.json` among them.
+- Attach all three to a draft, then publish it. It must be the latest release and not a prerelease.
+- Don't replace a file later. Put out a new version instead.
+
+### RecompLauncher
 
 [RecompLauncher](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md) reads
 `recomplauncher.json` from the top of that zip: which ROM to ask for, how to start the game, and
 which settings to show. Keep it in step with the options in `src/main.c`.
-
-To put out a release, raise the version in `CMakeLists.txt`, `src/main.c` and the AppImage's name in
-`recomplauncher.json`, `README.md` and here. Build the zip, the AppImage and the
-Android app from that commit, the app always with the same key (`android/README.md`), tag it `v0.1.1` and
-attach all three. The top of the zip must hold `recomplauncher.json`.
 
 - It starts the game with `--game` and the ROM. If that ROM is wrong, the game ends with code 20 and the launcher explains.
 - It names a folder in `RECOMPLAUNCHER_DATA`. All the game writes must go there, so ask `data_folder()` in `src/platform/folder.c` for the place. New save files belong in `saves` in `recomplauncher.json`.
@@ -58,10 +77,10 @@ attach all three. The top of the zip must hold `recomplauncher.json`.
 ## Linux
 
 `packaging/linux/appimage.sh` builds the game with its own SDL3 and packs both as
-`MurderousMinarets-v0.1.1-Linux-x64.AppImage`, with `recomplauncher.json` at its top. Run it on the
+`MurderousMinarets-Linux-x64.AppImage`, with `recomplauncher.json` at its top. The name has no version,
+so `recomplauncher.json` always finds it and an update can keep it. Run it on the
 oldest system the game should work on, because it needs that system's C library or a newer one: so
-far Ubuntu 22.04, which WSL has as well. When the version changes, change the file's name in
-`recomplauncher.json` too.
+far Ubuntu 22.04, which WSL has as well.
 
 - The file begins with the AppImage project's starter program. The script checks its SHA-256, and stops when the project has a newer one: try that, then put its sum in the script.
 - In WSL, always pass `-DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON` as the script does, else CMake finds the SDL3 of MSYS2 on the Windows side. A build folder inside WSL is much faster than one under `/mnt/c`.
@@ -210,6 +229,30 @@ them elsewhere, for tests. Other command line options count for that start only 
 
 `build/pause_check` with the ROM's path and an empty folder plays all this with buttons, and
 puts pictures of every page and cable there.
+
+## Updates
+
+`src/platform/update.c` looks for a newer release on a thread of its own, so the title screen never waits
+for it, and `src/game/updatebox.c` is the box that asks. `src/platform/fetch.c` downloads with what the
+system has: WinHTTP on Windows, Java's classes on Android, curl or wget on Linux. `release.c` reads
+GitHub's answer, and takes only a file from this repository's releases that has a SHA-256 sum.
+
+A download is used only if its size and sum are right. After that:
+
+- **Windows:** the zip is unpacked into `MurderousMinarets-update` beside the program. The new program is started once with `--is-version` and must confirm its version. Then the files change places by renaming. If one can't, all go back.
+- **Linux:** the new AppImage is written beside the old one, tried the same way, and renamed over it.
+- **Android:** the app goes to Android's installer, which asks the player and refuses any other key. An app signed with the debug key doesn't look for updates.
+
+So `--is-version` must stay in `src/main.c`, or older games refuse to update. The sum comes from GitHub
+too: on Windows and Linux, whoever can change the releases can change the game.
+
+It doesn't look if Find Updates is off, if RecompLauncher started the game (its rules leave updates to the
+launcher), if this copy has no version, or if it lies in a build folder on Windows or is no AppImage on Linux. The number on the title has the switch `version`.
+
+`build/update_check` tries versions, sums, damaged answers and the box; given an empty folder, it puts
+pictures there. `tests/compare_update.py` updates real packages from a stand-in for GitHub on the same PC,
+with everything that can go wrong. Its packages are built with `-DGAME_VERSION` and `-DUPDATE_SOURCE`,
+which a release must never have.
 
 ## Graphics
 
