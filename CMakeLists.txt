@@ -44,7 +44,7 @@ target_sources(game PRIVATE src/game/title.c src/game/title_art.c)
 add_library(console STATIC src/debug/console.c src/debug/commands.c)
 target_link_libraries(console PUBLIC game)
 
-add_executable(MurderousMinarets WIN32 src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c)
+add_executable(MurderousMinarets WIN32 src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/romfile.c)
 target_link_libraries(MurderousMinarets PRIVATE console game SDL3::SDL3)
 if(WIN32)
     add_custom_command(TARGET MurderousMinarets POST_BUILD

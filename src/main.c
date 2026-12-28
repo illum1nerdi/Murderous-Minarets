@@ -12,6 +12,7 @@
 #include "platform/audio.h"
 #include "platform/input.h"
 #include "platform/overlay.h"
+#include "platform/romfile.h"
 #include "platform/savefile.h"
 #include "platform/screen.h"
 
@@ -46,48 +47,6 @@ static Audio audio;
 
 /* Another look can be put here. */
 static Menu menu = { .look = &menu_look_ledger };
-
-static bool try_rom(const char *path, const char **error) {
-    size_t size = 0;
-    void *data = SDL_LoadFile(path, &size);
-    if (!data) {
-        *error = "The file could not be opened.";
-        return false;
-    }
-    const bool ok = rom_load(&rom, data, size, error);
-    SDL_free(data);
-    return ok;
-}
-
-static bool try_folder(const char *folder, const char **error) {
-    int count = 0;
-    bool ok = false;
-    char **names = SDL_GlobDirectory(folder, "*.nes", SDL_GLOB_CASEINSENSITIVE, &count);
-    for (int i = 0; names && i < count && !ok; i++) {
-        char *path = NULL;
-        if (SDL_asprintf(&path, "%s/%s", folder, names[i]) < 0) continue;
-        ok = try_rom(path, error);
-        SDL_free(path);
-    }
-    SDL_free(names);
-    return ok;
-}
-
-/* The given path, else a .nes file in rom/ here, beside the program, or one folder up from it. */
-static bool find_rom(const char *path, const char **error) {
-    *error = "Put your Deadly Towers (USA) .nes file in a folder named \"rom\" beside the program.";
-    if (path) return try_rom(path, error);
-    if (try_folder("rom", error)) return true;
-    static const char *const places[] = { "rom", "../rom" };
-    for (size_t i = 0; i < SDL_arraysize(places); i++) {
-        char *folder = NULL;
-        if (SDL_asprintf(&folder, "%s%s", SDL_GetBasePath(), places[i]) < 0) continue;
-        const bool ok = try_folder(folder, error);
-        SDL_free(folder);
-        if (ok) return true;
-    }
-    return false;
-}
 
 static void set_title(SDL_Window *window, const Input *input) {
     char title[200];
@@ -290,7 +249,7 @@ int main(int argc, char **argv) {
         SDL_Log("SDL could not start: %s", SDL_GetError());
         return 1;
     }
-    if (!find_rom(rom_path, &error)) {
+    if (!romfile_find(&rom, rom_path, &error)) {
         const bool launcher = rom_path && SDL_getenv("RECOMPLAUNCHER"); /* it tells the player itself */
         if (test.on || launcher) SDL_Log("%s", error);
         else SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, TITLE, error, NULL);
