@@ -546,7 +546,8 @@ All the original's music and effects, read from your ROM and played through an i
 of the NES sound chip. `src/game/sound.c` reads the notes, `src/platform/apu.c` makes the
 sound, and the rules only say which piece to start (`music`, `jingle` and `effect` in
 `src/game/game.h`). The shops and the status screen are silent but for effects, as in the
-original.
+original. The music waits on every page of the pause screen and goes on from there (`Sound.waits`); in a
+shop it goes on unheard, and so does the original's on the status screen.
 
 `tests/compare_sound.py` plays every piece in the original and here, and compares each
 note; `tests/compare_enemies.py` also compares when each sound starts. `build/sound_check`

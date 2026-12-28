@@ -23,7 +23,7 @@ CHANGE(VERSION, "version", LOOK, "The game's version in the corner of the title 
 CHANGE(QUIT, "quit", LOOK, "Quit on the title screen, and Quit to Title on the Options page.")
 
 CHANGE(NEW_MUSIC, "newmusic", MUSIC, "New arrangements of the music, with two more channels and sampled bass and drums. The original's tunes are in them.")
-CHANGE(MUSIC, "music", MUSIC, "Music plays on into a room that has the same, and a jingle to its end. The original starts and cuts it at every door.")
+CHANGE(MUSIC, "music", MUSIC, "Music plays on into a room that has the same, and a jingle to its end. It waits on the pause screen. The original starts and cuts it at every door.")
 CHANGE(FLAME_MUSIC, "flamemusic", MUSIC, "The courtyard's music comes back once a bell has burned.")
 CHANGE(TUNES, "tunes", MUSIC, "Every piece of music starts clean. In the original one that is cut short can put the next out of tune.")
 

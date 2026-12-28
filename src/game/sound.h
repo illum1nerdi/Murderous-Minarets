@@ -49,6 +49,7 @@ typedef struct {
     uint8_t next; /* the music after a jingle */
     bool silences; /* stop what still sounds */
     bool muted;    /* the music goes on unheard */
+    bool waits;    /* and while it is muted, it does not go on either */
     /* Two changes from the original, off at first: */
     bool flows;    /* music that already plays goes on, and jingles are played to their end */
     bool clean;    /* a piece takes over nothing from the one before */

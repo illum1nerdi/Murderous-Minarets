@@ -114,6 +114,10 @@ static bool selftest_begin(SelfTest *t) {
 
 /* Returns -1 while running, else the exit code. */
 static int selftest_step(SelfTest *t) {
+    if (pause.open && !(sound.muted && sound.waits)) {
+        SDL_Log("selftest: music on page %d of the pause screen", pause.tab);
+        return 1;
+    }
     if (quitting) {
         SDL_Log("selftest: Quit ends the program");
         return t->step > 640 ? 0 : 1;
@@ -644,7 +648,8 @@ static void play_sound(bool paused) {
     sound_music(&sound, &rom, game.music);
     sound_effect(&sound, &rom, game.effect);
     game.jingle = game.music = game.effect = SOUND_NONE;
-    sound_mute(&sound, menu.open || paused || shop_here(&game) >= 0);
+    sound.waits = pause.open && sound.flows; /* on every page, and goes on from there */
+    sound_mute(&sound, pause.open || menu.open || paused || shop_here(&game) >= 0);
     sound_step(&sound, &rom);
     audio_step(&audio, &sound);
 }

@@ -279,14 +279,15 @@ void sound_step(Sound *s, const Rom *rom) {
     s->level_written = false;
     s->sample.data = NULL;
     step_level(s);
-    if (s->next && !s->music.playing) sound_music(s, rom, s->next);
+    const bool waits = s->muted && s->waits;
+    if (!waits && s->next && !s->music.playing) sound_music(s, rom, s->next);
     if (s->arranged != s->was_arranged && s->music.playing) start_music(s, rom, s->music.id); /* the switch was flipped */
     if (s->silences) silence(s);
     s->silences = false;
-    if (!s->scored) step_tune(s, &s->music, rom);
+    if (!s->scored && !waits) step_tune(s, &s->music, rom);
     step_tune(s, &s->effect, rom);
     hold_channels(s);
-    if (s->scored) step_score(s);
+    if (s->scored && !waits) step_score(s);
     else if (!s->muted) write_tune(s, &s->music);
     write_tune(s, &s->effect); /* over the music's notes of this step */
 }
