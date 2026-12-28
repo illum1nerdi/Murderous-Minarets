@@ -374,8 +374,8 @@ static void forget(Game *g, const Rom *rom) {
     memset(g->map.chests_broken, 0, sizeof g->map.chests_broken);
 }
 
-/* After dying he is back in the first room, with what he has found so far but half his
- * Ludder. The original takes all of it, and gives him a new game's if he has no bell yet. */
+/* After dying he is back in the first room. The original, and ours by default, takes all his
+ * Ludder, and gives him a new game's if he has no bell yet. */
 static void start_over(Game *g, const Rom *rom) {
     if (change_on(g, CHANGE_HALF_LUDDER)) g->coins -= g->coins / 2;
     else g->coins = g->bells_taken ? 0 : FIRST_COINS;

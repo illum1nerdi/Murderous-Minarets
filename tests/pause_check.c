@@ -175,7 +175,7 @@ static void check_options(void) {
     }
     check(p.option == OPTION_GAMEPLAY, "and stops at the last");
     check(press(BTN_A) == PAUSE_OPTION && modern_state(&g, MODERN_GAMEPLAY) == MODERN_OFF, "modern gameplay off");
-    check(!change_on(&g, CHANGE_MINIMAP) && !change_on(&g, CHANGE_KEEP) && !change_on(&g, CHANGE_DOOR), "with the rules, the small map and the fixes");
+    check(!change_on(&g, CHANGE_MINIMAP) && !change_on(&g, CHANGE_CHESTS) && !change_on(&g, CHANGE_DOOR), "with the rules, the small map and the fixes");
     check(change_on(&g, CHANGE_SAVE) && change_on(&g, CHANGE_WORLD_MAP) && change_on(&g, CHANGE_DUNGEON_MAP), "but the pages stay");
     check(change_on(&g, CHANGE_NEW_MUSIC) && change_on(&g, CHANGE_BAR), "and the rest is not touched");
     press(BTN_UP);

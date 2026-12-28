@@ -30,7 +30,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - Each dungeon's enemies can drop its Map and its Compass. The Map shows the rooms you haven't been to; the Compass marks shops, chests, items and the exit.
 
 **Playing**
-- You save from the pause screen, in one of three slots, instead of writing down a password. Dying sends you back to the first room and costs half your Ludder, the game's money, not all of it as in the original. You keep everything you have found.
+- You save from the pause screen, in one of three slots, instead of writing down a password. Dying costs what it does in the original: you are back in the first room without your Ludder, the game's money, and without the items in your hands. You keep what you wear, your bells and your most health.
 - You can raise your shield to stop shots from the front.
 - The camera shows more of what lies ahead of you.
 - Coins come in five values, you can carry 999 instead of 250, and shops charge twice as much. Beaten bosses burst into coins, and dungeon dead ends hold chests.

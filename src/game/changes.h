@@ -22,15 +22,19 @@ typedef struct {
 extern const ChangeInfo change_info[CHANGE_COUNT];
 extern const char *const change_group_name[GROUP_COUNT];
 
-/* True for the new game's way, false for the original's. All are on in a new Game. Its
+/* True for the new game's way, false for the original's. All are on in a cleared Game. Its
  * flag "original", for the tests, turns off every one but the graphics whatever the switches say. */
 bool change_on(const struct Game *game, Change change);
 
 void change_set(struct Game *game, Change change, bool on);
 void change_set_all(struct Game *game, bool on);
 
+/* As the player gets them: all on, but dying costs what it does in the original. */
+void change_defaults(struct Game *game);
+
 /* The three options for players, each for many switches: LOOK but the CRT, MUSIC, and all the
- * rest but the pause screen's own pages, so that he can still look at the map and save. */
+ * rest but the pause screen's own pages, so that he can still look at the map and save, and
+ * what dying costs, which only the console changes. */
 typedef enum { MODERN_GRAPHICS, MODERN_MUSIC, MODERN_GAMEPLAY, MODERN_COUNT } Modern;
 typedef enum { MODERN_OFF, MODERN_PARTLY, MODERN_ON } ModernState;
 ModernState modern_state(const struct Game *game, Modern modern);

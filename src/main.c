@@ -507,7 +507,7 @@ int main(int argc, char **argv) {
     if (!audio_open(&audio)) SDL_Log("No sound: %s", SDL_GetError());
 
     game.seed = (uint32_t)SDL_GetPerformanceCounter() | 1;
-    game.new_art = true;
+    change_defaults(&game);
     for (int i = 0; i < MODERN_COUNT; i++) modern_set(&game, (Modern)i, settings.modern[i]);
     if (old_art) change_set(&game, CHANGE_GRAPHICS, false);
     change_set(&game, CHANGE_CRT, settings.crt && !no_crt);

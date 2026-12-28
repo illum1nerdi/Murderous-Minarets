@@ -163,6 +163,13 @@ static void check_commands(void) {
         check(g.coins == (half ? 151 : bell ? 0 : 50), "the Ludder he keeps");
         check(keep ? g.hearts_taken == 6 && g.inv.carried[0] : !g.hearts_taken && !g.inv.carried[0], "what he keeps");
     }
+    /* What a player starts with. */
+    change_defaults(&g);
+    for (int i = 0; i < CHANGE_COUNT; i++) check(change_on(&g, (Change)i) == (i != CHANGE_KEEP && i != CHANGE_HALF_LUDDER), "the defaults");
+    check(modern_state(&g, MODERN_GAMEPLAY) == MODERN_ON, "which count as modern gameplay");
+    modern_set(&g, MODERN_GAMEPLAY, false);
+    modern_set(&g, MODERN_GAMEPLAY, true);
+    check(!change_on(&g, CHANGE_KEEP) && !change_on(&g, CHANGE_HALF_LUDDER), "the option leaves dying alone");
     printf("%d rooms\n", rooms);
 }
 
