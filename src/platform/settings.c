@@ -61,6 +61,6 @@ void settings_store(const Settings *s) {
                  MODERNS[MODERN_MUSIC], WORD(s->modern[MODERN_MUSIC]), MODERNS[MODERN_GAMEPLAY], WORD(s->modern[MODERN_GAMEPLAY]));
 #undef WORD
     char *path = file_path();
-    if (!path || !SDL_SaveFile(path, text, SDL_strlen(text))) SDL_Log("The options could not be kept: %s", SDL_GetError());
+    if (!path || !replace_file(path, text, SDL_strlen(text))) SDL_Log("The options could not be kept: %s", SDL_GetError());
     SDL_free(path);
 }

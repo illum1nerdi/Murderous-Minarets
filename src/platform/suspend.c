@@ -19,7 +19,7 @@ void suspend_store(const Game *game, bool playing) {
     const bool keep = playing && save_check(game) == SAVE_READY;
     if (keep) save_store(game, 0, data);
     if (!keep) SDL_RemovePath(path);
-    else if (!SDL_SaveFile(path, data, sizeof data)) SDL_Log("The game could not be kept: %s", SDL_GetError());
+    else if (!replace_file(path, data, sizeof data)) SDL_Log("The game could not be kept: %s", SDL_GetError());
     SDL_free(path);
 }
 

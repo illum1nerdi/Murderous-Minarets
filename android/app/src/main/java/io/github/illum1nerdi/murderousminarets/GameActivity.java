@@ -37,7 +37,7 @@ public class GameActivity extends SDLActivity {
         return new Surface(context);
     }
 
-    /** For tests, in a debug build: am start ... --es args "--no-crt --touch-stick" */
+    /** For tests, in a debug build: am start ... --es args "--no-crt" */
     @Override
     protected String[] getArguments() {
         boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;

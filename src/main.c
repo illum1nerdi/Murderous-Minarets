@@ -404,7 +404,6 @@ int main(int argc, char **argv) {
     /* RecompLauncher's view for a television and a controller. */
     const char *mode = SDL_getenv("RECOMPLAUNCHER_MODE");
     bool fullscreen = PHONE || (mode && SDL_strcmp(mode, "bigpicture") == 0);
-    TouchPad touch_pad = TOUCH_PAD_CROSS;
     SelfTest test = { 0 };
     for (int i = 1; i < argc; i++) {
         if (SDL_strcmp(argv[i], "--selftest") == 0) test.on = true;
@@ -414,7 +413,6 @@ int main(int argc, char **argv) {
         else if (SDL_strcmp(argv[i], "--windowed") == 0) fullscreen = false, windowed = true;
         else if (SDL_strcmp(argv[i], "--game") == 0 && i + 1 < argc) rom_path = argv[++i];
         else if (SDL_strcmp(argv[i], "--touch") == 0) touch_on = true; /* the mouse is the finger */
-        else if (SDL_strcmp(argv[i], "--touch-stick") == 0) touch_pad = TOUCH_PAD_STICK;
         else if (SDL_strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) screenshot = argv[++i];
         else if (SDL_strcmp(argv[i], "--save") == 0 && i + 1 < argc) save_path = argv[++i];
         else if (SDL_strcmp(argv[i], "--options") == 0 && i + 1 < argc) options_path = argv[++i];
@@ -435,7 +433,7 @@ int main(int argc, char **argv) {
     fullscreen |= settings.fullscreen && !windowed;
     if (test.on) SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"); /* its window stays hidden */
     if (touch_on) {
-        touch_open(&touch, touch_pad);
+        touch_open(&touch);
         SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
         if (!PHONE) SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
     }
@@ -553,12 +551,13 @@ int main(int argc, char **argv) {
                 }
             }
         }
+        touch_controller(&touch, input_pad_name(&input) != NULL);
         if (touch.wants_console) {
             if (console.open) console.open = false;
             else console_open(&console);
         }
         /* On glass the keyboard takes half the window, so there it waits for a touch on the console. */
-        const bool typing = console.open && (!touch.on || !touch.shown || input.typing != touch.tapped);
+        const bool typing = console.open && (!touch.on || input.typing != touch.tapped);
         if (typing != input.typing) {
             input.typing = typing;
             if (typing) SDL_StartTextInput(window);

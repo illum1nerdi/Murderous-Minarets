@@ -4,16 +4,14 @@
 #include <SDL3/SDL.h>
 #include <stdint.h>
 
-typedef enum { TOUCH_PAD_CROSS, TOUCH_PAD_STICK /* appears where the thumb lands */ } TouchPad;
-
 enum { MAX_FINGERS = 10 };
 
 typedef struct {
     bool on;    /* there is a touch screen to play on */
-    bool shown; /* hidden while a controller or a keyboard is used */
-    TouchPad pad;
+    bool shown; /* not while there is a controller */
+    bool controller, played; /* one is connected, and has been played with */
     struct { SDL_FingerID id; int control; float x, y; } finger[MAX_FINGERS]; /* control 0 is a free place */
-    SDL_FPoint middle;  /* of the stick, while a thumb is on it */
+    SDL_FPoint middle;  /* of the stick, which appears where the thumb lands */
     uint8_t pressed;    /* went down since the last step */
     bool tapped;        /* the picture was touched; whoever uses it clears it */
     SDL_FPoint tap;     /* where, in pixels */
@@ -22,10 +20,15 @@ typedef struct {
     SDL_FRect safe; /* what no camera covers */
 } Touch;
 
-void touch_open(Touch *touch, TouchPad pad);
+void touch_open(Touch *touch);
 
 /* Before the events of each picture: how large the window is now. */
 void touch_resize(Touch *touch, SDL_Window *window);
+
+/* Whether a controller is connected; asked for each picture. The buttons go away when one
+ * comes. Some phones report a controller that is not there, so until it has been played
+ * with, a touch brings them back. */
+void touch_controller(Touch *touch, bool connected);
 
 void touch_event(Touch *touch, const SDL_Event *event);
 

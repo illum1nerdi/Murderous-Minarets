@@ -11,3 +11,14 @@ char *data_folder(void) {
     if (!SDL_CreateDirectory(given) || SDL_asprintf(&folder, "%s/", given) < 0) return NULL;
     return folder;
 }
+
+bool replace_file(const char *path, const void *data, size_t size) {
+    char *fresh = NULL;
+    if (SDL_asprintf(&fresh, "%s.new", path) < 0) return false;
+    SDL_IOStream *file = SDL_IOFromFile(fresh, "wb");
+    bool ok = file && SDL_WriteIO(file, data, size) == size && SDL_FlushIO(file);
+    if (file && !SDL_CloseIO(file)) ok = false;
+    ok = ok && SDL_RenamePath(fresh, path);
+    SDL_free(fresh);
+    return ok;
+}

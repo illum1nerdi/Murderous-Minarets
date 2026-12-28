@@ -125,7 +125,7 @@ To build only the program, use the two `cmake` commands above and add `-DSDL_X11
 time, it asks for your `.nes` file with the phone's file selector and keeps a copy for itself.
 
 - The buttons on the glass are named as in the game: **A** throws the sword, trades and wears; **B** raises the shield, drops, leaves and saves on the map. Tap the picture to start or go on.
-- It plays sideways and upright. A controller works too, and hides the buttons until you touch the screen.
+- It plays sideways and upright. The stick for moving appears where your left thumb lands. The buttons go away while a controller is connected.
 - The phone's Back closes what is open, or opens the status screen.
 - When you leave the app, the game pauses. If Android ends it meanwhile, it goes on from where you came into that room. Your own save is not touched, so do save on the map as well.
 - DEBUG in the corner opens the debug console, and a tap on that the keyboard.
