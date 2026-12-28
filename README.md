@@ -8,8 +8,8 @@ with a controller or the keyboard.
 and text from your ROM file of the USA release each time it starts. No ROM and none of the
 original's graphics, music or story are included here.
 
-The game can be played from the title screen to the ending. It runs on Windows so far, and
-you build it yourself.
+The game can be played from the title screen to the ending. It runs on Windows,
+[Linux](#linux) and [Android](#android), and you build it yourself.
 
 ## What's new
 
@@ -19,6 +19,9 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - The prince, enemies, bosses, items and rooms are repainted in the style of the NES's last years. F9 flips between them and the original's at any time.
 - A status bar shows health, sword, money, spells and the seven bells.
 - The picture can look like a CRT television's, or be plain pixels.
+
+**Sounds**
+- 25 of the pieces of music have new arrangements around the original's tunes, with sampled bass and drums. They keep to what an NES cartridge with an MMC5 chip could play.
 
 **Finding your way**
 - A minimap fills in as you explore, and a full-screen map shows the whole palace.
@@ -94,6 +97,37 @@ your ROM, starts the game and backs up your save. It isn't in the launcher's cat
 your own build: in its Settings, open Developers, turn on Developer tools and use "Add a build".
 Pick the folder of an unpacked [release zip](docs/development.md#releases-and-recomplauncher).
 
+### Linux
+
+On Ubuntu 22.04 or later, or another system based on it, this installs what the build needs:
+
+```sh
+sudo apt install git gcc cmake ninja-build pkg-config squashfs-tools curl libasound2-dev libpulse-dev \
+  libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev \
+  libwayland-dev libxkbcommon-dev libdecor-0-dev libegl-dev libgles-dev libdrm-dev libgbm-dev \
+  libdbus-1-dev libudev-dev
+```
+
+Then `packaging/linux/appimage.sh` makes `build-linux/MurderousMinarets-v0.1.0-Linux-x64.AppImage`.
+That one file is the whole game: start it from the file manager or a terminal, or add it to Steam
+as a non-Steam game. It is for 64-bit PCs with a system from 2022 or later, and takes the same options
+as above. The first time, it asks for your `.nes` file. If no file selector opens, it names the
+folder to put the file in.
+
+To build only the program, use the two `cmake` commands above and add `-DSDL_X11_XTEST=OFF` to the first.
+
+### Android
+
+[android/README.md](android/README.md) tells how to build the app, for Android 7 or later. The first
+time, it asks for your `.nes` file with the phone's file selector and keeps a copy for itself.
+
+- The buttons on the glass are named as in the game: **A** throws the sword, trades and wears; **B** raises the shield, drops, leaves and saves on the map. Tap the picture to start or go on.
+- It plays sideways and upright. A controller works too, and hides the buttons until you touch the screen.
+- The phone's Back closes what is open, or opens the status screen.
+- When you leave the app, the game pauses. If Android ends it meanwhile, it goes on from where you came into that room. Your own save is not touched, so do save on the map as well.
+- DEBUG in the corner opens the debug console, and a tap on that the keyboard.
+- Uninstalling the app deletes your save.
+
 ## Controls
 
 Controller buttons go by their place, so they are the same on every brand.
@@ -137,7 +171,8 @@ all seven have burned, a gate opens in the first room, and the last three bosses
 - **Break the chests.** A sword opens them, and the coins inside pay for better gear.
 - **Expect it to get harder.** Worse creatures move in after the third bell and again after the fifth.
 
-On Windows your saved game is `%APPDATA%\Murderous Minarets\game.sav`. Copy that file to back it up.
+Your saved game is `%APPDATA%\Murderous Minarets\game.sav` on Windows and
+`~/.local/share/Murderous Minarets/game.sav` on Linux. Copy that file to back it up.
 
 ## Debug console
 
@@ -150,9 +185,7 @@ You can also type commands there, such as `original`, `new`, `minimap`, `tower 3
 
 ## Planned
 
-- Linux and Android versions
 - A release to download, also from RecompLauncher
-- New arrangements of the music
 - Later, bringing the changes back to the original NES hardware
 
 ## Development

@@ -15,7 +15,7 @@ endif()
 find_package(SDL3 3.4 CONFIG QUIET)
 if(NOT SDL3_FOUND)
     include(FetchContent)
-    FetchContent_Declare(SDL3 GIT_REPOSITORY https://github.com/libsdl-org/SDL.git GIT_TAG release-3.4.8 GIT_SHALLOW ON)
+    FetchContent_Declare(SDL3 GIT_REPOSITORY https://github.com/libsdl-org/SDL.git GIT_TAG release-3.4.22 GIT_SHALLOW ON)
     FetchContent_MakeAvailable(SDL3)
 endif()
 
@@ -36,7 +36,7 @@ if(UNIX)
     target_link_libraries(game PUBLIC m)
 endif()
 target_sources(game PRIVATE src/game/finds.c src/game/dungeonmap.c)
-target_sources(game PRIVATE src/game/sound.c)
+target_sources(game PRIVATE src/game/sound.c src/game/arrange.c src/game/arrangements.c src/game/samples.c)
 target_sources(game PRIVATE src/game/save.c)
 target_sources(game PRIVATE src/game/title.c src/game/title_art.c)
 
@@ -44,7 +44,13 @@ target_sources(game PRIVATE src/game/title.c src/game/title_art.c)
 add_library(console STATIC src/debug/console.c src/debug/commands.c)
 target_link_libraries(console PUBLIC game)
 
-add_executable(MurderousMinarets WIN32 src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/romfile.c src/platform/askrom.c)
+set(PROGRAM_SOURCES src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/romfile.c src/platform/askrom.c src/platform/suspend.c src/platform/touch.c)
+if(ANDROID)
+    add_library(main SHARED ${PROGRAM_SOURCES}) # the name SDL's activity loads
+    target_link_libraries(main PRIVATE console game SDL3::SDL3)
+    return() # android/ does the rest; the checks run on a PC
+endif()
+add_executable(MurderousMinarets WIN32 ${PROGRAM_SOURCES})
 target_link_libraries(MurderousMinarets PRIVATE console game SDL3::SDL3)
 if(WIN32)
     add_custom_command(TARGET MurderousMinarets POST_BUILD
@@ -144,6 +150,10 @@ target_link_libraries(chain_check PRIVATE game)
 # The camera that looks ahead: turning, taps, hits, and the edges of every room.
 add_executable(camera_check tests/camera_check.c)
 target_link_libraries(camera_check PRIVATE game)
+
+# Fingers on a phone's touch controls.
+add_executable(touch_check tests/touch_check.c src/platform/touch.c)
+target_link_libraries(touch_check PRIVATE game SDL3::SDL3)
 
 # What a release holds: `cmake --build build --target package` packs it, for players and for
 # RecompLauncher, which reads recomplauncher.json from the top of the zip. Never a ROM.

@@ -4,4 +4,6 @@
 
 #include <SDL3/SDL.h>
 
-void overlay_draw(SDL_Renderer *renderer, const Console *console, const Game *game);
+/* Over the left of the window; or larger and in the middle of a part of it, in pixels,
+ * where there are touch controls to keep clear of. */
+void overlay_draw(SDL_Renderer *renderer, const Console *console, const Game *game, const SDL_Rect *within);

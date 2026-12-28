@@ -1,0 +1,4 @@
+// The Android version of Murderous Minarets. See README.md in this folder.
+plugins {
+    id 'com.android.application' version '8.9.1' apply false
+}

@@ -1,6 +1,6 @@
 #include "overlay.h"
 
-enum { LETTER = 8, LINE = 10, EDGE = 6, HELP_LINES = 5, WIDTH = CONSOLE_WIDTH * LETTER + EDGE * 2, LEAST_HEIGHT = 480 };
+enum { LETTER = 8, LINE = 10, EDGE = 6, HELP_LINES = 5, WIDTH = CONSOLE_WIDTH * LETTER + EDGE * 2, LEAST_HEIGHT = 480, LEAST_ON_GLASS = 300, LEAST_FOOT = 180 };
 
 typedef struct { Uint8 r, g, b; } Color;
 static const Color WHITE = { 235, 235, 235 }, GREY = { 150, 150, 160 }, GOLD = { 250, 190, 60 }, GREEN = { 110, 230, 120 }, ORANGE = { 255, 130, 70 };
@@ -54,12 +54,21 @@ static int walk_list(SDL_Renderer *r, const Console *c, const Game *g, int first
     return r ? line : chosen;
 }
 
-void overlay_draw(SDL_Renderer *r, const Console *c, const Game *g) {
+void overlay_draw(SDL_Renderer *r, const Console *c, const Game *g, const SDL_Rect *within) {
     int w = 0, h = 0;
     SDL_SetRenderLogicalPresentation(r, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
     SDL_GetCurrentRenderOutputSize(r, &w, &h);
-    const int scale = SDL_max(1, SDL_min(h / LEAST_HEIGHT, w / (WIDTH * 2)));
+    int scale = SDL_max(1, SDL_min(h / LEAST_HEIGHT, w / (WIDTH * 2)));
+    if (within) {
+        h = within->h;
+        /* Larger, for a phone; above its keyboard only the foot has to fit. */
+        scale = SDL_max(1, SDL_min(h / (within->w > h * 2 ? LEAST_FOOT : LEAST_ON_GLASS), within->w / WIDTH));
+    }
     SDL_SetRenderScale(r, (float)scale, (float)scale);
+    if (within) {
+        const int left = within->x + SDL_max(0, within->w - WIDTH * scale) / 2;
+        SDL_SetRenderViewport(r, &(SDL_Rect){ left / scale, within->y / scale, WIDTH, h / scale });
+    }
     h /= scale;
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(r, 8, 8, 24, 225);
@@ -85,5 +94,6 @@ void overlay_draw(SDL_Renderer *r, const Console *c, const Game *g) {
     if (first) put(r, CONSOLE_WIDTH - 6, EDGE, GOLD, "more ^");
     if (more) put(r, CONSOLE_WIDTH - 6, (float)(y - LETTER / 2 - LETTER / 2), GOLD, "more v");
     SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
+    if (within) SDL_SetRenderViewport(r, NULL);
     SDL_SetRenderScale(r, 1, 1);
 }

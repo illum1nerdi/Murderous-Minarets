@@ -124,6 +124,7 @@ bool askrom_run(SDL_Window *window, Screen *screen, Input *input, Rom *rom, cons
             input_event(input, &event);
             if (event.type == SDL_EVENT_QUIT) quit = true;
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_ESCAPE) quit = true;
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_AC_BACK) SDL_MinimizeWindow(window); /* a phone's Back */
             if (event.type == SDL_EVENT_DROP_FILE && event.drop.data) found = romfile_choose(rom, event.drop.data, &error);
             open |= pressed(screen->renderer, &event, &button);
         }

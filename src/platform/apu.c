@@ -4,6 +4,7 @@
 #include <string.h>
 
 enum { CLOCK = 1789773, FINER = 4, FINE_RATE = APU_RATE * FINER, TRIANGLE = 2, NOISE = 3 };
+static const uint16_t SAMPLE_PERIODS[16] = { 428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54 };
 enum { QUARTER = 7457, ROUND = 5 }; /* envelopes move in four of every five quarters */
 
 static const uint8_t LENGTHS[32] = {
@@ -30,7 +31,25 @@ void apu_init(Apu *a) {
     for (int i = 0; i < APU_TAPS; i++) a->taps[i] /= (float)sum;
 }
 
+void apu_sample(Apu *a, const uint8_t *data, size_t size, int rate) {
+    a->sample = data;
+    a->sample_left = size;
+    a->sample_period = SAMPLE_PERIODS[rate & 15];
+    a->sample_bits = 0;
+    a->sample_timer = 0;
+}
+
+static void write_extra(ApuVoice *v, int reg, uint8_t value) {
+    v->reg[reg] = value;
+    if (reg == 2) v->period = (uint16_t)((v->period & 0x700) | value);
+    if (reg == 3) v->period = (uint16_t)((v->period & 0xFF) | (value & 7) << 8), v->phase = 0;
+}
+
 void apu_write(Apu *a, int reg, uint8_t value) {
+    if (reg >= 16) {
+        write_extra(&a->extra[reg >> 2 & 1], reg & 3, value);
+        return;
+    }
     const int which = reg >> 2 & 3;
     ApuVoice *v = &a->voice[which];
     v->reg[reg & 3] = value;
@@ -93,7 +112,41 @@ static int volume(const ApuVoice *v) {
     return !v->length ? 0 : v->reg[0] & 0x10 ? v->reg[0] & 15 : v->decay;
 }
 
+/* Each bit moves the level up or down. */
+static void sample_cycle(Apu *a) {
+    if (a->sample_timer) {
+        a->sample_timer--;
+        return;
+    }
+    if (!a->sample_bits) {
+        if (!a->sample_left) return;
+        a->sample_shift = *a->sample++;
+        a->sample_left--;
+        a->sample_bits = 8;
+    }
+    a->sample_timer = a->sample_period - 1;
+    if (a->sample_shift & 1) a->level += a->level <= 125 ? 2 : 0;
+    else a->level -= a->level >= 2 ? 2 : 0;
+    a->sample_shift >>= 1;
+    a->sample_bits--;
+}
+
+/* Of the MMC5's squares only what the music uses: a set volume, no envelope. */
+static int extra_cycle(Apu *a) {
+    int sum = 0;
+    for (int i = 0; i < 2; i++) {
+        ApuVoice *v = &a->extra[i];
+        if (a->cycle & 1) {
+            if (v->timer) v->timer--;
+            else v->timer = v->period, v->phase = (v->phase + 1) & 7;
+        }
+        if (DUTY[v->reg[0] >> 6] >> v->phase & 1) sum += v->reg[0] & 15;
+    }
+    return sum;
+}
+
 static float cycle(Apu *a) {
+    sample_cycle(a);
     if (++a->quarter_cycle == QUARTER) {
         a->quarter_cycle = 0;
         a->quarter = (a->quarter + 1) % ROUND;
@@ -123,7 +176,7 @@ static float cycle(Apu *a) {
         n->shift = (uint16_t)(n->shift >> 1 | bit << 14);
     }
     const int triangle = t->phase < 16 ? 15 - t->phase : t->phase - 16, noise = n->shift & 1 ? 0 : volume(n);
-    return a->square_mix[squares] + a->other_mix[3 * triangle + 2 * noise + a->level];
+    return a->square_mix[squares] - a->square_mix[extra_cycle(a)] /* its wave is upside down */ + a->other_mix[3 * triangle + 2 * noise + a->level];
 }
 
 /* Takes off the slow part of the wave, as the console's output does. */

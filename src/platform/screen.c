@@ -104,6 +104,14 @@ static void draw_bent(Screen *s, SDL_Texture *texture, SDL_FRect area, SDL_Blend
     SDL_RenderGeometry(s->renderer, texture, vertices, SDL_arraysize(vertices), indices, n);
 }
 
+/* Where the picture may go. */
+static SDL_Rect room_for(const Screen *s) {
+    SDL_Rect all = { 0, 0, 0, 0 };
+    if (s->within.w > 0) return s->within;
+    SDL_GetCurrentRenderOutputSize(s->renderer, &all.w, &all.h);
+    return all;
+}
+
 static void draw_crt(Screen *s, uint8_t view[VIEW_H][VIEW_W], unsigned tick, float brightness) {
     SDL_Renderer *r = s->renderer;
     void *data;
@@ -119,11 +127,10 @@ static void draw_crt(Screen *s, uint8_t view[VIEW_H][VIEW_W], unsigned tick, flo
 
     SDL_SetRenderLogicalPresentation(r, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
     SDL_SetRenderTextureAddressMode(r, SDL_TEXTURE_ADDRESS_CLAMP, SDL_TEXTURE_ADDRESS_CLAMP);
-    int window_w = 0, window_h = 0;
-    SDL_GetCurrentRenderOutputSize(r, &window_w, &window_h);
-    const int h = SDL_max(1, SDL_min(window_h, (int)((float)window_w / SHAPE + 0.5f)));
-    const int w = SDL_max(1, SDL_min(window_w, (int)((float)h * SHAPE + 0.5f)));
-    const SDL_FRect area = { (float)((window_w - w) / 2), (float)((window_h - h) / 2), (float)w, (float)h };
+    const SDL_Rect room = room_for(s);
+    const int h = SDL_max(1, SDL_min(room.h, (int)((float)room.w / SHAPE + 0.5f)));
+    const int w = SDL_max(1, SDL_min(room.w, (int)((float)h * SHAPE + 0.5f)));
+    const SDL_FRect area = { (float)(room.x + (room.w - w) / 2), (float)(room.y + (room.h - h) / 2), (float)w, (float)h };
     draw_bent(s, s->signal, area, SDL_BLENDMODE_NONE, brightness * (1 - GLOW));
     draw_bent(s, s->glow, area, SDL_BLENDMODE_ADD, brightness * GLOW);
     if (make_glass(s, w, h)) SDL_RenderTexture(r, s->glass, NULL, &area);
@@ -139,8 +146,15 @@ static void draw_plain(Screen *s, uint8_t view[VIEW_H][VIEW_W], float brightness
         }
         SDL_UnlockTexture(s->plain);
     }
-    SDL_SetRenderLogicalPresentation(s->renderer, VIEW_W, VIEW_H, SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
     SDL_SetTextureColorModFloat(s->plain, brightness, brightness, brightness);
+    if (s->within.w > 0) {
+        SDL_SetRenderLogicalPresentation(s->renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+        const SDL_Rect room = s->within;
+        const int scale = SDL_max(1, SDL_min(room.w / VIEW_W, room.h / VIEW_H)), w = VIEW_W * scale, h = VIEW_H * scale;
+        SDL_RenderTexture(s->renderer, s->plain, NULL, &(SDL_FRect){ (float)(room.x + (room.w - w) / 2), (float)(room.y + (room.h - h) / 2), (float)w, (float)h });
+        return;
+    }
+    SDL_SetRenderLogicalPresentation(s->renderer, VIEW_W, VIEW_H, SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
     SDL_RenderTexture(s->renderer, s->plain, NULL, NULL);
 }
 

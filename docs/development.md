@@ -11,6 +11,7 @@ How each part works, where it is, and how it is tested. For playing, see the
 - `tools/re`: tools for reading the original
 - `reference`: the original recompiled for Windows, for comparison only
 - `tools/art`: draws the new pictures and writes them as C
+- `tools/sound`: makes the samples of the new music
 
 ## Tests
 
@@ -47,6 +48,28 @@ which settings to show. Keep it in step with the options in `src/main.c`.
 - It starts the game with `--game` and the ROM. If that ROM is wrong, the game ends with code 20 and the launcher explains.
 - It names a folder in `RECOMPLAUNCHER_DATA`. All the game writes must go there, so ask `data_folder()` in `src/platform/folder.c` for the place. New save files belong in `saves` in `recomplauncher.json`.
 - `RECOMPLAUNCHER_MODE` is `bigpicture` in its view for televisions, and the game then starts in full screen.
+
+## Linux
+
+`packaging/linux/appimage.sh` builds the game with its own SDL3 and packs both as
+`MurderousMinarets-v0.1.0-Linux-x64.AppImage`, with `recomplauncher.json` at its top. Run it on the
+oldest system the game should work on, because it needs that system's C library or a newer one: so
+far Ubuntu 22.04, which WSL has as well. When the version changes, change the file's name in
+`recomplauncher.json` too.
+
+- The file begins with the AppImage project's starter program. The script checks its SHA-256, and stops when the project has a newer one: try that, then put its sum in the script.
+- In WSL, always pass `-DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON` as the script does, else CMake finds the SDL3 of MSYS2 on the Windows side. A build folder inside WSL is much faster than one under `/mnt/c`.
+- The name `MurderousMinarets` in `SDL_SetAppMetadata` ties the window to the `.desktop` file, for its icon.
+- An AppImage can't write beside itself, so the game keeps everything in `data_folder()`.
+
+## Android
+
+`android/` wraps the same CMake project in SDL's Android activity, and its README has the commands.
+
+- `src/platform/touch.c` has the buttons on the glass: where they are, what fingers do on them, and how they look. `build/touch_check` tries them on screens of many shapes. On a PC, `--touch` shows them, with the mouse as the finger. `--touch-stick` has a stick that appears under the thumb in place of the pad.
+- `src/platform/suspend.c` keeps the game in `suspended.sav` when the app leaves the screen, in the save's own format. The next start goes on from it, paused. Nothing is kept from the title screen, or at a moment when he can't save.
+- SDL stops the program while the app is out of sight, so `app_event` in `src/main.c` has to do its work at once and not in the main loop.
+- `screen.within` is the part of the window that is left for the picture.
 
 ## Finding the ROM
 
@@ -330,3 +353,17 @@ original.
 `tests/compare_sound.py` plays every piece in the original and here, and compares each
 note; `tests/compare_enemies.py` also compares when each sound starts. `build/sound_check`
 with the ROM's path tests how the music follows the prince from room to room.
+
+The new music (switch `newmusic`) is arranged when a piece starts. The tunes are read from
+your ROM by `sound_read`; `src/game/arrangements.c` holds what is ours, the plan for each piece:
+its chords, which channel plays which part in each section, and the drums. `src/game/arranger.h`
+explains the words of a plan, and `src/game/arrange.c` carries it out, including a second melody or
+harmony worked out to fit under the tune. The result, a `Score`, says what each channel does at
+each step for up to 4096 steps, then it repeats. A cartridge would hold that instead.
+
+It uses the console's five channels and the two extra square waves of the MMC5, which only add
+echoes, harps and chords: without them a piece still has its tune, second voice, bass and drums.
+The samples in `src/game/samples.c` are our own, made by `tools/sound/samples.py`. An effect
+borrows its channels from the music until its last note has died away. The jingle of a bell taken, the
+music while it burns and the fire at the start of the ending have no arrangement yet and play as in
+the original.

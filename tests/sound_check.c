@@ -1,13 +1,15 @@
 /* Checks how the music follows the prince: it plays on into like rooms, jingles are
- * played to their end, shops are silent, and every piece keeps within the speakers' bounds.
+ * played to their end, shops are silent, and every piece keeps within the speakers' bounds;
+ * all with the original's music and with the new. And how effects and the switch cut into the new.
  *
  * usage: sound_check ROM */
 #include "game/game.h"
 #include "game/world.h"
-#include "platform/apu.h"
+#include "platform/chip.h"
 
 #include <math.h>
 #include <stdio.h>
+#include <time.h>
 
 static uint8_t image[16 + ROM_PRG_SIZE + 1];
 static Rom rom;
@@ -29,9 +31,15 @@ static int run(int steps) {
     return notes;
 }
 
-static void check_flow(void) {
+/* That nothing sounds on, whatever is written. */
+static bool quiet(void) {
+    return s.written & 1 && !(s.reg[0] & 15) && !(s.reg[4] & 15) && !(s.reg[8] & 127) && !(s.reg[12] & 15) && !(s.reg[16] & 15) && !(s.reg[20] & 15);
+}
+
+static void check_flow(bool arranged) {
     sound_init(&s);
     s.flows = s.clean = true;
+    s.arranged = arranged;
     sound_music(&s, &rom, SOUND_START);
     sound_music(&s, &rom, 0x11);
     run(20);
@@ -39,8 +47,9 @@ static void check_flow(void) {
     run(200);
     check(s.music.id == 0x11 && s.music.playing, "then the room's music");
     const uint16_t at = s.music.voice[0].at;
+    const int score_at = s.score_at;
     sound_music(&s, &rom, 0x11);
-    check(s.music.voice[0].at == at && !s.music.starts, "the same music plays on");
+    check(s.music.voice[0].at == at && s.score_at == score_at && !s.music.starts, "the same music plays on");
     sound_music(&s, &rom, 0x18);
     check(s.music.id == 0x18 && s.music.starts, "other music starts at once");
     sound_music(&s, &rom, SOUND_DEATH);
@@ -50,14 +59,14 @@ static void check_flow(void) {
     check(s.music.id == 0x11, "after a jingle comes the last music asked for");
     sound_mute(&s, true);
     sound_step(&s, &rom);
-    check(s.written == 0x1111 && !run(300), "a shop is silent");
+    check(quiet() && !run(300), "a shop is silent");
     sound_effect(&s, &rom, SOUND_FOUND);
     check(run(30) > 0, "but for the effects");
     sound_mute(&s, false);
     check(run(300) > 0, "and the music comes back");
     sound_music(&s, &rom, SOUND_STOP);
     sound_step(&s, &rom);
-    check(s.written == 0x1111 && !run(300), "music can be stopped");
+    check(quiet() && !run(300), "music can be stopped");
     s.flows = false;
     sound_music(&s, &rom, SOUND_START);
     run(5);
@@ -65,7 +74,73 @@ static void check_flow(void) {
     check(s.music.id == 0x11, "the original's way cuts a jingle short");
 }
 
-static void check_loudness(void) {
+static uint32_t channel(int i) { return s.written >> i * 4 & 15; }
+
+/* An effect takes its channels and gives them back; the switch changes the music at once. */
+static void check_new(void) {
+    sound_init(&s);
+    s.flows = s.clean = s.arranged = true;
+    sound_music(&s, &rom, 0x14);
+    run(3);
+    check(s.scored && !s.sample.data && s.level < SCORE_LEVEL, "samples wait for their level");
+    run(400);
+    check(s.level == SCORE_LEVEL, "which comes");
+    sound_effect(&s, &rom, SOUND_COIN);
+    run(2);
+    const uint8_t period = s.reg[2];
+    bool kept = true;
+    for (int i = 0; i < 6; i++) sound_step(&s, &rom), kept &= !channel(0) || s.effect.voice[0].changed;
+    check(kept && period, "an effect keeps its channel");
+    int wait = 0;
+    while (channel(0) != 15 && wait < 60) sound_step(&s, &rom), wait++;
+    check(wait < 20 && (s.reg[2] | (s.reg[3] & 7) << 8) == s.score.square[0].period[s.score_at - 1], "and the music takes it back whole");
+    s.arranged = false;
+    sound_step(&s, &rom);
+    check(quiet() && !s.scored && s.music.id == 0x14, "the switch stops the new music");
+    check(run(200) > 5 && !s.level && !(s.reg[16] & 15), "and the original's plays");
+    s.arranged = true;
+    run(200);
+    check(s.scored && s.level == SCORE_LEVEL, "and back");
+    sound_music(&s, &rom, SOUND_BURNING);
+    run(100);
+    check(!s.scored && s.music.playing && !(s.reg[16] & 15) && !(s.reg[20] & 15), "a piece with no arrangement plays as it was");
+    sound_mute(&s, true);
+    sound_music(&s, &rom, 0x18);
+    run(50);
+    sound_mute(&s, false);
+    sound_step(&s, &rom);
+    check(s.written >> 16 == 0xDD && channel(0) == 15, "music heard again after a shop starts whole");
+}
+
+/* The original's notes must be in the arrangement, and at most a frame's worth of work goes into it. */
+static void check_scores(void) {
+    static Score score;
+    static SoundNote notes[2048];
+    int pieces = 0, found = 0, all = 0;
+    double most = 0;
+    for (int id = 1; id < SOUND_COUNT; id++) {
+        const clock_t from = clock();
+        if (!score_arrange(&score, &rom, id)) continue;
+        most = fmax(most, (double)(clock() - from) / CLOCKS_PER_SEC);
+        pieces++;
+        check(score.steps && score.steps <= SCORE_STEPS, "a piece's length");
+        for (int i = 0; i < 4; i++) for (int f = 0; f < score.steps; f++)
+            if (score.square[i].period[f] < 8 || score.square[i].period[f] > 2047 || !(score.square[i].volume[f] & 0x30)) check(false, "a square's values"), i = 4, f = SCORE_STEPS;
+        if (id == 0x03 || id == SOUND_BOSS || id == 0x27 || id == 0x11 || !score.loops) continue; /* no tune, or it is elsewhere */
+        const int count = sound_read(&rom, id, 0, id == 0x14 ? 864 : 384, notes, 2048);
+        for (int i = 0; i < count; i++) {
+            if (notes[i].period < 8 || notes[i].length < 4) continue;
+            const int have = score.square[0].period[notes[i].at + 3], off = have - notes[i].period;
+            all++;
+            found += (off < 0 ? -off : off) * 40 < notes[i].period + 40;
+        }
+    }
+    check(pieces == 25, "all have their arrangement");
+    check(found == all, "the tune is there note for note");
+    printf("%d new pieces, %d of %d notes of their tunes found, %.0f ms at most to arrange one\n", pieces, found, all, most * 1000);
+}
+
+static void check_loudness(bool arranged) {
     float most = 0;
     int silent = 0;
     for (int id = 1; id < SOUND_COUNT; id++) {
@@ -73,15 +148,14 @@ static void check_loudness(void) {
         float loudest = 0;
         sound_init(&s);
         s.clean = true;
+        s.arranged = arranged;
         apu_init(&apu);
         sound_music(&s, &rom, id);
         for (int n = 0; n < 3000; n++) {
             float out[APU_STEP_SAMPLES];
             if (n % 97 == 0) sound_effect(&s, &rom, SOUND_HURT + n % 3);
             sound_step(&s, &rom);
-            for (int i = 0; i < SOUND_REGISTERS; i++)
-                if (s.written >> i & 1) apu_write(&apu, i, s.reg[i]);
-            if (s.level_written) apu.level = s.level & 0x7F;
+            chip_write(&apu, &s);
             apu_run(&apu, out);
             for (int i = 0; i < APU_STEP_SAMPLES; i++) loudest = fmaxf(loudest, fabsf(out[i]));
         }
@@ -90,7 +164,7 @@ static void check_loudness(void) {
     }
     check(!silent, "something can be heard");
     check(most < 0.5f, "twice as loud still fits");
-    printf("loudest %.2f of 1, played twice as loud\n", most);
+    printf("%s music: loudest %.2f of 1, played twice as loud\n", arranged ? "new" : "original", most);
 }
 
 int main(int argc, char **argv) {
@@ -100,8 +174,12 @@ int main(int argc, char **argv) {
     fclose(f);
     const char *error;
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
-    check_flow();
-    check_loudness();
+    for (int arranged = 0; arranged < 2; arranged++) {
+        check_flow(arranged);
+        check_loudness(arranged);
+    }
+    check_new();
+    check_scores();
     for (int room = 0; room < 0x40; room++) check(sound_of_room(&rom, room, 255) < SOUND_COUNT, "every room has music");
     printf("%d problems\n", problems);
     return problems != 0;
