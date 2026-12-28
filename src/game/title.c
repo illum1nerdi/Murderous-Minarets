@@ -3,6 +3,8 @@
 #include "art.h"
 #include "buttons.h"
 #include "ending_art.h"
+#include "menu_art.h"
+#include "menu_draw.h"
 #include "title_art.h"
 
 #include <string.h>
@@ -26,7 +28,7 @@ static void play_music(Title *t, Game *g) {
 }
 
 void title_open(Title *t, Game *g, const Rom *rom, bool has_save) {
-    *t = (Title){ .open = true, .has_save = has_save, .choice = has_save ? TITLE_CONTINUE : TITLE_NEW_GAME, .before = 0xFF, .rise = STORY_RISE, .rest = STORY_LAST };
+    *t = (Title){ .open = true, .has_save = has_save, .choice = has_save ? TITLE_CONTINUE : TITLE_NEW_GAME, .before = 0xFF, .version = t->version, .rise = STORY_RISE, .rest = STORY_LAST };
     if (rom->release == ROM_JAPAN) t->rise = STORY_RISE_JAPAN, t->rest = STORY_LAST_JAPAN;
     g->jingle = g->effect = SOUND_NONE;
     play_music(t, g);
@@ -234,6 +236,15 @@ static void paint_new(const Title *t, const Game *g, const Rom *rom, const Logo 
     else if (t->scene != TITLE_WAIT || t->scene_clock / BLINK % 3 != 2) push_start(rom, out);
 }
 
+/* In the lower right corner, in our own letters, on whatever is there. */
+static void paint_version(const char *version, Picture out) {
+    enum { RIGHT = 246, TOP = 226 };
+    const int font = DIM_TEXT;
+    int x = RIGHT - (menu_text_length(version) + 1) * TILE;
+    menu_draw_tile(menu_font[font]['v' - ' '], GOLD, x, TOP, true, false, false, out);
+    for (; *version; version++) menu_draw_tile(menu_font[font][*version - ' '], GOLD, x += TILE, TOP, true, false, false, out);
+}
+
 void render_title(const Title *t, const Game *g, const Rom *rom, Picture out) {
     static Logo logo;
     static Picture whole;
@@ -247,6 +258,7 @@ void render_title(const Title *t, const Game *g, const Rom *rom, Picture out) {
     load_logo(rom, logo);
     if (painted(g)) paint_new(t, g, rom, logo, whole);
     else paint_original(t, rom, logo, whole);
+    if (t->version && *t->version && change_on(g, CHANGE_VERSION)) paint_version(t->version, whole);
     /* It comes down from above the screen. */
     const int up = t->scene == TITLE_SLIDE ? SLIDE_LENGTH - t->scene_clock : 0;
     memcpy(out[0], whole[up], (size_t)(VIEW_H - up) * VIEW_W);

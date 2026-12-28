@@ -18,7 +18,7 @@ static Rom rom;
 static Game g;
 static Menu m = { .look = &menu_look_ledger };
 static Pause p;
-static Display d = { .signal = SIGNAL_RCA, .window = 4, .window_w = 1170, .window_h = 960, .windows = true, .window_most = 5 };
+static Display d = { .signal = SIGNAL_RCA, .window = 4, .window_w = 1170, .window_h = 960, .windows = true, .window_most = 5, .updates = true };
 static uint8_t view[VIEW_H][VIEW_W];
 static const char *folder;
 static int problems;
@@ -178,7 +178,18 @@ static void check_options(void) {
         check((int)p.option == i, "down goes through all of them");
         press(BTN_DOWN);
     }
-    check(p.option == OPTION_GAMEPLAY, "and stops at the last");
+    check(p.option == OPTION_UPDATES, "and stops at the last");
+    check(press(BTN_A) == PAUSE_OPTION && !d.updates, "no more looking for updates");
+    save("options-updates");
+    d.launcher = true;
+    save("options-launcher");
+    check(press(0) == PAUSE_NOTHING && !d.updates && p.option == OPTION_CRT, "under RecompLauncher there is no such choice");
+    for (int i = 0; i < OPTION_COUNT; i++) press(BTN_DOWN);
+    check(p.option == OPTION_GAMEPLAY, "and it is passed over");
+    d.launcher = false;
+    press(BTN_DOWN);
+    check(p.option == OPTION_UPDATES && press(BTN_LEFT) == PAUSE_OPTION && d.updates, "looking for them again");
+    press(BTN_UP);
     check(press(BTN_A) == PAUSE_OPTION && modern_state(&g, MODERN_GAMEPLAY) == MODERN_OFF, "modern gameplay off");
     check(!change_on(&g, CHANGE_MINIMAP) && !change_on(&g, CHANGE_CHESTS) && !change_on(&g, CHANGE_DOOR), "with the rules, the small map and the fixes");
     check(change_on(&g, CHANGE_SAVE) && change_on(&g, CHANGE_WORLD_MAP) && change_on(&g, CHANGE_AREA_MAP) && change_on(&g, CHANGE_DUNGEON_MAP), "but the pages stay");
@@ -277,11 +288,11 @@ static void check_kept(void) {
     for (int n = 0; n < 64; n++) {
         Settings out;
         memset(&out, 0, sizeof out);
-        out.crt = n & 1, out.fullscreen = n & 2, out.signal = (SignalQuality)(n / 4 % SIGNAL_COUNT), out.window = WINDOW_LEAST + n % (WINDOW_MOST - 1);
+        out.crt = n & 1, out.fullscreen = n & 2, out.updates = n % 3 == 0, out.signal = (SignalQuality)(n / 4 % SIGNAL_COUNT), out.window = WINDOW_LEAST + n % (WINDOW_MOST - 1);
         for (int i = 0; i < MODERN_COUNT; i++) out.modern[i] = n >> (3 + i) & 1;
         settings_store(&out);
         s = settings_load();
-        bool same = s.crt == out.crt && s.fullscreen == out.fullscreen && s.signal == out.signal && s.window == out.window;
+        bool same = s.crt == out.crt && s.fullscreen == out.fullscreen && s.updates == out.updates && s.signal == out.signal && s.window == out.window;
         for (int i = 0; i < MODERN_COUNT; i++) same &= s.modern[i] == out.modern[i];
         check(same, "they come back as they were");
     }

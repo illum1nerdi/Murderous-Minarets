@@ -15,7 +15,7 @@
     }
   ],
   "start": {
-    "program": ["MurderousMinarets.exe", "MurderousMinarets", "MurderousMinarets-v0.1.1-Linux-x64.AppImage"],
+    "program": ["MurderousMinarets.exe", "MurderousMinarets", "MurderousMinarets-Linux-x64.AppImage"],
     "args": ["--game", "{input:game}"],
     "opens": "game"
   },

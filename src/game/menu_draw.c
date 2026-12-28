@@ -55,3 +55,16 @@ void menu_draw_help(const char *text, int row, uint8_t out[VIEW_H][VIEW_W]) {
         row++;
     }
 }
+
+void menu_draw_frame(int left, int top, int right, int bottom, bool bright, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { BLACK = 0x0F };
+    const uint8_t light = menu_palette[GOLD][bright ? 3 : 1], body = menu_palette[GOLD][bright ? 2 : 1];
+    for (int y = top; y <= bottom; y++)
+        for (int x = left; x <= right; x++) {
+            const int dx = x - left < right - x ? x - left : right - x, dy = y - top < bottom - y ? y - top : bottom - y;
+            if (dx + dy < 1) continue;
+            const int in = dx < dy ? dx : dy;
+            const bool stud = bright && dx >= 2 && dx <= 3 && dy >= 2 && dy <= 3;
+            out[y][x] = stud ? light : in == 0 ? (y == top || x == left ? light : body) : in == 1 && bright ? body : BLACK;
+        }
+}

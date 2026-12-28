@@ -32,7 +32,7 @@ void change_set_all(struct Game *game, bool on);
 /* As the player gets them: all on, but dying costs what it does in the original. */
 void change_defaults(struct Game *game);
 
-/* The three options for players, each for many switches: LOOK but the CRT, MUSIC, and all the
+/* The three options for players, each for many switches: LOOK but the CRT and the version, MUSIC, and all the
  * rest but the pause screen's own pages, so that he can still look at the map and save, and
  * what dying costs, which only the console changes. */
 typedef enum { MODERN_GRAPHICS, MODERN_MUSIC, MODERN_GAMEPLAY, MODERN_COUNT } Modern;

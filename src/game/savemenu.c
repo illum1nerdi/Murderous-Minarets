@@ -4,6 +4,7 @@
 #include "buttons.h"
 #include "item_art.h"
 #include "menu_art.h"
+#include "menu_draw.h"
 #include "world.h"
 
 #include <stdio.h>
@@ -63,8 +64,7 @@ void savemenu_answer(SaveMenu *m, Game *g, bool done, const SaveSlot slot[SAVE_S
 
 typedef uint8_t Picture[VIEW_H][VIEW_W];
 
-enum { WHITE_TEXT, GOLD_TEXT };
-enum { GOLD = 0, RED = 1, BLACK = 0x0F, TILE = 8, SLOT_ROWS = 7, FIRST_ROW = SAVEMENU_TOP / TILE, LINE_ROW = 26, TEXT_COL = 5, LEFT = 8, RIGHT = 247 };
+enum { BLACK = 0x0F, TILE = 8, SLOT_ROWS = 7, FIRST_ROW = SAVEMENU_TOP / TILE, LINE_ROW = 26, SLOT_COL = 5, LEFT = 8, RIGHT = 247 };
 
 static void draw_tile(int number, int palette, bool dim, int x, int y, Picture out) {
     const uint8_t *tile = menu_tile[number];
@@ -79,19 +79,6 @@ static void draw_words(const char *text, int col, int row, int font, bool dim, P
     int count = 0;
     for (; text[count]; count++) draw_tile(menu_font[font][buttons_letter(text[count]) - ' '], GOLD, dim, (col + count) * TILE, row * TILE, out);
     buttons_draw(text, count, col * TILE, row * TILE, out);
-}
-
-/* The status bar's gold frame, or a dull one. */
-static void draw_frame(int top, int bottom, bool bright, Picture out) {
-    const uint8_t light = menu_palette[GOLD][bright ? 3 : 1], body = menu_palette[GOLD][bright ? 2 : 1];
-    for (int y = top; y <= bottom; y++)
-        for (int x = LEFT; x <= RIGHT; x++) {
-            const int dx = x - LEFT < RIGHT - x ? x - LEFT : RIGHT - x, dy = y - top < bottom - y ? y - top : bottom - y;
-            if (dx + dy < 1) continue;
-            const int in = dx < dy ? dx : dy;
-            const bool stud = bright && dx >= 2 && dx <= 3 && dy >= 2 && dy <= 3;
-            out[y][x] = stud ? light : in == 0 ? (y == top || x == LEFT ? light : body) : in == 1 && bright ? body : BLACK;
-        }
 }
 
 static void draw_icon(const Rom *rom, int item, int x, int y, Picture out) {
@@ -113,22 +100,22 @@ static void draw_slot(const SaveMenu *m, const Rom *rom, int place, bool here, P
     static const uint8_t shown[4] = { WORN_SWORD, WORN_HELMET, WORN_SHIELD, WORN_ARMOR };
     const SaveSlot *slot = &m->slot[place];
     const int row = FIRST_ROW + place * SLOT_ROWS;
-    draw_frame(row * TILE + 1, (row + SLOT_ROWS) * TILE - 2, here, out);
+    menu_draw_frame(LEFT, row * TILE + 1, RIGHT, (row + SLOT_ROWS) * TILE - 2, here, out);
     char text[24];
     snprintf(text, sizeof text, "%d", place + 1);
     draw_words(text, 2, row + 1, GOLD_TEXT, !here, out);
     if (here && (m->clock >> 4 & 3) != 3) draw_tile(menu_bell[1][0], RED, false, 2 * TILE, (row + 3) * TILE, out);
     if (slot->state != SLOT_GOOD) {
-        draw_words(slot->state == SLOT_EMPTY ? "Empty" : "Can't be read", TEXT_COL, row + 3, WHITE_TEXT, !here, out);
+        draw_words(slot->state == SLOT_EMPTY ? "Empty" : "Can't be read", SLOT_COL, row + 3, WHITE_TEXT, !here, out);
         return;
     }
-    draw_words(area_name[slot->area], TEXT_COL, row + 1, GOLD_TEXT, !here, out);
+    draw_words(area_name[slot->area], SLOT_COL, row + 1, GOLD_TEXT, !here, out);
     const unsigned minutes = slot->seconds / 60;
     const int count = snprintf(text, sizeof text, "%u:%02u", minutes / 60, minutes % 60);
     draw_words(text, TIME_END - count, row + 1, WHITE_TEXT, !here, out);
     snprintf(text, sizeof text, "HP %d/%d", slot->hp, slot->hp_max);
-    draw_words(text, TEXT_COL, row + 3, WHITE_TEXT, !here, out);
-    draw_bells(slot, TEXT_COL, row + 5, out);
+    draw_words(text, SLOT_COL, row + 3, WHITE_TEXT, !here, out);
+    draw_bells(slot, SLOT_COL, row + 5, out);
     for (int i = 0; i < 4; i++)
         if (slot->worn[shown[i]]) draw_icon(rom, slot->worn[shown[i]], ICONS_X + i * ICONS_APART, (row + 3) * TILE + 4, out);
 }
@@ -151,6 +138,6 @@ void render_savemenu(const SaveMenu *m, const Rom *rom, bool active, Picture out
     memset(out[m->use == SAVEMENU_SAVE ? SAVEMENU_TOP : 0], BLACK, (size_t)(VIEW_H - (m->use == SAVEMENU_SAVE ? SAVEMENU_TOP : 0)) * VIEW_W);
     if (m->use == SAVEMENU_LOAD) draw_words("LOAD GAME", 12, 1, GOLD_TEXT, false, out);
     for (int i = 0; i < SAVE_SLOTS; i++) draw_slot(m, rom, i, active && i == m->place, out);
-    draw_frame(LINE_ROW * TILE - 12, LINE_ROW * TILE + 19, true, out);
+    menu_draw_frame(LEFT, LINE_ROW * TILE - 12, RIGHT, LINE_ROW * TILE + 19, true, out);
     draw_words(line(m, active), 2, LINE_ROW, GOLD_TEXT, false, out);
 }
