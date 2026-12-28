@@ -1,5 +1,8 @@
 #include "minimap.h"
 
+#include "finds.h"
+#include "world.h"
+
 enum { COLS = 5, ROWS = 3, SIZE = 8, EDGE = 4, WIDTH = COLS * SIZE + EDGE * 2, HEIGHT = ROWS * SIZE + EDGE * 2, LEFT = 248 - WIDTH, TOP = 16 };
 
 /* Colors the sprite palettes hold in every room, so the NES needs no new ones. */
@@ -89,6 +92,15 @@ static void draw_square(Pen pen, const Game *g, MapPlace at, int x, int y, bool 
     draw_mark(pen, x, y, mark);
 }
 
+/* Around a square, over the edges of the ones beside it. */
+static void draw_ring(Pen pen, int x, int y, int color) {
+    enum { RING = SIZE + 2 };
+    box(pen, x - 1, y - 1, RING, 1, color);
+    box(pen, x - 1, y + SIZE, RING, 1, color);
+    box(pen, x - 1, y - 1, 1, RING, color);
+    box(pen, x + SIZE, y - 1, 1, RING, color);
+}
+
 static void draw_frame(Pen pen) {
     box(pen, 1, 0, WIDTH - 2, HEIGHT, WHITE);
     box(pen, 0, 1, WIDTH, HEIGHT - 2, WHITE);
@@ -102,6 +114,8 @@ void render_minimap(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     const MapPlace here = map_place(&g->map, g->map.room, g->map.screen);
     draw_frame(pen);
     if (here.sheet < 0) return;
+    const int glow = here.sheet >= SHEET_DUNGEON_1 ? exit_glow(g, g->clock) : 0;
+    int exit_x = 0, exit_y = 0; /* where the way out is in view */
     for (int row = 0; row < ROWS; row++) {
         const MapPlace start = row == ROWS / 2 ? here : map_beside(here, row < ROWS / 2 ? SIDE_UP : SIDE_DOWN);
         for (int way = 0; way < 2; way++) {
@@ -109,8 +123,10 @@ void render_minimap(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
             for (int step = 0; step <= COLS / 2; step++) {
                 const int col = COLS / 2 + (way ? -step : step);
                 draw_square(pen, g, at, EDGE + col * SIZE, EDGE + row * SIZE, step == 0 && row == ROWS / 2);
+                if (glow && map_square(at).screen == MAZE_WAY_OUT) exit_x = EDGE + col * SIZE, exit_y = EDGE + row * SIZE;
                 at = map_beside(at, way ? SIDE_LEFT : SIDE_RIGHT);
             }
         }
     }
+    if (exit_x) draw_ring(pen, exit_x, exit_y, glow);
 }

@@ -30,10 +30,11 @@ typedef struct {
     uint8_t seed, cell;   /* its starting number, and the cell he is in */
     uint8_t maze_reach[MAZE_CELLS / 8]; /* its cells that can be walked to: some are walled off */
     uint16_t dungeon_maps, compasses;   /* found so far, one bit for each dungeon, as in entrances */
+    uint16_t exits_shown;               /* by the Fire Magic, in the same way */
     uint8_t maze_kills[ENTRANCE_COUNT]; /* enemies slain in each dungeon, up to when the finds are certain */
     Dropped dropped[ENTRANCE_COUNT][FIND_KINDS]; /* by DungeonFind - 1 */
     uint8_t chests_broken[ENTRANCE_COUNT][MAZE_CELLS / 8];
-    bool no_finds, no_chests; /* the Maps and Compasses, or the chests, are switched off: see changes.def */
+    bool no_finds, no_chests, no_fire; /* the Maps and Compasses, the chests, or what the Fire Magic shows, are switched off: see changes.def */
 } Map;
 
 typedef struct {
@@ -68,14 +69,17 @@ bool map_entrance(const Map *map, MapSquare square);
 /* How much of a screen the maps may show. */
 typedef enum {
     SEEN_NO,
-    SEEN_ON_MAP, /* only on this dungeon's Map: drawn in grey */
+    SEEN_ON_MAP, /* only on this dungeon's Map, or shown by the Fire Magic: drawn in grey */
     SEEN_VISITED
 } MapSeen;
 MapSeen map_seen(const Map *map, int room, int screen);
 
-/* What this dungeon's Compass marks on a square, visited or not. */
+/* What this dungeon's Compass marks on a square, visited or not; the Fire Magic marks the exit too. */
 typedef enum { MARK_NONE, MARK_SHOP, MARK_ITEM, MARK_EXIT } MapMark;
 MapMark map_mark(const Map *map, MapSquare square);
+
+/* Whether the Fire Magic has shown the way out of the dungeon he is in. */
+bool map_exit_shown(const Map *map);
 
 /* The Map or else the Compass that was dropped in a cell of the dungeon he is in; a DungeonFind. */
 int map_find(const Map *map, int cell);

@@ -253,6 +253,37 @@ int main(int argc, char **argv) {
     }
     check(game.map.dungeon_maps == 0x3FF && game.map.compasses == 0x3FF, 0, "not every item is kept");
 
+    /* The Fire Magic shows the way out, and nothing else, with neither Map nor Compass. */
+    static uint8_t before[VIEW_H][VIEW_W];
+    game_start(&game, &rom);
+    game_step(&game, &rom, 0);
+    item_take(&game, ITEM_FIRE_MAGIC);
+    item_use(&game, &rom, 0);
+    check(!game.map.exits_shown, 0, "the Fire Magic works outside a dungeon");
+    enter(0, 0xEF);
+    check(!exit_glow(&game, 0), 0, "a wasted Fire Magic glows");
+    render_minimap(&game, before);
+    save(0, "fire-before-room", false);
+    save(0, "fire-before-full", true);
+    render_minimap(&game, before);
+    item_take(&game, ITEM_FIRE_MAGIC);
+    item_use(&game, &rom, 0);
+    render_minimap(&game, view);
+    check(memcmp(before, view, sizeof view) != 0, 0, "the minimap does not show the way out");
+    check(count_seen(SEEN_ON_MAP) == 1 && map_seen(&game.map, ROOM_MAZE, MAZE_WAY_OUT) == SEEN_ON_MAP, 0, "the Fire Magic shows the wrong cells");
+    check(count_marks(MARK_EXIT) == 1 && count_marks(MARK_SHOP) == 0 && count_marks(MARK_ITEM) == 0, 0, "the Fire Magic marks the wrong cells");
+    check(exit_glow(&game, 0) && exit_glow(&game, 0) != exit_glow(&game, 16), 0, "the way out does not glow");
+    save(0, "fire-room", false);
+    save(0, "fire-full", true);
+    enter(1, 0xEF);
+    check(!map_exit_shown(&game.map) && count_seen(SEEN_ON_MAP) == 0, 1, "the Fire Magic works in another dungeon");
+    game_enter(&game, &rom, (Warp){ .mode = MODE_WIDE, .room = 0x00, .spawn = 0x16, .screen = 1 });
+    enter(0, 0xEF);
+    check(!exit_glow(&game, 0) && count_seen(SEEN_ON_MAP) == 1 && count_marks(MARK_EXIT) == 1, 0, "the way out is forgotten, or glows on");
+    save(0, "fire-later-full", true);
+    change_set(&game, CHANGE_FIRE_MAGIC, false);
+    check(count_seen(SEEN_ON_MAP) == 0 && count_marks(MARK_EXIT) == 0, 0, "the way out shows though switched off");
+
     /* Switched off, nothing counts or drops. */
     game_start(&game, &rom);
     change_set(&game, CHANGE_MAP_ITEMS, false);

@@ -76,7 +76,10 @@ static void take_effect(Game *g, const Rom *rom, int item) {
     Inventory *inv = &g->inv;
     switch (item) {
     case ITEM_MAGIC_KEY: inv->magic_key = true; break;
-    case ITEM_FIRE_MAGIC: inv->fire_magic = true; break;
+    case ITEM_FIRE_MAGIC:
+        inv->fire_magic = true;
+        if (g->room.id == ROOM_MAZE || g->room.id == ROOM_MAZE_SHOP) g->map.exits_shown |= (uint16_t)(1u << g->map.dungeon);
+        break;
     case ITEM_HYPER_BOOTS: inv->boots = true; break;
     case ITEM_FIGURE: inv->spell[SPELL_FIGURE] = 1; break;
     case ITEM_BLUE_CRYSTAL: inv->blue_crystal = true; break;

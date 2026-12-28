@@ -19,7 +19,7 @@ typedef enum {
 
     ITEM_MAGIC_KEY,     /* the sliding doors in room 2C (enemy kinds 29 and 2A) stay open */
     ITEM_EVIL_BELL,     /* nothing when used */
-    ITEM_FIRE_MAGIC,    /* in a dungeon, until he leaves it: fires mark the rooms of the last row and column */
+    ITEM_FIRE_MAGIC,    /* in a dungeon, until he leaves it: the maps show its way out */
     ITEM_HYPER_BOOTS,   /* neither slow floors nor diagonal steps slow him */
     ITEM_FIGURE,        /* for 16 s the tall enemies stop moving (kinds 0C, 24, 26, 27 and 47 to 4A) */
 

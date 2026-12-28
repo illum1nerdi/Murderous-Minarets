@@ -145,3 +145,9 @@ void render_found(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         }
     worldmap_text(text, left + 8, TOP + 8, out);
 }
+
+int exit_glow(const Game *g, unsigned clock) {
+    enum { GOLD = 0x27, PALE = 0x37, FLICKER = 16 };
+    if (!g->inv.fire_magic || !map_exit_shown(&g->map)) return 0;
+    return clock / FLICKER % 2 ? PALE : GOLD;
+}

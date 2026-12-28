@@ -95,8 +95,13 @@ static bool can_reach(const Map *map, int cell) {
     return map->maze_reach[cell / 8] >> cell % 8 & 1;
 }
 
+bool map_exit_shown(const Map *map) {
+    return !map->no_fire && map->exits_shown >> map->dungeon & 1;
+}
+
 MapSeen map_seen(const Map *map, int room, int screen) {
     if (map_visited(map, room, screen)) return SEEN_VISITED;
+    if (room == ROOM_MAZE && screen == MAZE_WAY_OUT && map_exit_shown(map)) return SEEN_ON_MAP;
     return room == ROOM_MAZE && dungeon_bit(map->dungeon_maps, map) && can_reach(map, screen) ? SEEN_ON_MAP : SEEN_NO;
 }
 
@@ -116,7 +121,9 @@ bool map_chest(const Map *map, int cell) {
 }
 
 MapMark map_mark(const Map *map, MapSquare square) {
-    if (square.room != ROOM_MAZE || !dungeon_bit(map->compasses, map) || !can_reach(map, square.screen)) return MARK_NONE;
+    if (square.room != ROOM_MAZE) return MARK_NONE;
+    if (!dungeon_bit(map->compasses, map)) return square.screen == MAZE_WAY_OUT && map_exit_shown(map) ? MARK_EXIT : MARK_NONE;
+    if (!can_reach(map, square.screen)) return MARK_NONE;
     if (map_find(map, square.screen) != FIND_NONE || map_chest(map, square.screen)) return MARK_ITEM;
     switch (maze_cell(map->seed, (uint8_t)square.screen).ring) {
     case RING_SHOP: return MARK_SHOP;

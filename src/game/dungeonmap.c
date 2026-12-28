@@ -56,6 +56,15 @@ static void draw_key(int mark, int line, uint8_t out[VIEW_H][VIEW_W]) {
     worldmap_text(MARKS[mark].name, PANEL_X + 9, KEY_Y + line * KEY_STEP, out);
 }
 
+/* Two dots wide around a cell, over the edges of the ones beside it: two sprites of 8x16. */
+static void draw_ring(int x, int y, int color, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { WIDE = SIZE + 4 };
+    box(x - 2, y - 2, WIDE, 2, color, out);
+    box(x - 2, y + SIZE, WIDE, 2, color, out);
+    box(x - 2, y - 2, 2, WIDE, color, out);
+    box(x + SIZE, y - 2, 2, WIDE, color, out);
+}
+
 bool in_dungeon(const Game *g) {
     return g->room.id == ROOM_MAZE || g->room.id == ROOM_MAZE_SHOP;
 }
@@ -88,11 +97,16 @@ void render_dungeonmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W
         if (mark != MARK_NONE) draw_mark(mark, x + 2, y + 2, out);
     }
 
+    const int glow = exit_glow(g, clock);
+    if (glow) draw_ring(LEFT + MAZE_WAY_OUT % MAZE_SIZE * SIZE, TOP + (MAZE_SIZE - 1 - MAZE_WAY_OUT / MAZE_SIZE) * SIZE, glow, out);
+
     if (map->dungeon_maps >> map->dungeon & 1) draw_find(FIND_MAP, PANEL_X, ITEMS_Y, out);
     draw_key(MARK_YOU, 0, out);
     if (map->compasses >> map->dungeon & 1) {
         draw_find(FIND_COMPASS, PANEL_X + 20, ITEMS_Y, out);
         for (int mark = MARK_SHOP; mark <= MARK_EXIT; mark++) draw_key(mark, mark, out);
+    } else if (map_exit_shown(map)) {
+        draw_key(MARK_EXIT, 1, out);
     }
     worldmap_text("A FOR", PANEL_X, HINT_Y, out);
     worldmap_text("WORLD", PANEL_X, HINT_Y + 12, out);

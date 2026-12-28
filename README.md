@@ -124,7 +124,15 @@ of `src/game/finds.h`.
 
 The Map adds every cell you can walk to, in grey until you visit it. The Compass marks
 shops (red houses), items, chests and the exit (a green arrow), visited or not. Both work on
-the minimap and on the dungeon's full-screen map. `build/finds_check` with the ROM's path
+the minimap and on the dungeon's full-screen map. Without the Map, the Compass's marks stand
+alone on the black.
+
+Fire Magic, used in a dungeon, puts its exit on both maps, with or without the Map and the
+Compass. A golden ring glows around it until he leaves the dungeon, and the exit stays on
+that dungeon's maps after. In the original, fires burn in the rooms in line with the exit
+instead (`firemagic`).
+
+`build/finds_check` with the ROM's path
 slays enemies in every dungeon, checks the odds, takes both and checks what the maps show.
 
 ## Camera

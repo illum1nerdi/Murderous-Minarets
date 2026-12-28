@@ -19,6 +19,9 @@ void finds_show_item(Game *game, int item);
 /* True while he holds up what he found; everything else waits. */
 bool finds_hold(Game *game);
 
+/* The Fire Magic burns, so the maps draw a glowing ring around the way out: its color at this moment, or 0. */
+int exit_glow(const Game *game, unsigned clock);
+
 /* A 16x16 picture of a DungeonFind. */
 void draw_find(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 

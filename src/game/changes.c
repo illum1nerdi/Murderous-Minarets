@@ -19,6 +19,7 @@ bool change_on(const Game *g, Change change) {
 
 void change_refresh(Game *g) {
     g->map.no_finds = !change_on(g, CHANGE_MAP_ITEMS);
+    g->map.no_fire = !change_on(g, CHANGE_FIRE_MAGIC);
     g->map.no_chests = !change_on(g, CHANGE_CHESTS);
 }
 
