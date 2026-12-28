@@ -18,7 +18,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 **Looks**
 - The prince, enemies, bosses, items and rooms are repainted in the style of the NES's last years. F9 flips between them and the original's at any time.
 - A status bar shows health, sword, money, spells and the seven bells.
-- The picture can look like a CRT television's, or be plain pixels.
+- The picture can look like a CRT television's, through an RF, RCA, S-Video (SVHS) or RGB cable, or be plain pixels.
 
 **Sounds**
 - 25 of the pieces of music have new arrangements around the original's tunes, with sampled bass and drums. They keep to what an NES cartridge with an MMC5 chip could play.
@@ -38,7 +38,8 @@ Beyond the original's rooms, enemies, bosses, items and music:
 **Fixes**
 - Many of the original's bugs are gone, such as a door that led back into its own room.
 
-Do you prefer the original's way? Nearly every change has its own switch in the
+Do you prefer the original's way? The Options page of the pause screen turns the modern
+graphics, music and gameplay off, each on its own. Nearly every single change also has a switch in the
 [debug console](#debug-console).
 
 ## Getting started
@@ -86,9 +87,10 @@ this once.
 |---|---|
 | `--no-crt` | Starts with plain pixels |
 | `--old-art` | Starts with the original's graphics |
-| `--fullscreen` | Starts in full screen |
+| `--fullscreen`, `--windowed` | Starts in full screen, or in a window |
+| `--options FILE` | Keeps the options in another file |
 | `--game FILE` | Plays with this ROM |
-| `--save FILE` | Keeps the saved game in another file |
+| `--save FILE` | Keeps the saved games in other files: FILE, FILE2 and FILE3 |
 
 ### RecompLauncher
 
@@ -138,11 +140,17 @@ Controller buttons go by their place, so they are the same on every brand.
 | Throw your sword | Bottom or left face button | Z or Space |
 | Raise your shield, while held | Right face button | X |
 | Open or close the map | Back (Select) | M or Backspace |
-| Status screen, which pauses the game | Start | Enter |
+| Pause screen, on the inventory | Start | Enter |
 | Trade, close to a merchant | Bottom face button | Z |
+
+The pause screen has four pages, Inv, Map, Opts and Save, with buttons across the top. Up from the top
+of a page goes to them, Left and Right switch, and Down goes back in. On a phone you can tap them.
 
 | On a screen | Controller | Keyboard |
 |---|---|---|
+| Pause screen: next page or the one before | Shoulder buttons | E, Q |
+| Map: next page or the one before | Left and right | Left and right |
+| Options: choose, change | Up and down, left and right | Up and down, left and right |
 | Status: wear or use an item | Bottom face button | Z |
 | Status: drop it for good (press twice) | Right face button | X |
 | Shop: buy, leave | Bottom, right face button | Z, X |
@@ -166,13 +174,29 @@ Seven towers rise around the courtyard. At the top of each, a boss guards a bell
 the bell and carry it into the Holy Flame in the courtyard, which burns it and heals you. When
 all seven have burned, a gate opens in the first room, and the last three bosses wait behind it.
 
-- **Save on the map.** There is one saved game, and Continue on the title screen loads it. You start again where you came into the room you saved in.
+- **Save on the map.** There are three slots, and each game keeps to its own. On the title screen, Continue goes on from the latest save and Load lets you pick one. You start again where you came into the room you saved in.
 - **Watch the floor.** Ten dungeons lie under hidden spots in the floor, and each is a maze of 256 cells. The glowing rings on a dungeon's floor lead to a shop, back to the castle or nowhere. The broken edges of some castle floors are deadly.
 - **Break the chests.** A sword opens them, and the coins inside pay for better gear.
 - **Expect it to get harder.** Worse creatures move in after the third bell and again after the fifth.
 
-Your saved game is `%APPDATA%\Murderous Minarets\game.sav` on Windows and
-`~/.local/share/Murderous Minarets/game.sav` on Linux. Copy that file to back it up.
+Your saved games are `game.sav`, `game2.sav` and `game3.sav`, in `%APPDATA%\Murderous Minarets` on Windows and
+`~/.local/share/Murderous Minarets` on Linux. Copy those files to back them up.
+
+## Options
+
+Press Start and go to Opts. What you choose there is kept for the next start.
+
+| Option | |
+|---|---|
+| CRT Filter | The look of an old television. F10 does the same |
+| Signal | The cable to that television, from worst to best: RF, RCA, SVHS (S-Video), RGB |
+| Display | Fullscreen or Window. F11 does the same. Not on Android |
+| Window Size | From 585x480 up to what fits your screen |
+| Modern Graphics | The new art, title and status bar, or the original's |
+| Modern Music | The new arrangements, or the original's music |
+| Modern Gameplay | The new rules, minimap and fixes, or the original's. The map and saving stay either way |
+
+If you change single switches in the debug console, an option can say Partly.
 
 ## Debug console
 

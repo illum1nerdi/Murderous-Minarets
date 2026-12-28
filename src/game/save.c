@@ -42,7 +42,7 @@ static void flags(Tape *t, bool *const flag[], int count) {
 }
 
 /* Adding, removing or moving anything here takes a new SAVE_VERSION. */
-static void fields(Tape *t, Game *g) {
+static void fields(Tape *t, Game *g, int version, uint16_t *order) {
     Warp *in = &g->entered;
     byte(t, &in->mode);
     byte(t, &in->room);
@@ -91,6 +91,13 @@ static void fields(Tape *t, Game *g) {
             byte(t, &drop->y);
         }
     }
+    if (version < 2) return;
+    uint16_t low = (uint16_t)g->played, high = (uint16_t)(g->played >> 16);
+    word(t, &low);
+    word(t, &high);
+    g->played = low | (uint32_t)high << 16;
+    byte(t, &g->own_slot);
+    word(t, order);
 }
 
 /* CRC-16 (CCITT). */
@@ -112,31 +119,89 @@ SaveAnswer save_check(const Game *g) {
     return SAVE_READY;
 }
 
-void save_store(const Game *g, uint8_t out[SAVE_SIZE]) {
+void save_store(const Game *g, uint16_t order, uint8_t out[SAVE_SIZE]) {
     static Game copy; /* writing changes nothing, but the fields are gone over the same way as for reading */
     copy = *g;
     memset(out, 0, SAVE_SIZE);
     out[0] = out[1] = 'M';
     out[2] = SAVE_VERSION;
     Tape tape = { .at = out + SAVE_HEAD };
-    fields(&tape, &copy);
+    fields(&tape, &copy, SAVE_VERSION, &order);
     const uint16_t sum = checksum(out + SAVE_HEAD, SAVE_SIZE - SAVE_HEAD);
     out[SUM_AT] = (uint8_t)sum;
     out[SUM_AT + 1] = (uint8_t)(sum >> 8);
 }
 
 bool save_good(const uint8_t *data, size_t size) {
-    return size == SAVE_SIZE && data[0] == 'M' && data[1] == 'M' && data[2] == SAVE_VERSION &&
-           checksum(data + SAVE_HEAD, SAVE_SIZE - SAVE_HEAD) == (data[SUM_AT] | data[SUM_AT + 1] << 8);
+    if (size < SAVE_HEAD || data[0] != 'M' || data[1] != 'M') return false;
+    if (!(data[2] == 1 && size == SAVE_SIZE_1) && !(data[2] == SAVE_VERSION && size == SAVE_SIZE)) return false;
+    return checksum(data + SAVE_HEAD, (int)size - SAVE_HEAD) == (data[SUM_AT] | data[SUM_AT + 1] << 8);
+}
+
+/* Good bytes into a game, which keeps what they don't say. */
+static void read_fields(Game *g, const uint8_t *data, size_t size, uint16_t *order) {
+    uint8_t copy[SAVE_SIZE];
+    memcpy(copy, data, size);
+    Tape tape = { .at = copy + SAVE_HEAD, .loading = true };
+    fields(&tape, g, data[2], order);
+}
+
+/* As the world map names it; a dungeon's shops count as the dungeon. */
+static uint8_t area_of(const Game *g) {
+    const int room = g->entered.room, area = world_area(room);
+    if (room == ROOM_MAZE || room == ROOM_MAZE_SHOP) return (uint8_t)(AREA_DUNGEON_1 + g->map.dungeon);
+    if (area >= AREA_TOWER_1 && area <= AREA_TOWER_7 && g->map.sheet >= 1 && g->map.sheet <= 7) return (uint8_t)(AREA_TOWER_1 + g->map.sheet - 1);
+    return (uint8_t)area;
+}
+
+SaveSlot save_describe(const uint8_t *data, size_t size) {
+    enum { STEPS_A_SECOND = 60 };
+    if (!data) return (SaveSlot){ .state = SLOT_EMPTY };
+    if (!save_good(data, size)) return (SaveSlot){ .state = SLOT_BAD };
+    static Game g;
+    SaveSlot slot = { .state = SLOT_GOOD };
+    memset(&g, 0, sizeof g);
+    read_fields(&g, data, size, &slot.order);
+    slot.area = area_of(&g);
+    slot.hp = g.hp;
+    slot.hp_max = g.hp_max;
+    slot.coins = g.coins;
+    slot.bells_taken = g.bells_taken;
+    slot.bells_burned = g.bells_burned;
+    memcpy(slot.worn, g.inv.worn, sizeof slot.worn);
+    slot.seconds = g.played / STEPS_A_SECOND;
+    return slot;
+}
+
+int save_latest(const SaveSlot slot[SAVE_SLOTS]) {
+    int latest = -1;
+    for (int i = 0; i < SAVE_SLOTS; i++)
+        if (slot[i].state == SLOT_GOOD && (latest < 0 || slot[i].order > slot[latest].order)) latest = i;
+    return latest;
+}
+
+uint16_t save_next_order(const SaveSlot slot[SAVE_SLOTS]) {
+    const int latest = save_latest(slot);
+    return latest < 0 ? 1 : (uint16_t)(slot[latest].order + 1);
+}
+
+int save_pick(const Game *g, const SaveSlot slot[SAVE_SLOTS], bool *asks) {
+    *asks = false;
+    if (g->own_slot) return g->own_slot - 1;
+    int oldest = 0;
+    for (int i = 0; i < SAVE_SLOTS; i++) {
+        if (slot[i].state == SLOT_EMPTY) return i;
+        if (slot[i].order < slot[oldest].order) oldest = i;
+    }
+    *asks = true;
+    return oldest;
 }
 
 bool save_load(Game *g, const Rom *rom, const uint8_t *data, size_t size) {
     if (!save_good(data, size)) return false;
-    uint8_t copy[SAVE_SIZE];
-    memcpy(copy, data, sizeof copy);
+    uint16_t order;
     game_start(g, rom);
-    Tape tape = { .at = copy + SAVE_HEAD, .loading = true };
-    fields(&tape, g);
+    read_fields(g, data, size, &order);
 
     const uint8_t *worn = g->inv.worn;
     g->inv.defense = (uint8_t)(item_defense(rom, worn[WORN_HELMET], worn[WORN_SHIELD], worn[WORN_ARMOR]) + g->inv.agate);
@@ -148,7 +213,6 @@ bool save_load(Game *g, const Rom *rom, const uint8_t *data, size_t size) {
     in.cell = g->map.cell;
     if (in.room == ROOM_MAZE_SHOP) maze_enter(g, rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = in.dungeon, .cell = in.cell });
     game_enter(g, rom, in);
-    g->own_save = true;
     return true;
 }
 
@@ -159,10 +223,10 @@ static int length_of(const char *text) {
 }
 
 /* Both maps leave these places free; tests/save_check.c looks. */
-void render_save_note(SaveNote note, bool dungeon_map, uint8_t out[VIEW_H][VIEW_W]) {
+void render_save_note(SaveNote note, int slot, bool dungeon_map, uint8_t out[VIEW_H][VIEW_W]) {
     static const char *const text[] = {
-        [SAVE_NOTE_DONE] = "GAME SAVED", [SAVE_NOTE_FAILED] = "SAVING FAILED", [SAVE_NOTE_NOT_NOW] = "NOT NOW",
-        [SAVE_NOTE_TAKE_BELL] = "TAKE THE BELL", [SAVE_NOTE_REPLACE] = "REPLACE OLD SAVE",
+        [SAVE_NOTE_DONE] = "SAVED IN SLOT ", [SAVE_NOTE_FAILED] = "SAVING FAILED", [SAVE_NOTE_NOT_NOW] = "NOT NOW",
+        [SAVE_NOTE_TAKE_BELL] = "TAKE THE BELL", [SAVE_NOTE_REPLACE] = "REPLACE SLOT ",
     };
     enum { LETTER = 8, LONGEST = 18, BLANK = 0x0F };
     const bool asks = note == SAVE_NOTE_REPLACE;
@@ -177,5 +241,8 @@ void render_save_note(SaveNote note, bool dungeon_map, uint8_t out[VIEW_H][VIEW_
     /* In place of the name: in the middle of the dungeon's map, or in the world map's frame. */
     const int middle = dungeon_map ? 104 : 128, top = TABS_H + (dungeon_map ? 0 : 16);
     for (int y = top; y < top + LETTER; y++) memset(&out[y][middle - LONGEST * LETTER / 2], BLANK, LONGEST * LETTER);
-    worldmap_text(text[note], middle - length_of(text[note]) / 2 * LETTER, top, out);
+    const bool numbered = asks || note == SAVE_NOTE_DONE;
+    const int length = length_of(text[note]), left = middle - (length + numbered) / 2 * LETTER;
+    worldmap_text(text[note], left, top, out);
+    if (numbered) worldmap_text((const char[]){ (char)('1' + slot), 0 }, left + length * LETTER, top, out);
 }

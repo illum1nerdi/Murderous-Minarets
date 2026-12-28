@@ -552,4 +552,5 @@ void game_step(Game *g, const Rom *rom, uint8_t buttons) {
     g->seed ^= g->seed >> 17;
     g->seed ^= g->seed << 5;
     game_step_with(g, rom, buttons, (uint8_t)(g->seed >> 8));
+    g->played++;
 }

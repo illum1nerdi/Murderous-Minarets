@@ -194,7 +194,7 @@ void render_pause(const Pause *p, const Menu *m, const Display *d, const Game *g
     case TAB_MAP:
         if (p->dungeon_map) render_dungeonmap(g, p->map.clock, out);
         else render_worldmap(g, &p->map, out);
-        if (change_on(g, CHANGE_SAVE)) render_save_note(p->note, p->dungeon_map, out);
+        if (change_on(g, CHANGE_SAVE)) render_save_note(p->note, p->note_slot, p->dungeon_map, out);
         break;
     case TAB_OPTS: render_options(d, g, p->option, p->on_row, out); break;
     default: render_save(p, out); break;

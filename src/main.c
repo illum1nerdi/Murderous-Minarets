@@ -5,6 +5,7 @@
 #include "game/ending.h"
 #include "game/minimap.h"
 #include "game/pause.h"
+#include "game/savemenu.h"
 #include "game/status.h"
 #include "game/title.h"
 #include "platform/askrom.h"
@@ -47,12 +48,16 @@ static Settings settings;
 
 static Title title;
 
+/* The list of saves, over the title. */
+static SaveMenu load_menu;
+static bool load_open;
+
 /* The game waits until Start: a controller was unplugged, or a phone showed something else. */
 static bool paused;
 
 static Touch touch;
 
-static Console console = { .load = savefile_load };
+static Console console = { .load = savefile_load_latest };
 
 static Sound sound;
 static Audio audio;
@@ -125,7 +130,7 @@ static int selftest_step(SelfTest *t) {
     case 135: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_EAST, true); break;
     case 140: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_EAST, false); break;
     case 150: {
-        const bool ok = pause.open && pause.note == SAVE_NOTE_DONE && savefile_exists() && savefile_load(&game, &rom);
+        const bool ok = pause.open && pause.note == SAVE_NOTE_DONE && savefile_exists() && savefile_load(&game, &rom, 0);
         SDL_Log("selftest: game %s", ok ? "saved and loaded" : "not saved");
         if (!ok) return 1;
         break;
@@ -170,27 +175,43 @@ static int selftest_step(SelfTest *t) {
         title_open(&title, &game, savefile_exists());
         break;
     }
-    case 235: case 245: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
-    case 240: case 250: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
+    case 235: case 245: case 275: case 285: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
+    case 240: case 250: case 280: case 290: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
     case 255: {
-        const bool ok = !title.open && game.own_save;
+        const bool ok = !title.open && game.own_slot == 1;
         SDL_Log("selftest: Continue %s", ok ? "loads the saved game" : "fails");
+        if (!ok || !savefile_store(&game, 2)) return 1;
+        game_start(&game, &rom);
+        title_open(&title, &game, true);
+        break;
+    }
+    case 260: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
+    case 263: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
+    case 266: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
+    case 270: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
+    case 283:
+        SDL_Log("selftest: Load %s", load_open ? "lists the saves" : "fails");
+        if (!load_open) return 1;
+        break;
+    case 295: { /* the one saved last is highlighted */
+        const bool ok = !title.open && !load_open && game.own_slot == 3;
+        SDL_Log("selftest: the third slot %s", ok ? "is loaded" : "is not loaded");
         if (!ok) return 1;
         break;
     }
     /* The pause screen: up to the buttons, right to Options, and the first option flipped. */
-    case 265: change_set_all(&game, true); break; /* the original has no map or Save page */
-    case 270: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
-    case 275: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
-    case 280: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, true); break;
-    case 285: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, false); break;
-    case 290: case 300: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
-    case 295: case 305: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false); break;
-    case 310: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
-    case 315: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
-    case 320: t->crt = change_on(&game, CHANGE_CRT); SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
-    case 325: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false); break;
-    case 330: {
+    case 305: change_set_all(&game, true); break; /* the original has no map or Save page */
+    case 310: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break;
+    case 315: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
+    case 320: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, true); break;
+    case 325: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_UP, false); break;
+    case 330: case 340: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
+    case 335: case 345: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false); break;
+    case 350: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
+    case 355: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
+    case 360: t->crt = change_on(&game, CHANGE_CRT); SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
+    case 365: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false); break;
+    case 370: {
         const bool now = change_on(&game, CHANGE_CRT);
         bool ok = pause.open && pause.tab == TAB_OPTS && now != t->crt && settings_load().crt == now;
         SDL_Log("selftest: options %s", ok ? "changed and kept" : "fail");
@@ -198,8 +219,8 @@ static int selftest_step(SelfTest *t) {
         SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true);
         break;
     }
-    case 335: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false); break;
-    case 340: {
+    case 375: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false); break;
+    case 380: {
         const bool ok = pause.open && pause.tab == TAB_SAVE;
         SDL_Log("selftest: a shoulder button %s", ok ? "turns the page" : "fails");
         return ok ? 0 : 1;
@@ -209,13 +230,17 @@ static int selftest_step(SelfTest *t) {
     return -1;
 }
 
-/* From the map or the Save page. A save of another game is only replaced when he asks again. */
+/* From the map or the Save page. If every slot holds another game, he is asked, and has to press it again. */
 static void save_from_pause(void) {
     const SaveAnswer answer = save_check(&game);
+    SaveSlot slot[SAVE_SLOTS];
     SaveNote note;
+    bool asks;
+    savefile_slots(slot);
+    pause.note_slot = save_pick(&game, slot, &asks);
     if (answer != SAVE_READY) note = answer == SAVE_TAKE_BELL ? SAVE_NOTE_TAKE_BELL : SAVE_NOTE_NOT_NOW;
-    else if (!game.own_save && pause.note != SAVE_NOTE_REPLACE && savefile_exists()) note = SAVE_NOTE_REPLACE;
-    else note = savefile_store(&game) ? SAVE_NOTE_DONE : SAVE_NOTE_FAILED;
+    else if (asks && pause.note != SAVE_NOTE_REPLACE) note = SAVE_NOTE_REPLACE;
+    else note = savefile_store(&game, pause.note_slot) ? SAVE_NOTE_DONE : SAVE_NOTE_FAILED;
     if (note == SAVE_NOTE_DONE) game.effect = SOUND_FOUND;
     pause_note(&pause, note);
 }
@@ -282,7 +307,26 @@ static void tap_pause(const Screen *screen) {
 /* The title's choice, if he made one. */
 static void leave_title(TitleChoice choice) {
     if (choice == TITLE_NEW_GAME) game_start(&game, &rom);
-    else if (choice == TITLE_CONTINUE && !savefile_load(&game, &rom)) title_open(&title, &game, false);
+    else if (choice == TITLE_CONTINUE && !savefile_load_latest(&game, &rom)) title_open(&title, &game, savefile_exists());
+    else if (choice == TITLE_LOAD) {
+        SaveSlot slot[SAVE_SLOTS];
+        savefile_slots(slot);
+        savemenu_open(&load_menu, SAVEMENU_LOAD, &game, slot);
+        load_open = true;
+    }
+}
+
+static void step_load_menu(uint8_t buttons) {
+    const SaveMenuAsk ask = savemenu_step(&load_menu, &game, buttons);
+    if (ask == ASK_BACK) load_open = false;
+    if (ask != ASK_LOAD) return;
+    if (savefile_load(&game, &rom, load_menu.place)) {
+        load_open = title.open = false;
+        return;
+    }
+    SaveSlot slot[SAVE_SLOTS];
+    savefile_slots(slot);
+    savemenu_answer(&load_menu, &game, false, slot);
 }
 
 /* Keys for the open console. False for those that do what they always do. */
@@ -318,6 +362,7 @@ static bool SDLCALL app_event(void *data, SDL_Event *event) {
 /* A phone's Back: closes what is open, else opens the pause screen. */
 static uint8_t go_back(SDL_Window *window) {
     if (console.open) console.open = false;
+    else if (title.open && load_open) return BTN_B;
     else if (title.open) SDL_MinimizeWindow(window);
     else if (pause.open) return BTN_START;
     else if (menu.open == MENU_SHOP) return BTN_B;
@@ -363,13 +408,14 @@ int main(int argc, char **argv) {
         else rom_path = argv[i];
     }
     SDL_SetAppMetadata(TITLE, "0.1.0", "MurderousMinarets");
-    if (test.on) { /* never the player's own save and options */
-        save_path = SELFTEST_SAVE;
+    if (test.on) { /* never the player's own saves and options */
+        savefile_at(SELFTEST_SAVE);
+        savefile_remove_all();
         options_path = SELFTEST_OPTIONS;
-        SDL_RemovePath(save_path);
         SDL_RemovePath(options_path);
+    } else {
+        savefile_at(save_path);
     }
-    savefile_at(save_path);
     settings_at(options_path);
     settings = settings_load();
     fullscreen |= settings.fullscreen && !windowed;
@@ -506,8 +552,8 @@ int main(int argc, char **argv) {
         }
         if (touch.tapped && !console.open) {
             if (paused) paused = false;
-            else if (title.open) asked |= BTN_START;
-            else if (pause.open) tap_pause(&screen);
+            else if (title.open && !load_open) asked |= BTN_START;
+            else if (!title.open && pause.open) tap_pause(&screen);
         }
         touch.tapped = touch.wants_console = false;
         const Uint64 now = SDL_GetTicksNS();
@@ -527,7 +573,9 @@ int main(int argc, char **argv) {
             if (console.open) {
                 console_step(&console, &game, &rom, buttons);
             } else if (title.open && !paused) {
-                leave_title(title_step(&title, &game, buttons));
+                if (load_open) step_load_menu(buttons);
+                else leave_title(title_step(&title, &game, buttons));
+                title.before = buttons; /* what closed the list does nothing on the title */
                 if (!title.open) chose_with = buttons;
             } else if (pause.open) {
                 const PauseAsk ask = pause_step(&pause, &menu, &display, &game, &rom, buttons, turned);
@@ -545,7 +593,7 @@ int main(int argc, char **argv) {
                 menu_open_shop(&menu, &game);
             }
             if (console.went) {
-                title.open = console.went = false;
+                title.open = load_open = console.went = false;
                 pause_close(&pause, &menu); /* its page shows another place */
             }
             if (!paused && !waited && !pause.open && !menu.open && !console_was_open && !title_was_open) {
@@ -559,7 +607,8 @@ int main(int argc, char **argv) {
             if (test.on && (result = selftest_step(&test)) >= 0) running = false;
         }
         if (title.open) {
-            render_title(&title, &game, &rom, view);
+            if (load_open) render_savemenu(&load_menu, &rom, true, view);
+            else render_title(&title, &game, &rom, view);
         } else if (pause.open) {
             render_pause(&pause, &menu, &display, &game, &rom, view);
         } else {
@@ -593,7 +642,7 @@ int main(int argc, char **argv) {
 
     if (PHONE) SDL_RemoveEventWatch(app_event, NULL);
     if (test.on) {
-        SDL_RemovePath(SELFTEST_SAVE);
+        savefile_remove_all();
         SDL_RemovePath(SELFTEST_OPTIONS);
     }
     if (test.stick) SDL_CloseJoystick(test.stick);

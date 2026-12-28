@@ -16,13 +16,13 @@
     "args": ["--game", "{input:game}"],
     "opens": "game"
   },
-  "saves": ["{data}/game.sav"],
+  "saves": ["{data}/game.sav", "{data}/game2.sav", "{data}/game3.sav"],
   "settings": [
     {
       "id": "graphics", "label": "Graphics", "in": "args",
-      "help": "The repainted graphics, or the original's. F9 switches while playing.",
+      "help": "The repainted graphics, or the original's. The game's own Options page has more; F9 switches while playing.",
       "choices": [
-        { "label": "New", "args": [] },
+        { "label": "As set in the game", "args": [] },
         { "label": "Original", "args": ["--old-art"] }
       ]
     },
@@ -30,13 +30,13 @@
       "id": "crt", "label": "CRT filter", "in": "args",
       "help": "Looks like an old television. F10 switches while playing.",
       "choices": [
-        { "label": "On", "args": [] },
+        { "label": "As set in the game", "args": [] },
         { "label": "Off", "args": ["--no-crt"] }
       ]
     },
     {
       "id": "window", "label": "Window", "in": "args",
-      "help": "Automatic fills the screen in Big Picture mode only. F11 switches while playing.",
+      "help": "Automatic is as set in the game, and always full screen in Big Picture mode. F11 switches while playing.",
       "choices": [
         { "label": "Automatic", "args": [] },
         { "label": "Full screen", "args": ["--fullscreen"] },

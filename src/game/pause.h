@@ -24,6 +24,7 @@ typedef struct {
     bool dungeon_map; /* the dungeon's own map, not the world's */
     Option option;    /* the highlighted one */
     SaveNote note;    /* what the last try to save came to, */
+    int note_slot;    /* in this slot, */
     int note_left;    /* and for how many more steps that is shown */
 } Pause;
 
