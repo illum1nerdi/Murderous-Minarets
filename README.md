@@ -18,6 +18,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 **Looks**
 - The prince, enemies, bosses, items and rooms are repainted in the style of the NES's last years. F9 flips between them and the original's at any time.
 - A status bar shows health, sword, money, spells and the seven bells.
+- The screens show the buttons of your controller: Xbox, PlayStation or Switch.
 - The picture can look like a CRT television's, or be plain pixels.
 
 **Sounds**
@@ -130,25 +131,27 @@ time, it asks for your `.nes` file with the phone's file selector and keeps a co
 
 ## Controls
 
-Controller buttons go by their place, so they are the same on every brand.
+The game tells Xbox, PlayStation and Switch controllers apart and shows their own button symbols on
+its screens. If it can't tell, it shows Xbox's. The buttons are in the same places on all of them.
+When you play with the keyboard, the screens show keys.
 
-| Action | Controller | Keyboard |
-|---|---|---|
-| Move | D-pad or left stick | Arrows or WASD |
-| Throw your sword | Bottom or left face button | Z or Space |
-| Raise your shield, while held | Right face button | X |
-| Open or close the map | Back (Select) | M or Backspace |
-| Status screen, which pauses the game | Start | Enter |
-| Trade, close to a merchant | Bottom face button | Z |
+| Action | Xbox | PlayStation | Switch | Keyboard |
+|---|---|---|---|---|
+| Move | D-pad or left stick | D-pad or left stick | D-pad or left stick | Arrows or WASD |
+| Throw your sword | X | Square | Y | Z or Space |
+| Raise your shield, while held | A | Cross | B | X |
+| Open or close the map | View (Back) | Create or Share (Select) | − | M or Backspace |
+| Status screen, which pauses the game | Menu (Start) | Options (Start) | + | Enter |
+| Trade, close to a merchant | A | Cross | B | Z |
 
-| On a screen | Controller | Keyboard |
-|---|---|---|
-| Status: wear or use an item | Bottom face button | Z |
-| Status: drop it for good (press twice) | Right face button | X |
-| Shop: buy, leave | Bottom, right face button | Z, X |
-| Map: **save the game** | Right face button | X |
-| World map: scroll | Up and down | Up and down |
-| Map in a dungeon: switch to the world map and back | Bottom face button | Z |
+| On a screen | Xbox | PlayStation | Switch | Keyboard |
+|---|---|---|---|---|
+| Status: wear or use an item | A | Cross | B | Z |
+| Status: drop it for good (press twice) | B | Circle | A | X |
+| Shop: buy, leave | A, B | Cross, Circle | B, A | Z, X |
+| Map: **save the game** | B | Circle | A | X |
+| World map: scroll | Up and down | Up and down | Up and down | Up and down |
+| Map in a dungeon: switch to the world map and back | A | Cross | B | Z |
 
 | At any time | Controller | Keyboard |
 |---|---|---|

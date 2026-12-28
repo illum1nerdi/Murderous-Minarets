@@ -133,6 +133,29 @@ original turn every switch but the graphics off, through `original` in `src/game
 nothing else should read that. The console is in `src/debug`, and `src/platform/overlay.c`
 draws it.
 
+## Buttons
+
+`src/platform/input.c` turns keys and controllers into the game's buttons. The face buttons go by
+their place, the same on every controller, and `input_use` says which of two jobs they have:
+
+| | In play | On a screen, in a shop or in the ending |
+|---|---|---|
+| Lower | `BTN_B`, the shield | `BTN_A`, confirms |
+| Right | | `BTN_B`, drops, leaves, saves |
+| Left | `BTN_A`, attacks | |
+
+`on_screen` in `src/main.c` chooses, so a new screen must be added there. A button held while
+that changes does nothing until it is let go.
+
+`src/game/buttons.c` draws the buttons as on the controller he used last, or as keys. In a text for
+`draw_words` or `worldmap_text`, write `SIGN_OK` or `SIGN_BACK` for what they do on a screen,
+`SIGN_ATTACK` or `SIGN_SHIELD` for play, never a letter: `SIGN_OK " Use"`. A sign takes the
+place of one letter and is a little larger, so leave a space around it. SDL knows the kind
+of controller, also behind Steam; one it doesn't know counts as Xbox's. On a phone's glass
+the signs are the A and B of its buttons. The original shows no buttons, so there is no switch.
+
+`build/pad_check` tries virtual controllers of each kind.
+
 ## Picture
 
 The picture goes through a simulated CRT television, wired with an RCA (composite)

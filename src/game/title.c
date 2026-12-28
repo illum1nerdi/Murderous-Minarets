@@ -1,6 +1,7 @@
 #include "title.h"
 
 #include "art.h"
+#include "buttons.h"
 #include "ending_art.h"
 #include "title_art.h"
 
@@ -190,13 +191,26 @@ static void paint_prince(const Game *g, const Rom *rom, Picture out) {
     art_prince(&him, rom, 0, out);
 }
 
+/* What the original says, but with the button he has for it. */
+static void push_start(const Rom *rom, int down, Picture out) {
+    enum { LEFT = 102, ROW = 0x3E0, COLS = 32 };
+    if (!buttons_known()) {
+        draw_line(rom, PUSH_START, down, gold, out);
+        return;
+    }
+    const unsigned at = rom_word(rom, BANK_CODE, STRINGS + PUSH_START * 2);
+    const int top = ((rom_byte(rom, BANK_CODE, at) << 8 | rom_byte(rom, BANK_CODE, at + 1)) & ROW) / COLS * TILE + down;
+    draw_text(rom, "PUSH", LEFT, top, gold, out);
+    buttons_draw(SIGN_START, 1, LEFT + 5 * TILE, top, out);
+}
+
 static void paint_new(const Title *t, const Game *g, const Rom *rom, const Logo logo, Picture out) {
     enum { BLINK = 30, PUSH_DOWN = 70, CHOICES_TOP = 210 };
     render_title_scene(t->clock, out);
     paint_logo(logo, out);
     paint_prince(g, rom, out);
     if (t->has_save) draw_choices(t, rom, CHOICES_TOP, true, out);
-    else if (t->scene != TITLE_WAIT || t->scene_clock / BLINK % 3 != 2) draw_line(rom, PUSH_START, PUSH_DOWN, gold, out);
+    else if (t->scene != TITLE_WAIT || t->scene_clock / BLINK % 3 != 2) push_start(rom, PUSH_DOWN, out);
 }
 
 void render_title(const Title *t, const Game *g, const Rom *rom, Picture out) {

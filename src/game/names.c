@@ -1,6 +1,7 @@
 /* Every place and item name the player can see: change them here and nowhere else.
  * The places have placeholders for now. */
 #include "world.h"
+#include "buttons.h"
 #include "items.h"
 
 const char *const area_name[AREA_COUNT] = {
@@ -86,9 +87,9 @@ const char *const item_help[ITEM_COUNT] = {
     [ITEM_CHAIN_HELMET] = "Head armor. The weakest helmet, better than none.",
     [ITEM_IRON_HELMET] = "Head armor. A solid, middling helmet.",
     [ITEM_HYPER_HELMET] = "Head armor. The best helmet there is.",
-    [ITEM_SHIELD] = "Hits hurt a little less. Hold B to raise it.",
-    [ITEM_LION_SHIELD] = "Best with helmet and armor. Hold B to raise it.",
-    [ITEM_KINGS_SHIELD] = "Hits hurt far less. Hold B to raise it.",
+    [ITEM_SHIELD] = "Hits hurt a little less. Hold " SIGN_SHIELD " to raise it.",
+    [ITEM_LION_SHIELD] = "Best with helmet and armor. Hold " SIGN_SHIELD " to raise it.",
+    [ITEM_KINGS_SHIELD] = "Hits hurt far less. Hold " SIGN_SHIELD " to raise it.",
     [ITEM_LEATHER_ARMOR] = "The lightest body armor. Hits hurt a little less.",
     [ITEM_PLATE_ARMOR] = "Iron body armor. Hits hurt less.",
     [ITEM_HYPER_ARMOR] = "The best body armor there is. Hits hurt far less.",
@@ -124,6 +125,6 @@ const char *const item_help[ITEM_COUNT] = {
     [ITEM_RED_DRINK] = "Restores 50 HP.",
     [ITEM_MAGIC_MACE] = "A mace circles you for 16 seconds. No sword meanwhile.",
     [ITEM_FULL_CUP] = "Fills your purse to 999 Ludder.",
-    [ITEM_CURSED_SHIELD] = "Cold, dull and thin. Hold B to raise it.",
+    [ITEM_CURSED_SHIELD] = "Cold, dull and thin. Hold " SIGN_SHIELD " to raise it.",
     [ITEM_EMPTY_CUP] = "A thirsty old cup. It smells of other people's money.",
 };

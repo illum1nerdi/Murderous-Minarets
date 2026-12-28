@@ -3,6 +3,7 @@
 #include "merchant.h"
 
 #include "bells.h"
+#include "buttons.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -118,7 +119,7 @@ void menu_step(Menu *m, Game *g, const Rom *rom, uint8_t buttons) {
 
 const char *menu_line(const Menu *m, const Game *g, const Rom *rom) {
     switch (m->say) {
-    case SAY_DROP: return "B Drop it for good   A Keep";
+    case SAY_DROP: return SIGN_BACK " Drop it for good   " SIGN_OK " Keep";
     case SAY_USELESS: return "Nothing happens.";
     case SAY_SOLD: return "Sold! May it serve you well.";
     case SAY_ONE_ONLY: return "Only one thing a visit.";
@@ -126,12 +127,12 @@ const char *menu_line(const Menu *m, const Game *g, const Rom *rom) {
     case SAY_TOO_DEAR: return "You can't afford that.";
     default: break;
     }
-    if (m->open == MENU_SHOP) return g->inv.bought ? "B Leave" : "A Buy    B Leave";
+    if (m->open == MENU_SHOP) return g->inv.bought ? SIGN_BACK " Leave" : SIGN_OK " Buy    " SIGN_BACK " Leave";
     const int item = menu_item(m, g, rom);
     if (!item) return m->say == SAY_USED ? "Done." : "";
     if (m->place >= MENU_WORN) return "In use";
-    if (item == ITEM_RED_NECKLACE && change_on(g, CHANGE_DEATH_SAVE)) return "Works by itself   B Drop";
-    return worn_place(item) >= 0 ? "A Wear   B Drop" : "A Use    B Drop";
+    if (item == ITEM_RED_NECKLACE && change_on(g, CHANGE_DEATH_SAVE)) return "Works by itself   " SIGN_BACK " Drop";
+    return worn_place(item) >= 0 ? SIGN_OK " Wear   " SIGN_BACK " Drop" : SIGN_OK " Use    " SIGN_BACK " Drop";
 }
 
 static char *put(char *at, const char *text) {

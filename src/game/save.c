@@ -1,6 +1,7 @@
 #include "save.h"
 
 #include "bells.h"
+#include "buttons.h"
 #include "maze.h"
 #include "world.h"
 #include "worldmap.h"
@@ -231,10 +232,10 @@ void render_save_note(SaveNote note, int slot, bool dungeon_map, uint8_t out[VIE
     enum { LETTER = 8, LONGEST = 18, BLANK = 0x0F };
     const bool asks = note == SAVE_NOTE_REPLACE;
     if (dungeon_map) {
-        worldmap_text(asks ? "B FOR" : "B TO", 208, 148, out);
+        worldmap_text(asks ? SIGN_BACK " FOR" : SIGN_BACK " TO", 208, 148, out);
         worldmap_text(asks ? "YES" : "SAVE", 208, 160, out);
     } else {
-        worldmap_text("B", 8, 11, out);
+        worldmap_text(SIGN_BACK, 8, 11, out);
         worldmap_text(asks ? "YES" : "SAVE", 8, 20, out);
     }
     if (note == SAVE_NOTE_NONE) return;

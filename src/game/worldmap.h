@@ -9,7 +9,7 @@ typedef struct {
 /* Where a screen of a room lies on the picture. */
 WorldmapSpot worldmap_spot(const Map *map, int room, int screen);
 
-/* Letters, digits, ' and - in the map's white lettering, 8x8 each, on black. */
+/* Letters, digits, ', - and the signs of buttons.h in the map's white lettering, 8x8 each, on black. */
 void worldmap_text(const char *text, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 
 /* The map while it is open. */

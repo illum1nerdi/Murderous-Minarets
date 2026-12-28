@@ -2,6 +2,7 @@
 #include <SDL3/SDL_main.h>
 
 #include "debug/console.h"
+#include "game/buttons.h"
 #include "game/ending.h"
 #include "game/dungeonmap.h"
 #include "game/menu.h"
@@ -114,8 +115,8 @@ static int selftest_step(SelfTest *t) {
     case 40: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false); break;
     case 50: t->stick_x = walked; SDL_SetJoystickVirtualAxis(t->stick, SDL_GAMEPAD_AXIS_LEFTX, 32767); break;
     case 80: SDL_SetJoystickVirtualAxis(t->stick, SDL_GAMEPAD_AXIS_LEFTX, 0); break;
-    case 90: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, true); break;
-    case 95: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, false); break;
+    case 90: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_WEST, true); break;
+    case 95: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_WEST, false); break;
     case 100: {
         const int pad = t->stick_x - t->start_x, analog = walked - t->stick_x;
         t->threw = game.sword.active;
@@ -246,6 +247,19 @@ static void step_load_menu(uint8_t buttons) {
     SaveSlot slot[SAVE_SLOTS];
     savefile_slots(slot);
     savemenu_answer(&load_menu, &game, false, slot);
+}
+
+/* Whether the face buttons confirm and go back, or attack and raise the shield. A shop
+ * is no place for either of those, so there they already do what its counter wants. */
+static bool on_screen(void) {
+    return console.open || title.open || menu.open || map_open || shop_here(&game) >= 0 || ending_fills_view(&game);
+}
+
+/* The buttons on the glass are A and B. */
+static void show_buttons(const Input *input) {
+    ButtonStyle style;
+    const bool known = input_style(input, &style), glass = touch.on && touch.shown;
+    buttons_show(glass ? BUTTONS_TOUCH : style, known);
 }
 
 /* Keys for the open console. False for those that do what they always do. */
@@ -459,6 +473,7 @@ int main(int argc, char **argv) {
         if (due > 0.1) due = 0.1; /* after a stall, carry on instead of racing to catch up */
         for (; due >= STEP_SECONDS && running; due -= STEP_SECONDS) {
             if (test.on) SDL_UpdateJoysticks(); /* after a stall many steps follow one poll, and its taps are short */
+            input_use(&input, on_screen());
             const uint8_t buttons = input_take(&input) | touch_take(&touch) | asked;
             asked = 0;
             const uint8_t fresh = buttons & (uint8_t)~before;
@@ -503,6 +518,7 @@ int main(int argc, char **argv) {
             play_sound(paused);
             if (test.on && (result = selftest_step(&test)) >= 0) running = false;
         }
+        show_buttons(&input);
         if (title.open) {
             if (load_open) render_savemenu(&load_menu, &rom, true, view);
             else render_title(&title, &game, &rom, view);
@@ -530,7 +546,10 @@ int main(int argc, char **argv) {
             if (input.typing && within.w > within.h) within.h = within.h * 36 / 100; /* above the keyboard */
             overlay_draw(renderer, &console, &game, touch.on ? &within : NULL);
         }
-        touch_draw(&touch, renderer, !paused || map_open || console.open ? NULL : touch.shown ? "PAUSED - TAP TO GO ON" : "PAUSED - PRESS START");
+        char note[40];
+        if (touch.on && touch.shown) SDL_strlcpy(note, "PAUSED - TAP TO GO ON", sizeof note);
+        else SDL_snprintf(note, sizeof note, "PAUSED - PRESS %s", buttons_start_word());
+        touch_draw(&touch, renderer, !paused || map_open || console.open ? NULL : note);
         if (!running && screenshot) {
             SDL_Surface *shot = SDL_RenderReadPixels(renderer, NULL);
             if (!shot || !SDL_SavePNG(shot, screenshot)) SDL_Log("Screenshot failed: %s", SDL_GetError());

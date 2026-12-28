@@ -1,5 +1,6 @@
 #include "dungeonmap.h"
 
+#include "buttons.h"
 #include "finds.h"
 #include "world.h"
 #include "worldmap.h"
@@ -108,7 +109,7 @@ void render_dungeonmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W
     } else if (map_exit_shown(map)) {
         draw_key(MARK_EXIT, 1, out);
     }
-    worldmap_text("A FOR", PANEL_X, HINT_Y, out);
+    worldmap_text(SIGN_OK " FOR", PANEL_X, HINT_Y, out);
     worldmap_text("WORLD", PANEL_X, HINT_Y + 12, out);
     worldmap_text("MAP", PANEL_X, HINT_Y + 24, out);
 }
