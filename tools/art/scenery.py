@@ -281,23 +281,89 @@ pictures['ladder'] = ["0320000000000320", "0320000000000320", "0333333333333320"
 pictures['parapet'] = ["33333333", "22222222", "11111111", "00000000", "00000000", "00000000", "dddddddd", "dddddddd"]
 pictures['parapet_post'] = ["33333333", "22222222", "11111111", "00000000", "00023000", "00023000", "00320000", "00000000"]
 
-def holy_flame(frame):
-    """A stone ring with fire inside, over the original's 48 by 16 ring."""
-    heights = [[5, 8, 6, 10, 12, 9, 13, 11, 8, 10, 6, 7], [6, 6, 9, 8, 10, 13, 10, 12, 10, 7, 8, 5], [4, 7, 8, 11, 9, 11, 12, 9, 11, 9, 7, 6], [6, 9, 7, 9, 12, 10, 11, 13, 9, 8, 9, 5]][frame]
-    out = blank(48, 16)
-    for y in range(16):
-        for x in range(48):
-            e, c = min(x, 47 - x), min(y, 15 - y)
-            if x < 8 or x >= 40:
-                v = 0 if e + c < 3 or c == 0 or e == 0 else 3 if y <= 3 or x <= 3 else (0 if y == 11 or x % 8 == 4 else 1 if y > 12 else 2) if y >= 11 else 2
-                if x in (7, 40) and 2 < y < 11: v = 0
-            else: v = 2 if y == 12 else 1 if y in (13, 14) and x % 8 else 0
-            out[y][x] = str(v)
-    for x in range(8, 40):
-        w = 1 - abs(x - 23.5) / 17; h = int(heights[(x - 8) * 12 // 32] * (.5 + .5 * w)) + (x * 7 + frame * 3) % 3
-        for k in range(min(h, 11)): out[11 - k][x] = '3' if k < h * .45 and w > .2 else '2' if k < h * .75 else '1'
-    return out
-for i in range(4): pictures['holy_flame%d' % i] = holy_flame(i)
+# The Holy Flame: an angel of white marble in a niche, whose arms and wings are spread over the fire.
+# The dots of the fire's palette are 10 to 13 here. Its fire is over the original's 48 by 16 ring.
+Y, X = np.mgrid[0:88, 0:160].astype(float)
+ANGEL_X = 79.5
+class Scene:
+    def __init__(s): s.a = np.full(X.shape, -1)
+    def put(s, where, level, gold=False):
+        level = np.broadcast_to(level, X.shape); s.a[where] = level[where] + 10 * gold
+    def limb(s, x0, y0, r0, x1, y1, r1, rim=1.):
+        """A rounded limb from one point to another, with a dark rim unless it is 0."""
+        dx, dy = x1 - x0, y1 - y0; t = np.clip(((X - x0) * dx + (Y - y0) * dy) / (dx * dx + dy * dy or 1), 0, 1)
+        ox, oy = X - (x0 + t * dx), Y - (y0 + t * dy); r = r0 + t * (r1 - r0); d = np.hypot(ox, oy); light = -(ox * .6 + oy * .8) / np.maximum(r, .1)
+        s.put(d <= r + rim, 0); s.put(d <= r, np.where(light > .25, 3, np.where(light > -.45, 2, 1)))
+    def inside(s, points):
+        m = np.zeros(X.shape, bool)
+        for (xi, yi), (xj, yj) in zip(points, points[-1:] + points[:-1]): m ^= ((yi > Y) != (yj > Y)) & (X < (xj - xi) * (Y - yi) / ((yj - yi) or 1e-9) + xi)
+        return m
+    def wing(s, arm, ways, lengths, n, r, thick):
+        """Feathers along an arm of three points; their direction (degrees, 90 is down, 180 left) and length change along it."""
+        at = lambda t: [(1 - t) ** 2 * p + 2 * t * (1 - t) * q + t * t * u for p, q, u in zip(*arm)]
+        for share, wide in (1, 1), (.62, .95), (.34, .9):
+            for k in range(n + 1):
+                t = k / n; x, y = at(t); g = np.radians(np.interp(t, [0, .5, 1], ways)); length = np.interp(t, [0, .5, 1], lengths) * share
+                dx, dy = np.cos(g), np.sin(g); q = max(length - 3, 1)
+                s.limb(x, y, r * wide, x + dx * q, y + dy * q, r * wide, .95)
+                s.limb(x + dx * q, y + dy * q, r * wide, x + dx * length, y + dy * length, .6, .8)
+                s.limb(x, y, r * wide - .1, x + dx * q, y + dy * q, r * wide - .1, 0)
+        d = np.min([np.hypot(X - x, Y - y) for x, y in map(at, np.linspace(0, 1, 60))], 0); s.put(d <= thick + .8, 0)
+        for k in range(9): s.limb(*at(k / 9), thick, *at((k + 1) / 9), thick - .1 * (k > 6), 0)
+    def robe(s, x, top, foot, w0, w1, fold):
+        shape = lambda e: s.inside([(x - w0 - e, top), (x + w0 + e, top), (x + w0 + .5 + e, top + (foot - top) * .4), (x + w1 + e, foot), (x - w1 - e, foot), (x - w0 - .5 - e, top + (foot - top) * .4)])
+        m = shape(0); s.put(shape(1), 0); u = (X - x) / (w0 + (w1 - w0) * np.clip((Y - top) / (foot - top), 0, 1)); q = np.mod(u * w1 / fold + 40 + np.sin(Y / 9) * .15, 1)
+        s.put(m, np.where(q < .24, 1, np.where(q < .55, 3, 2))); s.put(m & (u > .6), 1); s.put(m & (u > .6) & (q > .3) & (q < .6), 2)
+ANGEL_FACE = ["....00000000....", "..003333332200..", ".03333222232210.", ".03322333222210.", "0332333332222110", "0323333333222110", "0323113331122110", "0323333332222110", "0323333232222110",
+              "0223333222221110", "0223331122221110", "0322333322211110", "0321033221101110", "0321000000001110", "0321100000011100", ".00000000000000."]
+
+def altar(s, frame):
+    """White marble with a gold front, and the fire on it."""
+    m = (X >= 56) & (X <= 103) & (Y >= 72); wide = m & (X > 56) & (X < 103); s.put(m, 0)
+    s.put(wide & (Y >= 73) & (Y <= 74), np.where(Y == 73, 3, 2)); s.put(wide & (Y >= 80), np.where(Y == 80, 3, np.where(Y >= 86, 1, 2)), True)
+    p = (X - 56) % 8; s.put(m & (Y >= 82) & (Y <= 85) & (X > 57) & (X < 102), np.where(p < 1, 0, np.where(p == 3, 3, np.where((p > 1) & (p < 6) & (Y > 82), 2, 1))), True)
+    s.put(m & (Y >= 74) & (Y < 80) & (X >= 62) & (X <= 97), 0)
+    for x in range(64, 96):
+        w = 1 - abs(x - ANGEL_X) / 17; h = int((5 + 4 * np.sin(x * .9 + frame * 1.57) + 3 * np.sin(x * .37 - frame * 1.57)) * (.35 + .65 * w)) + (x * 7 + frame * 3) % 3
+        for k in range(max(0, min(h, 8))): s.a[79 - k, x] = 13 if k < h * .45 and w > .2 else 12 if k < h * .75 else 11
+
+def angel(frame):
+    s = Scene(); x = ANGEL_X
+    wall = Y < 64; niche = ((X - x) / 70) ** 2 + ((Y - 66) / 62) ** 2 < 1; stones = ((X - x) / 74) ** 2 + ((Y - 66) / 66) ** 2 < 1
+    s.put(stones & wall, np.where(np.degrees(np.arctan2(66 - Y, X - x)) % 9 < 1.2, 0, np.where(X < x, 2, 1))); s.put(niche & wall, 0)
+    s.put(stones & (np.abs(np.abs(X - x) - 15) < 1), 0)            # the keystones over its head are gold
+    s.wing(((72, 38), (50, 14), (30, 24)), (100, 128, 165), (26, 33, 20), 15, 2.3, 2.7)
+    s.put((X >= 56) & (Y >= 64) & (Y < 72), 0)
+    s.robe(x, 35, 72, 9, 19, 5)
+    s.limb(x, 30, 3.4, x, 38, 3.6); s.limb(72, 37.5, 2.6, x, 37, 2.4)
+    s.limb(70, 38, 3, 61, 47, 2.3); s.limb(61, 47, 2.2, 58.5, 57, 1.5); s.limb(58.5, 58, 1.5, 60, 61, 1.1)
+    s.a[:, 80:] = s.a[:, 79::-1]
+    d = np.hypot(X - x, Y - 22); ray = np.degrees(np.arctan2(Y - 22, X - x)); by_head = (X >= 64) & (X < 96) & (Y >= 2) & (Y < 24)
+    s.put(by_head & (d < 17.6), 0); s.put(by_head & (d > 10.4) & (d < 13.4), np.where(d > 11.5, 3, 2), True)
+    s.put(by_head & (d > 14.4) & (d < 17.4 + frame % 2) & (np.mod(ray + 7.5, 15) < 6), 3 if frame % 2 else 2, True)
+    for j, row in enumerate(ANGEL_FACE):
+        for i, dot in enumerate(row):
+            if dot != '.': s.a[16 + j, 72 + i] = int(dot)
+    altar(s, frame); s.a[(Y >= 64) & ((X < 56) | (X > 103))] = -1
+    return s.a
+
+def holy_flame():
+    """The marble, and in four moments the 8x8 tiles that take the fire's palette, which are whole or clear."""
+    moments = [angel(i) for i in range(4)]; tiles = [(y, x) for y in range(0, 88, 8) for x in range(0, 160, 8)]
+    cut = lambda a, y, x: a[y:y + 8, x:x + 8]
+    moves = lambda t: any((cut(a, *t) != cut(moments[0], *t)).any() for a in moments)
+    gold = [t for t in tiles if moves(t) or (cut(moments[0], *t) > 10).sum() > ((cut(moments[0], *t) > 0) & (cut(moments[0], *t) < 10)).sum()]
+    letters = lambda a: [['.' if v < 0 else str(v % 10) for v in row] for row in a]
+    fires = []
+    for a in moments:
+        fire = np.full(a.shape, -1)
+        for t in gold: cut(fire, *t)[:] = np.maximum(cut(a, *t), 0)
+        fires.append(fire)
+    marble = moments[0].copy()
+    for t in gold: cut(marble, *t)[:] = -1
+    return letters(marble), [letters(f) for f in fires]
+pictures['angel'], moments = holy_flame()
+for i in range(4): pictures['holy_fire%d' % i] = moments[i]
 
 # the throne room of the ending
 def lion():

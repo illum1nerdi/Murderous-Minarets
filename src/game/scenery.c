@@ -485,6 +485,20 @@ static void paint_ivy(Canvas *c, int x0) {
     }
 }
 
+/* The angel over the Holy Flame reaches this far left of the ring, and above it. */
+enum { ANGEL_LEFT = 56, ANGEL_ABOVE = 72 };
+
+/* The marble, and the fire and the gold: each has whole 8x8 tiles of its own. */
+static void paint_holy_flame(Canvas *c, int x0, int y0) {
+    const Picture *layers[2] = { &angel_art, &holy_fire_art[c->frame] };
+    for (int i = 0; i < 2; i++) {
+        const int palette = i ? FIRE : MASONRY;
+        draw(c, x0, y0, palette, layers[i]);
+        for (int d = 0; d < layers[i]->w * layers[i]->h; d++)
+            if (layers[i]->dots[d] != '.') own(c, x0 + d % layers[i]->w, y0 + d / layers[i]->w, 1, 1, palette);
+    }
+}
+
 static void paint_yard(Canvas *c) {
     static const uint8_t blade[16] = { 3, 4, 5, 3, 2, 4, 6, 4, 3, 5, 4, 2, 3, 5, 3, 4 };
     lay(c, BIT(WALL), MASONRY, &yard_wall_art, 0, 0);
@@ -507,7 +521,12 @@ static void paint_yard(Canvas *c) {
         else if (d <= 13) dim_half(c, x, y, 0);
         if (d <= 6) own(c, x, y, 1, 1, GRASS);
     }
-    for (int x = 24; x < c->w; x += 96) paint_ivy(c, (x + x * 7 % 41) / 8 * 8);
+    int angel = -1, ring = -1;
+    angel = find(c, 0x78, &angel, &ring) ? angel - ANGEL_LEFT : -c->w; /* no ivy on it */
+    for (int x = 24; x < c->w; x += 96) {
+        const int left = (x + x * 7 % 41) / 8 * 8;
+        if (left + 32 <= angel || left >= angel + angel_art.w) paint_ivy(c, left);
+    }
     EACH_PLACE(0x4C) paint_trunk(c, x, y, 16, false);
     EACH_PLACE(0x4D) paint_trunk(c, x, y, 8, true);
     EACH_PLACE(0x54) {
@@ -523,12 +542,7 @@ static void paint_yard(Canvas *c) {
     furnish_all(c, 0x33, MASONRY, &parapet_art);
     furnish_all(c, 0x35, MASONRY, &parapet_post_art);
     furnish_all(c, 0x31, MASONRY, &parapet_post_art);
-    EACH_PLACE(0x78) {
-        furnish(c, x, y, FIRE, &holy_flame_art[c->frame]);
-        for (int i = 0; i < 128; i++) AT(palette, x + i % 8, y + i / 8) = AT(palette, x + 40 + i % 8, y + i / 8) = MASONRY;
-        own(c, x, y, 8, 16, MASONRY);
-        own(c, x + 40, y, 8, 16, MASONRY);
-    }
+    EACH_PLACE(0x78) paint_holy_flame(c, x - ANGEL_LEFT, y - ANGEL_ABOVE);
 }
 
 /* ---- the towers' ledges (01-07, 17, 18, 1C-20, 39) ---- */
@@ -815,7 +829,7 @@ static const Theme castle_themes[] = {
     { 0x00, { { 0x0C, 0x00, 0x10 }, { 0x07, 0x17, 0x37 }, { 0x07, 0x17, 0x27 }, { 0x01, 0x21, 0x31 } } }
 };
 static const Theme hall_themes[] = { { 0, { { 0x0C, 0x0B, 0x1B }, { 0x0B, 0x1B, 0x2B }, { 0x01, 0x11, 0x21 }, { 0x0C, 0x00, 0x10 } } } };
-static const Theme yard_themes[] = { { 0, { { 0x0C, 0x00, 0x10 }, { 0x0C, 0x1B, 0x2B }, { 0x07, 0x08, 0x18 }, { 0x16, 0x27, 0x38 } } } };
+static const Theme yard_themes[] = { { 0, { { 0x0C, 0x00, 0x30 }, { 0x0C, 0x1B, 0x2B }, { 0x07, 0x08, 0x18 }, { 0x16, 0x27, 0x38 } } } };
 
 static const Theme ledge_themes[] = {
     { 0x13, { { 0x03, 0x13, 0x33 }, { 0x0C, 0x00, 0x3A }, { 0x0C, 0x0B, 0x00 }, { 0x07, 0x00, 0x10 } } },
