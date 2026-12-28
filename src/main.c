@@ -43,6 +43,7 @@ static const double STEP_SECONDS = 1.0 / 60.0988;
 static Rom rom;
 static Game game;
 static uint8_t view[VIEW_H][VIEW_W];
+static WidePicture picture; /* what the window shows */
 
 /* The pause screen, and the picture and window as they are now. */
 static Pause pause;
@@ -90,6 +91,7 @@ typedef struct {
     bool threw;
     int map_scroll;
     bool crt;
+    int picture_w;
 } SelfTest;
 
 #define SELFTEST_SAVE "selftest.sav"
@@ -245,11 +247,23 @@ static int selftest_step(SelfTest *t) {
         bool ok = pause.open && pause.tab == TAB_OPTS && now != t->crt && settings_load().crt == now;
         SDL_Log("selftest: options %s", ok ? "changed and kept" : "fail");
         if (!ok) return 1;
-        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true);
         break;
     }
-    case 425: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false); break;
-    case 430: {
+    /* The next row, for Signal has no use without the CRT, is the shape of the picture. */
+    case 425: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
+    case 430: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
+    case 445: case 465: t->picture_w = picture.w; SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
+    case 450: case 470: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false); break;
+    case 460: case 480: { /* to the original's, and back */
+        const bool wide = t->step > 480;
+        const bool ok = settings_load().wide == wide && (wide ? picture.w > VIEW_W && t->picture_w == VIEW_W : picture.w == VIEW_W && t->picture_w > VIEW_W);
+        SDL_Log("selftest: the picture %s, %d dots after %d", ok ? "changes its shape" : "fails", picture.w, t->picture_w);
+        if (!ok) return 1;
+        break;
+    }
+    case 485: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true); break;
+    case 490: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false); break;
+    case 495: {
         const bool ok = pause.open && pause.tab == TAB_SAVE;
         SDL_Log("selftest: a shoulder button %s", ok ? "turns the page" : "fails");
         return ok ? 0 : 1;
@@ -273,31 +287,32 @@ static void save_from_pause(void) {
 }
 
 /* The largest window that fits on the screen it is on, with some room for its frame. */
-static int largest_window(SDL_Window *window) {
+static int largest_window(SDL_Window *window, bool wide) {
     enum { FRAME = 32 };
     SDL_Rect room;
     if (!SDL_GetDisplayUsableBounds(window ? SDL_GetDisplayForWindow(window) : SDL_GetPrimaryDisplay(), &room)) return WINDOW_USUAL;
     int most = WINDOW_LEAST;
-    while (most < WINDOW_MOST && window_width(most + 1) <= room.w && window_height(most + 1) + FRAME <= room.h) most++;
+    while (most < WINDOW_MOST && window_width(most + 1, wide) <= room.w && window_height(most + 1) + FRAME <= room.h) most++;
     return most;
 }
 
 /* How the window is now: he or the system may have changed it. */
 static void look_at_window(SDL_Window *window) {
     display.fullscreen = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN;
-    display.window_most = largest_window(window);
+    const bool wide = change_on(&game, CHANGE_WIDE);
+    display.window_most = largest_window(window, wide);
     if (display.fullscreen) return;
     SDL_GetWindowSize(window, &display.window_w, &display.window_h);
     display.window = 0;
     for (int i = WINDOW_LEAST; i <= display.window_most; i++)
-        if (window_width(i) == display.window_w && window_height(i) == display.window_h) display.window = i;
+        if (window_width(i, wide) == display.window_w && window_height(i) == display.window_h) display.window = i;
 }
 
 static void size_window(SDL_Window *window) {
     if (!display.window) return;
     const SDL_DisplayID on = SDL_GetDisplayForWindow(window);
     SDL_RestoreWindow(window);
-    SDL_SetWindowSize(window, window_width(display.window), window_height(display.window));
+    SDL_SetWindowSize(window, window_width(display.window, change_on(&game, CHANGE_WIDE)), window_height(display.window));
     SDL_SetWindowPosition(window, (int)SDL_WINDOWPOS_CENTERED_DISPLAY(on), (int)SDL_WINDOWPOS_CENTERED_DISPLAY(on));
 }
 
@@ -306,6 +321,12 @@ static void option_changed(SDL_Window *window, Option option) {
     switch (option) {
     case OPTION_CRT: settings.crt = change_on(&game, CHANGE_CRT); break;
     case OPTION_SIGNAL: settings.signal = display.signal; break;
+    case OPTION_PICTURE: /* a window takes the shape of its picture */
+        settings.wide = change_on(&game, CHANGE_WIDE);
+        display.window_most = largest_window(window, settings.wide);
+        if (display.window > display.window_most) display.window = display.window_most;
+        if (!display.fullscreen) size_window(window);
+        break;
     case OPTION_FULLSCREEN:
         settings.fullscreen = display.fullscreen;
         SDL_SetWindowFullscreen(window, display.fullscreen);
@@ -329,7 +350,7 @@ static void option_changed(SDL_Window *window, Option option) {
 static bool tap_place(const Screen *screen, int *x, int *y) {
     const SDL_FRect a = screen->area;
     if (a.w <= 0 || a.h <= 0 || touch.tap.x < a.x || touch.tap.y < a.y) return false;
-    *x = (int)((touch.tap.x - a.x) * VIEW_W / a.w);
+    *x = (int)((touch.tap.x - a.x) * (float)picture.w / a.w) - (picture.w - VIEW_W) / 2; /* menus are in its middle */
     *y = (int)((touch.tap.y - a.y) * VIEW_H / a.h);
     return true;
 }
@@ -357,6 +378,40 @@ static bool show_second(unsigned clock) {
     else SDL_memset(map, 0x0F, sizeof map); /* dark, so that what lies behind it doesn't come and go */
     second_show(map, SECONDMAP_TOP);
     return there;
+}
+
+/* How the picture is shown, and how wide it is: the game has to know what he sees. */
+static void size_picture(Screen *screen, SDL_Window *window) {
+    if (touch.on) {
+        touch_resize(&touch, window);
+        screen->within = touch_picture(&touch);
+    }
+    screen->settings = (ScreenSettings){ .crt = change_on(&game, CHANGE_CRT), .signal = display.signal };
+    picture.w = change_on(&game, CHANGE_WIDE) ? screen_wide(screen) : VIEW_W;
+    game.extra = (uint16_t)(picture.w - VIEW_W);
+}
+
+/* The room, or the merchant's counter in it, and what is laid over it. */
+static void draw_play(const Screen *screen, bool minimap) {
+    render_wide(&game, &rom, &picture);
+    const int middle = (picture.w - VIEW_W) / 2;
+    wide_take(&picture, middle, view);
+    render_menu(&menu, &game, &rom, view);
+    const bool over = !menu.open && !ending_fills_view(&game), bar = change_on(&game, CHANGE_BAR);
+    if (over && !bar) render_health(&game, &rom, view);
+    wide_put(&picture, middle, view);
+    if (!over) return;
+    if (minimap && change_on(&game, CHANGE_MINIMAP)) {
+        int left = picture.w - VIEW_W;
+        if (touch.on && screen->area.w > 0) { /* clear of the buttons on the glass */
+            const int corner = (int)((touch_corner(&touch) - screen->area.x) * (float)picture.w / screen->area.w);
+            left = SDL_clamp(corner - VIEW_W, 0, left);
+        }
+        wide_take(&picture, left, view);
+        render_minimap(&game, view);
+        wide_put(&picture, left, view);
+    }
+    if (bar) render_status_wide(&game, &picture);
 }
 
 /* The title's choice, if he made one. */
@@ -548,8 +603,8 @@ int main(int argc, char **argv) {
     display.updates = settings.updates;
     display.launcher = SDL_getenv("RECOMPLAUNCHER") != NULL;
     title.version = GAME_VERSION;
-    display.window = SDL_min(settings.window, largest_window(NULL));
-    if (!SDL_CreateWindowAndRenderer(TITLE, window_width(display.window), window_height(display.window),
+    display.window = SDL_min(settings.window, largest_window(NULL, settings.wide));
+    if (!SDL_CreateWindowAndRenderer(TITLE, window_width(display.window, settings.wide), window_height(display.window),
                                      SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (test.on ? SDL_WINDOW_HIDDEN : fullscreen ? SDL_WINDOW_FULLSCREEN : 0),
                                      &window, &renderer)) {
         SDL_Log("Could not open a window: %s", SDL_GetError());
@@ -557,6 +612,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     icon_set(window);
+    change_set(&game, CHANGE_WIDE, settings.wide);
     look_at_window(window);
     display.fullscreen = fullscreen; /* it may take a moment */
     SDL_SetRenderVSync(renderer, 1);
@@ -589,6 +645,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < MODERN_COUNT; i++) modern_set(&game, (Modern)i, settings.modern[i]);
     if (old_art) change_set(&game, CHANGE_GRAPHICS, false);
     change_set(&game, CHANGE_CRT, settings.crt && !no_crt);
+    change_set(&game, CHANGE_WIDE, settings.wide);
     game_start(&game, &rom);
     if (PHONE && suspend_load(&game, &rom)) paused = true;
     else title_open(&title, &game, &rom, savefile_exists());
@@ -666,6 +723,7 @@ int main(int argc, char **argv) {
         }
         touch.tapped = touch.wants_console = false;
         if (follow_update()) running = false;
+        size_picture(&screen, window);
         const Uint64 now = SDL_GetTicksNS();
         due += (double)(now - last) / 1e9;
         last = now;
@@ -726,23 +784,14 @@ int main(int argc, char **argv) {
             if (load_open) render_savemenu(&load_menu, &rom, true, view);
             else render_title(&title, &game, &rom, view);
             if (update_box.open) render_updatebox(&update_box, view);
+            wide_center(view, &picture);
         } else if (pause.open) {
             render_pause(&pause, &menu, &display, &game, &rom, view);
+            wide_center(view, &picture);
         } else {
-            render_game(&game, &rom, view);
-            render_menu(&menu, &game, &rom, view);
-            if (!menu.open && !ending_fills_view(&game)) {
-                if (change_on(&game, CHANGE_MINIMAP) && !map_away) render_minimap(&game, view);
-                if (change_on(&game, CHANGE_BAR)) render_status(&game, view);
-                else render_health(&game, &rom, view);
-            }
+            draw_play(&screen, !map_away);
         }
-        if (touch.on) {
-            touch_resize(&touch, window);
-            screen.within = touch_picture(&touch);
-        }
-        screen.settings = (ScreenSettings){ .crt = change_on(&game, CHANGE_CRT), .signal = display.signal };
-        screen_draw(&screen, view, steps, paused && !pause.open ? 0.44f : 1.0f);
+        screen_draw(&screen, &picture, steps, paused && !pause.open ? 0.44f : 1.0f);
         if (console.open) {
             SDL_Rect within = screen.within;
             if (input.typing && within.w > within.h) within.h = within.h * 36 / 100; /* above the keyboard */

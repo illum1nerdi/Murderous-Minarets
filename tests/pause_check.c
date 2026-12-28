@@ -22,6 +22,7 @@ static Pause p;
 static Display d = { .signal = SIGNAL_RCA, .window = 4, .window_w = 1170, .window_h = 960, .windows = true, .window_most = 5, .updates = true };
 static uint8_t view[VIEW_H][VIEW_W];
 static const char *folder;
+enum { DECODED_W = VIEW_W * SIGNAL_DOTS };
 static int problems;
 static const SaveSlot none[SAVE_SLOTS];
 
@@ -246,6 +247,11 @@ static void check_options(void) {
     press(BTN_UP);
     press(BTN_A);
     press(BTN_UP);
+    check(p.option == OPTION_PICTURE && press(BTN_A) == PAUSE_OPTION && !change_on(&g, CHANGE_WIDE), "the original's picture");
+    save("options-original-picture");
+    press(BTN_LEFT);
+    check(change_on(&g, CHANGE_WIDE), "and the wide one again");
+    press(BTN_UP);
     check(p.option == OPTION_SIGNAL && d.signal == SIGNAL_RCA, "the signal");
     press(BTN_LEFT);
     check(d.signal == SIGNAL_RF, "RF is left of it");
@@ -254,7 +260,7 @@ static void check_options(void) {
     press(BTN_UP);
     press(BTN_A);
     press(BTN_DOWN);
-    check(p.option == OPTION_FULLSCREEN && !change_on(&g, CHANGE_CRT), "without the CRT there is no signal");
+    check(p.option == OPTION_PICTURE && !change_on(&g, CHANGE_CRT), "without the CRT there is no signal");
     save("options-no-crt");
     press(BTN_UP);
     press(BTN_A);
@@ -265,6 +271,7 @@ static void check_options(void) {
     save("options-handheld");
     d.second = false;
     save("options-phone");
+    press(BTN_DOWN);
     press(BTN_DOWN);
     press(BTN_DOWN);
     check(p.option == OPTION_GRAPHICS, "a phone has no window");
@@ -300,11 +307,11 @@ static void check_kept(void) {
     for (int n = 0; n < 64; n++) {
         Settings out;
         memset(&out, 0, sizeof out);
-        out.crt = n & 1, out.fullscreen = n & 2, out.updates = n % 3 == 0, out.signal = (SignalQuality)(n / 4 % SIGNAL_COUNT), out.window = WINDOW_LEAST + n % (WINDOW_MOST - 1), out.second = (SecondMap)(n % 3);
+        out.crt = n & 1, out.wide = n >> 5 & 1, out.fullscreen = n & 2, out.updates = n % 3 == 0, out.signal = (SignalQuality)(n / 4 % SIGNAL_COUNT), out.window = WINDOW_LEAST + n % (WINDOW_MOST - 1), out.second = (SecondMap)(n % 3);
         for (int i = 0; i < MODERN_COUNT; i++) out.modern[i] = n >> (3 + i) & 1;
         settings_store(&out);
         s = settings_load();
-        bool same = s.crt == out.crt && s.fullscreen == out.fullscreen && s.updates == out.updates && s.signal == out.signal && s.window == out.window && s.second == out.second;
+        bool same = s.crt == out.crt && s.wide == out.wide && s.fullscreen == out.fullscreen && s.updates == out.updates && s.signal == out.signal && s.window == out.window && s.second == out.second;
         for (int i = 0; i < MODERN_COUNT; i++) same &= s.modern[i] == out.modern[i];
         check(same, "they come back as they were");
     }
@@ -316,23 +323,23 @@ static void check_kept(void) {
 }
 
 static void draw_signals(void) {
-    static uint32_t out[VIEW_H][SIGNAL_W];
+    static uint32_t out[VIEW_H][DECODED_W];
     static const char *const name[SIGNAL_COUNT] = { "signal-rf", "signal-rca", "signal-svhs", "signal-rgb" };
     begin(TAB_OPTS);
     render_pause(&p, &m, &d, &g, &rom, view);
-    signal_decode(view, SIGNAL_RF, 0, out[0], sizeof out[0]);
-    write_picture("signal-rf-options", out[0], SIGNAL_W);
+    signal_decode(view[0], VIEW_W, VIEW_W, SIGNAL_RF, 0, out[0], sizeof out[0]);
+    write_picture("signal-rf-options", out[0], DECODED_W);
     p.open = false;
     render_game(&g, &rom, view);
     double light[SIGNAL_COUNT][3] = { { 0 } };
     for (int i = 0; i < SIGNAL_COUNT; i++) {
         const Uint64 before = SDL_GetTicksNS();
-        for (unsigned tick = 0; tick < 30; tick++) signal_decode(view, (SignalQuality)i, tick, out[0], sizeof out[0]);
+        for (unsigned tick = 0; tick < 30; tick++) signal_decode(view[0], VIEW_W, VIEW_W, (SignalQuality)i, tick, out[0], sizeof out[0]);
         printf("%s: %.2f ms a picture\n", name[i], (double)(SDL_GetTicksNS() - before) / 30e6);
         for (int y = 0; y < VIEW_H; y++)
-            for (int x = 0; x < SIGNAL_W; x++)
-                for (int c = 0; c < 3; c++) light[i][c] += (out[y][x] >> (16 - c * 8) & 255) / (double)(VIEW_H * SIGNAL_W);
-        write_picture(name[i], out[0], SIGNAL_W);
+            for (int x = 0; x < DECODED_W; x++)
+                for (int c = 0; c < 3; c++) light[i][c] += (out[y][x] >> (16 - c * 8) & 255) / (double)(VIEW_H * DECODED_W);
+        write_picture(name[i], out[0], DECODED_W);
         for (int c = 0; c < 3; c++) check(SDL_fabs(light[i][c] - light[0][c]) < 9, "a cable makes the picture brighter or another color");
     }
 }

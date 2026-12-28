@@ -227,6 +227,18 @@ cable. `src/platform/signal.c` makes the signal and takes it apart again, for ea
 own way: RF adds snow, a faint second picture and lines that waver; S-Video carries the brightness
 apart from the colors; RGB loses nothing. `--no-crt` starts with plain pixels instead.
 
+### The wide picture
+
+On a wide screen the picture shows more of the rooms that scroll sideways. The rules still work with
+the original's view, 256 dots wide from `game_screen_under`; `extra` in `Game` says how many more dots he sees, and
+`sight_left` and `sight_right` in `src/game/camera.c` where the picture begins and ends, counted from that view's left
+edge. Ask those two, not 0 and 255, whenever something depends on being in sight. With `extra` at 0 all is as in the original.
+
+- `screen_wide` in `src/platform/screen.c` picks the width: with the CRT it fills the window, about 372 dots at 16:9, and with plain pixels as many square dots as fit at a whole size. It is never below 256 or above 896, which `WIDE_MOST` sets: enough for 32:9, and less than the shortest of the wide rooms. Upright phones keep 256.
+- `render_wide` in `src/game/render.c` draws the room in strips of 256 dots. Towers, single rooms, the title and the menus are drawn as before and stand in the middle.
+- More is awake at once, so a wide picture is somewhat harder. `build/wide_check` with the ROM's path measures how often blind play is hit at each width and checks the rest; with a folder as well, it puts pictures there.
+- The switch is `wide`, and Picture on the Options page sets it. Like the CRT filter, it isn't part of Modern Graphics.
+
 ## The pause screen and its options
 
 `src/game/pause.c` has the four pages and the row of buttons on the top 24 lines (`TABS_H`), which
@@ -234,7 +246,7 @@ every page leaves free. `src/main.c` does what it asks for: saving, and what an 
 window. A page that a switch turns off has no button. Its pictures are made by `tools/art/menus.py`.
 
 `src/game/options.c` is the Options page. Each of the three Modern options sets a group of switches, by
-the group each has in `src/game/changes.def`: LOOK without the CRT, MUSIC, and all the others. `save`,
+the group each has in `src/game/changes.def`: LOOK without the CRT and the wide picture, MUSIC, and all the others. `save`,
 `worldmap`, `areamap` and `dungeonmap` are left out, so that the Map and Save pages stay. A new switch joins by itself.
 `src/platform/settings.c` keeps the choices in `options.txt` in `data_folder()`; `--options FILE` keeps
 them elsewhere, for tests. Other command line options count for that start only and are not kept.

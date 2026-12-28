@@ -41,5 +41,8 @@ uint8_t touch_take(Touch *touch);
 /* The part of the window the picture gets. */
 SDL_Rect touch_picture(const Touch *touch);
 
+/* From here to the right, in pixels, the buttons lie over the upper corner of a wide picture. */
+float touch_corner(const Touch *touch);
+
 /* The buttons, and what there is to say over the picture: NULL for nothing. */
 void touch_draw(const Touch *touch, SDL_Renderer *renderer, const char *note);

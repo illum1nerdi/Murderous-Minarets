@@ -226,6 +226,12 @@ SDL_Rect touch_picture(const Touch *t) {
     return (SDL_Rect){ 0, y, (int)t->w, h }; /* in the middle, whatever a camera takes on one side */
 }
 
+float touch_corner(const Touch *t) {
+    if (!t->on || !t->shown || upright(t)) return t->w;
+    const Spot map = spot(t, MAP);
+    return map.x - map.r * 1.3f; /* its name is wider than it */
+}
+
 /* ---- drawing ---- */
 
 /* A disc or, with a hole, a ring, with soft edges. */

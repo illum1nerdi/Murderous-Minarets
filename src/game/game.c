@@ -305,7 +305,9 @@ static int sword_speed(const Game *g) {
 static void fly(const Game *g, Sword *s, uint8_t *diagonal_step) {
     static const int8_t dx[8] = { 1, -1, 0, 0, 1, -1, 1, -1 }, dy[8] = { 0, 0, -1, 1, -1, -1, 1, 1 };
     if (!s->active) return;
-    if (s->y < 0x08 || s->y >= (change_on(g, CHANGE_BAR_WALL) ? STATUS_TOP : 0xE8) || s->x < 0x08 || s->x >= 0xF0 || ++s->age == SWORD_LIFE) {
+    /* Across a wide picture it has farther to go. */
+    const int farther = SWORD_LIFE + sight_extra(g) * 3 / 8, life = farther < 0xFF ? farther : 0xFF;
+    if (s->y < 0x08 || s->y >= (change_on(g, CHANGE_BAR_WALL) ? STATUS_TOP : 0xE8) || s->x < sight_left(g) + 0x08 || s->x >= sight_right(g) - 0x10 || ++s->age == life) {
         *s = (Sword){ 0 };
     } else if (s->dir < 4 || carry(diagonal_step)) {
         s->x += dx[s->dir] * sword_speed(g);
@@ -320,7 +322,8 @@ static void whirl(Game *g) {
     inv->mace_y = (int8_t)(inv->mace_y + (inv->mace_x >> 1));
     const unsigned y = (uint8_t)(g->y - 8) + (unsigned)(uint8_t)inv->mace_y;
     g->sword.y = (uint8_t)y;
-    g->sword.x = (uint8_t)(g->x + inv->mace_x + (y > 0xFF)); /* a pixel off below him, as in the original */
+    const int x = g->x + inv->mace_x + (y > 0xFF); /* a pixel off below him, as in the original */
+    g->sword.x = (int16_t)(sight_extra(g) ? x : (uint8_t)x);
     g->sword.active = true;
     g->second = (Sword){ 0 };
 }
@@ -496,6 +499,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
 void game_start(Game *g, const Rom *rom) {
     const uint32_t seed = g->seed ? g->seed : 1; /* a new game after the first plays out differently */
     const bool original = g->original, new_art = g->new_art;
+    const uint16_t extra = g->extra;
     const uint64_t undone = g->undone;
     memset(g, 0, sizeof *g);
     g->shown_dir = FACE_DOWN;
@@ -505,6 +509,7 @@ void game_start(Game *g, const Rom *rom) {
     g->seed = seed;
     g->original = original;
     g->new_art = new_art;
+    g->extra = extra;
     g->undone = undone;
     change_refresh(g);
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });

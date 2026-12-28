@@ -118,7 +118,7 @@ static void draw_painted(const Game *g, const Rom *rom, int kind, const Picture 
     for (int y = 0; y < SPRITE; y++)
         for (int x = 0; x < SPRITE; x++) {
             const int px = e->view_x + x, py = e->view_y + y;
-            if (px >= VIEW_W || py >= VIEW_H || !sprite_pixel(&g->room, rom, e->frame, x, y)) continue;
+            if (px < 0 || px >= VIEW_W || py >= VIEW_H || !sprite_pixel(&g->room, rom, e->frame, x, y)) continue;
             const int c = p->dot[py - top][px - left] - 1;
             out[py][px] = colors[(layer[c / 3] + e->stun) & 3][c % 3]; /* blinks as the original does */
         }
@@ -153,7 +153,7 @@ bool art_creature(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIE
 
 void art_holy_flame(const Game *g, const Rom *rom, int frame, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
     static Picture whole;
-    const Enemy e = { .frame = (uint8_t)frame, .view_x = (uint8_t)x, .view_y = (uint8_t)y };
+    const Enemy e = { .frame = (uint8_t)frame, .view_x = (int16_t)x, .view_y = (uint8_t)y };
     memset(&whole, 0, sizeof whole);
     add(g, rom, &e, x, y, &whole);
     draw_painted(g, rom, KIND_HOLY_FLAME, &whole, &e, x, y, out);

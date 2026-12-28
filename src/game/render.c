@@ -10,6 +10,8 @@
 #include "scenery.h"
 #include "world.h"
 
+#include <string.h>
+
 /* Sprite tables in the original's code bank, by sprite number. */
 enum { TILE_LEFT = 0xD514, FLAGS_LEFT = 0xD600, TILE_RIGHT = 0xD6EC, FLAGS_RIGHT = 0xD7D8, SWORD_FRAMES = 0x9512, MACE_FRAMES = 0x9525 };
 
@@ -100,7 +102,10 @@ void render_prince(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     }
 }
 
-void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+static bool behind_chest(const Game *g) { return chest_here(g) && chest_hides_prince(g); }
+
+/* All but the prince when he stands in front, and what he holds up. */
+static void render_behind(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     const Room *room = &g->room;
     const SceneryScreen *new_room[ROOM_SCREENS] = { 0 };
     if (g->new_art && change_on(g, CHANGE_ROOMS)) /* the two screens in view */
@@ -120,8 +125,7 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         }
     }
     render_entrances(g, out);
-    const bool behind_chest = chest_here(g) && chest_hides_prince(g);
-    if (behind_chest) render_prince(g, rom, out);
+    if (behind_chest(g)) render_prince(g, rom, out);
     render_chest(g, rom, out);
     render_find(g, out);
     render_ending_text(g, rom, out);
@@ -153,11 +157,70 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
         const int frame = g->inv.spell[SPELL_MACE] ? MACE_FRAMES + (g->clock >> 4 & 3) : SWORD_FRAMES + g->sword.dir;
         sprite_16x16(room, rom, rom_byte(rom, 0, (unsigned)frame), 0, g->sword.x, g->sword.y, out);
     }
-    if (!behind_chest) render_prince(g, rom, out);
-    render_found(g, rom, out);
+}
 
-    /* Each fade step takes one level of brightness off every NES color. */
-    if (g->fade)
-        for (int y = 0; y < VIEW_H; y++)
-            for (int x = 0; x < VIEW_W; x++) out[y][x] = (uint8_t)faded(out[y][x], g->fade);
+/* Each fade step takes one level of brightness off every NES color. */
+static void render_fade(const Game *g, uint8_t *dot, int count) {
+    for (int i = 0; g->fade && i < count; i++) dot[i] = (uint8_t)faded(dot[i], g->fade);
+}
+
+void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+    render_behind(g, rom, out);
+    if (!behind_chest(g)) render_prince(g, rom, out);
+    render_held_up(g, rom, out);
+    render_found(g, rom, out);
+    render_fade(g, out[0], VIEW_H * VIEW_W);
+}
+
+/* ---- wide pictures ---- */
+
+void wide_take(const WidePicture *p, int left, uint8_t out[VIEW_H][VIEW_W]) {
+    for (int y = 0; y < VIEW_H; y++) memcpy(out[y], p->dot[y] + left, VIEW_W);
+}
+
+void wide_put(WidePicture *p, int left, uint8_t view[VIEW_H][VIEW_W]) {
+    const int skip = left < 0 ? -left : 0, count = (p->w - left < VIEW_W ? p->w - left : VIEW_W) - skip;
+    for (int y = 0; y < VIEW_H && count > 0; y++) memcpy(p->dot[y] + left + skip, view[y] + skip, (size_t)count);
+}
+
+/* The game with the NES's view moved to the right, for drawing only. */
+static void look_right(Game *g, int by) {
+    const int at = (g->screen * VIEW_W + g->scroll + by + ROOM_WIDTH) % ROOM_WIDTH;
+    g->screen = (uint8_t)(at / VIEW_W);
+    g->scroll = (uint8_t)(at % VIEW_W);
+    for (int i = 0; i < ENEMY_MAX; i++) g->enemy[i].view_x = (int16_t)(g->enemy[i].view_x - by);
+    g->sword.x = (int16_t)(g->sword.x - by);
+    g->second.x = (int16_t)(g->second.x - by);
+}
+
+void render_wide(const Game *g, const Rom *rom, WidePicture *out) {
+    static uint8_t view[VIEW_H][VIEW_W];
+    const int middle = (out->w - VIEW_W) / 2;
+    if (!sight_extra(g)) {
+        render_game(g, rom, view);
+        wide_center(view, out);
+        return;
+    }
+    /* Drawn in pieces as wide as the NES's picture. */
+    static Game piece;
+    const int left = sight_left(g);
+    for (int x = 0; x < out->w; x += VIEW_W) {
+        piece = *g;
+        look_right(&piece, left + x);
+        render_behind(&piece, rom, view);
+        wide_put(out, x, view);
+    }
+    wide_take(out, -left, view);
+    render_prince(g, rom, view);
+    render_held_up(g, rom, view);
+    wide_put(out, -left, view);
+    wide_take(out, middle, view);
+    render_found(g, rom, view);
+    wide_put(out, middle, view);
+    for (int y = 0; y < VIEW_H; y++) render_fade(g, out->dot[y], out->w);
+}
+
+void wide_center(uint8_t view[VIEW_H][VIEW_W], WidePicture *out) {
+    for (int y = 0; y < VIEW_H; y++) memset(out->dot[y], 0x0F, (size_t)out->w);
+    wide_put(out, (out->w - VIEW_W) / 2, view);
 }

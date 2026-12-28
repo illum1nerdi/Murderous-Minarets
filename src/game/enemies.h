@@ -22,7 +22,8 @@ typedef struct {
     uint8_t above, y;        /* above counts 256 pixels upward, in tall rooms and dungeons */
     int8_t twin;             /* the other half of a creature made of two, or -1 */
     int8_t body;             /* the first slot of a creature of four parts, or -1 */
-    uint8_t view_x, view_y;  /* place on the screen, as of the last step */
+    int16_t view_x;          /* place on the screen, as of the last step; left of the NES's it is negative */
+    uint8_t view_y;
     bool hidden, bumped;     /* off the screen; stopped by a wall this step */
 
     uint8_t frame;           /* sprite number */

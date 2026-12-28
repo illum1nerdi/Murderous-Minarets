@@ -10,8 +10,9 @@ struct Game;
  * goes to and fro on them in a fight. */
 enum { WALKING = 3, TURN_ACROSS = 24, TURN_ALONG = 60 };
 
-/* His place on the screen by the way he looks. */
-enum { AHEAD_RIGHT = 77, AHEAD_LEFT = 163, AHEAD_DOWN = 69, AHEAD_UP = 139 };
+/* His place on the NES's screen by the way he looks. A wider one shows more on both sides,
+ * so there he goes nearer to the edge of the NES's, but no nearer than NEAREST. */
+enum { AHEAD_RIGHT = 77, AHEAD_LEFT = 163, AHEAD_DOWN = 69, AHEAD_UP = 139, NEAREST = 56 };
 
 /* How fast it glides over, in PARTS of a pixel a step, besides keeping up with his walk;
  * and the most pixels it moves in a step in all. The NES can draw one new column or row of
@@ -25,6 +26,13 @@ typedef struct {
     unsigned char part;  /* PARTS left over from the last step */
     unsigned char at;    /* his place on the screen after it */
 } CameraAxis;
+
+/* What a wide picture shows of a wide room, counted like Game.x: from sight_left up to
+ * sight_right, 0 to 256 on the NES. It never shows what is beyond the room's ends, so there
+ * all that is extra may be on one side. Other rooms are as wide as an NES's picture. */
+int sight_extra(const struct Game *game);
+int sight_left(const struct Game *game);
+int sight_right(const struct Game *game);
 
 /* Forgets where he looked, in a new room. */
 void camera_enter(struct Game *game);

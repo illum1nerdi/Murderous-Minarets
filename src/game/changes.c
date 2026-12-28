@@ -44,7 +44,7 @@ void change_defaults(Game *g) {
 static bool belongs(int change, Modern modern) {
     switch (change) {
     case CHANGE_KEEP: case CHANGE_HALF_LUDDER: return false; /* the original's by default */
-    case CHANGE_CRT: case CHANGE_VERSION: case CHANGE_SAVE: case CHANGE_WORLD_MAP: case CHANGE_AREA_MAP: case CHANGE_DUNGEON_MAP: return false;
+    case CHANGE_CRT: case CHANGE_WIDE: case CHANGE_VERSION: case CHANGE_SAVE: case CHANGE_WORLD_MAP: case CHANGE_AREA_MAP: case CHANGE_DUNGEON_MAP: return false;
     default: break;
     }
     const ChangeGroup group = change_info[change].group;

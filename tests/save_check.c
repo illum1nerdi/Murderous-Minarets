@@ -113,6 +113,7 @@ static void try_here(void) {
     again.seed = 77;
     again.original = false;
     again.new_art = true;
+    again.extra = game.extra;
     again.undone = game.undone;
     if (!check(save_load(&again, &rom, data, sizeof data), "a save can be loaded")) return;
     check(again.own_slot == game.own_slot && again.played == game.played && again.seed == 77 && again.new_art && again.undone == game.undone, "loading keeps the switches");

@@ -4,6 +4,8 @@
 #pragma once
 #include "screen.h"
 
-enum { SIGNAL_W = VIEW_W * 2 };
+/* Dots of the signal for each of the picture's. */
+enum { SIGNAL_DOTS = 2 };
 
-void signal_decode(uint8_t view[VIEW_H][VIEW_W], SignalQuality quality, unsigned tick, uint32_t *out, int pitch);
+/* Rows of the picture are stride apart, and w wide. */
+void signal_decode(const uint8_t *view, int stride, int w, SignalQuality quality, unsigned tick, uint32_t *out, int pitch);

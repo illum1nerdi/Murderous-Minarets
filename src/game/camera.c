@@ -5,24 +5,39 @@
 
 enum { NEAR_EDGE = 0x30 }; /* a hit may throw him toward the edge behind him; from here the camera follows at once */
 enum { SLOW_FROM = 8 }; /* the last pixels go at half speed */
-enum { SCREEN_H = SCREEN_ROWS * 8 };
+enum { SCREEN_H = SCREEN_ROWS * 8, SCREEN_W = SCREEN_COLS * 8 };
+
+int sight_extra(const Game *g) {
+    return g->room.mode == MODE_WIDE && change_on(g, CHANGE_WIDE) ? g->extra : 0;
+}
+
+int sight_left(const Game *g) {
+    const int extra = sight_extra(g), screens = world_screens(g->room.id);
+    if (!extra) return 0;
+    if (screens == ROOM_SCREENS) return -extra / 2; /* it goes around in a ring */
+    const int at = g->screen * SCREEN_W + g->scroll, last = (screens - 1) * SCREEN_W - extra;
+    const int left = at - extra / 2;
+    return (left < 0 ? 0 : left > last ? last : left) - at;
+}
+
+int sight_right(const Game *g) { return sight_left(g) + SCREEN_W + sight_extra(g); }
 
 /* A sword that would leave the picture is gone. The mace whirls over its edges, and is
  * put beside him anew each step. */
-static void shift_sword(Sword *s, bool whirls, int dx, int dy) {
+static void shift_sword(const Game *g, Sword *s, bool whirls, int dx, int dy) {
     if (!s->active) return;
     const int x = s->x + dx, y = s->y + dy;
-    if (!whirls && (x < 0 || x > 0xFF || y < 0 || y > 0xFF)) {
+    if (!whirls && (x < sight_left(g) || x >= sight_right(g) || y < 0 || y > 0xFF)) {
         *s = (Sword){ 0 };
         return;
     }
-    s->x = (uint8_t)x;
+    s->x = (int16_t)(sight_extra(g) ? x : (uint8_t)x);
     s->y = (uint8_t)y;
 }
 
 static void shift_swords(Game *g, int dx, int dy) {
-    shift_sword(&g->sword, g->inv.spell[SPELL_MACE], dx, dy);
-    shift_sword(&g->second, false, dx, dy);
+    shift_sword(g, &g->sword, g->inv.spell[SPELL_MACE], dx, dy);
+    shift_sword(g, &g->second, false, dx, dy);
 }
 
 void view_right(Game *g) {
@@ -102,7 +117,9 @@ void camera_step(Game *g) {
     const int screens = world_screens(g->room.id);
     if (g->room.mode == MODE_WIDE) {
         const bool ring = screens == ROOM_SCREENS;
-        for (int by = glide(&g->camera_h, g->x, AHEAD_RIGHT, AHEAD_LEFT, SCREEN_COLS * 8 - 16); by != 0; by += by > 0 ? -1 : 1) {
+        const int nearer = sight_extra(g) / 6; /* a third of the way in, on a wide picture too */
+        const int right = AHEAD_RIGHT - nearer > NEAREST ? AHEAD_RIGHT - nearer : NEAREST, left = AHEAD_LEFT + AHEAD_RIGHT - right;
+        for (int by = glide(&g->camera_h, g->x, right, left, SCREEN_W - 16); by != 0; by += by > 0 ? -1 : 1) {
             if (by > 0 ? !ring && g->screen >= screens - 1 : !ring && g->screen == 0 && g->scroll == 0) break;
             if (by > 0) view_right(g), g->x--;
             else view_left(g), g->x++;

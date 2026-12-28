@@ -178,6 +178,10 @@ target_link_libraries(chain_check PRIVATE game)
 add_executable(camera_check tests/camera_check.c)
 target_link_libraries(camera_check PRIVATE game)
 
+# The wide picture: its edges, what is in it, and how much harder it makes things.
+add_executable(wide_check tests/wide_check.c)
+target_link_libraries(wide_check PRIVATE game)
+
 # Which controller he plays with, and what its buttons do, on virtual ones of each kind.
 add_executable(pad_check tests/pad_check.c src/platform/input.c)
 target_link_libraries(pad_check PRIVATE game SDL3::SDL3)

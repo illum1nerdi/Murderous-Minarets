@@ -1,7 +1,7 @@
 #include "signal.h"
 
 /* The console emits 8 samples per pixel and 12 per turn of the color wave. */
-enum { PER_PIXEL = 8, PER_TURN = 12, MARGIN = 48, LINE = VIEW_W * PER_PIXEL, PER_OUT = LINE / SIGNAL_W };
+enum { PER_PIXEL = 8, PER_TURN = 12, MARGIN = 48, LINE_MOST = WIDE_MOST * PER_PIXEL, PER_OUT = PER_PIXEL / SIGNAL_DOTS };
 
 /* Filter widths in samples. A luma width of one full turn cancels the color wave
  * in flat areas, and lets it leak through at edges. */
@@ -56,12 +56,12 @@ static uint32_t mix(float l, float i, float q) {
 }
 
 /* Red, green and blue each have a wire, so nothing is lost. */
-static void decode_rgb(uint8_t view[VIEW_H][VIEW_W], uint32_t *out, int pitch) {
+static void decode_rgb(const uint8_t *view, int stride, int w, uint32_t *out, int pitch) {
     uint32_t color[64];
     for (int i = 0; i < 64; i++) color[i] = mix(flat[i][0], flat[i][1], flat[i][2]);
     for (int y = 0; y < VIEW_H; y++) {
         uint32_t *row = (uint32_t *)((uint8_t *)out + y * pitch);
-        for (int x = 0; x < SIGNAL_W; x++) row[x] = color[view[y][x * VIEW_W / SIGNAL_W] & 63];
+        for (int x = 0; x < w * SIGNAL_DOTS; x++) row[x] = color[view[y * stride + x / SIGNAL_DOTS] & 63];
     }
 }
 
@@ -72,13 +72,13 @@ static float noise(uint32_t *seed) { /* -1 to 1 */
     return (float)(int32_t)*seed / 2147483648.0f;
 }
 
-void signal_decode(uint8_t view[VIEW_H][VIEW_W], SignalQuality quality, unsigned tick, uint32_t *out, int pitch) {
+void signal_decode(const uint8_t *view, int stride, int w, SignalQuality quality, unsigned tick, uint32_t *out, int pitch) {
     if (carrier_i[0] == 0) {
         prepare();
         prepare_flat();
     }
     if (quality == SIGNAL_RGB) {
-        decode_rgb(view, out, pitch);
+        decode_rgb(view, stride, w, out, pitch);
         return;
     }
     const bool antenna = quality == SIGNAL_RF, apart = quality == SIGNAL_SVHS;
@@ -88,14 +88,15 @@ void signal_decode(uint8_t view[VIEW_H][VIEW_W], SignalQuality quality, unsigned
 
     for (int y = 0; y < VIEW_H; y++) {
         /* Running totals, so that any filter width costs two lookups. */
-        static float sum_y[LINE + MARGIN * 2 + 1], sum_i[LINE + MARGIN * 2 + 1], sum_q[LINE + MARGIN * 2 + 1];
+        static float sum_y[LINE_MOST + MARGIN * 2 + 1], sum_i[LINE_MOST + MARGIN * 2 + 1], sum_q[LINE_MOST + MARGIN * 2 + 1];
+        const uint8_t *line = view + y * stride;
         float total_y = 0, total_i = 0, total_q = 0;
         int phase = (int)((unsigned)y * 4 + (tick & 1) * 4) % PER_TURN;
         const int waver = antenna ? (int)(noise(&seed) * 3) : 0;
-        for (int s = 0; s < LINE + MARGIN * 2; s++) {
-            const int x = SDL_clamp((s + waver - MARGIN) >> 3, 0, VIEW_W - 1);
+        for (int s = 0; s < w * PER_PIXEL + MARGIN * 2; s++) {
+            const int x = SDL_clamp((s + waver - MARGIN) >> 3, 0, w - 1);
             if (apart) {
-                const float *c = flat[view[y][x] & 63];
+                const float *c = flat[line[x] & 63];
                 sum_y[s] = total_y;
                 sum_i[s] = total_i;
                 sum_q[s] = total_q;
@@ -104,10 +105,10 @@ void signal_decode(uint8_t view[VIEW_H][VIEW_W], SignalQuality quality, unsigned
                 total_q += c[2] / 2;
                 continue;
             }
-            float v = wave[view[y][x] & 63][phase];
+            float v = wave[line[x] & 63][phase];
             if (antenna) {
-                const int late = SDL_clamp((s + waver - MARGIN - ECHO_LATE) >> 3, 0, VIEW_W - 1);
-                v = v * (1 - ECHO) + wave[view[y][late] & 63][phase] * ECHO + noise(&seed) * SNOW;
+                const int late = SDL_clamp((s + waver - MARGIN - ECHO_LATE) >> 3, 0, w - 1);
+                v = v * (1 - ECHO) + wave[line[late] & 63][phase] * ECHO + noise(&seed) * SNOW;
             }
             sum_y[s] = total_y;
             sum_i[s] = total_i;
@@ -118,7 +119,7 @@ void signal_decode(uint8_t view[VIEW_H][VIEW_W], SignalQuality quality, unsigned
             if (++phase == PER_TURN) phase = 0;
         }
         uint32_t *row = (uint32_t *)((uint8_t *)out + y * pitch);
-        for (int x = 0; x < SIGNAL_W; x++) {
+        for (int x = 0; x < w * SIGNAL_DOTS; x++) {
             const int s = MARGIN + x * PER_OUT + PER_OUT / 2;
             const float l = (sum_y[s + luma] - sum_y[s - luma]) * luma_scale;
             const float i = (sum_i[s + chroma] - sum_i[s - chroma]) * chroma_scale;

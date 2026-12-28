@@ -17,6 +17,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 
 **Looks**
 - The prince, enemies, bosses, items and rooms are repainted in the style of the NES's last years. F9 flips between them and the original's at any time.
+- On a wide screen you see more of wide rooms to the left and right. Towers, dungeon rooms and menus are no wider than before and stand in the middle. The Picture option brings back the original's shape.
 - A status bar shows health, sword, money, spells and the seven bells.
 - The screens show the buttons of your controller: Xbox, PlayStation or Switch.
 - The picture can look like a CRT television's, through an RF, RCA, S-Video (SVHS) or RGB cable, or be plain pixels.
@@ -204,8 +205,9 @@ Press Start and go to Opts. What you choose there is kept for the next start.
 |---|---|
 | CRT Filter | The look of an old television. F10 does the same |
 | Signal | The cable to that television, from worst to best: RF, RCA, SVHS (S-Video), RGB |
+| Picture | Wide fills the screen and shows more of wide rooms. Original is the shape of the NES's picture, about 1.22 to 1, with black at the sides |
 | Display | Fullscreen or Window. F11 does the same. Not on Android |
-| Window Size | From 585x480 up to what fits your screen |
+| Window Size | From 585x480, or 853x480 if the picture is wide, up to what fits your screen |
 | Second Screen | The map on the second screen instead of the minimap. Only on Android, while there is a second screen |
 | Modern Graphics | The new art, title and status bar, or the original's |
 | Modern Music | The new arrangements, or the original's music |

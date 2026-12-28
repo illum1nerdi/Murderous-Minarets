@@ -117,6 +117,7 @@ static bool pressed(SDL_Renderer *r, const SDL_Event *event, const SDL_FRect *bu
 
 bool askrom_run(SDL_Window *window, Screen *screen, Input *input, Rom *rom, const char *error) {
     static uint8_t view[VIEW_H][VIEW_W];
+    static WidePicture picture = { .w = VIEW_W };
     static char no_selector[1200];
     SDL_FRect button = { 0 };
     uint8_t before = 0xFF;
@@ -158,7 +159,8 @@ bool askrom_run(SDL_Window *window, Screen *screen, Input *input, Rom *rom, cons
         if (open && !found && !quit) open_selector(window);
         const unsigned clock = (unsigned)(SDL_GetTicks() * 60 / 1000);
         render_title_scene(clock, view);
-        screen_draw(screen, view, clock, 0.6f);
+        wide_center(view, &picture);
+        screen_draw(screen, &picture, clock, 0.6f);
         button = draw(window, screen->renderer, error);
         SDL_RenderPresent(screen->renderer);
         SDL_Delay(5); /* enough to rest where the display does not make it wait */

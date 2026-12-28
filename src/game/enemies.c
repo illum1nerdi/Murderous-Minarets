@@ -209,6 +209,12 @@ static bool near(uint8_t a, uint8_t b) {
     return a >= (uint8_t)(b - HIT_SIZE / 2) && a < (uint8_t)(b + HIT_SIZE / 2);
 }
 
+/* The same sideways. Only a wide picture shows more than a byte can count. */
+static bool beside(const Game *g, int a, int b) {
+    if (!sight_extra(g)) return near((uint8_t)a, (uint8_t)b);
+    return a >= b - HIT_SIZE / 2 && a < b + HIT_SIZE / 2;
+}
+
 static void remove(Enemy *e) {
     e->gone = true;
     e->screen = e->above = OFF_SCREEN;
@@ -288,7 +294,7 @@ void enemies_touch(Game *g) {
     if (g->hit_safe) g->hit_safe--;
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
-        if (!e->built || e->hidden || !near(e->view_y, g->y) || !near(e->view_x, g->x) || g->hurt) continue;
+        if (!e->built || e->hidden || !near(e->view_y, g->y) || !beside(g, e->view_x, g->x) || g->hurt) continue;
         if (e->type == KIND_TOWERTOP || (worm_waits(g) && worm_lies(g, e) && !e->drop)) continue;
         if (e->type == KIND_HEART) take_heart(g, e);
         else if (e->type == KIND_TREASURE) treasure_take(g, e);
@@ -331,12 +337,13 @@ static bool can_strike(const Enemy *e) {
  * but starts again near the first for whose turn it is, so what the sword touches next
  * is the place of one and the health of another. */
 static void sword_strikes_wrong(Game *g, Sword *sword, uint8_t strength) {
-    const uint8_t x = sword->x, y = sword->y;
+    const int x = sword->x;
+    const uint8_t y = sword->y;
     enum { TALL_END = 5 }; /* the lower halves come first */
     const int which = sword == &g->second;
     for (int turn = 0, place = 0; turn < STRIKABLE && place < ENEMY_MAX; turn++, place++) {
         Enemy *at = &g->enemy[place], *e = &g->enemy[turn];
-        if (!can_strike(e) || !near(at->view_y, y) || !near(at->view_x, x)) continue;
+        if (!can_strike(e) || !near(at->view_y, y) || !beside(g, at->view_x, x)) continue;
         *sword = (Sword){ 0 };
         if (place == turn || e->body >= 0) {
             strike(g, turn, strength);
@@ -359,12 +366,13 @@ static void sword_strikes(Game *g, Sword *sword, uint8_t strength) {
         sword_strikes_wrong(g, sword, strength);
         return;
     }
-    const uint8_t x = sword->x, y = sword->y;
+    const int x = sword->x;
+    const uint8_t y = sword->y;
     int struck_body = -1;
     bool struck[ENEMY_MAX] = { false };
     for (int i = 0; i < STRIKABLE; i++) {
         const Enemy *e = &g->enemy[i];
-        if (!can_strike(e) || !near(e->view_y, y) || !near(e->view_x, x)) continue;
+        if (!can_strike(e) || !near(e->view_y, y) || !beside(g, e->view_x, x)) continue;
         *sword = (Sword){ 0 };
         if (e->body >= 0 && e->body == struck_body && !is_boss_room(g->room.id)) continue; /* a boss takes one for each part */
         if (change_on(g, CHANGE_TALL) && e->twin >= 0 && struck[e->twin]) continue;
@@ -714,8 +722,8 @@ static void move_marcher(Game *g, const Rom *rom, Enemy *e, bool keeps_in, Paths
     const bool spellbound = g->inv.spell[SPELL_FIGURE];
     if (spellbound) { /* the Figure keeps it marching on the spot */
     } else if (keeps_in && (g->clock & 1)) {
-        if (e->view_x < 0x08) e->timer = 0;
-        else if (e->view_x >= 0xE8) e->timer = 1;
+        if (e->view_x < sight_left(g) + 0x08) e->timer = 0;
+        else if (e->view_x >= sight_right(g) - 0x18) e->timer = 1;
     } else {
         const Move way = paths == ALL_WAYS ? (Move)(e->timer & 3) : (Move)((e->timer & 1) + (paths == UP_AND_DOWN ? GO_UP : GO_RIGHT));
         walk(g, e, way, 1);
@@ -810,8 +818,8 @@ static void move_hoverer(Game *g, const Rom *rom, Enemy *e, int parts, int speed
             e->timer = g->y < e->view_y ? 2 : 3;
         } else {
             for (int i = 0; i < parts; i++) fly(&e[i], (Move)(e->timer & 3), speed);
-            if (e->view_x < 0x20) e->timer = 0;
-            else if (e->view_x >= 0xD0) e->timer = 1;
+            if (e->view_x < sight_left(g) + 0x20) e->timer = 0;
+            else if (e->view_x >= sight_right(g) - 0x30) e->timer = 1;
         }
     }
     for (int i = 0; i < parts; i++) e[i].frame = table(rom, frames, i * 16 + (g->clock & 15));
@@ -926,7 +934,7 @@ static void move_shot(Game *g, const Rom *rom) {
     Shot *s = &g->shot;
     Enemy *e = &g->enemy[SHOT_SLOT];
     if (!s->straight && !s->lobbed) return;
-    if (e->view_y < 0x08 || e->view_y >= 0xE8 || e->view_x < 0x08 || e->view_x >= 0xF0) {
+    if (e->view_y < 0x08 || e->view_y >= 0xE8 || e->view_x < sight_left(g) + 0x08 || e->view_x >= sight_right(g) - 0x10) {
         e->screen = e->above = OFF_SCREEN;
         s->straight = false;
         s->lobbed = 0;
@@ -1058,6 +1066,15 @@ static void place(const Game *g, Enemy *e) {
         e->hidden = e->screen != 0 || e->above != (e->y >= top ? above : (uint8_t)(above - 1)) || y >= OFF_SCREEN;
         if (!e->hidden) e->view_x = e->x;
         e->view_y = e->hidden ? OFF_SCREEN : y;
+        return;
+    }
+    if (sight_extra(g)) { /* here a creature comes in dot by dot, not all at once */
+        enum { SIZE = 16, HALF = ROOM_WIDTH / 2 };
+        const int from = (e->screen - g->screen) * SCREEN_COLS * 8 + e->x - g->scroll;
+        const int x = (from + ROOM_WIDTH + HALF) % ROOM_WIDTH - HALF;
+        e->hidden = e->y < 0x08 || e->screen >= ROOM_SCREENS || x <= sight_left(g) - SIZE || x >= sight_right(g);
+        if (!e->hidden) e->view_x = (int16_t)x;
+        e->view_y = e->hidden ? OFF_SCREEN : e->y;
         return;
     }
     const uint8_t x = e->x - g->scroll;

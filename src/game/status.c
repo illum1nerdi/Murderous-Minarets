@@ -4,6 +4,8 @@
 #include "status_art.h"
 #include "world.h"
 
+#include <string.h>
+
 /* Where the changing parts are, in tiles from the bar's upper left. */
 enum {
     COLS = 32, ROWS = (VIEW_H - STATUS_TOP) / 8,
@@ -99,5 +101,17 @@ void render_status(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
             const int color = palette == 2 && c == 1 ? status_steel[sword_kind(g)] : status_palette[palette][c];
             out[STATUS_TOP + y][x] = (uint8_t)(color >= g->fade * 16 ? color - g->fade * 16 : 0x0F);
         }
+    }
+}
+
+void render_status_wide(const Game *g, WidePicture *out) {
+    enum { SIDE_W = 14 * 8, MIDDLE_W = VIEW_W - SIDE_W * 2 };
+    static uint8_t bar[VIEW_H][VIEW_W];
+    render_status(g, bar);
+    for (int y = STATUS_TOP; y < VIEW_H; y++) {
+        memset(out->dot[y], 0x0F, (size_t)out->w);
+        memcpy(out->dot[y], bar[y], SIDE_W);
+        memcpy(out->dot[y] + (out->w - MIDDLE_W) / 2, bar[y] + SIDE_W, MIDDLE_W);
+        memcpy(out->dot[y] + out->w - SIDE_W, bar[y] + VIEW_W - SIDE_W, SIDE_W);
     }
 }

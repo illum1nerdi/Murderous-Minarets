@@ -27,6 +27,7 @@ static void read_switch(const char *value, bool *on) {
 
 static void read_line(Settings *s, const char *name, const char *value) {
     if (SDL_strcasecmp(name, "crt") == 0) read_switch(value, &s->crt);
+    if (SDL_strcasecmp(name, "picture") == 0) s->wide = SDL_strcasecmp(value, "original") != 0;
     if (SDL_strcasecmp(name, "fullscreen") == 0) read_switch(value, &s->fullscreen);
     if (SDL_strcasecmp(name, "updates") == 0) read_switch(value, &s->updates);
     if (SDL_strcasecmp(name, "second screen") == 0) {
@@ -61,8 +62,8 @@ Settings settings_load(void) {
 void settings_store(const Settings *s) {
     char text[300];
 #define WORD(on) ((on) ? "on" : "off")
-    SDL_snprintf(text, sizeof text, "crt=%s\nsignal=%s\nfullscreen=%s\nwindow=%d\n%s=%s\n%s=%s\n%s=%s\nupdates=%s\n%s",
-                 WORD(s->crt), SIGNALS[s->signal], WORD(s->fullscreen), s->window, MODERNS[MODERN_GRAPHICS], WORD(s->modern[MODERN_GRAPHICS]),
+    SDL_snprintf(text, sizeof text, "crt=%s\nsignal=%s\npicture=%s\nfullscreen=%s\nwindow=%d\n%s=%s\n%s=%s\n%s=%s\nupdates=%s\n%s",
+                 WORD(s->crt), SIGNALS[s->signal], s->wide ? "wide" : "original", WORD(s->fullscreen), s->window, MODERNS[MODERN_GRAPHICS], WORD(s->modern[MODERN_GRAPHICS]),
                  MODERNS[MODERN_MUSIC], WORD(s->modern[MODERN_MUSIC]), MODERNS[MODERN_GAMEPLAY], WORD(s->modern[MODERN_GAMEPLAY]), WORD(s->updates),
                  s->second == SECOND_MAP_USUAL ? "" : s->second == SECOND_MAP_ON ? "second screen=on\n" : "second screen=off\n");
 #undef WORD

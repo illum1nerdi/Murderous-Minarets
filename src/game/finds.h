@@ -32,6 +32,8 @@ int way_shown(const Game *game);
 /* A 16x16 picture of a DungeonFind. */
 void draw_find(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 
-/* The one on the floor, drawn before the prince, and the one he holds up, after him. */
+/* The one on the floor, drawn before the prince, what he holds up, after him, and the sign
+ * that says what it is, in the middle. */
 void render_find(const Game *game, uint8_t out[VIEW_H][VIEW_W]);
+void render_held_up(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
 void render_found(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);

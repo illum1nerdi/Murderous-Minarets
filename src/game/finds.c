@@ -146,12 +146,14 @@ void render_find(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     if (item != FIND_NONE) draw_find(item, dropped(g, item)->x, dropped(g, item)->y, out);
 }
 
-void render_found(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
-    if (!g->found && !g->found_item && !g->hands_full) return;
+void render_held_up(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     if (g->found == FIND_MAP || g->found == FIND_COMPASS) draw_find(g->found, g->x, g->y - 33, out);
     if (g->found_item && g->new_art) art_item(rom, g->found_item, g->x, g->y - 33, out);
     else if (g->found_item) render_sprite(&g->room, rom, TREASURE_FRAME, g->x, g->y - 33, out);
+}
 
+void render_found(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+    if (!g->found && !g->found_item && !g->hands_full) return;
     enum { TOP = 52, HEIGHT = 24 }; /* clear of the minimap, for the long ones */
     char text[VIEW_W / 8 - 1];
     const char *what = g->found == FOUND_HEART ? "HP MAX INCREASED" : g->found == FIND_MAP ? "DUNGEON MAP" : g->found == FIND_COMPASS ? "COMPASS"

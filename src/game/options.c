@@ -5,7 +5,7 @@
 
 #include <string.h>
 
-int window_width(int window) { return (VIEW_W * 8 * window + 3) / 7; }
+int window_width(int window, bool wide) { return wide ? (VIEW_H * 16 * window + 8) / 9 : (VIEW_W * 8 * window + 3) / 7; }
 int window_height(int window) { return VIEW_H * window; }
 
 static Modern modern_of(Option option) { return (Modern)(MODERN_GRAPHICS + option - OPTION_GRAPHICS); }
@@ -39,6 +39,7 @@ void option_change(Display *d, Game *g, Option option, int way) {
     switch (option) {
     case OPTION_CRT: change_set(g, CHANGE_CRT, !change_on(g, CHANGE_CRT)); break;
     case OPTION_SIGNAL: d->signal = (SignalQuality)((d->signal + SIGNAL_COUNT + way) % SIGNAL_COUNT); break;
+    case OPTION_PICTURE: change_set(g, CHANGE_WIDE, !change_on(g, CHANGE_WIDE)); break;
     case OPTION_FULLSCREEN: d->fullscreen = !d->fullscreen; break;
     case OPTION_WINDOW: d->window = next_window(d, way); break;
     case OPTION_UPDATES: d->updates = !d->updates; break;
@@ -60,12 +61,13 @@ void option_text(const Display *d, const Game *g, Option option, char text[OPTIO
     switch (option) {
     case OPTION_CRT: word = states[change_on(g, CHANGE_CRT) ? MODERN_ON : MODERN_OFF]; break;
     case OPTION_SIGNAL: word = signals[d->signal]; break;
+    case OPTION_PICTURE: word = change_on(g, CHANGE_WIDE) ? "Wide" : "Original"; break;
     case OPTION_FULLSCREEN: word = d->fullscreen ? "Fullscreen" : "Window"; break;
     case OPTION_UPDATES: word = d->launcher ? "Launcher" : states[d->updates ? MODERN_ON : MODERN_OFF]; break;
     case OPTION_SECOND: word = states[d->second_map ? MODERN_ON : MODERN_OFF]; break;
     case OPTION_WINDOW: {
         const bool own = !d->window;
-        char *at = put_number(text, own ? d->window_w : window_width(d->window));
+        char *at = put_number(text, own ? d->window_w : window_width(d->window, change_on(g, CHANGE_WIDE)));
         *at++ = 'x';
         *put_number(at, own ? d->window_h : window_height(d->window)) = 0;
         return;
@@ -83,6 +85,7 @@ static const char *help(const Display *d, const Game *g, Option option) {
     switch (option) {
     case OPTION_CRT: return change_on(g, CHANGE_CRT) ? "The glass and lines of an old television." : "Plain square dots.";
     case OPTION_SIGNAL: return change_on(g, CHANGE_CRT) ? signals[d->signal] : "Needs the CRT filter.";
+    case OPTION_PICTURE: return change_on(g, CHANGE_WIDE) ? "Fills the screen, and shows more of wide rooms." : "The shape an NES has on a television, with bars.";
     case OPTION_FULLSCREEN: return "The whole screen, or a window on it.";
     case OPTION_WINDOW: return d->fullscreen ? "Only for a window." : "How large the window is.";
     case OPTION_GRAPHICS: return "Repainted art, the status bar and the new title.";
@@ -93,15 +96,23 @@ static const char *help(const Display *d, const Game *g, Option option) {
     }
 }
 
+/* A machine without windows or a second screen has no rows for them. */
+static bool listed(const Display *d, int option) {
+    if (option == OPTION_FULLSCREEN || option == OPTION_WINDOW) return d->windows;
+    return option != OPTION_SECOND || d->second;
+}
+
 void render_options(const Display *d, const Game *g, Option chosen, bool away, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { FIRST = 5, NAME_COL = 3, VALUE = 19, VALUE_W = 10, STEP = 2, HEADING = 23, HELP = 25, LINE = 28 };
-    static const char *const name[OPTION_COUNT] = { "CRT Filter", "Signal", "Display", "Window Size", "Second Screen", "Modern Graphics", "Modern Music", "Modern Gameplay", "Find Updates" };
+    enum { FIRST = 5, ROOMY = 8, NAME_COL = 3, VALUE = 19, VALUE_W = 10, STEP = 2, HEADING = 23, HELP = 25, LINE = 28 };
+    static const char *const name[OPTION_COUNT] = { "CRT Filter", "Signal", "Picture", "Display", "Window Size", "Second Screen", "Modern Graphics", "Modern Music", "Modern Gameplay", "Find Updates" };
     menu_draw_screen(menu_plain_name, menu_plain_block, out);
-    int row = FIRST;
+    int rows = 0;
+    for (int i = 0; i < OPTION_COUNT; i++) rows += listed(d, i);
+    const bool full = rows > ROOMY; /* no room for a gap */
+    int row = full ? FIRST - 1 : FIRST;
     for (int i = 0; i < OPTION_COUNT; i++) {
-        if (i == OPTION_GRAPHICS) row++;
-        if (!d->windows && (i == OPTION_FULLSCREEN || i == OPTION_WINDOW)) continue;
-        if (!d->second && i == OPTION_SECOND) continue;
+        if (!listed(d, i)) continue;
+        if (i == OPTION_GRAPHICS && !full) row++;
         const bool here = !away && i == (int)chosen;
         const int font = !option_there(d, g, (Option)i) ? DIM_TEXT : here ? GOLD_TEXT : WHITE_TEXT;
         char text[OPTION_TEXT_MAX];

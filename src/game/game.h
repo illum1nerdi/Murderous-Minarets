@@ -46,7 +46,8 @@ enum { HURT_LENGTH = 0x20, HURT_LENGTH_HALF = 0x11, HIT_SAFE = 60 };
 
 typedef struct {
     bool active;
-    uint8_t x, y;
+    int16_t x; /* from sight_left on, so it may be negative */
+    uint8_t y;
     uint8_t dir; /* Facing - 1 */
     uint8_t age;
 } Sword;
@@ -54,9 +55,10 @@ typedef struct {
 typedef struct Game {
     Room room;
     uint8_t clock;
-    /* The view starts on this screen, offset by scroll: pixels to the right in
+    /* The NES's view, 256 dots wide, which the rules go by. It starts on this screen, offset by scroll: pixels to the right in
      * a wide room, pixels down (toward the screen below) in a tall one. */
     uint8_t screen, scroll;
+    uint16_t extra; /* how many dots wider than the NES's the picture may be; see sight_left */
     uint8_t scroll_lag; /* turning the original's camera around costs one step */
     CameraAxis camera_h, camera_v; /* and what the one that looks ahead remembers */
 
