@@ -1,4 +1,4 @@
-# Murderous Minarets
+<h1 align="center"><img src="assets/wordmark.png" alt="Murderous Minarets" width="552"></h1>
 
 A rebuild of the NES game *Deadly Towers*, with new graphics, maps, saving and a long
 list of fixes. It is written from scratch in C on [SDL3](https://www.libsdl.org/) and plays

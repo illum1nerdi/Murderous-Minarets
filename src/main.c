@@ -11,6 +11,7 @@
 #include "game/worldmap.h"
 #include "platform/askrom.h"
 #include "platform/audio.h"
+#include "platform/icon.h"
 #include "platform/input.h"
 #include "platform/overlay.h"
 #include "platform/romfile.h"
@@ -315,6 +316,7 @@ int main(int argc, char **argv) {
         SDL_Quit();
         return 1;
     }
+    icon_set(window);
     SDL_SetRenderVSync(renderer, 1);
     Screen screen;
     if (!screen_open(&screen, renderer)) {
