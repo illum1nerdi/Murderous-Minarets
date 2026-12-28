@@ -36,7 +36,7 @@ typedef struct {
 } Manner;
 
 /* The parts a channel can be given. */
-typedef enum { PART_NONE, PART_TUNE, PART_HARMONY, PART_SECOND, PART_ECHO, PART_HARP, PART_SHIMMER, PART_STABS, PART_PAD } PartKind;
+typedef enum { PART_NONE, PART_TUNE, PART_HARMONY, PART_SECOND, PART_ECHO, PART_HARP, PART_STABS, PART_PAD } PartKind;
 typedef struct {
     PartKind kind;
     double loud;

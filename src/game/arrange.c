@@ -268,21 +268,13 @@ static void play_part(Song *s, int channel, const Part *part, int at, int a, int
         }
         return;
     }
-    case PART_SHIMMER: /* the chord's notes in turn, two steps each */
-        DUTY(1, 0);
-        for (int f = a; f < b; f++) {
-            const int count = song_voicing(s, f, OR(part->center, 74), n);
-            const double x = (double)((f - a) % (s->beat * 4)) / (s->beat * 4);
-            put_square(s, channel, (at + f) % s->score->steps, m.duty[0], OR(loud, 5) * (.5 + .5 * sin(PI * x)), square_period(n[f / 2 % count]), f % 2 == 0 || f == a);
-        }
-        return;
-    case PART_STABS: /* short chords on the pattern's hits */
+    case PART_STABS: /* a short note of the chord on the pattern's hits */
         DUTY(1, 1);
+        m.gap = 0;
         for (int i = 0, f = a; f < b; i++, f += s->unit) {
             if (part->pattern[(size_t)i % strlen(part->pattern)] != 'x') continue;
             const int count = song_voicing(s, f, OR(part->center, 64), n);
-            for (int j = 0; j < smaller(s->unit * 2 - 1, b - f); j++)
-                put_square(s, channel, (at + f + j) % s->score->steps, m.duty[0], OR(loud, 7) * exp(-j * .16), square_period(n[j % count]), true);
+            song_note(s, channel, at + f, n[smaller(OR(part->voice, 2), count) - 1], smaller(s->unit * 2 - 1, b - f), (Envelope){ ENV_PLUCK, OR(loud, 7), .16 }, m);
         }
         return;
     case PART_PAD:
