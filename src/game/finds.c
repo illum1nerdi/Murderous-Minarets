@@ -72,7 +72,7 @@ bool finds_slay(Game *g, int slot, int x, int y) {
     for (int item = FIND_MAP; item <= FIND_COMPASS; item++) {
         Dropped *drop = &g->map.dropped[g->map.dungeon][item - 1];
         seed = seed * 1103515245u + 12345u;
-        if ((seed >> 16) % odds != 0 || (drop->lies && drop->cell == g->map.cell) || (item == FIND_MAP ? g->map.dungeon_maps : g->map.compasses) & bit) continue;
+        if ((seed >> 16) % odds != 0 || drop->lies || (item == FIND_MAP ? g->map.dungeon_maps : g->map.compasses) & bit) continue;
         coins_ground(g, &x, &y);
         *drop = (Dropped){ .lies = true, .cell = g->map.cell, .x = (uint8_t)x, .y = (uint8_t)y };
         any = true;
@@ -89,7 +89,20 @@ static void hold_up(Game *g) {
     g->frame_between = false;
 }
 
+void finds_enter(Game *g) {
+    for (int i = 0; i < ENTRANCE_COUNT; i++)
+        for (int k = 0; k < FIND_KINDS; k++) g->map.dropped[i][k] = (Dropped){ 0 };
+}
+
+static void grow_old(Game *g) {
+    for (int k = 0; k < FIND_KINDS; k++) {
+        Dropped *drop = &g->map.dropped[g->map.dungeon][k];
+        if (drop->lies && ++drop->age >= DROP_STEPS) drop->lies = false;
+    }
+}
+
 void finds_take(Game *g) {
+    grow_old(g);
     const int item = item_here(g);
     if (item == FIND_NONE || g->leaving != LEAVE_NO) return;
     const int dx = g->x - dropped(g, item)->x, dy = g->y - dropped(g, item)->y;
@@ -143,7 +156,8 @@ void draw_find(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
 
 void render_find(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     const int item = item_here(g);
-    if (item != FIND_NONE) draw_find(item, dropped(g, item)->x, dropped(g, item)->y, out);
+    if (item == FIND_NONE || (dropped(g, item)->age > DROP_STEPS - DROP_BLINK && (g->clock >> 2 & 1))) return;
+    draw_find(item, dropped(g, item)->x, dropped(g, item)->y, out);
 }
 
 void render_held_up(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {

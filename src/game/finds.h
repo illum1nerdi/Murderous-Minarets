@@ -4,14 +4,17 @@
 
 /* The first enemy slain in a dungeon drops its Map with a chance of 1 in FIND_ODDS, and
  * the same again for its Compass. Each one slain there takes FIND_STEP off that number,
- * until the drop is certain. One he has left lying in another cell can drop again, and then
- * lies only in the new place. */
+ * until the drop is certain. It lies there as long as a coin does and goes when he
+ * leaves, and then any enemy in that dungeon can drop it again. */
 enum { FIND_ODDS = 200, FIND_STEP = 1 };
 
 /* An enemy is gone, at this place on the screen: true if it dropped one of them. */
 bool finds_slay(Game *game, int slot, int x, int y);
 
-/* Picks up what he touches. Not when the rules are the original's. */
+/* Nothing lies in a room he comes into. */
+void finds_enter(Game *game);
+
+/* Picks up what he touches, and lets what lies there too long vanish. Not when the rules are the original's. */
 void finds_take(Game *game);
 
 /* Holds up an ItemId he has taken. */

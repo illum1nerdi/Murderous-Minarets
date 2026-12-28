@@ -223,21 +223,20 @@ int main(int argc, char **argv) {
             check(lies(d, item), d, "it never drops");
             const Dropped drop = game.map.dropped[d][item - 1];
             game.x = 0xA0, game.y = 0xA8; /* out of reach of it */
-            slay(0x40, 0x98);
-            check(memcmp(&drop, &game.map.dropped[d][item - 1], sizeof drop) == 0, d, "it moves though he is in the same cell");
             static Game kept;
             kept = game;
-            enter(d, maze_neighbor(drop.cell, SIDE_LEFT));
+            int stays = drop.age; /* the Compass may have come while he still looked for the Map */
+            for (; lies(d, item) && stays < 1000; stays++) step(0);
+            check(stays >= DROP_STEPS - 1 && stays <= DROP_STEPS + 1, d, "it does not lie there for 10 seconds");
             game.map.maze_kills[d] = FIND_ODDS - 1;
             slay(0x40, 0xA8);
-            check(lies(d, item) && map_find(&game.map, game.map.cell) != FIND_NONE && map_find(&game.map, drop.cell) == FIND_NONE, d, "one left behind doesn't drop again");
+            check(lies(d, item), d, "one that vanished doesn't drop again in the same cell");
+            enter(d, maze_neighbor(drop.cell, SIDE_LEFT));
+            check(!lies(d, item), d, "it lies there though he left");
+            game.map.maze_kills[d] = FIND_ODDS - 1;
+            slay(0x40, 0xA8);
+            check(lies(d, item) && map_find(&game.map, game.map.cell) != FIND_NONE, d, "one left behind doesn't drop again elsewhere");
             game = kept;
-            enter(d, maze_neighbor(drop.cell, SIDE_UP));
-            for (int i = 0; i < 400; i++) step(0);
-            check(map_find(&game.map, game.map.cell) == FIND_NONE, d, "it follows him");
-            enter(d, drop.cell);
-            step(0);
-            check(lies(d, item), d, "it is gone when he comes back");
             save(d, map ? "map-room" : "compass-room", false);
             game.x = drop.x, game.y = drop.y;
             for (int i = 0; i < 300 && game.found != item; i++) step(0); /* the other may lie on it */

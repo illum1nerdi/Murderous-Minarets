@@ -489,6 +489,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     g->flash = 0;
     inventory_enter(g);
     enemies_enter(g, rom);
+    finds_enter(g);
     for (int i = 0; i < SHOWER_MOST; i++) g->coin[i].value = 0;
     g->chest_smoke = 0;
     g->hands_full = false;
