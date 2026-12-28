@@ -9,6 +9,7 @@
 /* As long as in the original. The picture comes down a line a step, and the story rises 11
  * lines in 32 steps until its last picture is on the screen, which stays a while. */
 enum { SLIDE_LENGTH = 222, WAIT_LENGTH = 385, DARK_LENGTH = 5, STORY_RISE = 5590, STORY_LAST = 116 };
+enum { CHOICES = 3 };
 
 static void next(Title *t, TitleScene scene) {
     t->scene = scene;
@@ -43,11 +44,13 @@ TitleChoice title_step(Title *t, Game *g, uint8_t buttons) {
     }
     if (t->scene == TITLE_WAIT) {
         if (fresh & (BTN_START | BTN_A)) {
-            t->open = false;
+            t->open = t->choice == TITLE_LOAD;
+            t->scene_clock = 0;
             return t->choice;
         }
         if (t->has_save && fresh & (BTN_UP | BTN_DOWN | BTN_SELECT)) {
-            t->choice = t->choice == TITLE_CONTINUE ? TITLE_NEW_GAME : TITLE_CONTINUE;
+            const int step = fresh & BTN_UP ? CHOICES - 1 : 1;
+            t->choice = (TitleChoice)((t->choice - TITLE_NEW_GAME + step) % CHOICES + TITLE_NEW_GAME);
             t->scene_clock = 0;
             g->effect = SOUND_MOVE;
         }
@@ -110,14 +113,15 @@ static const uint8_t gold[SIGN_LINES] = { 0x37, 0x37, 0x27, 0x27, 0x27, 0x17, 0x
 static const uint8_t dim[SIGN_LINES] = { 0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x17 };
 static const uint8_t plain[SIGN_LINES] = { 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27 };
 
-/* The two choices, with a bell beside the one he is on. */
+/* The choices, with a bell beside the one he is on. */
 static void draw_choices(const Title *t, const Rom *rom, int top, bool fancy, Picture out) {
-    enum { LEFT = 100, APART = 12, BELL_LEFT = 86, BELL_W = 8, BELL_H = 7 };
+    enum { LEFT = 100, APART = 10, BELL_LEFT = 86, BELL_W = 8, BELL_H = 7 };
     static const char bell[BELL_H][BELL_W + 1] = { "...3....", "..322...", "..322...", "..322...", ".32222..", "3222222.", "...1...." };
+    static const char *const name[CHOICES] = { "NEW GAME", "CONTINUE", "LOAD" };
     static const uint8_t shade[] = { BLACK, 0x17, 0x27, 0x37 };
-    for (int i = 0; i < 2; i++) {
-        const bool here = (i == 0) == (t->choice == TITLE_CONTINUE);
-        draw_text(rom, i ? "NEW GAME" : "CONTINUE", LEFT, top + i * APART, fancy ? here ? gold : dim : plain, out);
+    for (int i = 0; i < CHOICES; i++) {
+        const bool here = i == (int)t->choice - TITLE_NEW_GAME;
+        draw_text(rom, name[i], LEFT, top + i * APART, fancy ? here ? gold : dim : plain, out);
         for (int y = 0; here && y < BELL_H; y++)
             for (int x = 0; x < BELL_W; x++)
                 if (bell[y][x] != '.') out[top + i * APART + y][BELL_LEFT + x] = fancy ? shade[bell[y][x] - '0'] : 0x27;
@@ -125,7 +129,7 @@ static void draw_choices(const Title *t, const Rom *rom, int top, bool fancy, Pi
 }
 
 static void paint_original(const Title *t, const Rom *rom, const Logo logo, Picture out) {
-    enum { CHOICES_TOP = 140 };
+    enum { CHOICES_TOP = 137 };
     static const uint8_t colors[] = { BLACK, 0x11, 0x27, 0x04 };
     memset(out, BLACK, sizeof(Picture));
     for (int y = 0; y < VIEW_H; y++)
@@ -187,7 +191,7 @@ static void paint_prince(const Game *g, const Rom *rom, Picture out) {
 }
 
 static void paint_new(const Title *t, const Game *g, const Rom *rom, const Logo logo, Picture out) {
-    enum { BLINK = 30, PUSH_DOWN = 70, CHOICES_TOP = 212 };
+    enum { BLINK = 30, PUSH_DOWN = 70, CHOICES_TOP = 210 };
     render_title_scene(t->clock, out);
     paint_logo(logo, out);
     paint_prince(g, rom, out);

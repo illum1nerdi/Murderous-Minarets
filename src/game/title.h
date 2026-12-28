@@ -5,11 +5,11 @@
 
 typedef enum { TITLE_SLIDE, TITLE_WAIT, TITLE_DARK, TITLE_STORY } TitleScene;
 
-typedef enum { TITLE_STAY, TITLE_NEW_GAME, TITLE_CONTINUE } TitleChoice;
+typedef enum { TITLE_STAY, TITLE_NEW_GAME, TITLE_CONTINUE, TITLE_LOAD } TitleChoice;
 
 typedef struct {
     bool open;
-    bool has_save; /* offer to continue; else there is only a new game */
+    bool has_save; /* offer to continue or load; else there is only a new game */
     TitleScene scene;
     uint16_t scene_clock;
     uint8_t clock; /* for what moves */
@@ -20,7 +20,8 @@ typedef struct {
 
 void title_open(Title *title, Game *game, bool has_save);
 
-/* Says once what he chose, and is closed then. Sounds are asked for through the game,
+/* Says once what he chose, and is closed then; but it stays open behind the list of saves
+ * that TITLE_LOAD asks for. Sounds are asked for through the game,
  * which otherwise waits. */
 TitleChoice title_step(Title *title, Game *game, uint8_t buttons);
 

@@ -16,7 +16,7 @@
     "args": ["--game", "{input:game}"],
     "opens": "game"
   },
-  "saves": ["{data}/game.sav"],
+  "saves": ["{data}/game.sav", "{data}/game2.sav", "{data}/game3.sav"],
   "settings": [
     {
       "id": "graphics", "label": "Graphics", "in": "args",

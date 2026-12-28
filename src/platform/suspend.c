@@ -17,7 +17,7 @@ void suspend_store(const Game *game, bool playing) {
     if (!path) return;
     uint8_t data[SAVE_SIZE];
     const bool keep = playing && save_check(game) == SAVE_READY;
-    if (keep) save_store(game, data);
+    if (keep) save_store(game, 0, data);
     if (!keep) SDL_RemovePath(path);
     else if (!SDL_SaveFile(path, data, sizeof data)) SDL_Log("The game could not be kept: %s", SDL_GetError());
     SDL_free(path);
@@ -28,8 +28,6 @@ bool suspend_load(Game *game, const Rom *rom) {
     char *path = file_path();
     uint8_t *data = path ? SDL_LoadFile(path, &size) : NULL;
     const bool loaded = data && save_load(game, rom, data, size);
-    /* The save may be of another game, so the map asks before it replaces that one. */
-    if (loaded) game->own_save = false;
     SDL_free(data);
     SDL_free(path);
     return loaded;

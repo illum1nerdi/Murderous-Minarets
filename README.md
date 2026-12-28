@@ -88,7 +88,7 @@ this once.
 | `--old-art` | Starts with the original's graphics |
 | `--fullscreen` | Starts in full screen |
 | `--game FILE` | Plays with this ROM |
-| `--save FILE` | Keeps the saved game in another file |
+| `--save FILE` | Keeps the saved games in other files: FILE, FILE2 and FILE3 |
 
 ### RecompLauncher
 
@@ -166,13 +166,13 @@ Seven towers rise around the courtyard. At the top of each, a boss guards a bell
 the bell and carry it into the Holy Flame in the courtyard, which burns it and heals you. When
 all seven have burned, a gate opens in the first room, and the last three bosses wait behind it.
 
-- **Save on the map.** There is one saved game, and Continue on the title screen loads it. You start again where you came into the room you saved in.
+- **Save on the map.** There are three slots, and each game keeps to its own. On the title screen, Continue goes on from the latest save and Load lets you pick one. You start again where you came into the room you saved in.
 - **Watch the floor.** Ten dungeons lie under hidden spots in the floor, and each is a maze of 256 cells. The glowing rings on a dungeon's floor lead to a shop, back to the castle or nowhere. The broken edges of some castle floors are deadly.
 - **Break the chests.** A sword opens them, and the coins inside pay for better gear.
 - **Expect it to get harder.** Worse creatures move in after the third bell and again after the fifth.
 
-Your saved game is `%APPDATA%\Murderous Minarets\game.sav` on Windows and
-`~/.local/share/Murderous Minarets/game.sav` on Linux. Copy that file to back it up.
+Your saved games are `game.sav`, `game2.sav` and `game3.sav`, in `%APPDATA%\Murderous Minarets` on Windows and
+`~/.local/share/Murderous Minarets` on Linux. Copy those files to back them up.
 
 ## Debug console
 

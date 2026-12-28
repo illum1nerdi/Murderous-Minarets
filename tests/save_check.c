@@ -7,7 +7,7 @@
 #include "game/dungeonmap.h"
 #include "game/ending.h"
 #include "game/finds.h"
-#include "game/save.h"
+#include "game/savemenu.h"
 #include "game/world.h"
 #include "game/worldmap.h"
 
@@ -61,6 +61,8 @@ static void belongings(Game *g) {
     any_bytes(&map->maze_visited[0][0], sizeof map->maze_visited);
     any_bytes(&map->chests_broken[0][0], sizeof map->chests_broken);
     for (int i = 0; i < ENTRANCE_COUNT; i++) map->maze_kills[i] = any(0, FIND_ODDS - 1); /* finds_slay counts no further */
+    g->own_slot = any(0, SAVE_SLOTS);
+    g->played = (uint32_t)rand() * 7u;
     map->entrances = (uint16_t)(rand() & 0x3FF);
     map->dungeon_maps = (uint16_t)(rand() & 0x3FF);
     map->compasses = (uint16_t)(rand() & 0x3FF);
@@ -104,14 +106,14 @@ static void try_here(void) {
     uint8_t data[SAVE_SIZE], twice[SAVE_SIZE];
     if (save_check(&game) != SAVE_READY) return;
     saves++;
-    save_store(&game, data);
+    save_store(&game, 7, data);
     memset(&again, 0xA5, sizeof again);
     again.seed = 77;
     again.original = false;
     again.new_art = true;
     again.undone = game.undone;
     if (!check(save_load(&again, &rom, data, sizeof data), "a save can be loaded")) return;
-    check(again.own_save && again.seed == 77 && again.new_art && again.undone == game.undone, "loading keeps the switches");
+    check(again.own_slot == game.own_slot && again.played == game.played && again.seed == 77 && again.new_art && again.undone == game.undone, "loading keeps the switches");
 
     before = game;
     Warp in = game.entered;
@@ -120,9 +122,9 @@ static void try_here(void) {
     game_enter(&before, &rom, in);
     check(before.room.id == game.room.id, "he is in the room he saved in");
     check(same(&before, &again), "the loaded game is the saved one");
-    save_store(&again, twice);
+    save_store(&again, 7, twice);
     /* Coming in marks the screen as visited, which was so before. */
-    save_store(&before, data);
+    save_store(&before, 7, data);
     check(memcmp(data, twice, sizeof data) == 0, "saving it again gives the same bytes");
 
     /* What is not saved, and only matters within a step or two. */
@@ -178,7 +180,7 @@ static void check_damage(void) {
     uint8_t data[SAVE_SIZE + 1] = { 0 };
     go((Warp){ .mode = MODE_WIDE, .room = ROOM_START });
     game_start(&game, &rom);
-    save_store(&game, data);
+    save_store(&game, 1, data);
     check(!data[SAVE_SIZE] && save_good(data, SAVE_SIZE), "a new game's save is good");
     before = game;
     for (int i = 0; i < SAVE_SIZE; i++)
@@ -191,27 +193,57 @@ static void check_damage(void) {
     check(memcmp(&before, &game, sizeof game) == 0, "a bad save changes nothing");
 
     /* The last field is the last byte. */
-    game.map.dropped[ENTRANCE_COUNT - 1][FIND_KINDS - 1].y = 0x5A;
-    save_store(&game, data);
-    check(data[SAVE_SIZE - 1] == 0x5A && !data[SAVE_SIZE], "SAVE_SIZE fits the fields");
+    save_store(&game, 0x5A33, data);
+    check(data[SAVE_SIZE - 2] == 0x33 && data[SAVE_SIZE - 1] == 0x5A && !data[SAVE_SIZE], "SAVE_SIZE fits the fields");
 }
 
-static void check_moments(void) {
+/* The saves of version 1 are the start of today's, without the last fields. */
+static void check_version_1(void) {
+    uint8_t data[SAVE_SIZE];
     game_start(&game, &rom);
-    check(save_check(&game) == SAVE_READY, "he can save at the start");
-    game.hp = 0;
-    check(save_check(&game) == SAVE_NOT_NOW, "not when he dies");
-    game.hp = 5;
-    game.leaving = LEAVE_FADE;
-    check(save_check(&game) == SAVE_NOT_NOW, "not on his way out");
-    game.leaving = LEAVE_NO;
-    game.bell_scene = BELL_HANGS;
-    check(save_check(&game) == SAVE_TAKE_BELL, "not before he takes the bell");
-    game.bell_scene = BELL_BURNS;
-    check(save_check(&game) == SAVE_NOT_NOW, "not while one burns");
-    game.bell_scene = BELL_NONE;
-    game.ending = ENDING_DONE;
-    check(save_check(&game) == SAVE_NOT_NOW, "not after the end");
+    belongings(&game);
+    game_enter(&game, &rom, (Warp){ .mode = MODE_TALL, .room = 3, .spawn = 3 });
+    save_store(&game, 9, data);
+    data[2] = 1;
+    unsigned sum = 0xFFFF;
+    for (int i = SAVE_HEAD; i < SAVE_SIZE_1; i++)
+        for (int bit = 7; bit >= 0; bit--) {
+            const unsigned out = (sum >> 15 ^ (unsigned)data[i] >> bit) & 1;
+            sum = (sum << 1 & 0xFFFF) ^ (out ? 0x1021 : 0);
+        }
+    data[3] = (uint8_t)sum;
+    data[4] = (uint8_t)(sum >> 8);
+    check(!save_good(data, SAVE_SIZE) && save_good(data, SAVE_SIZE_1), "a save of version 1 is good");
+    const SaveSlot slot = save_describe(data, SAVE_SIZE_1);
+    check(slot.state == SLOT_GOOD && slot.area == AREA_TOWER_3 && !slot.seconds && !slot.order && slot.hp == game.hp, "and can be described");
+    check(save_load(&again, &rom, data, SAVE_SIZE_1) && !again.played && !again.own_slot, "and loaded");
+    check(again.room.id == 3 && again.coins == game.coins && again.hearts_taken == game.hearts_taken &&
+          memcmp(again.map.dropped, game.map.dropped, sizeof again.map.dropped) == 0, "with all it holds");
+}
+
+static void check_slots(void) {
+    uint8_t data[SAVE_SIZE];
+    bool asks;
+    SaveSlot slot[SAVE_SLOTS] = { { 0 } };
+    game_start(&game, &rom);
+    check(save_latest(slot) < 0 && save_next_order(slot) == 1, "no save is the latest of none");
+    check(save_pick(&game, slot, &asks) == 0 && !asks, "the first save goes into the first slot");
+    game.played = 3725 * 60;
+    game.bells_taken = 3;
+    save_store(&game, 5, data);
+    slot[0] = save_describe(data, SAVE_SIZE);
+    check(slot[0].state == SLOT_GOOD && slot[0].order == 5 && slot[0].seconds == 3725 && slot[0].area == AREA_CASTLE &&
+          slot[0].bells_taken == 3 && slot[0].worn[WORN_SWORD] == ITEM_SHORT_SWORD, "what a slot says");
+    check(save_pick(&game, slot, &asks) == 1 && !asks, "another game goes into an empty slot");
+    data[100] ^= 1;
+    slot[1] = save_describe(data, SAVE_SIZE);
+    check(slot[1].state == SLOT_BAD && save_describe(data, 0).state == SLOT_BAD, "a damaged save is no empty slot");
+    slot[2] = slot[0];
+    slot[2].order = 2;
+    check(save_latest(slot) == 0 && save_next_order(slot) == 6, "the latest is found");
+    check(save_pick(&game, slot, &asks) == 1 && asks, "with no slot empty he is asked");
+    game.own_slot = 3;
+    check(save_pick(&game, slot, &asks) == 2 && !asks, "his own slot needs no question");
 }
 
 static void picture(const char *folder, const char *name) {
@@ -234,6 +266,77 @@ static void picture(const char *folder, const char *name) {
     fclose(f);
 }
 
+static SaveMenu menu;
+
+static SaveMenuAsk press(uint8_t buttons) {
+    savemenu_step(&menu, &game, 0);
+    return savemenu_step(&menu, &game, buttons);
+}
+
+static void draw_menu(const char *name, const char *folder) {
+    static struct { uint8_t before[64], view[VIEW_H][VIEW_W], after[64]; } p;
+    memset(&p, 0xEE, sizeof p);
+    render_savemenu(&menu, &rom, true, p.view);
+    for (int i = 0; i < 64; i++) check(p.before[i] == 0xEE && p.after[i] == 0xEE, "the list stays inside the picture");
+    const int top = menu.use == SAVEMENU_SAVE ? SAVEMENU_TOP : 0;
+    for (int y = 0; y < VIEW_H; y++)
+        for (int x = 0; x < VIEW_W; x++)
+            if (y < top ? p.view[y][x] != 0xEE : p.view[y][x] >= 64) { check(false, "the list draws all of its lines and no other"); return; }
+    memcpy(view, p.view, sizeof view);
+    picture(folder, name);
+}
+
+static void check_menu(const char *folder) {
+    SaveSlot slot[SAVE_SLOTS] = { { .state = SLOT_GOOD, .area = AREA_DUNGEON_10, .order = 1, .hp = 299, .hp_max = 299, .seconds = 99 * 3600 + 3599 },
+                                  { .state = SLOT_GOOD, .area = AREA_TOWER_8, .order = 2, .hp = 5, .hp_max = 100 }, { 0 } };
+    game_start(&game, &rom);
+    savemenu_open(&menu, SAVEMENU_SAVE, &game, slot);
+    check(savemenu_step(&menu, &game, BTN_A) == ASK_NOTHING, "a button held from before does nothing");
+    check(menu.place == 2 && press(BTN_A) == ASK_STORE, "a new game starts on the empty slot, and A saves there");
+    draw_menu("list-save", folder);
+    savemenu_answer(&menu, &game, true, slot);
+    check(menu.note == SAVE_NOTE_DONE && game.effect == SOUND_FOUND, "it says so");
+    press(BTN_UP);
+    check(menu.place == 1 && press(BTN_A) == ASK_NOTHING && menu.sure, "another game's slot asks first");
+    draw_menu("list-sure", folder);
+    check(press(BTN_B) == ASK_NOTHING && !menu.sure && press(BTN_A) == ASK_NOTHING && press(BTN_A) == ASK_STORE, "B is no, A twice is yes");
+    check(press(BTN_A) == ASK_NOTHING && press(BTN_UP) == ASK_NOTHING && !menu.sure && menu.place == 0, "moving away is no");
+    check(press(BTN_UP) == ASK_UP && press(BTN_B) == ASK_BACK, "up and out");
+    game.own_slot = 2;
+    savemenu_open(&menu, SAVEMENU_SAVE, &game, slot);
+    check(menu.place == 1 && press(BTN_A) == ASK_STORE, "his own slot is highlighted, and needs no question");
+    game.bell_scene = BELL_HANGS;
+    check(press(BTN_A) == ASK_NOTHING && menu.note == SAVE_NOTE_TAKE_BELL, "not before he takes the bell");
+    game.bell_scene = BELL_NONE;
+
+    savemenu_open(&menu, SAVEMENU_LOAD, &game, slot);
+    check(menu.place == 1 && press(BTN_START) == ASK_LOAD, "the latest save is highlighted to load");
+    draw_menu("list-load", folder);
+    press(BTN_DOWN);
+    check(press(BTN_A) == ASK_NOTHING && press(BTN_DOWN) == ASK_NOTHING && menu.place == 2, "an empty slot can't be loaded");
+    slot[2].state = SLOT_BAD;
+    savemenu_answer(&menu, &game, false, slot);
+    draw_menu("list-bad", folder);
+}
+
+static void check_moments(void) {
+    game_start(&game, &rom);
+    check(save_check(&game) == SAVE_READY, "he can save at the start");
+    game.hp = 0;
+    check(save_check(&game) == SAVE_NOT_NOW, "not when he dies");
+    game.hp = 5;
+    game.leaving = LEAVE_FADE;
+    check(save_check(&game) == SAVE_NOT_NOW, "not on his way out");
+    game.leaving = LEAVE_NO;
+    game.bell_scene = BELL_HANGS;
+    check(save_check(&game) == SAVE_TAKE_BELL, "not before he takes the bell");
+    game.bell_scene = BELL_BURNS;
+    check(save_check(&game) == SAVE_NOT_NOW, "not while one burns");
+    game.bell_scene = BELL_NONE;
+    game.ending = ENDING_DONE;
+    check(save_check(&game) == SAVE_NOT_NOW, "not after the end");
+}
+
 /* The words may only cover black, or the name. */
 static void check_words(const char *folder) {
     WorldmapView world;
@@ -246,7 +349,7 @@ static void check_words(const char *folder) {
             if (dungeon) render_dungeonmap(&game, 0, view);
             else render_worldmap(&game, &world, view);
             memcpy(other_view, view, sizeof view);
-            render_save_note((SaveNote)note, dungeon, view);
+            render_save_note((SaveNote)note, 2, dungeon, view);
             bool clear = true, changed = false;
             const int name_top = dungeon ? 12 : 16;
             for (int y = 0; y < VIEW_H; y++)
@@ -281,6 +384,9 @@ int main(int argc, char **argv) {
         go((Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)(i % 10), .cell = any(0, 255), .x = 0x78, .y = 0x87 });
     check_damage();
     check_moments();
+    check_version_1();
+    check_slots();
+    check_menu(argc > 2 ? argv[2] : NULL);
     check_words(argc > 2 ? argv[2] : NULL);
     printf("%d saves of %d bytes, %d problems\n", saves, SAVE_SIZE, problems);
     return problems > 0;

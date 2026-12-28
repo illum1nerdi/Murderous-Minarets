@@ -37,7 +37,7 @@ if(UNIX)
 endif()
 target_sources(game PRIVATE src/game/finds.c src/game/dungeonmap.c)
 target_sources(game PRIVATE src/game/sound.c src/game/arrange.c src/game/arrangements.c src/game/samples.c)
-target_sources(game PRIVATE src/game/save.c)
+target_sources(game PRIVATE src/game/save.c src/game/savemenu.c)
 target_sources(game PRIVATE src/game/title.c src/game/title_art.c)
 
 # The debug console, but for its window: also plain C.

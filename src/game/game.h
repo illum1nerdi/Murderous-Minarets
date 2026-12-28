@@ -102,7 +102,8 @@ typedef struct Game {
     bool through_doorway, on_ring, arriving;
     Warp warp;
     Warp entered; /* how he came into this room */
-    bool own_save; /* the save that is kept is of this game, so saving again loses nothing: see save.h */
+    uint8_t own_slot; /* the save slot this game was last saved in or loaded from, from 1; 0: none yet. See save.h */
+    uint32_t played;  /* steps since the game began, without the time in menus */
 
     uint8_t found, found_item, found_clock; /* the DungeonFind or ItemId he is holding up, and for how many more steps */
     bool hands_full; /* he stands on a treasure and can't take it */

@@ -89,7 +89,7 @@ remembering.
 ## Title
 
 The picture slides in, and Start or A begins. When there is a saved game, Up and Down
-choose between Continue and New Game. If nobody presses a button, the story scrolls by
+choose between New Game, Continue and Load. If nobody presses a button, the story scrolls by
 and the picture comes back; any button cuts it short. After the credits the title returns.
 
 `src/game/title.c` runs and draws it. The logo, its letters and the story come from your
@@ -186,17 +186,20 @@ limits: 256 tiles and four palettes. Run it again when the rooms or their ways c
 
 ## Saving
 
-B saves while a map is open. There is one save. If it is from another game, B asks first,
-and a second press replaces it. It can't be done in the middle of a scene or on the way out
+There are three slots. B saves while a map is open: into the slot this game was last saved
+in or loaded from (`Game.own_slot`), else into an empty one. With none empty it asks, and a
+second press replaces the oldest. Continue on the title goes on from the latest save, and Load
+shows a list (`src/game/savemenu.c`, which can also save, for the pause menu). Saving can't be done in the middle of a scene or on the way out
 of a room, nor between beating a boss and taking its bell. A loaded game begins where the
 prince came into the room he saved in, with that room's enemies back. All he has found,
 carries and wears is kept, his health and running spells too. The debug switches are not
 part of it. The switch is `save`.
 
-On Windows the save is `game.sav` in `%APPDATA%\Murderous Minarets`; `--save FILE` keeps it
-elsewhere. It is 854 bytes, small enough for a cartridge's battery RAM: `src/game/save.c`
+On Windows the saves are `game.sav`, `game2.sav` and `game3.sav` in `%APPDATA%\Murderous Minarets`;
+`--save FILE` keeps them in FILE, FILE2 and FILE3. Each is 861 bytes, small enough for a cartridge's battery RAM: `src/game/save.c`
 lists them, with a version and a checksum in front, so a damaged save is never loaded. When
-the list changes, raise `SAVE_VERSION`. `src/platform/savefile.c` keeps the file.
+the list changes, raise `SAVE_VERSION` and let `fields` skip what older saves lack; those of
+version 1, from when there was one save, are still read. `src/platform/savefile.c` keeps the file.
 `build/save_check` with the ROM's path saves and loads in every room and compares.
 
 ## Dungeon Map and Compass
