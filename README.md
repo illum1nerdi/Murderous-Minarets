@@ -37,7 +37,8 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - You can raise your shield to stop shots from the front.
 - A hit throws you back only half as far, and nothing can hurt you for a second after it. You blink meanwhile.
 - The camera shows more of what lies ahead of you.
-- Coins come in five values, you can carry 999 instead of 250, and shops charge twice as much. Beaten bosses burst into coins, and dungeon dead ends hold chests.
+- Every enemy you kill drops a coin or hearts, where you can reach it. The more health it had, the better the drop: coins of 1 to 50, and one, two or three hearts that heal 10, 20 or 30.
+- You can carry 999 instead of 250, and shops charge twice as much. Beaten bosses burst into coins, and dungeon dead ends hold chests.
 - Fire Magic, the Blue Crystal, the Orange Crystal and the Red Necklace have new or repaired uses, and shops and the status screen explain every item.
 
 **Updates**

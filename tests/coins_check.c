@@ -1,9 +1,11 @@
-/* Checks the coins: what enemies are good for; that a beaten boss's shower has five to ten
+/* Checks the coins: that every enemy slain leaves one or a heart where the prince can get
+ * it, and the odds of each value; that a beaten boss's shower has five to ten
  * coins of 10, 25 or 50; that every dead end of the dungeons has a chest that a sword
  * breaks for good, with five to fifteen coins of one value from 5 up; and that all these
  * coins come down where the prince can walk.
  *
  * usage: coins_check ROM [FOLDER], where pictures go as raw NES color numbers */
+#include "game/camera.h"
 #include "game/chests.h"
 #include "game/coins.h"
 #include "game/game.h"
@@ -12,6 +14,7 @@
 #include "game/status.h"
 #include "game/world.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -215,15 +218,173 @@ static void check_boss(int room) {
     printf("room %02X: %d to %d coins; %d of 10, %d of 25, %d of 50\n", room, fewest, most, of[2], of[3], of[4]);
 }
 
-static void check_enemies(void) {
-    static const struct { uint8_t type; uint8_t low, high; } kinds[] = { { 0x03, 1, 5 }, { 0x21, 5, 10 }, { 0x12, 10, 25 }, { 0x00, 25, 50 } };
+/* Every class rolls what its table says, and never less than its least. */
+static void check_classes(void) {
+    enum { ROLLS = 100000 };
     game_start(&g, &rom);
-    for (int i = 0; i < 4; i++) {
-        g.enemy[0] = (Enemy){ .type = kinds[i].type, .twin = -1, .body = -1 };
-        check(coin_of_enemy(&g, &rom, 0, false) == kinds[i].low && coin_of_enemy(&g, &rom, 0, true) == kinds[i].high, "what an enemy is worth");
+    for (int c = 0; c < DROP_CLASSES; c++) {
+        const DropClass *class = &drop_class[c];
+        const int last = c + 1 < DROP_CLASSES ? drop_class[c + 1].health - 1 : 255;
+        int of[COIN_VALUES] = { 0 }, sum = 0, percent = 0, of_hearts[HEARTS_MOST] = { 0 }, all_hearts = 0;
+        for (int i = 0; i < ROLLS; i++) {
+            game_step(&g, &rom, 0);
+            const int value = coin_of_enemy(&g, i % HEART_SLOT, i & 1 ? class->health : last);
+            of[coin_index(value)]++;
+            sum += value;
+            const int many = drop_hearts(heart_of_enemy(&g, i % HEART_SLOT, i & 1 ? class->health : last));
+            of_hearts[many - 1]++;
+            all_hearts += many;
+        }
+        printf("health %d to %d:", class->health, last);
+        for (int i = 0; i < COIN_VALUES; i++) {
+            const double share = of[i] * 100. / ROLLS;
+            check(share > class->coins[i] - .8 && share < class->coins[i] + .8 && (class->coins[i] || !of[i]), "the odds of a coin");
+            percent += class->coins[i];
+            printf(" %.1f%%", share);
+        }
+        check(percent == 100, "odds in percent");
+        printf(", %.2f a coin; hearts:", (double)sum / ROLLS);
+        percent = 0;
+        for (int i = 0; i < HEARTS_MOST; i++) {
+            const double share = of_hearts[i] * 100. / ROLLS;
+            check(share > class->hearts[i] - .8 && share < class->hearts[i] + .8, "the odds of two and three hearts");
+            percent += class->hearts[i];
+            printf(" %.1f%%", share);
+        }
+        check(percent == 100, "odds in percent");
+        printf(", %.2f HP a drop\n", all_hearts * 10. / ROLLS);
     }
-    g.enemy[3] = (Enemy){ .type = 0x1C, .twin = -1, .body = 0 };
-    check(coin_of_enemy(&g, &rom, 3, true) == 5, "the other parts of a large one");
+}
+
+/* The game without its room, which stays loaded. */
+enum { AFTER = offsetof(Game, room) + sizeof(Room), STATE = sizeof(Game) - AFTER };
+typedef struct { uint8_t bytes[STATE]; } State;
+static State save(void) { State s; memcpy(s.bytes, (uint8_t *)&g + AFTER, STATE); return s; }
+static void restore(const State *s) { memcpy((uint8_t *)&g + AFTER, s->bytes, STATE); }
+
+/* Walks everywhere until he picks up the drop in this slot, which waits for him. */
+static bool can_get(int slot) {
+    enum { SPOTS = 40000, STRIDE = 10 };
+    static State queue[SPOTS];
+    static bool been[ROOM_SCREENS * SCREEN_ROWS * 8 / 4 + 64][ROOM_WIDTH / 4];
+    static const uint8_t held[] = { BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_UP | BTN_LEFT, BTN_UP | BTN_RIGHT, BTN_DOWN | BTN_LEFT, BTN_DOWN | BTN_RIGHT };
+    memset(been, 0, sizeof been);
+    for (int i = 0; i < ENEMY_MAX; i++) if (i != slot) g.enemy[i].built = false;
+    g.hurt = 0;
+    for (int i = 0; i < FIND_KINDS; i++) g.map.dropped[g.map.dungeon][i].lies = false; /* he would stop to hold it up */
+    int head = 0, tail = 0;
+    queue[tail++] = save();
+    while (head < tail) {
+        const State from = queue[head++];
+        for (size_t way = 0; way < sizeof held; way++) {
+            restore(&from);
+            for (int i = 0; i < STRIDE && g.leaving == LEAVE_NO; i++) {
+                g.enemy[slot].remains = 0x20;
+                game_step(&g, &rom, held[way]);
+                if (g.enemy[slot].gone) return true;
+            }
+            if (g.leaving != LEAVE_NO) continue;
+            const bool tall = g.room.mode == MODE_TALL;
+            const int x = g.x + (tall ? 0 : g.screen * 256 + g.scroll), y = tall ? (g.screen + 1) * SCREEN_ROWS * 8 + 239 - g.y - g.scroll : g.y;
+            bool *spot = &been[y / 4 % (int)(sizeof been / sizeof *been)][x / 4 % (ROOM_WIDTH / 4)];
+            if (*spot || tail == SPOTS) continue;
+            *spot = true;
+            queue[tail++] = save();
+        }
+    }
+    return false;
+}
+
+static int kills, hearts, healed, coins, worth, moved, beside;
+
+/* Slays one creature in sight and looks for what it leaves. */
+static void check_kill(int slot) {
+    Enemy *e = &g.enemy[slot];
+    const uint8_t type = e->type;
+    const int twin = e->twin, body = e->body, x = e->view_x, y = e->view_y;
+    for (int i = 0; i < HEART_SLOT; i++) if (i == slot || i == twin || (body >= 0 && g.enemy[i].body == body)) g.enemy[i].slain = true;
+    for (int i = 0; i < 40 && !e->drop && !e->gone; i++) {
+        g.hp = g.hp_max;
+        g.hurt = 1; /* so that he can't take it yet */
+        game_step(&g, &rom, 0);
+        if (g.leaving != LEAVE_NO) return;
+    }
+    kills++;
+    if (!e->drop) {
+        printf("kind %02X slot %d: ", type, slot);
+        check(false, "a creature left nothing");
+        return;
+    }
+    for (int i = 0; i < HEART_SLOT; i++) if (i != slot && (i == twin || (body >= 0 && g.enemy[i].body == body))) check(!g.enemy[i].drop, "a creature drops once");
+    if (drop_hearts(e->drop)) hearts++, healed += drop_hearts(e->drop) * 10;
+    else coins++, worth += e->drop;
+    check(!e->hidden, "what it left is in sight");
+    beside += e->view_x < 0 || e->view_x > 240;
+    check(e->view_x >= sight_left(&g) && e->view_x <= sight_right(&g) - 16, "all of it is in the picture");
+    moved += e->view_x != x || e->view_y != y;
+    const int spot_x = e->view_x, spot_y = e->view_y, prince_x = g.x, prince_y = g.y;
+    if (!can_get(slot)) {
+        printf("room %02X kind %02X at %d %d, drop at %d %d, prince at %d %d\n", g.room.id, type, x, y, spot_x, spot_y, prince_x, prince_y);
+        check(false, "he can't reach what it left");
+    }
+}
+
+/* In all rooms, wherever he and the enemies happen to be. */
+static void check_kills(void) {
+    enum { LINKS = 0x55, RUNS = 12, CELLS = 10 };
+    static Game start;
+    uint32_t dice = 1;
+    for (int from = 0; from < LINKS + DUNGEON_COUNT * CELLS; from++) {
+        game_start(&g, &rom);
+        Warp warp;
+        if (from < LINKS) {
+            warp = link_record(&rom, from);
+            if (warp.room >= ROOM_COUNT || warp.room == ROOM_MAZE || warp.room == ROOM_MAZE_SHOP) continue;
+        } else {
+            Dungeon dungeon;
+            uint8_t reach[MAZE_CELLS / 8];
+            const int d = (from - LINKS) / CELLS;
+            dungeon_load(&dungeon, &rom, d);
+            game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = dungeon.start, .x = 0x78, .y = 0xA0, .face_out = true });
+            maze_reach(g.map.seed, dungeon.start, reach);
+            int cell;
+            do cell = (int)((dice = dice * 1103515245u + 12345u) >> 16 & 255); while (!(reach[cell / 8] >> cell % 8 & 1));
+            warp = (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = (uint8_t)cell, .x = 0x78, .y = 0xA0, .face_out = true };
+        }
+        for (int bells = 0; bells < 8; bells += 3) {
+            g.bells_taken = (uint8_t)((1 << bells) - 1);
+            game_enter(&g, &rom, warp);
+            if (g.room.id >= 0x0F && g.room.id <= 0x15) continue;
+            if (g.room.id >= ROOM_LAST_BOSSES) continue;
+            for (int i = 0; i < 3; i++) game_step(&g, &rom, 0);
+            start = g;
+            for (int run = 0; run < RUNS; run++) {
+                g = start;
+                g.seed += (uint32_t)run * 7919u;
+                g.extra = (uint16_t)(run % 3 * 116); /* the NES's picture, 16:9 and wider */
+                uint8_t held = 0;
+                for (int i = 0; i < 40 + run * 60 && g.leaving == LEAVE_NO; i++) {
+                    if (i % 24 == 0) held = (uint8_t)((dice = dice * 1103515245u + 12345u) >> 16 & 0xF0);
+                    g.hp = g.hp_max;
+                    const Game before = g;
+                    game_step(&g, &rom, held);
+                    if (g.leaving != LEAVE_NO) g = before, held = 0;
+                }
+                if (g.leaving != LEAVE_NO || g.found_clock) continue; /* or he holds up what he found */
+                const int first = (int)((dice = dice * 1103515245u + 12345u) >> 16) % HEART_SLOT;
+                for (int i = 0; i < HEART_SLOT; i++) {
+                    const int slot = (first + i) % HEART_SLOT;
+                    const Enemy *e = &g.enemy[slot];
+                    if (!e->built || e->hidden || e->slain || e->type >= KIND_BELL || e->type == 0x06 || e->type == 0x29 || e->type == 0x2A) continue;
+                    if ((e->body >= 0 && e->body != slot) || (e->twin >= 0 && e->twin < slot)) continue;
+                    check_kill(slot);
+                    break;
+                }
+            }
+        }
+    }
+    printf("%d kills: %d drops of hearts for %d HP, %d coins worth %d; %d were moved to the ground, %d lay beside the NES's view\n", kills, hearts, healed, coins, worth, moved, beside);
+    check(kills > 500, "enough kills");
 }
 
 int main(int argc, char **argv) {
@@ -234,7 +395,8 @@ int main(int argc, char **argv) {
     const char *error;
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     folder = argc > 2 ? argv[2] : NULL;
-    check_enemies();
+    check_classes();
+    check_kills();
     check_chests();
     for (int room = 0x0F; room <= 0x15; room++) check_boss(room);
     for (int room = ROOM_LAST_BOSSES; room <= ROOM_LAST; room++) check_boss(room);

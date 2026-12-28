@@ -137,7 +137,7 @@ the two apart, `Rom.release` says which it is, and the game follows it:
 | | USA | Japan |
 |---|---|---|
 | Strength of the Short and the Normal Sword | 6 and 9 | 4 and 8 |
-| Coins of 5 from ordinary enemies | 2 in 16 | 1 in 16 |
+| Coins of 5 from ordinary enemies, with the switch `coins` off | 2 in 16 | 1 in 16 |
 | A bell from a boss that came back | Counts for nothing | Counts like any other, up to seven in all |
 | Agate Necklace | | Is called Orange Necklace |
 | Title | Deadly Towers | Mashou's own logo and company lines |
@@ -410,13 +410,30 @@ original throws the prince back out as he comes in. Here it stays down, and can'
 him, until he is clear of the doorway or strikes it. `build/chain_check` with the ROM's
 path walks him in at every door of every reachable room that has one.
 
-## Coins
+## Coins and hearts
 
-Slain enemies leave coins as often as in the original, but stronger ones leave dearer
-coins: silver 10s, gold 25s and platinum 50s besides the original's 1 and 5, which are a
-penny and bronze. A beaten boss leaves a shower of
+Every enemy he slays leaves one coin or one drop of hearts, however it dies; in the original half leave
+nothing. A large creature counts once. How often it is hearts follows the original's table: 1 in 4 with the USA
+release, 2 in 7 with the Japanese one. What falls where he can't walk to is moved to the nearest place where he can.
+The Map and the Compass come on top, and bosses have their shower instead.
+
+What it is goes by the enemy's full health, in percent:
+
+| Health | 1 | 5 | 10 | 25 | 50 | One heart | Two | Three |
+|---|---|---|---|---|---|---|---|---|
+| Below 20 | 80 | 15 | 4 | 1 | | 94 | 5 | 1 |
+| 20 to 39 | 50 | 38 | 9 | 2 | 1 | 85 | 12 | 3 |
+| 40 to 59 | | 75 | 19 | 5 | 1 | 70 | 23 | 7 |
+| 60 to 99 | | | 75 | 20 | 5 | 55 | 30 | 15 |
+| 100 to 149 | | | 50 | 35 | 15 | 35 | 40 | 25 |
+| 150 and up | | | | 70 | 30 | 20 | 40 | 40 |
+
+One heart heals 10, two heal 20 and three 30. The switches are `drops`, `coins` and `hearts`.
+The original has only the 1 and the 5, a penny and bronze here; ours are silver, gold and platinum.
+
+A beaten boss leaves a shower of
 them. A chest stands in every dead end of the dungeons without a ring; a sword
-breaks it for good, and 5 to 15 coins of one value fly out. How likely each value is stands
+breaks it for good, and 5 to 15 coins of one value fly out. All these odds stand
 at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
 tests them.
 

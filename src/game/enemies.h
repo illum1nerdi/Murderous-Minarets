@@ -12,7 +12,12 @@ enum { ENEMY_MAX = 20 };
 enum { KIND_HEART = 0xFF, KIND_SHOT = 0xFE, KIND_TREASURE = 0xFD, KIND_BELL = 0xFC, KIND_NONE = 0x19, HEART_SLOT = 18, SHOT_SLOT = 19 };
 
 /* What a slain enemy leaves behind. */
-enum { DROP_NONE = 0, DROP_HEART = 3 /* other values are coins */ };
+enum { DROP_NONE = 0, DROP_HEART = 3, DROP_TWO_HEARTS = 6, DROP_THREE_HEARTS = 9 /* other values are coins */ };
+
+/* How many hearts that is: 0 for a coin. */
+static inline int drop_hearts(int drop) {
+    return drop == DROP_HEART ? 1 : drop == DROP_TWO_HEARTS ? 2 : drop == DROP_THREE_HEARTS ? 3 : 0;
+}
 
 typedef struct {
     uint8_t type;

@@ -12,8 +12,17 @@ extern const uint8_t coin_value[COIN_VALUES];
 /* Its place in coin_value. */
 int coin_index(int value);
 
-/* What a slain enemy leaves where the original has a 1 (or, if dear, a 5). */
-uint8_t coin_of_enemy(const struct Game *game, const Rom *rom, int slot, bool dear);
+/* Enemies with at least this much health, and less than the next class, leave these. */
+enum { DROP_CLASSES = 6, HEARTS_MOST = 3 };
+typedef struct {
+    uint8_t health, coins[COIN_VALUES], hearts[HEARTS_MOST];
+} DropClass;
+extern const DropClass drop_class[DROP_CLASSES];
+
+/* Roll the coin, or the drop of one to three hearts, that the enemy in this slot leaves, by
+ * the health it had when he met it. */
+uint8_t coin_of_enemy(const struct Game *game, int slot, int health);
+uint8_t heart_of_enemy(const struct Game *game, int slot, int health);
 
 /* The coins of a shower lie apart from the enemies and what those leave. */
 enum { SHOWER_MOST = 15 };

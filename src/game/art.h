@@ -36,3 +36,6 @@ bool art_creature(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIE
 
 /* One sprite of the flame that burns the bells, which grows tall then. */
 void art_holy_flame(const Game *g, const Rom *rom, int frame, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+
+/* Where each of one, two or three dropped hearts is drawn, from the drop's own place; the hindmost first. */
+extern const struct HeartPlace { int8_t x, y; } heart_places[3][3];

@@ -314,7 +314,7 @@ void art_item(const Rom *rom, int item, int left, int top, uint8_t out[VIEW_H][V
 }
 
 /* The heart that heals, and the hidden one in its ring. */
-static void draw_heart(const Game *g, const Rom *rom, const Enemy *e, bool hidden, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_heart(const Game *g, const Rom *rom, const Enemy *e, bool hidden, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
     enum { RED = 0x16, GOLD = 0x27, CREAM = 0x37, WHITE = 2 /* in the original's palette */ };
     ItemPicture p;
     for (int y = 0; y < ITEM_ART; y++)
@@ -324,8 +324,10 @@ static void draw_heart(const Game *g, const Rom *rom, const Enemy *e, bool hidde
             else if (hidden) p[y][x] = c == WHITE ? CREAM : dx * dx + dy * dy > 144 ? GOLD : RED;
             else p[y][x] = (x == 10 && (y == 6 || y == 7)) || (x == 9 && y == 6) ? CREAM : RED;
         }
-    draw_edged(p, false, e->view_x, e->view_y, out);
+    draw_edged(p, !hidden, left, top, out);
 }
+
+const struct HeartPlace heart_places[3][3] = { { { 0, 0 } }, { { -5, 0 }, { 5, 0 } }, { { 0, -4 }, { -5, 4 }, { 5, 4 } } };
 
 static void draw_either(const Game *g, const char *letters, int size, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
     for (int y = 0; y < size; y++)
@@ -386,12 +388,16 @@ bool art_enemy(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIEW_H
         art_item(rom, e->timer, e->view_x, e->view_y, out);
     } else if (e->type == KIND_BELL || (g->bell_scene == BELL_OFFERED && e->frame == BELL_FRAME)) {
         draw_edged(*tower_bell_picture(rom), true, e->view_x, e->view_y, out);
-    } else if (e->slain && e->drop == DROP_HEART) {
-        draw_heart(g, rom, e, false, out);
+    } else if (e->slain && drop_hearts(e->drop)) {
+        const int count = drop_hearts(e->drop);
+        for (int i = 0; i < count; i++) {
+            const struct HeartPlace at = heart_places[count - 1][i];
+            draw_heart(g, rom, e, false, e->view_x + at.x, e->view_y + at.y, out);
+        }
     } else if (e->slain && e->drop != DROP_NONE) {
         art_coin(g, e->drop, e->view_x, e->view_y, out);
     } else if (!e->slain && e->type == KIND_HEART) {
-        draw_heart(g, rom, e, true, out);
+        draw_heart(g, rom, e, true, e->view_x, e->view_y, out);
     } else if (!e->slain || !art_smoke(g, e->frame, e->view_x, e->view_y, out)) {
         return art_creature(g, rom, e, out);
     }

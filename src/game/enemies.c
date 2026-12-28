@@ -18,9 +18,10 @@ enum {
 /* Motion paths and animation frames, all in the code bank. */
 enum {
     WAVE = 0xA9A2, WAVE_LENGTH = 0x36, HANGER_SWAY = 0xAE1E, ARC = 0xAB6A, ARC_LENGTH = 0x40, DRIFT = 0xAC4E,
-    REMAINS = 0x9F67, DROP_ROLL = 0x9FA2, DROP_VALUE = 0x9FB2, DROP_FRAME = 0x9FB6
+    REMAINS = 0x9F67, DROP_ROLL = 0x9FA2, DROP_VALUE = 0x9FB2, DROP_FRAME = 0x9FB6, DROP_COUNT = 4
 };
 
+enum { GUARDED_ROOM = 0x0E }; /* its first enemy is tougher with every bell taken */
 enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, HIT_SIZE = 16 };
 enum { HEART_FRAME = 0xCE, HEART_HP = 10, HP_LIMIT = 299 };
 enum { KIND_WORM = 0x1C, WORM_LENGTH = 9, WORM_LOWEST = 0x90 };
@@ -171,7 +172,7 @@ void enemies_enter(Game *g, const Rom *rom) {
         e->damage = rom_byte(rom, BANK_KINDS, KIND_DAMAGE + type);
         e->hp = rom_byte(rom, BANK_KINDS, KIND_HP + type);
         if (type == 0x0A && g->room.id >= 0x39) e->damage += LAST_TOWER_DAMAGE;
-        if (i == 0 && (g->room.id == 0x0E || is_bell_room(g->room.id))) { /* tougher with every bell taken */
+        if (i == 0 && (g->room.id == GUARDED_ROOM || is_bell_room(g->room.id))) { /* tougher with every bell taken */
             if (!is_boss(type)) e->damage = rom_byte(rom, BANK_KINDS, GUARD_DAMAGE + bells);
             e->hp = rom_byte(rom, BANK_KINDS, GUARD_HP + bells);
         }
@@ -223,9 +224,10 @@ static void remove(Enemy *e) {
 }
 
 static void pick_up(Game *g, Enemy *e) {
-    g->effect = e->drop == DROP_HEART ? SOUND_HEART : SOUND_COIN;
-    if (e->drop == DROP_HEART) {
-        g->hp += 10;
+    const int hearts = drop_hearts(e->drop);
+    g->effect = hearts ? SOUND_HEART : SOUND_COIN;
+    if (hearts) {
+        g->hp += (uint16_t)(hearts * HEART_HP);
         if (g->hp > g->hp_max) g->hp = g->hp_max;
     } else {
         coins_gain(g, e->drop);
@@ -1087,6 +1089,42 @@ static void place(const Game *g, Enemy *e) {
     e->view_y = e->hidden ? OFF_SCREEN : e->y;
 }
 
+/* Its place on the screen, or how far off it. */
+static void find(const Game *g, const Enemy *e, int *x, int *y) {
+    enum { HALF = ROOM_WIDTH / 2 };
+    *x = e->x;
+    *y = e->y;
+    if (g->room.mode == MODE_TALL) *y += g->screen * SCREEN_ROWS * 8 - g->scroll - (int8_t)e->above * 256;
+    if (g->room.mode == MODE_WIDE) *x = ((e->screen - g->screen) * 256 + e->x - g->scroll + ROOM_WIDTH + HALF) % ROOM_WIDTH - HALF;
+}
+
+/* What it leaves must lie where the prince can walk to, so it comes to him from over a pit or out of a wall. */
+static void bring_to_ground(Game *g, Enemy *e) {
+    int x, y;
+    find(g, e, &x, &y);
+    int to_x = x, to_y = y;
+    coins_ground(g, &to_x, &to_y);
+    const int right = to_x - x, down = to_y - y;
+    if (!e->hidden && right > -HIT_SIZE / 2 && right < HIT_SIZE / 2 && down > -HIT_SIZE / 2 && down < HIT_SIZE / 2) return;
+    fly(e, right < 0 ? GO_LEFT : GO_RIGHT, right < 0 ? -right : right);
+    fly(e, down < 0 ? GO_UP : GO_DOWN, down < 0 ? -down : down);
+    place(g, e);
+}
+
+/* What it had before he struck it. */
+static int full_health(const Game *g, const Rom *rom, const Enemy *e) {
+    if (g->room.id == GUARDED_ROOM && e == g->enemy) return rom_byte(rom, BANK_KINDS, GUARD_HP + (unsigned)bells_taken(g));
+    return rom_byte(rom, BANK_KINDS, KIND_HP + e->type);
+}
+
+/* Where the original leaves nothing: one of the things it does leave, each as likely as there. */
+static int sure_drop(const Game *g, const Rom *rom, const Enemy *e) {
+    enum { ROLLS = 16 };
+    int some[ROLLS], count = 0;
+    for (int i = 0; i < ROLLS; i++) if (table(rom, DROP_ROLL, i)) some[count++] = table(rom, DROP_ROLL, i);
+    return some[((g->seed >> 16) + (unsigned)slot(g, e)) % (unsigned)count];
+}
+
 /* A slain enemy goes up in smoke, and may leave something to pick up. */
 static void decay(Game *g, const Rom *rom, Enemy *e) {
     if (e->remains < REMAINS_FADE) {
@@ -1101,20 +1139,29 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
             coins_from_boss(g);
             return;
         }
-        /* A large creature counts once, by its first part. */
-        const int place = (int)(e - g->enemy);
-        if (place != SHOT_SLOT && (e->body < 0 || e->body == place) && (e->twin < 0 || e->twin > place) && finds_slay(g, place, e->view_x, e->view_y)) {
+        /* A large creature counts once, by its first part. In the original every part may leave something. */
+        const int part = (int)(e - g->enemy);
+        const bool first = part != SHOT_SLOT && (e->body < 0 || e->body == part) && (e->twin < 0 || e->twin > part);
+        const bool always = change_on(g, CHANGE_DROPS) && !is_boss_room(g->room.id);
+        if (first && finds_slay(g, part, e->view_x, e->view_y) && !always) {
             remove(e);
             return;
         }
-        const int drop = table(rom, DROP_ROLL, (g->roll + slot(g, e)) & 15);
+        int drop = table(rom, DROP_ROLL, (g->roll + slot(g, e)) & 15);
+        if (always) drop = !first ? 0 : drop ? drop : sure_drop(g, rom, e);
         if (g->room.id >= 0x3A || drop == 0) {
             remove(e);
             return;
         }
+        if (always) bring_to_ground(g, e);
         e->drop = table(rom, DROP_VALUE, drop);
+        if (first && e->drop == DROP_HEART) {
+            if (change_on(g, CHANGE_HEARTS)) e->drop = heart_of_enemy(g, part, full_health(g, rom, e));
+        } else if (first && change_on(g, CHANGE_COINS)) {
+            e->drop = coin_of_enemy(g, part, full_health(g, rom, e));
+            for (int i = 1; i < DROP_COUNT; i++) if (table(rom, DROP_VALUE, i) == e->drop) drop = i; /* a 5 may lie where the original has a 1 */
+        }
         e->frame = table(rom, DROP_FRAME, drop);
-        if (change_on(g, CHANGE_COINS) && e->drop != DROP_HEART) e->drop = coin_of_enemy(g, rom, (int)(e - g->enemy), e->drop > coin_value[0]);
     }
     if (e->remains == REMAINS_END) remove(e);
     else e->remains++;

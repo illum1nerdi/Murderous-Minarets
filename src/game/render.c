@@ -138,7 +138,10 @@ static void render_behind(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIE
             continue;
         }
         if (g->new_art && change_on(g, CHANGE_ENEMIES) && art_enemy(g, rom, e, out)) continue;
-        sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
+        const int hearts = e->slain ? drop_hearts(e->drop) : 0;
+        for (int k = 0; k < hearts; k++)
+            sprite_16x16(room, rom, e->frame, 0, e->view_x + heart_places[hearts - 1][k].x, e->view_y + heart_places[hearts - 1][k].y, out);
+        if (!hearts) sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
     }
     for (int i = 0; i < SHOWER_MOST; i++) {
         const Coin *c = &g->coin[i];

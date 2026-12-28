@@ -38,7 +38,9 @@ CHANGE(SHOP_ICONS, "shopicons", MAPS, "An entrance that leads to a single shop i
 CHANGE(HOLES, "holes", MAPS, "A black hole marks each dungeon entrance he has found.")
 
 CHANGE(PURSE, "purse", RULES, "He can hold 999 Ludder, not 250.")
-CHANGE(COINS, "coins", RULES, "Coins of 10, 25 and 50 too, from stronger enemies.")
+CHANGE(COINS, "coins", RULES, "Coins of 10, 25 and 50 too. The more health an enemy had, the dearer its coin, and the more it is worth at the least.")
+CHANGE(DROPS, "drops", RULES, "Every enemy he kills leaves a coin or a heart, where he can walk to it. In the original half leave nothing.")
+CHANGE(HEARTS, "hearts", RULES, "Two or three hearts at once, which heal 20 and 30, more often from enemies that had much health.")
 CHANGE(SHOWER, "shower", RULES, "A beaten boss bursts into coins.")
 CHANGE(CHESTS, "chests", RULES, "Dead ends in the dungeons hold chests of coins, which a sword breaks.")
 CHANGE(SHOP_FLOOR, "shopfloor", RULES, "No goods lie on a merchant's floor, and he trades when the prince comes close. From the next visit on.")

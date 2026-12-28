@@ -1,8 +1,21 @@
 #include "coins.h"
 
+#include "camera.h"
+#include "enemies.h"
 #include "game.h"
+#include "render.h"
 
 const uint8_t coin_value[COIN_VALUES] = { 1, 5, 10, 25, 50 };
+/* By an enemy's full health: how likely each coin is, and a heart, two and three, both in
+ * percent. The first coin that isn't 0 is the least it can leave. */
+const DropClass drop_class[DROP_CLASSES] = {
+    { .health = 0, .coins = { 80, 15, 4, 1, 0 }, .hearts = { 94, 5, 1 } },
+    { .health = 20, .coins = { 50, 38, 9, 2, 1 }, .hearts = { 85, 12, 3 } },
+    { .health = 40, .coins = { 0, 75, 19, 5, 1 }, .hearts = { 70, 23, 7 } },
+    { .health = 60, .coins = { 0, 0, 75, 20, 5 }, .hearts = { 55, 30, 15 } },
+    { .health = 100, .coins = { 0, 0, 50, 35, 15 }, .hearts = { 35, 40, 25 } },
+    { .health = 150, .coins = { 0, 0, 0, 70, 30 }, .hearts = { 20, 40, 40 } },
+};
 const Shower boss_shower = { .odds = { 0, 0, 1, 1, 1 }, .fewest = 5, .most = 10 };
 const Shower chest_shower = { .odds = { 0, 60, 25, 12, 3 }, .fewest = 5, .most = SHOWER_MOST, .alike = true };
 
@@ -10,23 +23,6 @@ int coin_index(int value) {
     int i = COIN_VALUES - 1;
     while (i > 0 && coin_value[i] > value) i--;
     return i;
-}
-
-/* Health and damage together say how strong a kind is. Each class leaves one value or,
- * half as often, the next. */
-uint8_t coin_of_enemy(const Game *g, const Rom *rom, int slot, bool dear) {
-    static const uint8_t class_from[COIN_VALUES - 2] = { 60, 100, 160 };
-    enum { BANK = 2, KIND_DAMAGE = 0xDFA2, KIND_HP = 0xDFF7, KINDS = 0x55 };
-    const Enemy *e = &g->enemy[slot];
-    const unsigned kind = e->type;
-    int class = 0;
-    /* Only one part of a large creature is worth more. */
-    const bool first = (e->body < 0 || e->body == slot) && (e->twin < 0 || e->twin > slot);
-    if (first && kind < KINDS) {
-        const int strength = rom_byte(rom, BANK, KIND_DAMAGE + kind) + rom_byte(rom, BANK, KIND_HP + kind);
-        while (class < COIN_VALUES - 2 && strength >= class_from[class]) class++;
-    }
-    return coin_value[class + dear];
 }
 
 enum { FLIGHT = 48, LAST_STEPS = 240, VERY_FAR = 1 << 20 };
@@ -38,7 +34,16 @@ static unsigned next(uint32_t *seed) {
 
 /* Where he can walk to from where he is, by the tile of his lower half's upper left corner:
  * he stands on the four tiles that begin 8 pixels below. */
-typedef struct { uint32_t row[SCREEN_ROWS]; } Ground;
+enum { GROUND_COLS = WIDE_MOST / 8 + 1 };
+typedef struct {
+    int left; /* the column in at[row][0]: a wide picture begins left of 0 */
+    bool at[SCREEN_ROWS][GROUND_COLS];
+} Ground;
+
+static bool is_ground(const Ground *ground, int row, int col) {
+    const int i = col - ground->left;
+    return row >= 0 && row < SCREEN_ROWS && i >= 0 && i < GROUND_COLS && ground->at[row][i];
+}
 
 static bool is_floor(const Game *g, int row, int col, bool or_doorway) {
     for (int i = 0; i < 4; i++) {
@@ -49,28 +54,29 @@ static bool is_floor(const Game *g, int row, int col, bool or_doorway) {
     return true;
 }
 
-static Ground find_ground(const Game *g) {
-    enum { TOP = 4, BOTTOM = STATUS_TOP / 8 - 2, LEFT = 1, RIGHT = SCREEN_COLS - 3 };
-    uint32_t floor[SCREEN_ROWS] = { 0 };
-    Ground ground = { { 0 } };
+static void find_ground(const Game *g, Ground *ground) {
+    enum { TOP = 4, BOTTOM = STATUS_TOP / 8 - 2 };
+    /* All the columns in sight but the outermost, for something two columns wide. */
+    const int begin = (sight_left(g) + 7) >> 3, count = (sight_right(g) >> 3) - begin - 1;
+    bool floor[SCREEN_ROWS][GROUND_COLS] = { { false } };
+    *ground = (Ground){ .left = begin };
     for (int row = TOP; row < BOTTOM; row++)
-        for (int col = LEFT; col <= RIGHT; col++)
-            if (is_floor(g, row, col, true)) floor[row] |= 1u << col;
-    for (int row = g->y / 8 - 1; row <= g->y / 8 + 1; row++)
-        for (int col = g->x / 8 - 1; col <= g->x / 8 + 1; col++)
-            if (row >= TOP && row < BOTTOM && col >= LEFT && col <= RIGHT) ground.row[row] |= floor[row] & 1u << col;
+        for (int i = 1; i < count - 1; i++) {
+            floor[row][i] = is_floor(g, row, begin + i, true);
+            const int down = row - g->y / 8, right = begin + i - g->x / 8;
+            ground->at[row][i] = floor[row][i] && down >= -1 && down <= 1 && right >= -1 && right <= 1;
+        }
     for (bool more = true; more;) {
         more = false;
-        for (int row = TOP; row < BOTTOM; row++) {
-            const uint32_t old = ground.row[row];
-            ground.row[row] |= floor[row] & (old << 1 | old >> 1 | ground.row[row - 1] | ground.row[row + 1]);
-            more |= ground.row[row] != old;
-        }
+        for (int row = TOP; row < BOTTOM; row++)
+            for (int i = 1; i < count - 1; i++) {
+                bool (*at)[GROUND_COLS] = ground->at;
+                if (at[row][i] || !floor[row][i] || !(at[row][i - 1] || at[row][i + 1] || at[row - 1][i] || at[row + 1][i])) continue;
+                at[row][i] = more = true;
+            }
     }
     for (int row = TOP; row < BOTTOM; row++)
-        for (int col = LEFT; col <= RIGHT; col++)
-            if (!is_floor(g, row, col, false)) ground.row[row] &= ~(1u << col);
-    return ground;
+        for (int i = 1; i < count - 1; i++) ground->at[row][i] &= is_floor(g, row, begin + i, false);
 }
 
 static int height(int left) { return left * (FLIGHT - left) / 9; }
@@ -95,7 +101,7 @@ static void pick_ground(Game *g, const Ground *ground, int i, int x, int y, uint
             col = x / 8 + col % REACH - REACH / 2;
             row = y / 8 + row % REACH - REACH / 2;
         }
-        if (col < 0 || col >= SCREEN_COLS || row < 0 || row >= SCREEN_ROWS || !(ground->row[row] >> col & 1)) continue;
+        if (col < 0 || col >= SCREEN_COLS || row < 0 || row >= SCREEN_ROWS || !is_ground(ground, row, col)) continue;
         c->to_x = (uint8_t)(col * 8);
         c->to_y = (uint8_t)(row * 8);
         if (!is_taken(g, i, c->to_x, c->to_y)) return;
@@ -103,12 +109,13 @@ static void pick_ground(Game *g, const Ground *ground, int i, int x, int y, uint
 }
 
 void coins_ground(const Game *g, int *x, int *y) {
-    const Ground ground = find_ground(g);
+    Ground ground;
+    find_ground(g, &ground);
     int best = VERY_FAR, to_x = g->x, to_y = g->y;
     for (int row = 0; row < SCREEN_ROWS; row++)
-        for (int col = 0; col < SCREEN_COLS; col++) {
+        for (int col = ground.left; col < ground.left + GROUND_COLS; col++) {
             const int dx = col * 8 - *x, dy = row * 8 - *y, far = dx * dx + dy * dy;
-            if (!(ground.row[row] >> col & 1) || far >= best) continue;
+            if (!is_ground(&ground, row, col) || far >= best) continue;
             best = far;
             to_x = col * 8;
             to_y = row * 8;
@@ -117,18 +124,45 @@ void coins_ground(const Game *g, int *x, int *y) {
     *y = to_y;
 }
 
-static uint8_t roll_value(const Shower *shower, uint32_t *seed) {
+/* Which of these it is, each as likely as its number says against the others. */
+static int roll(const uint8_t odds[], int count, uint32_t *seed) {
     unsigned all = 0;
-    for (int i = 0; i < COIN_VALUES; i++) all += shower->odds[i];
+    for (int i = 0; i < count; i++) all += odds[i];
     unsigned pick = next(seed) % all;
     int i = 0;
-    while (pick >= shower->odds[i]) pick -= shower->odds[i++];
-    return coin_value[i];
+    while (pick >= odds[i]) pick -= odds[i++];
+    return i;
+}
+
+static uint8_t roll_value(const Shower *shower, uint32_t *seed) {
+    return coin_value[roll(shower->odds, COIN_VALUES, seed)];
+}
+
+static const DropClass *roll_class(const Game *g, int slot, int health, uint32_t *seed) {
+    int class = DROP_CLASSES - 1;
+    while (health < drop_class[class].health) class--;
+    *seed = g->seed + (uint32_t)slot * 0x9E3779B9u + g->clock;
+    next(seed);
+    return &drop_class[class];
+}
+
+uint8_t coin_of_enemy(const Game *g, int slot, int health) {
+    uint32_t seed;
+    const DropClass *class = roll_class(g, slot, health, &seed);
+    return coin_value[roll(class->coins, COIN_VALUES, &seed)];
+}
+
+uint8_t heart_of_enemy(const Game *g, int slot, int health) {
+    static const uint8_t drops[HEARTS_MOST] = { DROP_HEART, DROP_TWO_HEARTS, DROP_THREE_HEARTS };
+    uint32_t seed;
+    const DropClass *class = roll_class(g, slot, health, &seed);
+    return drops[roll(class->hearts, HEARTS_MOST, &seed)];
 }
 
 void coins_shower(Game *g, int x, int y, const Shower *shower) {
     uint32_t seed = g->roll | (uint32_t)g->clock << 8 | (uint32_t)g->x << 16 | (uint32_t)g->y << 24;
-    const Ground ground = find_ground(g);
+    Ground ground;
+    find_ground(g, &ground);
     const int count = shower->fewest + (int)(next(&seed) % (unsigned)(shower->most - shower->fewest + 1));
     const uint8_t value = roll_value(shower, &seed);
     for (int i = 0; i < SHOWER_MOST; i++) g->coin[i].value = 0;
