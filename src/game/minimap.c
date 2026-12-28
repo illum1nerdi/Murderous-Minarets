@@ -95,8 +95,6 @@ static void draw_frame(Pen pen) {
     box(pen, 2, 2, WIDTH - 4, HEIGHT - 4, BLACK);
     box(pen, 2, HEIGHT - 3, WIDTH - 4, 1, BLUE);
     box(pen, WIDTH - 3, 2, 1, HEIGHT - 4, BLUE);
-    for (int row = 0; row < ROWS; row++)
-        for (int col = 0; col < COLS; col++) box(pen, EDGE + col * SIZE + 3, EDGE + row * SIZE + 3, 1, 1, BLUE);
 }
 
 void render_minimap(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
