@@ -49,7 +49,6 @@ typedef struct {
     int voice;     /* of the chord, from 1; 0 for the second */
     const char *pattern;
 } Part;
-typedef enum { LOW_BASS, LOW_TUNE } Low;
 
 void song_open(Song *song, Score *score, const Rom *rom, int piece, int pass, int passes, const char *chords, int slot, int beat, int unit);
 Chord song_chord(const char *name, int length);
@@ -59,7 +58,7 @@ int song_voicing(const Song *song, int at, int center, int notes[4]);
 
 /* Gives everybody a part from one quarter of a pass to another. drums and bass are patterns, a letter
  * for each unit: k kick, s snare, r brush, h and H hats; B the bass's note, f its fifth. */
-void song_section(Song *song, int pass, double from, double to, const Part part[4], Low low, const char *drums, const char *bass, bool fill);
+void song_section(Song *song, int pass, double from, double to, const Part part[4], const char *drums, const char *bass, bool fill);
 
 /* One by one, for what sections can't do. */
 void song_triangle(Song *song, int at, int pitch, int length);

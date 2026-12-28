@@ -21,18 +21,14 @@
 /* Thickens the tune: the same, a little out of tune. */
 #define DOUBLED TUNE(.loud = 6, .detune = 2, TONE(1))
 
-/* Three times through: the tune over a harp; a second melody; then quiet, building up to everybody. */
+/* Three times through: the tune over a harp; a second melody; then everybody. Nothing drops out: the user
+ * likes the flow unbroken. */
 static void three_times(Song *s, const char *drums1, const char *bass1, const char *drums2, const char *bass2, int up, int center, int step) {
-    song_section(s, 0, 0, 2, PARTS(TUNE(.loud = 12, TONE(1)), HARP(.loud = 7, .center = center, .step = step), ECHO(0), PAD(0)), LOW_BASS, drums1, bass1, false);
-    song_section(s, 0, 2, 4, PARTS(TUNE(.loud = 12, TONE(1)), HARP(.loud = 7, .center = center, .step = step), ECHO(0), PAD(0)), LOW_BASS, drums2, bass1, true);
-    song_section(s, 1, 0, 4, PARTS(TUNE(0), SECOND(0), ECHO(.loud = 5), HARP(.loud = 6, .center = center, .step = step)), LOW_BASS, drums2, bass2, true);
-    char quiet[32];
-    size_t n = 0;
-    for (; drums1[n]; n++) quiet[n] = drums1[n] == 'k' ? '.' : drums1[n];
-    quiet[n] = 0;
-    song_section(s, 2, 0, 1, PARTS(PAD(.loud = 6, .center = 74), ECHO(.loud = 6, TONE(1)), PAD(.loud = 5, .voice = 1), PAD(.loud = 5, .voice = 3)), LOW_TUNE, quiet, bass1, false);
-    song_section(s, 2, 1, 2, PARTS(TUNE(.loud = 14), HARMONY(.loud = 10), ECHO(.loud = 5), HARP(.loud = 7, .center = center, .step = step)), LOW_BASS, drums2, bass2, false);
-    song_section(s, 2, 2, 4, PARTS(TUNE(.loud = 14, .up = up), HARMONY(.loud = 10, .up = up), DOUBLED, HARP(.loud = 7, .center = center, .step = step)), LOW_BASS, drums2, bass2, true);
+    song_section(s, 0, 0, 2, PARTS(TUNE(.loud = 12, TONE(1)), HARP(.loud = 7, .center = center, .step = step), ECHO(0), PAD(0)), drums1, bass1, false);
+    song_section(s, 0, 2, 4, PARTS(TUNE(.loud = 12, TONE(1)), HARP(.loud = 7, .center = center, .step = step), ECHO(0), PAD(0)), drums2, bass1, true);
+    song_section(s, 1, 0, 4, PARTS(TUNE(0), SECOND(0), ECHO(.loud = 5), HARP(.loud = 6, .center = center, .step = step)), drums2, bass2, true);
+    song_section(s, 2, 0, 2, PARTS(TUNE(.loud = 14), HARMONY(.loud = 10), ECHO(.loud = 5), HARP(.loud = 7, .center = center, .step = step)), drums2, bass2, false);
+    song_section(s, 2, 2, 4, PARTS(TUNE(.loud = 14, .up = up), HARMONY(.loud = 10, .up = up), DOUBLED, HARP(.loud = 7, .center = center, .step = step)), drums2, bass2, true);
 }
 
 /* The original has only a pulsing bass there, so the slow line is ours. */
@@ -41,16 +37,16 @@ static void courtyard(Song *s, Score *score, const Rom *rom) {
     song_open(s, score, rom, 0x03, 256, 8, "Dbm Em Ebdim Dm", 64, 16, 8);
     s->tune = OWN;
     song_line(&s->line[OWN], high, 16);
-    song_section(s, 0, 0, 4, PARTS(REST, PAD(.loud = 3, .center = 68), REST, PAD(.loud = 4, .center = 61)), LOW_BASS, "", "", false);
-    song_section(s, 1, 0, 4, PARTS(REST, PAD(.loud = 4, .center = 68), REST, PAD(.loud = 4, .center = 61)), LOW_BASS, "k.......", beat, false);
+    song_section(s, 0, 0, 4, PARTS(REST, PAD(.loud = 3, .center = 68), REST, PAD(.loud = 4, .center = 61)), "", "", false);
+    song_section(s, 1, 0, 4, PARTS(REST, PAD(.loud = 4, .center = 68), REST, PAD(.loud = 4, .center = 61)), "k.......", beat, false);
     for (int p = 2; p < 4; p++)
-        song_section(s, p, 0, 4, PARTS(TUNE(.loud = 9, .vibrato = 20, TONE(1)), PAD(.loud = 5, .center = 56, .voice = 1, TONE(1)), ECHO(.loud = 3, .wait = 24), PAD(.loud = 3, .center = 74)), LOW_BASS, "k..h..h.", beat, false);
+        song_section(s, p, 0, 4, PARTS(TUNE(.loud = 9, .vibrato = 20, TONE(1)), PAD(.loud = 5, .center = 56, .voice = 1, TONE(1)), ECHO(.loud = 3, .wait = 24), PAD(.loud = 3, .center = 74)), "k..h..h.", beat, false);
     song_line(&s->line[OWN], "Ab4:2 B4:2 G4:2 E4:2 Gb4:2 A4:2 F4:4", 16);
     for (int p = 4; p < 6; p++)
-        song_section(s, p, 0, 4, PARTS(TUNE(.loud = 10, .vibrato = 20), HARMONY(.loud = 6), ECHO(.loud = 3, .wait = 24), HARP(.loud = 5)), LOW_BASS, "k..hs.h.", "B.....B.", p == 5);
+        song_section(s, p, 0, 4, PARTS(TUNE(.loud = 10, .vibrato = 20), HARMONY(.loud = 6), ECHO(.loud = 3, .wait = 24), HARP(.loud = 5)), "k..hs.h.", "B.....B.", p == 5);
     song_line(&s->line[OWN], high, 16);
-    song_section(s, 6, 0, 4, PARTS(PAD(.loud = 5, .center = 78), REST, PAD(.loud = 5, .center = 66, .voice = 3), PAD(.loud = 4, .center = 58, .voice = 1)), LOW_BASS, "k.......", beat, false);
-    song_section(s, 7, 0, 4, PARTS(TUNE(.loud = 8, .vibrato = 20, TONE(1)), PAD(.loud = 3, .center = 68), ECHO(.loud = 3, .wait = 24), REST), LOW_BASS, "", beat, false);
+    for (int p = 6; p < 8; p++)
+        song_section(s, p, 0, 4, PARTS(TUNE(.loud = 9, .vibrato = 20, TONE(1)), PAD(.loud = 5, .center = 56, .voice = 1, TONE(1)), ECHO(.loud = 3, .wait = 24), PAD(.loud = 3, .center = 74)), "k..h..h.", beat, false);
 }
 
 /* In the original the bass of these pieces is shorter than the tune and drifts away from it. */
@@ -81,17 +77,16 @@ static void castle_hall(Song *s, Score *score, const Rom *rom) {
     }
     steady_bass(s);
     three_times(s, "k.hh.h", "B....B", "k.hs.h", "B.f..B", 12, 61, 0);
-    song_section(s, 3, 0, 4, PARTS(TUNE(.loud = 13), SECOND(.loud = 9), ECHO(.loud = 5), HARP(.loud = 7)), LOW_BASS, "k.hs.h", "B.f..B", true);
+    song_section(s, 3, 0, 4, PARTS(TUNE(.loud = 13), SECOND(.loud = 9), ECHO(.loud = 5), HARP(.loud = 7)), "k.hs.h", "B.f..B", true);
 }
 
 static void tower_1(Song *s, Score *score, const Rom *rom) {
     static const char drums1[] = "k...h.h.h...", drums2[] = "k..hh.s..hh.";
     song_open(s, score, rom, 0x19, 1536, 2, "Eb Eb Eb Eb Eb Eb Eb Eb Db Db Db Db Db Db Db Db Cm Cm Cm Cm Cm Cm Cm Cm Bbm Bbm Bbm Bbm Bbm Bbm Bbm Bb7", 48, 16, 8);
-    song_section(s, 0, 0, 2, PARTS(TUNE(.loud = 12, TONE(1)), HARP(.loud = 6), ECHO(0), PAD(0)), LOW_BASS, drums1, "B.....B.....", false);
-    song_section(s, 0, 2, 4, PARTS(TUNE(.loud = 13), SECOND(0), ECHO(0), HARP(.loud = 6)), LOW_BASS, drums2, "B........B..", true);
-    song_section(s, 1, 0, 1, PARTS(PAD(.loud = 5, .center = 74), ECHO(.loud = 6, TONE(1)), PAD(.loud = 5, .voice = 1), PAD(.loud = 5, .voice = 3)), LOW_TUNE, "....h.......", "B.....B.....", false);
-    song_section(s, 1, 1, 2, PARTS(TUNE(.loud = 13), TUNE(.line = 2, .loud = 8, TONE(1)), ECHO(.loud = 5), HARP(.loud = 6)), LOW_BASS, drums2, "B........B..", false);
-    song_section(s, 1, 2, 4, PARTS(TUNE(.loud = 14, .up = 12), HARMONY(.loud = 10, .up = 12), DOUBLED, HARP(.loud = 7)), LOW_BASS, drums2, "B..f.....B..", true);
+    song_section(s, 0, 0, 2, PARTS(TUNE(.loud = 12, TONE(1)), HARP(.loud = 6), ECHO(0), PAD(0)), drums1, "B.....B.....", false);
+    song_section(s, 0, 2, 4, PARTS(TUNE(.loud = 13), SECOND(0), ECHO(0), HARP(.loud = 6)), drums2, "B........B..", true);
+    song_section(s, 1, 0, 2, PARTS(TUNE(.loud = 13), TUNE(.line = 2, .loud = 8, TONE(1)), ECHO(.loud = 5), HARP(.loud = 6)), drums2, "B........B..", false);
+    song_section(s, 1, 2, 4, PARTS(TUNE(.loud = 14, .up = 12), HARMONY(.loud = 10, .up = 12), DOUBLED, HARP(.loud = 7)), drums2, "B..f.....B..", true);
 }
 
 static void tower_2(Song *s, Score *score, const Rom *rom) {
@@ -119,7 +114,7 @@ static void tower_6(Song *s, Score *score, const Rom *rom) {
     song_open(s, score, rom, 0x13, 576, 4, "Fm/Eb Fm/Eb Ab/Eb Ab/Eb Dbm Dbm Eb Eb Fm/Eb Fm/Eb Ab/Eb Ab/Eb Dbm Dbm Ebm Ebm Dbm Ebm Dbm Eb Dbm Ebm Dbm Eb", 24, 24, 8);
     steady_bass(s);
     three_times(s, "k.hh.h", "B....B", "k.hs.h", "B.f..B", 12, 61, 0);
-    song_section(s, 3, 0, 4, PARTS(TUNE(.loud = 13), TUNE(.line = 2, .loud = 9, TONE(1)), ECHO(.loud = 5), HARP(.loud = 7)), LOW_BASS, "k.hs.h", "B.B..B", true);
+    song_section(s, 3, 0, 4, PARTS(TUNE(.loud = 13), TUNE(.line = 2, .loud = 9, TONE(1)), ECHO(.loud = 5), HARP(.loud = 7)), "k.hs.h", "B.B..B", true);
 }
 
 static void tower_7(Song *s, Score *score, const Rom *rom) {
@@ -137,12 +132,12 @@ static void high_on_the_towers(Song *s, Score *score, const Rom *rom) {
               FOUR("Abm") "Bb7/Ab Bb7/Ab Abdim Abdim " FOUR("Abm") FOUR("Abdim"), 32, 16, 8);
 #undef FOUR
 #undef CLIMB
-    song_section(s, 0, 0, .667, PARTS(TUNE(.loud = 12, .vibrato = 20, TONE(1)), ECHO(.loud = 6, .wait = 8, TONE(1)), PAD(.loud = 4, .voice = 1), PAD(.loud = 5, .voice = 3)), LOW_BASS, "k.......", "B.......", false);
-    song_section(s, 0, .667, 1.333, PARTS(TUNE(.loud = 13, .vibrato = 20), SECOND(.loud = 8), ECHO(.loud = 5, .wait = 8), PAD(.loud = 5, .voice = 3)), LOW_BASS, drums1, "B.....B.", false);
-    song_section(s, 0, 1.333, 2, PARTS(TUNE(.loud = 13), HARMONY(.loud = 9), ECHO(.loud = 5, .wait = 8), PAD(.loud = 4, .center = 74)), LOW_BASS, drums2, "B..B....", true);
-    song_section(s, 0, 2, 2.667, PARTS(TUNE(.loud = 13, TONE(1)), ECHO(.loud = 6, .wait = 8), HARMONY(.loud = 6), PAD(.loud = 5, .voice = 3)), LOW_BASS, drums1, "B.......", false);
-    song_section(s, 0, 2.667, 3.333, PARTS(TUNE(.loud = 14), SECOND(.loud = 9), ECHO(.loud = 5, .wait = 8), HARP(.loud = 6)), LOW_BASS, drums2, "B..B....", false);
-    song_section(s, 0, 3.333, 4, PARTS(TUNE(.loud = 14, .up = 12), HARMONY(.loud = 10, .up = 12), DOUBLED, PAD(.loud = 5, .center = 74)), LOW_BASS, drums2, "B..B....", true);
+    song_section(s, 0, 0, .667, PARTS(TUNE(.loud = 12, .vibrato = 20, TONE(1)), ECHO(.loud = 6, .wait = 8, TONE(1)), PAD(.loud = 4, .voice = 1), PAD(.loud = 5, .voice = 3)), "k.......", "B.......", false);
+    song_section(s, 0, .667, 1.333, PARTS(TUNE(.loud = 13, .vibrato = 20), SECOND(.loud = 8), ECHO(.loud = 5, .wait = 8), PAD(.loud = 5, .voice = 3)), drums1, "B.....B.", false);
+    song_section(s, 0, 1.333, 2, PARTS(TUNE(.loud = 13), HARMONY(.loud = 9), ECHO(.loud = 5, .wait = 8), PAD(.loud = 4, .center = 74)), drums2, "B..B....", true);
+    song_section(s, 0, 2, 2.667, PARTS(TUNE(.loud = 13, TONE(1)), ECHO(.loud = 6, .wait = 8), HARMONY(.loud = 6), PAD(.loud = 5, .voice = 3)), drums1, "B.......", false);
+    song_section(s, 0, 2.667, 3.333, PARTS(TUNE(.loud = 14), SECOND(.loud = 9), ECHO(.loud = 5, .wait = 8), HARP(.loud = 6)), drums2, "B..B....", false);
+    song_section(s, 0, 3.333, 4, PARTS(TUNE(.loud = 14, .up = 12), HARMONY(.loud = 10, .up = 12), DOUBLED, PAD(.loud = 5, .center = 74)), drums2, "B..B....", true);
 }
 
 static void bosses(Song *s, Score *score, const Rom *rom) {
@@ -151,16 +146,16 @@ static void bosses(Song *s, Score *score, const Rom *rom) {
     static const char drums1[] = "k.h.k.h.", drums2[] = "k.hks.hh", drums3[] = "k.kks.ks", slow[] = "B...B...", quick[] = "B.B...B.";
     song_open(s, score, rom, SOUND_BOSS, 224, 10, "Abdim Abdim Dm/Ab Dm/Ab Gdim/Db Gdim/Db A7/Db A7", 28, 14, 7);
     s->tune = 1;
-    song_section(s, 0, 0, 4, PARTS(REST, RUMBLE, REST, PAD(.loud = 4, .center = 74)), LOW_BASS, drums1, slow, false);
-    song_section(s, 1, 0, 4, PARTS(TUNE(.loud = 11, TONE(1)), RUMBLE, ECHO(.loud = 4), REST), LOW_BASS, drums1, slow, false);
-    song_section(s, 2, 0, 4, PARTS(TUNE(.loud = 13), RUMBLE, ECHO(.loud = 5), PAD(.loud = 4, .center = 74)), LOW_BASS, drums2, quick, false);
-    song_section(s, 3, 0, 4, PARTS(TUNE(.loud = 13), HARMONY(.loud = 9), ECHO(.loud = 5), HARP(.loud = 6)), LOW_BASS, drums2, quick, true);
-    song_section(s, 4, 0, 4, PARTS(TUNE(.loud = 14, .up = 12), HARMONY(.loud = 10, .up = 12), TUNE(.loud = 6, .detune = 2), HARP(.loud = 7)), LOW_BASS, drums3, quick, false);
-    song_section(s, 5, 0, 4, PARTS(TUNE(.loud = 14, .up = 12), RUMBLE, TUNE(.loud = 6, .detune = 2), PAD(.loud = 6, .center = 74)), LOW_BASS, drums3, quick, true);
-    song_section(s, 6, 0, 4, PARTS(PAD(.loud = 7, .center = 70), CHOPS, PAD(.loud = 5, .voice = 1), PAD(.loud = 5, .voice = 3)), LOW_BASS, "k.....k.", quick, false);
-    song_section(s, 7, 0, 4, PARTS(TUNE(.loud = 12, TONE(0)), CHOPS, ECHO(.loud = 5), RUMBLE), LOW_BASS, drums1, quick, true);
-    song_section(s, 8, 0, 4, PARTS(TUNE(.loud = 14), HARMONY(.loud = 10), ECHO(.loud = 5), HARP(.loud = 7)), LOW_BASS, drums2, quick, false);
-    song_section(s, 9, 0, 4, PARTS(TUNE(.loud = 14, .up = 12), HARMONY(.loud = 10, .up = 12), TUNE(.loud = 6, .detune = 2), PAD(.loud = 6, .center = 74)), LOW_BASS, drums3, quick, true);
+    song_section(s, 0, 0, 4, PARTS(REST, RUMBLE, REST, PAD(.loud = 4, .center = 74)), drums1, slow, false);
+    song_section(s, 1, 0, 4, PARTS(TUNE(.loud = 11, TONE(1)), RUMBLE, ECHO(.loud = 4), REST), drums1, slow, false);
+    song_section(s, 2, 0, 4, PARTS(TUNE(.loud = 13), RUMBLE, ECHO(.loud = 5), PAD(.loud = 4, .center = 74)), drums2, quick, false);
+    song_section(s, 3, 0, 4, PARTS(TUNE(.loud = 13), HARMONY(.loud = 9), ECHO(.loud = 5), HARP(.loud = 6)), drums2, quick, true);
+    song_section(s, 4, 0, 4, PARTS(TUNE(.loud = 14, .up = 12), HARMONY(.loud = 10, .up = 12), TUNE(.loud = 6, .detune = 2), HARP(.loud = 7)), drums3, quick, false);
+    song_section(s, 5, 0, 4, PARTS(TUNE(.loud = 14, .up = 12), RUMBLE, TUNE(.loud = 6, .detune = 2), PAD(.loud = 6, .center = 74)), drums3, quick, true);
+    song_section(s, 6, 0, 4, PARTS(TUNE(.loud = 13, TONE(1)), CHOPS, ECHO(.loud = 5), PAD(.loud = 5, .voice = 3)), drums2, quick, false);
+    song_section(s, 7, 0, 4, PARTS(TUNE(.loud = 12, TONE(0)), CHOPS, ECHO(.loud = 5), RUMBLE), drums1, quick, true);
+    song_section(s, 8, 0, 4, PARTS(TUNE(.loud = 14), HARMONY(.loud = 10), ECHO(.loud = 5), HARP(.loud = 7)), drums2, quick, false);
+    song_section(s, 9, 0, 4, PARTS(TUNE(.loud = 14, .up = 12), HARMONY(.loud = 10, .up = 12), TUNE(.loud = 6, .detune = 2), PAD(.loud = 6, .center = 74)), drums3, quick, true);
 #undef RUMBLE
 #undef CHOPS
 }
@@ -174,26 +169,26 @@ static void dungeon(Song *s, Score *score, const Rom *rom, int part) {
     };
     static const uint8_t which[8] = { 0, 1, 2, 0, 1, 2, 0, 1 };
     static const char *const grooves[3] = { "k..rrrs..rrr", "k..h.hs..hkh", "k.h..hs.h..h" };
-    static const char soft[] = "r..rrrr..rrr", hush[] = "......r..r..", bass1[] = "B.....B.....", bass2[] = "B..B.....B..";
+    static const char soft[] = "r..rrrr..rrr", bass1[] = "B.....B.....", bass2[] = "B..B.....B..";
     const char *drums = grooves[which[part]];
     song_open(s, score, rom, SOUND_DUNGEON + part, 384, 6, "Ab5 Ab5 Ab5 Ab5 A5 A5 A5 A5", 48, 24, 8);
     if (part == 7) { /* no tune in the original either */
-        song_section(s, 0, 0, 4, PARTS(REST, RUMBLE, REST, PAD(.loud = 5)), LOW_BASS, soft, bass1, false);
-        song_section(s, 1, 0, 4, PARTS(PAD(.loud = 4, .center = 68), RUMBLE, PAD(.loud = 4, .voice = 1), REST), LOW_BASS, soft, bass1, false);
-        song_section(s, 2, 0, 4, PARTS(PAD(.loud = 6, .center = 74), RUMBLE, PAD(.loud = 5, .voice = 1), PAD(.loud = 5, .voice = 3)), LOW_BASS, drums, bass2, true);
-        song_section(s, 3, 0, 4, PARTS(REST, HARP(.loud = 6, .center = 56), PAD(.loud = 4, .center = 74), REST), LOW_BASS, hush, bass2, false);
-        song_section(s, 4, 0, 4, PARTS(PAD(.loud = 6, .center = 74), HARP(.loud = 6), PAD(.loud = 5, .voice = 1), PAD(.loud = 5, .voice = 3)), LOW_BASS, drums, bass2, false);
-        song_section(s, 5, 0, 4, PARTS(REST, RUMBLE, PAD(.loud = 5, .center = 74), REST), LOW_BASS, drums, bass2, true);
+        song_section(s, 0, 0, 4, PARTS(REST, RUMBLE, REST, PAD(.loud = 5)), soft, bass1, false);
+        song_section(s, 1, 0, 4, PARTS(PAD(.loud = 4, .center = 68), RUMBLE, PAD(.loud = 4, .voice = 1), REST), soft, bass1, false);
+        song_section(s, 2, 0, 4, PARTS(PAD(.loud = 6, .center = 74), RUMBLE, PAD(.loud = 5, .voice = 1), PAD(.loud = 5, .voice = 3)), drums, bass2, true);
+        song_section(s, 3, 0, 4, PARTS(PAD(.loud = 5, .center = 74), HARP(.loud = 6, .center = 56), PAD(.loud = 4, .voice = 1), REST), drums, bass2, false);
+        song_section(s, 4, 0, 4, PARTS(PAD(.loud = 6, .center = 74), HARP(.loud = 6), PAD(.loud = 5, .voice = 1), PAD(.loud = 5, .voice = 3)), drums, bass2, false);
+        song_section(s, 5, 0, 4, PARTS(PAD(.loud = 5, .center = 74), RUMBLE, PAD(.loud = 4, .voice = 1), REST), drums, bass2, true);
         return;
     }
     int up = 12;
     for (int i = 0; i < s->line[0].count; i++) if (s->line[0].note[i].pitch >= 78) up = 0;
-    song_section(s, 0, 0, 4, PARTS(TUNE(.loud = 12, VOICE), RUMBLE, ECHO(0), PAD(.loud = 4, .center = 58)), LOW_BASS, soft, bass1, false);
-    song_section(s, 1, 0, 4, PARTS(TUNE(.loud = 13, VOICE), HARP(.loud = 7, .center = 57), ECHO(.loud = 5), PAD(.loud = 5, .voice = 3)), LOW_BASS, soft, bass1, false);
-    song_section(s, 2, 0, 4, PARTS(TUNE(.loud = 13, VOICE), SECOND(.loud = 9), ECHO(.loud = 5), HARP(.loud = 6)), LOW_BASS, drums, bass2, true);
-    song_section(s, 3, 0, 4, PARTS(PAD(.loud = 6, .center = 70), ECHO(.loud = 6, TONE(1)), PAD(.loud = 5, .voice = 1), PAD(.loud = 5, .voice = 3)), LOW_TUNE, hush, bass2, false);
-    song_section(s, 4, 0, 4, PARTS(TUNE(.loud = 14, VOICE), HARMONY(.loud = 10), ECHO(.loud = 5), HARP(.loud = 6)), LOW_BASS, drums, bass2, false);
-    song_section(s, 5, 0, 4, PARTS(TUNE(.loud = 14, .up = up, VOICE), HARMONY(.loud = 10, .up = up), DOUBLED, HARP(.loud = 7)), LOW_BASS, drums, bass2, true);
+    song_section(s, 0, 0, 4, PARTS(TUNE(.loud = 12, VOICE), RUMBLE, ECHO(0), PAD(.loud = 4, .center = 58)), soft, bass1, false);
+    song_section(s, 1, 0, 4, PARTS(TUNE(.loud = 13, VOICE), HARP(.loud = 7, .center = 57), ECHO(.loud = 5), PAD(.loud = 5, .voice = 3)), soft, bass1, false);
+    song_section(s, 2, 0, 4, PARTS(TUNE(.loud = 13, VOICE), SECOND(.loud = 9), ECHO(.loud = 5), HARP(.loud = 6)), drums, bass2, true);
+    song_section(s, 3, 0, 4, PARTS(TUNE(.loud = 13, VOICE), RUMBLE, ECHO(.loud = 5), HARP(.loud = 6)), drums, bass2, false);
+    song_section(s, 4, 0, 4, PARTS(TUNE(.loud = 14, VOICE), HARMONY(.loud = 10), ECHO(.loud = 5), HARP(.loud = 6)), drums, bass2, false);
+    song_section(s, 5, 0, 4, PARTS(TUNE(.loud = 14, .up = up, VOICE), HARMONY(.loud = 10, .up = up), DOUBLED, HARP(.loud = 7)), drums, bass2, true);
 #undef VOICE
 #undef RUMBLE
 }
@@ -201,11 +196,11 @@ static void dungeon(Song *s, Score *score, const Rom *rom, int part) {
 static void homecoming(Song *s, Score *score, const Rom *rom) {
     song_open(s, score, rom, SOUND_HOMECOMING, 1536, 2,
               "Eb Eb Eb Eb Eb Eb Eb Eb Eb/Db Eb/Db Db Eb/Db Db Db Db Db Cm Ab/C Cm Ab/C Cm Cm Ab/C Ab/C Bb7 Ab/Bb Bb Bb Ab/Bb Ab/Bb Bb Bb7", 48, 16, 16);
-    song_section(s, 0, 0, 2, PARTS(TUNE(.loud = 11, .vibrato = 20, TONE(1)), HARP(.loud = 6), ECHO(.loud = 4, .wait = 32), PAD(.loud = 4)), LOW_BASS, "", "B..", false);
-    song_section(s, 0, 2, 4, PARTS(TUNE(.loud = 12, .vibrato = 20), SECOND(.loud = 8), ECHO(.loud = 4, .wait = 32), HARP(.loud = 6)), LOW_BASS, ".hh", "B..", false);
-    song_section(s, 1, 0, 1, PARTS(TUNE(.loud = 12, .vibrato = 20), HARMONY(.loud = 9), ECHO(.loud = 5, .wait = 32), HARP(.loud = 6)), LOW_BASS, "khh", "B..", false);
-    song_section(s, 1, 1, 3, PARTS(TUNE(.loud = 13, .vibrato = 20), HARMONY(.loud = 9), ECHO(.loud = 5, .wait = 32), HARP(.loud = 7)), LOW_BASS, "khr", "B..", false);
-    song_section(s, 1, 3, 4, PARTS(TUNE(.loud = 13, .vibrato = 20), HARMONY(.loud = 10), DOUBLED, HARP(.loud = 7)), LOW_BASS, "khr", "B..", false);
+    song_section(s, 0, 0, 2, PARTS(TUNE(.loud = 11, .vibrato = 20, TONE(1)), HARP(.loud = 6), ECHO(.loud = 4, .wait = 32), PAD(.loud = 4)), "", "B..", false);
+    song_section(s, 0, 2, 4, PARTS(TUNE(.loud = 12, .vibrato = 20), SECOND(.loud = 8), ECHO(.loud = 4, .wait = 32), HARP(.loud = 6)), ".hh", "B..", false);
+    song_section(s, 1, 0, 1, PARTS(TUNE(.loud = 12, .vibrato = 20), HARMONY(.loud = 9), ECHO(.loud = 5, .wait = 32), HARP(.loud = 6)), "khh", "B..", false);
+    song_section(s, 1, 1, 3, PARTS(TUNE(.loud = 13, .vibrato = 20), HARMONY(.loud = 9), ECHO(.loud = 5, .wait = 32), HARP(.loud = 7)), "khr", "B..", false);
+    song_section(s, 1, 3, 4, PARTS(TUNE(.loud = 13, .vibrato = 20), HARMONY(.loud = 10), DOUBLED, HARP(.loud = 7)), "khr", "B..", false);
 }
 
 /* Its two voices take turns with the tune. */
@@ -214,23 +209,22 @@ static void credits(Song *s, Score *score, const Rom *rom) {
     static const char drums1[] = "k.h.h.h.", drums2[] = "k.h.s.hh";
     song_open(s, score, rom, SOUND_THRONE, 4096, 1, VERSE("Ab") VERSE("Ab") VERSE("Ab") VERSE("Ab") VERSE("Cm/Ab") VERSE("Cm/Ab") VERSE("Ab") VERSE("Ab"), 32, 16, 8);
 #undef VERSE
-    song_section(s, 0, 0, .5, PARTS(TUNE(.loud = 12, TONE(1)), TUNE(.line = 2, .loud = 7, TONE(1)), ECHO(0), HARP(.loud = 5)), LOW_BASS, "k...h...", "B.......", false);
-    song_section(s, 0, .5, 1, PARTS(TUNE(.loud = 13), HARMONY(.loud = 9), ECHO(.loud = 5), HARP(.loud = 6)), LOW_BASS, drums2, "B.....B.", true);
-    song_section(s, 0, 1, 1.5, PARTS(TUNE(.line = 2, .loud = 13), STABS(.pattern = "x.x.x.xx", .loud = 7, .voice = 3), ECHO(.line = 2, .loud = 5), PAD(.loud = 5)), LOW_BASS, drums2, "B.....B.", false);
-    song_section(s, 0, 1.5, 2, PARTS(TUNE(.line = 2, .loud = 14), HARMONY(.line = 2, .loud = 9), ECHO(.line = 2, .loud = 5), HARP(.loud = 6)), LOW_BASS, drums2, "B..B..B.", true);
-    song_section(s, 0, 2, 2.5, PARTS(TUNE(.loud = 12, TONE(1)), TUNE(.line = 2, .loud = 7, TONE(1)), ECHO(.loud = 4), PAD(.loud = 5)), LOW_BASS, "h.h.h.h.", "B.......", false);
-    song_section(s, 0, 2.5, 3, PARTS(TUNE(.loud = 13), SECOND(.loud = 8), ECHO(.loud = 5), HARP(.loud = 6)), LOW_BASS, drums1, "B.....B.", true);
-    song_section(s, 0, 3, 3.5, PARTS(TUNE(.line = 2, .loud = 13, .vibrato = 18), HARP(.loud = 7), ECHO(.line = 2, .loud = 5), TUNE(.loud = 5, TONE(0))), LOW_BASS, drums2, "B.....B.", false);
-    song_section(s, 0, 3.5, 4, PARTS(TUNE(.line = 2, .loud = 14, .vibrato = 18), HARMONY(.line = 2, .loud = 10), TUNE(.line = 2, .loud = 6, .detune = 2, TONE(1)), HARP(.loud = 7)), LOW_BASS, drums2, "B..B..B.", true);
+    song_section(s, 0, 0, .5, PARTS(TUNE(.loud = 12, TONE(1)), TUNE(.line = 2, .loud = 7, TONE(1)), ECHO(0), HARP(.loud = 5)), "k...h...", "B.......", false);
+    song_section(s, 0, .5, 1, PARTS(TUNE(.loud = 13), HARMONY(.loud = 9), ECHO(.loud = 5), HARP(.loud = 6)), drums2, "B.....B.", true);
+    song_section(s, 0, 1, 1.5, PARTS(TUNE(.line = 2, .loud = 13), STABS(.pattern = "x.x.x.xx", .loud = 7, .voice = 3), ECHO(.line = 2, .loud = 5), PAD(.loud = 5)), drums2, "B.....B.", false);
+    song_section(s, 0, 1.5, 2, PARTS(TUNE(.line = 2, .loud = 14), HARMONY(.line = 2, .loud = 9), ECHO(.line = 2, .loud = 5), HARP(.loud = 6)), drums2, "B..B..B.", true);
+    song_section(s, 0, 2, 2.5, PARTS(TUNE(.loud = 12, TONE(1)), TUNE(.line = 2, .loud = 7, TONE(1)), ECHO(.loud = 4), PAD(.loud = 5)), drums1, "B.....B.", false);
+    song_section(s, 0, 2.5, 3, PARTS(TUNE(.loud = 13), SECOND(.loud = 8), ECHO(.loud = 5), HARP(.loud = 6)), drums1, "B.....B.", true);
+    song_section(s, 0, 3, 3.5, PARTS(TUNE(.line = 2, .loud = 13, .vibrato = 18), HARP(.loud = 7), ECHO(.line = 2, .loud = 5), TUNE(.loud = 5, TONE(0))), drums2, "B.....B.", false);
+    song_section(s, 0, 3.5, 4, PARTS(TUNE(.line = 2, .loud = 14, .vibrato = 18), HARMONY(.line = 2, .loud = 10), TUNE(.line = 2, .loud = 6, .detune = 2, TONE(1)), HARP(.loud = 7)), drums2, "B..B..B.", true);
 }
 
 static void title(Song *s, Score *score, const Rom *rom) {
     static const char drums[] = "k.h.s.hh";
     song_open(s, score, rom, SOUND_TITLE, 768, 3, "F F Fm Fm Eb Eb Fm/Ab Cm Db Db Ab Db Eb Eb Eb Eb", 48, 24, 12);
-    song_section(s, 0, 0, 4, PARTS(TUNE(.loud = 12, TONE(1)), TUNE(.line = 2, .loud = 8, TONE(1)), ECHO(0), PAD(.center = 60)), LOW_BASS, "k.h.h.h.", "B...B...", true);
-    song_section(s, 1, 0, 4, PARTS(TUNE(.loud = 13), HARMONY(.loud = 9), ECHO(.loud = 5), HARP(.loud = 6, .step = 6)), LOW_BASS, drums, "B..B..B.", true);
-    song_section(s, 2, 0, 1, PARTS(PAD(.loud = 6, .center = 74), TUNE(.line = 2, .loud = 9, TONE(1)), PAD(.loud = 5, .voice = 1), ECHO(.loud = 5)), LOW_BASS, "h.h.h.h.", "B.......", false);
-    song_section(s, 2, 1, 4, PARTS(TUNE(.loud = 14), SECOND(.loud = 9), ECHO(.loud = 5), HARP(.loud = 7, .step = 6)), LOW_BASS, drums, "B..B..B.", true);
+    song_section(s, 0, 0, 4, PARTS(TUNE(.loud = 12, TONE(1)), TUNE(.line = 2, .loud = 8, TONE(1)), ECHO(0), PAD(.center = 60)), "k.h.h.h.", "B...B...", true);
+    song_section(s, 1, 0, 4, PARTS(TUNE(.loud = 13), HARMONY(.loud = 9), ECHO(.loud = 5), HARP(.loud = 6, .step = 6)), drums, "B..B..B.", true);
+    song_section(s, 2, 0, 4, PARTS(TUNE(.loud = 14), SECOND(.loud = 9), ECHO(.loud = 5), HARP(.loud = 7, .step = 6)), drums, "B..B..B.", true);
 }
 
 /* The castle came first and is written out: its second melody, harmony and chords are notes. */
@@ -281,13 +275,6 @@ static void castle_drums(Song *s) {
         const CastleChord *c = castle_chord(h);
         const int f = h * HALF, bar = h / 2, pass = bar / BARS;
         const bool second = h % 2 != 0;
-        if (bar >= 24 && bar < 28) { /* the sampled bass alone below, as the triangle has the tune */
-            song_bass(s, f, c->bass);
-            if (second) song_bass(s, f + 4 * TICK, c->bass);
-            else castle_hat(s, f, 3, 5, 0);
-            castle_hat(s, f + 4 * TICK, 2, 2, 1);
-            continue;
-        }
         if (pass == 0) {
             song_triangle(s, f, c->low, 22);
             song_triangle(s, f + 24, c->low, 10);
@@ -347,11 +334,9 @@ static void castle(Song *s, Score *score, const Rom *rom) {
     /* A second melody. */
     castle_line(s, 0, 12 * BAR, &high, 0, 12, (Envelope){ ENV_LEAD, 13, .7 }, (Manner){ TONE(2, 2, 1), .vibrato = 16, .delay = 16, .gap = 1, .scoop = 30, .scoop_short = true });
     castle_line(s, 1, 12 * BAR, &second, 0, 12, (Envelope){ ENV_LEAD, 8, .6 }, (Manner){ TONE(1), .vibrato = 10, .delay = 20, .gap = 1 });
-    /* The triangle sings, then everybody. */
-    for (int h = 48; h < 56; h++)
-        song_note(s, 0, h * HALF, castle_chord(h)->note[2] + 12, HALF, (Envelope){ ENV_SWELL, 5, 0 }, (Manner){ TONE(2), .vibrato = 8, .delay = 8, .gap = 1 });
-    castle_echo(s, 1, 24 * BAR + 2 * TICK, tune, 0, 4, 6, 1, 0);
-    castle_line(s, 0, 28 * BAR, &high, 4, 12, (Envelope){ ENV_LEAD, 14, .75 }, (Manner){ TONE(2, 1, 2), .vibrato = 18, .delay = 16, .gap = 1, .scoop = 30, .scoop_short = true });
+    /* Everybody. */
+    castle_line(s, 0, 24 * BAR, &high, 0, 12, (Envelope){ ENV_LEAD, 14, .75 }, (Manner){ TONE(2, 1, 2), .vibrato = 18, .delay = 16, .gap = 1, .scoop = 30, .scoop_short = true });
+    castle_line(s, 1, 24 * BAR, &second, 0, 4, (Envelope){ ENV_LEAD, 10, .65 }, (Manner){ TONE(1), .vibrato = 10, .delay = 20, .gap = 1 });
     castle_line(s, 1, 28 * BAR, &harmony, 0, 8, (Envelope){ ENV_LEAD, 10, .65 }, (Manner){ TONE(1), .vibrato = 12, .delay = 16, .gap = 1 });
     /* The MMC5's. */
     castle_echo(s, 2, 3 * TICK, tune, 0, 12, 4, 0, 1);
@@ -362,18 +347,10 @@ static void castle(Song *s, Score *score, const Rom *rom) {
         song_note(s, 3, h * HALF, pitch < 60 ? pitch + 12 : pitch, HALF, (Envelope){ ENV_SWELL, 4, 0 }, pad);
     }
     castle_harp(s, 3, 12, 24, 6);
-    for (int h = 48; h < 56; h++) {
-        Manner lower = pad;
-        lower.detune = 1;
-        song_note(s, 3, h * HALF, castle_chord(h)->note[3], HALF, (Envelope){ ENV_SWELL, 5, 0 }, pad);
-        song_note(s, 2, h * HALF, castle_chord(h)->note[1], HALF, (Envelope){ ENV_SWELL, 5, 0 }, lower);
-    }
-    castle_line(s, 2, 28 * BAR, tune, 4, 12, (Envelope){ ENV_LEAD, 7, .7 }, (Manner){ TONE(1), .vibrato = 14, .delay = 16, .gap = 1, .detune = 2 });
-    castle_harp(s, 3, 28, 36, 7);
+    castle_line(s, 2, 24 * BAR, tune, 0, 12, (Envelope){ ENV_LEAD, 7, .7 }, (Manner){ TONE(1), .vibrato = 14, .delay = 16, .gap = 1, .detune = 2 });
+    castle_harp(s, 3, 24, 36, 7);
 
     castle_drums(s);
-    for (int i = 0; i < tune->count; i++)
-        if (tune->note[i].at < 4 * BAR) song_triangle(s, 24 * BAR + tune->note[i].at, tune->note[i].pitch, tune->note[i].length - 1);
 }
 
 /* The two short ones: the original's single voice, in chords, and a last note that rings. */

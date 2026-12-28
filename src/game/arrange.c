@@ -326,13 +326,13 @@ void song_drum(Song *s, int at, Drum drum, int rate) {
     s->score->sample[at] = (uint8_t)(drum << 4 | rate);
 }
 
-static void play_low(Song *s, int at, int a, int b, Low low) {
-    const Line *line = &s->line[low == LOW_TUNE ? s->tune : 2];
+static void play_low(Song *s, int at, int a, int b) {
+    const Line *line = &s->line[2];
     for (int i = 0; i < line->count; i++) {
         const Note *n = &line->note[i];
         if (n->at < a || n->at >= b) continue;
         int pitch = n->pitch;
-        while (pitch > 60 && low == LOW_BASS && s->piece != 0x02) pitch -= 12; /* there the bass has a solo */
+        while (pitch > 60 && s->piece != 0x02) pitch -= 12; /* there the bass has a solo */
         song_triangle(s, at + n->at, pitch, larger(1, smaller(n->length, b - n->at) - (n->length > 6)));
     }
 }
@@ -370,10 +370,10 @@ static void play_drums(Song *s, int at, int a, int b, const char *drums, const c
     }
 }
 
-void song_section(Song *s, int pass, double from, double to, const Part part[4], Low low, const char *drums, const char *bass, bool fill) {
+void song_section(Song *s, int pass, double from, double to, const Part part[4], const char *drums, const char *bass, bool fill) {
     const int a = (int)rint(from * s->pass / 4), b = (int)rint(to * s->pass / 4), at = pass * s->pass;
     for (int i = 0; i < 4; i++) play_part(s, i, &part[i], at, a, b);
-    play_low(s, at, a, b, low);
+    play_low(s, at, a, b);
     play_drums(s, at, a, b, drums, bass, fill);
 }
 
