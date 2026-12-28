@@ -7,7 +7,7 @@
 enum {
     COLS = 32, ROWS = (VIEW_H - STATUS_TOP) / 8,
     HP_COL = 6, HP_MAX_COL = 10, LUDDER_COL = 27, GAUGE_COL = 2, SWORD_COL = 15, BELL_COL = 19,
-    GAUGE_TILES = 11, GAUGE_PIXELS = 82, GAUGE_END = 5 /* pixels in the tile at either end */
+    GAUGE_TILES = 11, GAUGE_END = 5 /* pixels in the tile at either end */
 };
 enum { BELL_IN_TOWER, BELL_CARRIED, BELL_BURNED };
 
@@ -19,11 +19,17 @@ static void put_number(Names names, int col, int value) {
     for (int div = 100; div; div /= 10) names[1][col++] = status_digit[value / div % 10];
 }
 
-/* Any health at all lights at least one pixel. */
-static void put_gauge(Names names, int hp, int hp_max) {
-    int lit = hp_max ? (hp * GAUGE_PIXELS + hp_max - 1) / hp_max : 0;
-    for (int i = 0; i < GAUGE_TILES; i++) {
-        const bool first = i == 0, last = i == GAUGE_TILES - 1;
+/* Any health at all lights at least one pixel. With a Red Necklace to save him the gauge
+ * is a tile shorter, and the necklace is at its end. */
+static void put_gauge(Names names, int hp, int hp_max, bool necklace) {
+    const int tiles = GAUGE_TILES - necklace, pixels = (tiles - 2) * 8 + GAUGE_END * 2;
+    int lit = hp_max ? (hp * pixels + hp_max - 1) / hp_max : 0;
+    if (necklace) {
+        names[3][GAUGE_COL + tiles - 1] = names[3][GAUGE_COL + tiles];
+        for (int row = 0; row < 2; row++) names[2 + row][GAUGE_COL + tiles] = status_necklace[row];
+    }
+    for (int i = 0; i < tiles; i++) {
+        const bool first = i == 0, last = i == tiles - 1;
         const int room = first || last ? GAUGE_END : 8, here = lit < room ? lit : room;
         names[2][GAUGE_COL + i] = status_gauge[first ? 0 : last ? 2 : 1][here];
         lit -= here;
@@ -79,7 +85,7 @@ void render_status(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     put_number(names, HP_COL, g->hp);
     put_number(names, HP_MAX_COL, g->hp_max);
     put_number(names, LUDDER_COL, g->coins);
-    put_gauge(names, g->hp, g->hp_max);
+    put_gauge(names, g->hp, g->hp_max, necklace_guards(g));
     put_sword(names, sword_kind(g));
     put_bells(names, g);
     if (change_on(g, CHANGE_TIMERS)) put_spells(names, palettes, g);

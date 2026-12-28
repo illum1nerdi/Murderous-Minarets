@@ -89,6 +89,9 @@ def sword(b, x, y, n):
 
 def hits(v, m): return f"{v:03d}/{m:03d}"
 
+# A Red Necklace he carries, at the end of a shorter gauge and as high as it is.
+NECKLACE = [".222222.", "2......2", "2..11..2", ".213112.", "..1111..", "..1111..", "...11..."]
+
 # The spells that wear off, 8 by 7, each in one palette: the fourth is theirs, with blue,
 # green and cream. They keep to one row of tiles, clear of the gold frame.
 SPELL_ICONS = [  # as in the enum Spell, then a broken Red Necklace
@@ -97,7 +100,7 @@ SPELL_ICONS = [  # as in the enum Spell, then a broken Red Necklace
     (0, [".2.2..2.", "..3332..", ".333322.", "33333222", ".333221.", "..3221..", ".2..2.2."]),   # Magic Mace
     (3, ["..3333..", ".3....3.", "3......3", "3......3", ".332233.", "..2222..", "...22..."]),   # Green Necklace
     (3, ["..113...", "..113...", ".11113..", ".1.11.3.", "..111...", "..1.3...", ".11.33.."]),   # Figure
-    (1, ["..2222..", ".2....2.", "2......2", "2......2", ".221122.", "..1111..", "...11..."]),   # Red Necklace
+    (1, NECKLACE),   # Red Necklace
 ]
 
 def draw(hp, hp_max, ludder, bells="0200210", weapon=0):
@@ -165,6 +168,9 @@ def main():
         b = draw(0, 100, 0, "", 0)
         b.art(152, 17, rows)
         spells.append((palette, number(b.tile(19, 2))))
+    b = draw(0, 100, 0, "", 0)
+    b.art(22*8, 18, NECKLACE)
+    necklace = [number(b.tile(22, r)) for r in (2, 3)]
     seconds = []
     for d in range(10):
         b = draw(0, 100, 0, "", 0)
@@ -184,6 +190,7 @@ def main():
         f.write("const uint8_t status_gauge[3][9] = {\n" + "".join("    { " + ", ".join(map(str, g)) + " },\n" for g in gauge) + "};\n\n")
         f.write("const uint8_t status_sword[4 * 4] = {\n" + listing(swords, 4) + "};\n\n")
         f.write("const uint8_t status_bell[3 * 6] = {\n" + listing(bells, 6) + "};\n\n")
+        f.write("const uint8_t status_necklace[2] = { " + ", ".join(map(str, necklace)) + " };\n\n")
         f.write("const uint8_t status_empty[2] = { " + ", ".join(map(str, empty)) + " };\n\n")
         f.write("const uint8_t status_spell[6][2] = {\n" + "".join(f"    {{ {p}, {t} }},\n" for p, t in spells) + "};\n\n")
         f.write("const uint8_t status_second[10][2] = {\n" + "".join(f"    {{ {a}, {b} }},\n" for a, b in zip(seconds[::2], seconds[1::2])) + "};\n\n")

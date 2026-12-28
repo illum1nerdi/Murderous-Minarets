@@ -153,6 +153,33 @@ static void check_death_save(void) {
     g.undone = 0;
 }
 
+/* The Red Necklace beside the health bar: there while it can save him, and at any health. */
+static void check_necklace_shown(void) {
+    static uint8_t without[VIEW_H][VIEW_W], with[VIEW_H][VIEW_W];
+    game_start(&g, &rom);
+    game_step(&g, &rom, 0);
+    render_status(&g, without);
+    item_take(&g, ITEM_RED_NECKLACE);
+    render_status(&g, with);
+    check(memcmp(without, with, sizeof with) != 0, "the necklace beside his health");
+    int lit = 0;
+    for (g.hp = 0; g.hp <= g.hp_max; g.hp++) {
+        int red = 0;
+        render_status(&g, with);
+        for (int x = 0; x < 95; x++) red += with[STATUS_TOP + 21][x] == 0x16;
+        check(red >= lit && red <= 74 && (red > 0) == (g.hp > 0) && (red == 74) == (g.hp * 74 > g.hp_max * 73), "the shorter gauge");
+        lit = red;
+    }
+    g.hp = g.hp_max;
+    g.undone = (uint64_t)1 << CHANGE_DEATH_SAVE;
+    render_status(&g, with);
+    check(memcmp(without, with, sizeof with) == 0, "no necklace shown with the switch off");
+    g.undone = 0;
+    item_drop(&g, 0);
+    render_status(&g, with);
+    check(memcmp(without, with, sizeof with) == 0, "no necklace shown once it is gone");
+}
+
 /* The countdown against the clock: it says how many seconds are left, and the bells are back
  * in the status bar once the spell is gone. */
 static void check_timers(void) {
@@ -319,6 +346,7 @@ int main(int argc, char **argv) {
     check_pictures();
     check_death_save();
     check_timers();
+    check_necklace_shown();
     check(loss(ITEM_NONE) == 20 && loss(ITEM_BLUE_NECKLACE) == 0 && loss(ITEM_GREEN_NECKLACE) == 12 && loss(ITEM_AGATE_NECKLACE) == 19, "the necklaces");
     check_cells();
     check_red_scroll();

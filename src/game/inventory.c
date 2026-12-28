@@ -121,11 +121,22 @@ bool item_use(Game *g, const Rom *rom, int slot) {
     return true;
 }
 
+/* Where he carries the Red Necklace that would save him, or -1. */
+static int saving_necklace(const Game *g) {
+    if (change_on(g, CHANGE_DEATH_SAVE))
+        for (int i = 0; i < CARRY_MAX; i++)
+            if (g->inv.carried[i] == ITEM_RED_NECKLACE) return i;
+    return -1;
+}
+
+bool necklace_guards(const Game *g) {
+    return saving_necklace(g) >= 0;
+}
+
 bool necklace_saves(Game *g) {
-    enum { SAFE = 48 }; /* 3 seconds, as spells count */
-    int slot = 0;
-    while (slot < CARRY_MAX && g->inv.carried[slot] != ITEM_RED_NECKLACE) slot++;
-    if (slot == CARRY_MAX || !change_on(g, CHANGE_DEATH_SAVE)) return false;
+    enum { SAFE = 45 }; /* 3 seconds, as spells count */
+    const int slot = saving_necklace(g);
+    if (slot < 0) return false;
     item_drop(g, slot);
     g->hp = g->hp_max / 2;
     g->hurt = 0;

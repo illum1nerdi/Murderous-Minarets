@@ -194,7 +194,7 @@ the sword still flies while the Green Crystal holds the enemies, the Green Neckl
 longer turns a weak hit into a deadly one, and the Evil Bell cannot be used up. The Red
 Necklace, which does nothing in the original, saves him from death once while he carries
 it: it breaks, and he has half his health back, safe for 3 seconds. If he fell off an edge, he is back where he came
-into the room (`deathsave`). Spells that wear off take the bells' place
+into the room. While he carries one it shows at the end of a shorter health bar (`deathsave`). Spells that wear off take the bells' place
 in the status bar with the seconds they have left, three at most (`timers`).
 
 Thirteen items lie about in the towers' side rooms, on the ledges and in the last tower,

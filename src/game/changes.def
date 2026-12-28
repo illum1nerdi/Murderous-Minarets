@@ -33,7 +33,7 @@ CHANGE(KEEP, "keep", RULES, "Dying costs nothing he has found. In the original h
 CHANGE(BOSSES, "bosses", RULES, "A boss whose bell is taken stays away.")
 CHANGE(HOLD_UP, "holdup", RULES, "He holds up a treasure he finds, with its name, and is told when his hands are full.")
 CHANGE(RAISED_SHIELD, "raisedshield", RULES, "Holding B raises his shield. It stops shots from the front, softens other hits there, and slows him.")
-CHANGE(DEATH_SAVE, "deathsave", RULES, "A Red Necklace he carries saves him from death once, with half his health. In the original it does nothing.")
+CHANGE(DEATH_SAVE, "deathsave", RULES, "A Red Necklace he carries saves him from death once, with half his health, and shows beside his health. In the original it does nothing.")
 CHANGE(CAMERA, "camera", RULES, "The camera moves sooner on the way down a tower, clear of the status bar.")
 CHANGE(LOOK_AHEAD, "lookahead", RULES, "The camera shows more of what lies ahead of him, and glides over when he turns around. Without it he pushes the camera along.")
 CHANGE(BAR_WALL, "barwall", RULES, "Walking enemies and swords stop at the status bar.")

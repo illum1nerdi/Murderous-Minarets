@@ -47,6 +47,9 @@ void item_drop(struct Game *game, int slot);
  * health back, holds the necklace up, and nothing hurts him for 3 seconds after. */
 bool necklace_saves(struct Game *game);
 
+/* Whether he carries one that would. */
+bool necklace_guards(const struct Game *game);
+
 /* The shop he is in, 0-7, or -1. */
 int shop_here(const struct Game *game);
 ShopGood shop_offer(const struct Game *game, const Rom *rom, int place);
