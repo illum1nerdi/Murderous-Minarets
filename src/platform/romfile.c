@@ -105,11 +105,9 @@ bool romfile_find(Rom *rom, const char *path, const char **error) {
     return ok;
 }
 
-/* Written beside the old one first, which it then replaces. */
 static bool store(const char *name, const void *data, size_t size) {
-    char *path = own_place(name), *fresh = NULL;
-    const bool ok = path && SDL_asprintf(&fresh, "%s.new", path) >= 0 && SDL_SaveFile(fresh, data, size) && SDL_RenamePath(fresh, path);
-    SDL_free(fresh);
+    char *path = own_place(name);
+    const bool ok = path && replace_file(path, data, size);
     SDL_free(path);
     return ok;
 }

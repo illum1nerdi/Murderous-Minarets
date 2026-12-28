@@ -108,7 +108,7 @@ static int control_at(const Touch *t, float x, float y) {
     if (best) return best;
     const Spot pad = spot(t, PAD);
     if (distance(x, y, pad) < pad.r * 1.5f) return PAD;
-    if (t->pad == TOUCH_PAD_STICK && x < t->w * (upright(t) ? 0.5f : 0.35f) && y > pad.y - pad.r * 2) return PAD;
+    if (x < t->w * (upright(t) ? 0.5f : 0.35f) && y > pad.y - pad.r * 2) return PAD;
     const SDL_Rect p = touch_picture(t);
     return x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h ? PICTURE : NOTHING;
 }
@@ -125,7 +125,15 @@ static uint8_t finger_buttons(const Touch *t, int i) {
     return t->finger[i].control == PAD ? pad_buttons(t, t->finger[i].x, t->finger[i].y) : BUTTON[t->finger[i].control];
 }
 
-void touch_open(Touch *t, TouchPad pad) { *t = (Touch){ .on = true, .shown = true, .pad = pad }; }
+void touch_open(Touch *t) { *t = (Touch){ .on = true, .shown = true }; }
+
+void touch_controller(Touch *t, bool connected) {
+    if (!t->on || t->controller == connected) return;
+    t->controller = connected;
+    t->played = false;
+    t->shown = !connected;
+    touch_release(t);
+}
 
 void touch_resize(Touch *t, SDL_Window *window) {
     int w = 0, h = 0, points = 0;
@@ -147,7 +155,7 @@ void touch_release(Touch *t) {
 
 static void finger_down(Touch *t, const SDL_TouchFingerEvent *e, float x, float y) {
     const int control = control_at(t, x, y);
-    t->shown = true;
+    if (!t->played) t->shown = true;
     if (control == PICTURE) t->tapped = true;
     if (control == DEBUG) t->wants_console = true;
     if (control == NOTHING || control == PICTURE || control == DEBUG) return;
@@ -157,10 +165,7 @@ static void finger_down(Touch *t, const SDL_TouchFingerEvent *e, float x, float 
         if (!t->finger[i].control && place < 0) place = i;
     }
     if (place < 0) return;
-    if (control == PAD) {
-        const Spot pad = spot(t, PAD);
-        t->middle = t->pad == TOUCH_PAD_STICK ? (SDL_FPoint){ x, y } : (SDL_FPoint){ pad.x, pad.y };
-    }
+    if (control == PAD) t->middle = (SDL_FPoint){ x, y };
     t->finger[place].id = e->fingerID;
     t->finger[place].control = control;
     t->finger[place].x = x;
@@ -175,7 +180,7 @@ static void finger_moved(Touch *t, int i, float x, float y) {
         /* A thumb may slide between the sword and the shield. */
         const int now = control_at(t, x, y);
         if ((now == SWORD || now == SHIELD) && (t->finger[i].control == SWORD || t->finger[i].control == SHIELD)) t->finger[i].control = now;
-    } else if (t->pad == TOUCH_PAD_STICK) {
+    } else {
         /* The stick comes along when the thumb goes far, so that turning back is always short. */
         const float dx = x - t->middle.x, dy = y - t->middle.y, d = SDL_sqrtf(dx * dx + dy * dy), most = spot(t, PAD).r * 0.7f;
         if (d > most) {
@@ -190,9 +195,8 @@ void touch_event(Touch *t, const SDL_Event *event) {
     if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event->type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
         if (event->type == SDL_EVENT_GAMEPAD_AXIS_MOTION && SDL_abs(event->gaxis.value) < 16000) return;
         t->shown = false;
+        t->played = true;
         touch_release(t);
-    } else if (event->type == SDL_EVENT_GAMEPAD_REMOVED) {
-        t->shown = true;
     } else if (event->type == SDL_EVENT_FINGER_DOWN) {
         finger_down(t, &event->tfinger, event->tfinger.x * t->w, event->tfinger.y * t->h);
     } else if (event->type == SDL_EVENT_FINGER_MOTION || event->type == SDL_EVENT_FINGER_UP || event->type == SDL_EVENT_FINGER_CANCELED) {
@@ -257,43 +261,14 @@ static void draw_icon(SDL_Renderer *r, const char *icon, float x, float y, float
     }
 }
 
-static void draw_arrow(SDL_Renderer *r, float x, float y, float dx, float dy, float size, float light) {
-    const SDL_FColor c = { 1, 0.95f, 0.82f, light };
-    const SDL_Vertex v[3] = {
-        { { x + dx * size, y + dy * size }, c, { 0, 0 } },
-        { { x - dx * size * 0.4f + dy * size, y - dy * size * 0.4f + dx * size }, c, { 0, 0 } },
-        { { x - dx * size * 0.4f - dy * size, y - dy * size * 0.4f - dx * size }, c, { 0, 0 } },
-    };
-    SDL_RenderGeometry(r, NULL, v, 3, NULL, 0);
-}
-
 static const SDL_FColor FACE = { 0.16f, 0.14f, 0.24f, 0.62f }, HELD = { 0.62f, 0.36f, 0.12f, 0.80f }, RIM = { 0.86f, 0.68f, 0.36f, 0.75f };
 
-static void draw_pad(const Touch *t, SDL_Renderer *r, uint8_t held, const float *thumb) {
+static void draw_stick(const Touch *t, SDL_Renderer *r, const float *thumb) {
     const Spot s = spot(t, PAD);
-    const float u = unit(t);
-    if (t->pad == TOUCH_PAD_STICK) {
-        const float x = thumb ? t->middle.x : s.x, y = thumb ? t->middle.y : s.y;
-        draw_ring(r, x, y, 0, s.r * 0.95f, FACE);
-        draw_ring(r, x, y, s.r * 0.95f - 0.6f * u, s.r * 0.95f, RIM);
-        draw_ring(r, thumb ? thumb[0] : x, thumb ? thumb[1] : y, 0, s.r * 0.42f, thumb ? HELD : RIM);
-        return;
-    }
-    static const struct { uint8_t button; float dx, dy; } WAY[] = { { BTN_UP, 0, -1 }, { BTN_DOWN, 0, 1 }, { BTN_LEFT, -1, 0 }, { BTN_RIGHT, 1, 0 } };
-    const float arm = s.r * 0.36f;
-    draw_ring(r, s.x, s.y, 0, s.r * 1.12f, (SDL_FColor){ FACE.r, FACE.g, FACE.b, 0.30f });
-    draw_ring(r, s.x, s.y, s.r * 1.12f - 0.6f * u, s.r * 1.12f, RIM);
-    SDL_SetRenderDrawColorFloat(r, FACE.r * 1.6f, FACE.g * 1.6f, FACE.b * 1.6f, 0.85f);
-    SDL_RenderFillRect(r, &(SDL_FRect){ s.x - arm, s.y - arm, arm * 2, arm * 2 });
-    for (size_t i = 0; i < SDL_arraysize(WAY); i++) {
-        const bool on = held & WAY[i].button;
-        const float x = s.x + WAY[i].dx * (s.r + arm) / 2, y = s.y + WAY[i].dy * (s.r + arm) / 2, along = (s.r - arm) / 2;
-        const float half_w = WAY[i].dx != 0 ? along : arm, half_h = WAY[i].dx != 0 ? arm : along;
-        if (on) SDL_SetRenderDrawColorFloat(r, HELD.r, HELD.g, HELD.b, HELD.a);
-        else SDL_SetRenderDrawColorFloat(r, FACE.r * 1.6f, FACE.g * 1.6f, FACE.b * 1.6f, 0.85f);
-        SDL_RenderFillRect(r, &(SDL_FRect){ x - half_w, y - half_h, half_w * 2, half_h * 2 });
-        draw_arrow(r, x, y, WAY[i].dx, WAY[i].dy, arm * 0.5f, on ? 1.0f : 0.75f);
-    }
+    const float x = thumb ? t->middle.x : s.x, y = thumb ? t->middle.y : s.y, size = s.r * 0.95f;
+    draw_ring(r, x, y, 0, size, FACE);
+    draw_ring(r, x, y, size - 0.6f * unit(t), size, RIM);
+    draw_ring(r, thumb ? thumb[0] : x, thumb ? thumb[1] : y, 0, s.r * 0.42f, thumb ? HELD : RIM);
 }
 
 void touch_draw(const Touch *t, SDL_Renderer *r, const char *note) {
@@ -317,7 +292,7 @@ void touch_draw(const Touch *t, SDL_Renderer *r, const char *note) {
             at[1] = t->finger[i].y;
             thumb = at;
         }
-        draw_pad(t, r, held, thumb);
+        draw_stick(t, r, thumb);
         for (int c = SWORD; c <= DEBUG; c++) {
             const Spot s = spot(t, c);
             const bool on = held & BUTTON[c];

@@ -67,7 +67,8 @@ far Ubuntu 22.04, which WSL has as well. When the version changes, change the fi
 
 `android/` wraps the same CMake project in SDL's Android activity, and its README has the commands.
 
-- `src/platform/touch.c` has the buttons on the glass: where they are, what fingers do on them, and how they look. `build/touch_check` tries them on screens of many shapes. On a PC, `--touch` shows them, with the mouse as the finger. `--touch-stick` has a stick that appears under the thumb in place of the pad.
+- `src/platform/touch.c` has the buttons on the glass: where they are, what fingers do on them, and how they look. `build/touch_check` tries them on screens of many shapes. On a PC, `--touch` shows them, with the mouse as the finger. The buttons hide when a controller connects. A touch only brings them back until that controller has been played with, since some phones report one that isn't there.
+- A phone can lose power at any moment, so write files with `replace_file` in `src/platform/folder.c`.
 - `src/platform/suspend.c` keeps the game in `suspended.sav` when the app leaves the screen, in the save's own format. The next start goes on from it, paused. Nothing is kept from the title screen, or at a moment when he can't save.
 - SDL stops the program while the app is out of sight, so `app_event` in `src/main.c` has to do its work at once and not in the main loop.
 - `screen.within` is the part of the window that is left for the picture.

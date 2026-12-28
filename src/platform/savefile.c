@@ -10,21 +10,21 @@ void savefile_at(const char *path) { chosen = path; }
 
 /* To be freed. NULL if there is no place for it. The first slot has the name from when there
  * was only one save. */
-static char *file_path(int slot, const char *ending) {
+static char *file_path(int slot) {
     static const char *const number[SAVE_SLOTS] = { "", "2", "3" };
     char *path = NULL;
     if (chosen) {
-        if (SDL_asprintf(&path, "%s%s%s", chosen, number[slot], ending) < 0) path = NULL;
+        if (SDL_asprintf(&path, "%s%s", chosen, number[slot]) < 0) path = NULL;
         return path;
     }
     char *folder = data_folder();
-    if (folder && SDL_asprintf(&path, "%sgame%s.sav%s", folder, number[slot], ending) < 0) path = NULL;
+    if (folder && SDL_asprintf(&path, "%sgame%s.sav", folder, number[slot]) < 0) path = NULL;
     SDL_free(folder);
     return path;
 }
 
 static uint8_t *read_save(int slot, size_t *size) {
-    char *path = file_path(slot, "");
+    char *path = file_path(slot);
     uint8_t *data = path ? SDL_LoadFile(path, size) : NULL;
     /* A file that is there but can't be read must not pass for an empty slot. */
     if (!data && path && SDL_GetPathInfo(path, NULL)) {
@@ -66,7 +66,6 @@ bool savefile_load_latest(Game *game, const Rom *rom) {
     return latest >= 0 && savefile_load(game, rom, latest);
 }
 
-/* Written beside the old one first, which it then replaces, so that a crash can't spoil both. */
 bool savefile_store(Game *game, int slot) {
     uint8_t data[SAVE_SIZE];
     SaveSlot slots[SAVE_SLOTS];
@@ -74,20 +73,19 @@ bool savefile_store(Game *game, int slot) {
     savefile_slots(slots);
     game->own_slot = (uint8_t)(slot + 1);
     save_store(game, save_next_order(slots), data);
-    char *path = file_path(slot, ""), *fresh = file_path(slot, ".new");
-    const bool stored = path && fresh && SDL_SaveFile(fresh, data, sizeof data) && SDL_RenamePath(fresh, path);
+    char *path = file_path(slot);
+    const bool stored = path && replace_file(path, data, sizeof data);
     if (!stored) {
         SDL_Log("The game could not be saved: %s", SDL_GetError());
         game->own_slot = own;
     }
     SDL_free(path);
-    SDL_free(fresh);
     return stored;
 }
 
 void savefile_remove_all(void) {
     for (int i = 0; chosen && i < SAVE_SLOTS; i++) {
-        char *path = file_path(i, "");
+        char *path = file_path(i);
         if (path) SDL_RemovePath(path);
         SDL_free(path);
     }
