@@ -16,6 +16,7 @@ bool option_there(const Display *d, const Game *g, Option option) {
     case OPTION_FULLSCREEN: return d->windows;
     case OPTION_WINDOW: return d->windows && !d->fullscreen;
     case OPTION_UPDATES: return !d->launcher;
+    case OPTION_SECOND: return d->second;
     default: return true;
     }
 }
@@ -41,6 +42,7 @@ void option_change(Display *d, Game *g, Option option, int way) {
     case OPTION_FULLSCREEN: d->fullscreen = !d->fullscreen; break;
     case OPTION_WINDOW: d->window = next_window(d, way); break;
     case OPTION_UPDATES: d->updates = !d->updates; break;
+    case OPTION_SECOND: d->second_map = !d->second_map; break;
     default: modern_set(g, modern_of(option), modern_state(g, modern_of(option)) != MODERN_ON); break;
     }
 }
@@ -60,6 +62,7 @@ void option_text(const Display *d, const Game *g, Option option, char text[OPTIO
     case OPTION_SIGNAL: word = signals[d->signal]; break;
     case OPTION_FULLSCREEN: word = d->fullscreen ? "Fullscreen" : "Window"; break;
     case OPTION_UPDATES: word = d->launcher ? "Launcher" : states[d->updates ? MODERN_ON : MODERN_OFF]; break;
+    case OPTION_SECOND: word = states[d->second_map ? MODERN_ON : MODERN_OFF]; break;
     case OPTION_WINDOW: {
         const bool own = !d->window;
         char *at = put_number(text, own ? d->window_w : window_width(d->window));
@@ -84,6 +87,7 @@ static const char *help(const Display *d, const Game *g, Option option) {
     case OPTION_WINDOW: return d->fullscreen ? "Only for a window." : "How large the window is.";
     case OPTION_GRAPHICS: return "Repainted art, the status bar and the new title.";
     case OPTION_UPDATES: return "Asks on the title screen when there is a new version.";
+    case OPTION_SECOND: return "The map on the other screen, not in the corner.";
     case OPTION_MUSIC: return "New arrangements, and music that plays on.";
     default: return "New rules, minimap and fixes. You can always save.";
     }
@@ -91,12 +95,13 @@ static const char *help(const Display *d, const Game *g, Option option) {
 
 void render_options(const Display *d, const Game *g, Option chosen, bool away, uint8_t out[VIEW_H][VIEW_W]) {
     enum { FIRST = 5, NAME_COL = 3, VALUE = 19, VALUE_W = 10, STEP = 2, HEADING = 23, HELP = 25, LINE = 28 };
-    static const char *const name[OPTION_COUNT] = { "CRT Filter", "Signal", "Display", "Window Size", "Modern Graphics", "Modern Music", "Modern Gameplay", "Find Updates" };
+    static const char *const name[OPTION_COUNT] = { "CRT Filter", "Signal", "Display", "Window Size", "Second Screen", "Modern Graphics", "Modern Music", "Modern Gameplay", "Find Updates" };
     menu_draw_screen(menu_plain_name, menu_plain_block, out);
     int row = FIRST;
     for (int i = 0; i < OPTION_COUNT; i++) {
         if (i == OPTION_GRAPHICS) row++;
         if (!d->windows && (i == OPTION_FULLSCREEN || i == OPTION_WINDOW)) continue;
+        if (!d->second && i == OPTION_SECOND) continue;
         const bool here = !away && i == (int)chosen;
         const int font = !option_there(d, g, (Option)i) ? DIM_TEXT : here ? GOLD_TEXT : WHITE_TEXT;
         char text[OPTION_TEXT_MAX];

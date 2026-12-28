@@ -7,6 +7,7 @@
 #include "game/minimap.h"
 #include "game/pause.h"
 #include "game/savemenu.h"
+#include "game/secondmap.h"
 #include "game/status.h"
 #include "game/title.h"
 #include "game/updatebox.h"
@@ -18,6 +19,7 @@
 #include "platform/romfile.h"
 #include "platform/savefile.h"
 #include "platform/screen.h"
+#include "platform/second.h"
 #include "platform/settings.h"
 #include "platform/suspend.h"
 #include "platform/touch.h"
@@ -313,6 +315,7 @@ static void option_changed(SDL_Window *window, Option option) {
         size_window(window);
         break;
     case OPTION_UPDATES: settings.updates = display.updates; break;
+    case OPTION_SECOND: settings.second = display.second_map ? SECOND_MAP_ON : SECOND_MAP_OFF; break;
     default: {
         const Modern modern = (Modern)(MODERN_GRAPHICS + option - OPTION_GRAPHICS);
         settings.modern[modern] = modern_state(&game, modern) == MODERN_ON;
@@ -335,6 +338,25 @@ static bool tap_place(const Screen *screen, int *x, int *y) {
 static void tap_pause(const Screen *screen) {
     int x, y;
     if (tap_place(screen, &x, &y)) pause_tap(&pause, &menu, &game, x, y);
+}
+
+/* The map on the second screen, if there is one and he wants it. A handheld's own is there
+ * for the taking, but on another, such as a television, he may be playing the game itself.
+ * False if the map isn't there. */
+static bool show_second(unsigned clock) {
+    static uint8_t map[VIEW_H][VIEW_W];
+    const SecondKind kind = second_there();
+    display.second = kind != SECOND_NONE;
+    display.second_map = settings.second == SECOND_MAP_USUAL ? kind == SECOND_BUILT_IN : settings.second == SECOND_MAP_ON;
+    if (!display.second || !display.second_map) {
+        second_hide();
+        return false;
+    }
+    const bool there = !title.open && secondmap_there(&game);
+    if (there) render_secondmap(&game, clock, map);
+    else SDL_memset(map, 0x0F, sizeof map); /* dark, so that what lies behind it doesn't come and go */
+    second_show(map, SECONDMAP_TOP);
+    return there;
 }
 
 /* The title's choice, if he made one. */
@@ -699,6 +721,7 @@ int main(int argc, char **argv) {
             if (test.on && (result = selftest_step(&test)) >= 0) running = false;
         }
         show_buttons(&input);
+        const bool map_away = show_second(steps);
         if (title.open) {
             if (load_open) render_savemenu(&load_menu, &rom, true, view);
             else render_title(&title, &game, &rom, view);
@@ -709,7 +732,7 @@ int main(int argc, char **argv) {
             render_game(&game, &rom, view);
             render_menu(&menu, &game, &rom, view);
             if (!menu.open && !ending_fills_view(&game)) {
-                if (change_on(&game, CHANGE_MINIMAP)) render_minimap(&game, view);
+                if (change_on(&game, CHANGE_MINIMAP) && !map_away) render_minimap(&game, view);
                 if (change_on(&game, CHANGE_BAR)) render_status(&game, view);
                 else render_health(&game, &rom, view);
             }

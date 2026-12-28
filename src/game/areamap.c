@@ -1,6 +1,5 @@
 #include "areamap.h"
 
-#include "buttons.h"
 #include "dungeonmap.h"
 #include "world.h"
 #include "worldmap.h"
@@ -90,8 +89,4 @@ void render_areamap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W]) 
     draw_key(PIN_YOU, "YOU", line++, out);
     if (found[PIN_DUNGEON]) draw_key(PIN_DUNGEON, "DUNGEON", line++, out);
     if (found[PIN_SHOP]) draw_key(PIN_SHOP, "SHOP", line++, out);
-    if (!change_on(g, CHANGE_WORLD_MAP)) return;
-    worldmap_text(SIGN_OK " FOR", AREAMAP_PANEL_X, AREAMAP_HINT_Y, out);
-    worldmap_text("WORLD", AREAMAP_PANEL_X, AREAMAP_HINT_Y + 12, out);
-    worldmap_text("MAP", AREAMAP_PANEL_X, AREAMAP_HINT_Y + 24, out);
 }

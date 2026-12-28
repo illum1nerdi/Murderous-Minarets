@@ -174,3 +174,8 @@ int exit_glow(const Game *g, unsigned clock) {
     if (!g->inv.fire_magic || !map_exit_shown(&g->map)) return 0;
     return clock / FLICKER % 2 ? PALE : GOLD;
 }
+
+int way_shown(const Game *g) {
+    const bool there = map_place(&g->map, g->map.room, g->map.screen).sheet >= SHEET_DUNGEON_1;
+    return there && g->inv.orange_crystal && change_on(g, CHANGE_ORANGE_CRYSTAL) ? g->map.way_out : -1;
+}

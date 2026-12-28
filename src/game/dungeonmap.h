@@ -11,3 +11,9 @@ void draw_pin(Pin pin, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 
 /* clock makes the marker for the prince blink. */
 void render_dungeonmap(const Game *game, unsigned clock, uint8_t out[VIEW_H][VIEW_W]);
+
+/* The Orange Crystal's arrow on it, as on the minimap. */
+void draw_dungeon_way(const Game *game, unsigned clock, uint8_t out[VIEW_H][VIEW_W]);
+
+/* The panel beside it. */
+enum { DUNGEONMAP_PANEL_X = 208 };

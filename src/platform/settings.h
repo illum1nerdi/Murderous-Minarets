@@ -3,11 +3,15 @@
 #pragma once
 #include "game/options.h"
 
+/* The map on a second screen. Until he chooses, it depends on what kind of screen that is. */
+typedef enum { SECOND_MAP_USUAL, SECOND_MAP_OFF, SECOND_MAP_ON } SecondMap;
+
 typedef struct {
     bool crt, fullscreen;
     bool updates; /* look for a new version at each start */
     SignalQuality signal;
     int window;
+    SecondMap second;
     bool modern[MODERN_COUNT];
 } Settings;
 

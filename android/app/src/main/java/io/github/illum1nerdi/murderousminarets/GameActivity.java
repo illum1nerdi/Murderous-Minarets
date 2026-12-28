@@ -177,11 +177,34 @@ public class GameActivity extends SDLActivity {
         IntentFilter filter = new IntentFilter(ANSWER);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(installAnswer, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(installAnswer, filter);
+        if (!mBrokenLibraries) second = new SecondScreen(this);
+    }
+
+    /* ---- the second screen: src/platform/second.c calls this from the game's thread ---- */
+
+    private volatile SecondScreen second;
+
+    void showSecond(int[] dots, int width) {
+        SecondScreen screen = second;
+        if (screen != null) screen.show(dots, width);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (second != null) second.setInSight(true);
+    }
+
+    @Override
+    protected void onStop() {
+        if (second != null) second.setInSight(false);
+        super.onStop();
     }
 
     @Override
     protected void onDestroy() {
         unregisterReceiver(installAnswer);
+        if (second != null) second.close();
         super.onDestroy();
         /* The game's memory would live on, and a new start would find the old game in it. */
         if (isFinishing()) System.exit(0);

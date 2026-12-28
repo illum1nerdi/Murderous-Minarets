@@ -15,6 +15,9 @@ enum { TAB_X = 8, TAB_Y = 3, TAB_W = 58, TAB_H = 18, TAB_APART = 60 };
 /* The way back from the world's map, beside the name on it. */
 enum { LOCAL_X = 8, LOCAL_Y = TABS_H + 7, LOCAL_W = 40 };
 
+/* The way to it, on the panel beside a local map. */
+enum { WORLD_Y = 192 };
+
 static bool has_local_map(const Game *g) { return in_dungeon(g) ? change_on(g, CHANGE_DUNGEON_MAP) : areamap_there(g); }
 
 bool pause_there(const Game *g, PauseTab tab) {
@@ -192,14 +195,22 @@ void pause_tap(Pause *p, Menu *m, Game *g, int x, int y) {
     const int tab = tab_at(x, y);
     if (tab >= 0) pause_go(p, m, g, (PauseTab)tab);
     if (tab >= 0 || p->tab != TAB_MAP) return;
-    if (p->local_map ? x >= AREAMAP_PANEL_X && y >= AREAMAP_HINT_Y - 8 : x < LOCAL_X + LOCAL_W && y >= TABS_H && y < LOCAL_Y + 24) switch_map(p, g);
+    if (p->local_map ? x >= AREAMAP_PANEL_X && y >= WORLD_Y - 8 : x < LOCAL_X + LOCAL_W && y >= TABS_H && y < LOCAL_Y + 24) switch_map(p, g);
 }
 
 static void render_map(const Pause *p, const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     if (p->local_map && in_dungeon(g)) render_dungeonmap(g, p->map.clock, out);
     else if (p->local_map) render_areamap(g, p->map.clock, out);
     else render_worldmap(g, &p->map, out);
-    if (p->local_map || !has_local_map(g)) return;
+    if (!has_local_map(g)) return;
+    if (p->local_map) {
+        const int x = in_dungeon(g) ? DUNGEONMAP_PANEL_X : AREAMAP_PANEL_X;
+        if (!change_on(g, CHANGE_WORLD_MAP)) return;
+        worldmap_text(SIGN_OK " FOR", x, WORLD_Y, out);
+        worldmap_text("WORLD", x, WORLD_Y + 12, out);
+        worldmap_text("MAP", x, WORLD_Y + 24, out);
+        return;
+    }
     worldmap_text(SIGN_OK " FOR", LOCAL_X, LOCAL_Y, out);
     worldmap_text("LOCAL", LOCAL_X, LOCAL_Y + 12, out);
 }

@@ -26,6 +26,9 @@ bool finds_hold(Game *game, const Rom *rom);
 /* The Fire Magic burns, so the maps draw a glowing ring around the way out: its color at this moment, or 0. */
 int exit_glow(const Game *game, unsigned clock);
 
+/* The side of his cell where the Orange Crystal's arrow points on the maps, or -1. */
+int way_shown(const Game *game);
+
 /* A 16x16 picture of a DungeonFind. */
 void draw_find(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
 

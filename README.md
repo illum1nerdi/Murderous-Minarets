@@ -26,6 +26,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 
 **Finding your way**
 - A minimap fills in as you explore, and full-screen maps show the area you are in and the whole palace.
+- On a handheld with two screens, such as the AYN Thor, the second one shows the map of where you are, and the minimap goes away.
 - Dungeon entrances stay marked once you have found them.
 - Each dungeon's enemies can drop its Map and its Compass. The Map shows the rooms you haven't been to; the Compass marks shops, chests, items and the exit.
 
@@ -133,6 +134,7 @@ time, it asks for your `.nes` file with the phone's file selector and keeps a co
 - The buttons on the glass are named as in the game: **A** throws the sword, trades and wears; **B** raises the shield, drops and leaves. Tap the picture to start or go on.
 - It plays sideways and upright. The stick for moving appears where your left thumb lands. The buttons go away while a controller is connected.
 - The phone's Back closes what is open, or opens the status screen.
+- A handheld's second screen shows the map while you play. With another screen, such as a television, turn Second Screen on in the options if you want the map there. If the game itself runs on the second screen, the minimap stays.
 - When you leave the app, the game pauses. If Android ends it meanwhile, it goes on from where you came into that room. Your own save is not touched, so do save on the pause screen as well.
 - DEBUG in the corner opens the debug console, and a tap on that the keyboard.
 - Uninstalling the app deletes your save.
@@ -203,6 +205,7 @@ Press Start and go to Opts. What you choose there is kept for the next start.
 | Signal | The cable to that television, from worst to best: RF, RCA, SVHS (S-Video), RGB |
 | Display | Fullscreen or Window. F11 does the same. Not on Android |
 | Window Size | From 585x480 up to what fits your screen |
+| Second Screen | The map on the second screen instead of the minimap. Only on Android, while there is a second screen |
 | Modern Graphics | The new art, title and status bar, or the original's |
 | Modern Music | The new arrangements, or the original's music |
 | Modern Gameplay | The new rules, minimap and fixes, or the original's. The map and saving stay either way |

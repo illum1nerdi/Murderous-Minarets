@@ -36,7 +36,7 @@ target_sources(game PRIVATE src/game/art.c src/game/enemy_art.c src/game/enemy_p
 if(UNIX)
     target_link_libraries(game PUBLIC m)
 endif()
-target_sources(game PRIVATE src/game/finds.c src/game/dungeonmap.c)
+target_sources(game PRIVATE src/game/finds.c src/game/secondmap.c src/game/dungeonmap.c)
 target_sources(game PRIVATE src/game/sound.c src/game/arrange.c src/game/arrangements.c src/game/samples.c)
 target_sources(game PRIVATE src/game/save.c src/game/savemenu.c)
 target_sources(game PRIVATE src/game/title.c src/game/title_art.c src/game/updatebox.c)
@@ -45,7 +45,7 @@ target_sources(game PRIVATE src/game/title.c src/game/title_art.c src/game/updat
 add_library(console STATIC src/debug/console.c src/debug/commands.c)
 target_link_libraries(console PUBLIC game)
 
-set(PROGRAM_SOURCES src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/settings.c src/platform/romfile.c src/platform/zip.c src/platform/askrom.c src/platform/suspend.c src/platform/touch.c src/platform/icon.c src/platform/icon_art.c)
+set(PROGRAM_SOURCES src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/second.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/settings.c src/platform/romfile.c src/platform/zip.c src/platform/askrom.c src/platform/suspend.c src/platform/touch.c src/platform/icon.c src/platform/icon_art.c)
 list(APPEND PROGRAM_SOURCES src/platform/update.c src/platform/release.c src/platform/sha256.c src/platform/fetch.c)
 set_source_files_properties(src/main.c src/platform/update.c PROPERTIES COMPILE_DEFINITIONS "GAME_VERSION=\"${VERSION}\"")
 if(UPDATE_SOURCE)

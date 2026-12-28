@@ -1,6 +1,5 @@
 #include "dungeonmap.h"
 
-#include "buttons.h"
 #include "finds.h"
 #include "world.h"
 #include "worldmap.h"
@@ -9,8 +8,8 @@
  * tiles. The cells share one palette; tests/finds_check.c counts the tiles. The
  * marks are sprites. */
 enum { SIZE = 12, LEFT = 8, TOP = 40, MAP_SIZE = SIZE * MAZE_SIZE, DOOR = 4, SHOWN = 24, HIDDEN = 12 };
-enum { TITLE_Y = 24, PANEL_X = 208, ITEMS_Y = 44, KEY_Y = 76, KEY_STEP = 16, HINT_Y = 192 };
-enum { BLACK = 0x0F, GREY = 0x00, BLUE = 0x1C, WHITE = 0x30 };
+enum { TITLE_Y = 24, PANEL_X = DUNGEONMAP_PANEL_X, ITEMS_Y = 44, KEY_Y = 76, KEY_STEP = 16 };
+enum { BLACK = 0x0F, GREY = 0x00, BLUE = 0x1C, WHITE = 0x30, GREEN = 0x2A };
 
 enum { MARK_YOU = MARK_EXIT + 1, MARK_HOLE };
 
@@ -116,7 +115,21 @@ void render_dungeonmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W
     } else if (map_exit_shown(map)) {
         draw_key(MARK_EXIT, 1, out);
     }
-    worldmap_text(SIGN_OK " FOR", PANEL_X, HINT_Y, out);
-    worldmap_text("WORLD", PANEL_X, HINT_Y + 12, out);
-    worldmap_text("MAP", PANEL_X, HINT_Y + 24, out);
+}
+
+void draw_dungeon_way(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { LENGTH = 7, PAST = 2 }; /* its point reaches into the next cell */
+    static const uint8_t half[LENGTH] = { 1, 1, 1, 4, 3, 2, 1 };
+    const int side = way_shown(g), cell = g->map.cell;
+    if (side < 0 || clock % (SHOWN + HIDDEN) >= SHOWN) return;
+    const int x = LEFT + cell % MAZE_SIZE * SIZE, y = TOP + (MAZE_SIZE - 1 - cell / MAZE_SIZE) * SIZE;
+    for (int i = 0; i < LENGTH; i++) {
+        const int across = SIZE / 2 - half[i], width = half[i] * 2, ahead = SIZE + PAST - LENGTH + i, back = SIZE - 1 - ahead;
+        switch (side) {
+        case SIDE_UP: box(x + across, y + back, width, 1, GREEN, out); break;
+        case SIDE_RIGHT: box(x + ahead, y + across, 1, width, GREEN, out); break;
+        case SIDE_DOWN: box(x + across, y + ahead, width, 1, GREEN, out); break;
+        default: box(x + back, y + across, 1, width, GREEN, out);
+        }
+    }
 }

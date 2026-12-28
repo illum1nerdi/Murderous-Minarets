@@ -97,6 +97,18 @@ far Ubuntu 22.04, which WSL has as well.
 - SDL stops the program while the app is out of sight, so `app_event` in `src/main.c` has to do its work at once and not in the main loop.
 - `screen.within` is the part of the window that is left for the picture.
 
+### The second screen
+
+`src/game/secondmap.c` draws the map for it: the pause screen's local map without the words about buttons,
+with the Orange Crystal's arrow, which is otherwise only on the minimap. `src/platform/second.c` sends
+the picture to `SecondScreen.java` when it changes, which shows it in a `Presentation`. While it is
+there, `src/main.c` leaves the minimap out.
+
+- Only a display that Android marks for presentations can take it. The first screen usually isn't one, so when the game runs on the second screen, the minimap stays.
+- Until the player chooses, the map is on for a screen of the device itself and off for all others, where a television may be showing the game. The AYN Odin 2 lists a second built-in screen that doesn't exist, with the name and size of the first; such a twin also starts off.
+- The window can't take the focus, or a finger on it would take the controller away from the game.
+- To try it on one screen, in the emulator or on a phone: `adb shell settings put global overlay_display_devices 1240x1080/320` adds a second one in a corner, and `null` instead of the size removes it. Turn Second Screen on in the options, since Android doesn't call it built-in.
+
 ## Finding the ROM
 
 `src/platform/romfile.c` looks in this order: the path on the command line, the file the

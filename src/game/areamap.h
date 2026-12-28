@@ -3,8 +3,8 @@
 #pragma once
 #include "render.h"
 
-/* The panel beside it, whose last words are the button for the world's map. */
-enum { AREAMAP_PANEL_X = 184, AREAMAP_HINT_Y = 192 };
+/* The panel beside it. */
+enum { AREAMAP_PANEL_X = 184 };
 
 /* Whether he is somewhere this map shows, and it is switched on. */
 bool areamap_there(const Game *game);

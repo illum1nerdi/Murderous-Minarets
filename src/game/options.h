@@ -14,18 +14,20 @@ typedef struct {
     bool fullscreen;
     int window;             /* its size: WINDOW_LEAST to window_most, or 0 when he has dragged it to another */
     int window_w, window_h; /* its size now */
+    bool second_map;        /* the map is on the second screen, not in the corner */
     /* What the machine offers: */
     bool windows;    /* false on a phone, which has no such choice */
     int window_most; /* the largest that fits on the screen */
     bool updates;    /* look for a new version at each start */
     bool launcher;   /* RecompLauncher does that instead */
+    bool second;     /* there is a second screen */
 } Display;
 
 /* A window's width and height; dots of the NES are 8/7 as wide as they are tall. */
 int window_width(int window);
 int window_height(int window);
 
-typedef enum { OPTION_CRT, OPTION_SIGNAL, OPTION_FULLSCREEN, OPTION_WINDOW, OPTION_GRAPHICS, OPTION_MUSIC, OPTION_GAMEPLAY, OPTION_UPDATES, OPTION_COUNT } Option;
+typedef enum { OPTION_CRT, OPTION_SIGNAL, OPTION_FULLSCREEN, OPTION_WINDOW, OPTION_SECOND, OPTION_GRAPHICS, OPTION_MUSIC, OPTION_GAMEPLAY, OPTION_UPDATES, OPTION_COUNT } Option;
 
 /* Whether it can be changed now: the signal only with the CRT, the size only of a window. */
 bool option_there(const Display *display, const Game *game, Option option);

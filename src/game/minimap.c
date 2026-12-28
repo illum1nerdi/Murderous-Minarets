@@ -147,6 +147,6 @@ void render_minimap(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     }
     if (exit_x) draw_ring(pen, exit_x, exit_y, glow);
     enum { BLINK = 32, SHOWN = 24 };
-    if (here.sheet >= SHEET_DUNGEON_1 && g->inv.orange_crystal && change_on(g, CHANGE_ORANGE_CRYSTAL) && g->map.way_out >= 0 && g->clock % BLINK < SHOWN)
-        draw_arrow(pen, EDGE + COLS / 2 * SIZE, EDGE + ROWS / 2 * SIZE, g->map.way_out);
+    if (way_shown(g) >= 0 && g->clock % BLINK < SHOWN)
+        draw_arrow(pen, EDGE + COLS / 2 * SIZE, EDGE + ROWS / 2 * SIZE, way_shown(g));
 }

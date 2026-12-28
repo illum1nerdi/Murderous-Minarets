@@ -5,6 +5,7 @@
 #include "game/dungeonmap.h"
 #include "game/finds.h"
 #include "game/minimap.h"
+#include "game/secondmap.h"
 #include "game/status.h"
 #include "game/world.h"
 
@@ -29,9 +30,18 @@ static void step(uint8_t buttons) {
     game_step(&game, &rom, buttons);
 }
 
-static void save(int dungeon, const char *name, bool full) {
+static void write(const char *name, int dungeon) {
     if (!folder) return;
     char path[600];
+    snprintf(path, sizeof path, "%s/d%d-%s.raw", folder, dungeon + 1, name);
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    fwrite(view, 1, sizeof view, f);
+    fclose(f);
+}
+
+static void save(int dungeon, const char *name, bool full) {
+    if (!folder) return;
     if (full) {
         render_dungeonmap(&game, 0, view);
     } else {
@@ -39,11 +49,7 @@ static void save(int dungeon, const char *name, bool full) {
         render_minimap(&game, view);
         render_status(&game, view);
     }
-    snprintf(path, sizeof path, "%s/d%d-%s.raw", folder, dungeon + 1, name);
-    FILE *f = fopen(path, "wb");
-    if (!f) return;
-    fwrite(view, 1, sizeof view, f);
-    fclose(f);
+    write(name, dungeon);
 }
 
 static int count_seen(MapSeen seen) {
@@ -316,6 +322,10 @@ int main(int argc, char **argv) {
     memcpy(view, before, sizeof view);
     render_minimap(&game, view);
     check(memcmp(before, view, sizeof view) != 0, 0, "the minimap shows no arrow");
+    render_dungeonmap(&game, 0, before);
+    render_secondmap(&game, 0, view);
+    check(memcmp(before, view, sizeof view) != 0, 0, "the second screen shows no arrow");
+    write("orange-second", 0);
     enter(0, 0xE0);
     check(game.inv.orange_crystal && game.map.way_out == maze_way(game.map.seed, 0xE0), 0, "the arrow does not follow him");
     check(game.room.palette[3] != 0x10, 0, "the floor still changes color");

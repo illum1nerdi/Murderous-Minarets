@@ -4,6 +4,7 @@
  * usage: pause_check ROM EMPTY_FOLDER
  * Writes pictures there: the pages as they are, and one through each of the television's cables. */
 #include "game/pause.h"
+#include "game/secondmap.h"
 #include "game/world.h"
 #include "platform/settings.h"
 #include "platform/signal.h"
@@ -173,6 +174,7 @@ static void check_items(void) {
 
 static void check_options(void) {
     begin(TAB_OPTS);
+    d.second = true;
     save("options");
     for (int i = 0; i < OPTION_COUNT; i++) {
         check((int)p.option == i, "down goes through all of them");
@@ -206,6 +208,13 @@ static void check_options(void) {
     save("options-partly");
     press(BTN_A);
     check(modern_state(&g, MODERN_GRAPHICS) == MODERN_ON, "and then it goes on");
+    press(BTN_UP);
+    check(p.option == OPTION_SECOND && press(BTN_A) == PAUSE_OPTION && d.second_map, "the map on the second screen");
+    save("options-second");
+    d.second = false;
+    check(press(0) == PAUSE_NOTHING && p.option == OPTION_CRT, "a second screen that goes away takes its option along");
+    for (int i = 0; i < OPTION_COUNT; i++) press(BTN_DOWN);
+    while (p.option != OPTION_GRAPHICS) press(BTN_UP);
     modern_set(&g, MODERN_MUSIC, true);
     modern_set(&g, MODERN_GAMEPLAY, true);
     for (int i = 0; i < CHANGE_COUNT; i++) check(change_on(&g, (Change)i), "the three together are all switches");
@@ -252,7 +261,9 @@ static void check_options(void) {
     press(BTN_UP);
     check(at(TAB_OPTS, true), "up from the first goes to the buttons");
     press(BTN_DOWN);
-    d.windows = false;
+    d.windows = false, d.second = true;
+    save("options-handheld");
+    d.second = false;
     save("options-phone");
     press(BTN_DOWN);
     press(BTN_DOWN);
@@ -262,6 +273,7 @@ static void check_options(void) {
 
 static void check_words(void) {
     static uint8_t second[VIEW_H][VIEW_W];
+    d.second = true;
     for (int i = 0; i < OPTION_COUNT; i++)
         for (int value = 0; value < 4; value++) {
             char text[OPTION_TEXT_MAX];
@@ -274,7 +286,7 @@ static void check_words(void) {
                 for (int x = 16; x < 240; x++) check(second[y][x] == 0x0F, "an explanation is too long");
             option_change(&d, &g, (Option)i, 1);
         }
-    d.windows = true, d.fullscreen = false, d.window = 4;
+    d.windows = true, d.fullscreen = false, d.window = 4, d.second = false;
     change_set_all(&g, true);
 }
 
@@ -288,11 +300,11 @@ static void check_kept(void) {
     for (int n = 0; n < 64; n++) {
         Settings out;
         memset(&out, 0, sizeof out);
-        out.crt = n & 1, out.fullscreen = n & 2, out.updates = n % 3 == 0, out.signal = (SignalQuality)(n / 4 % SIGNAL_COUNT), out.window = WINDOW_LEAST + n % (WINDOW_MOST - 1);
+        out.crt = n & 1, out.fullscreen = n & 2, out.updates = n % 3 == 0, out.signal = (SignalQuality)(n / 4 % SIGNAL_COUNT), out.window = WINDOW_LEAST + n % (WINDOW_MOST - 1), out.second = (SecondMap)(n % 3);
         for (int i = 0; i < MODERN_COUNT; i++) out.modern[i] = n >> (3 + i) & 1;
         settings_store(&out);
         s = settings_load();
-        bool same = s.crt == out.crt && s.fullscreen == out.fullscreen && s.updates == out.updates && s.signal == out.signal && s.window == out.window;
+        bool same = s.crt == out.crt && s.fullscreen == out.fullscreen && s.updates == out.updates && s.signal == out.signal && s.window == out.window && s.second == out.second;
         for (int i = 0; i < MODERN_COUNT; i++) same &= s.modern[i] == out.modern[i];
         check(same, "they come back as they were");
     }
@@ -326,6 +338,30 @@ static void draw_signals(void) {
 }
 
 /* Outside the dungeons: every square of an area fits on its map, with only what he has seen. */
+/* The second screen's map is the Map page's, but for the buttons and what they do. */
+static void check_second(const char *name) {
+    static uint8_t page[VIEW_H][VIEW_W];
+    begin(TAB_MAP);
+    check(secondmap_there(&g), "there is a map for the second screen");
+    p.map.clock = 0;
+    render_pause(&p, &m, &d, &g, &rom, page);
+    render_secondmap(&g, 0, view);
+    bool top = true, same = true, words = false;
+    for (int y = 0; y < VIEW_H; y++)
+        for (int x = 0; x < VIEW_W; x++) {
+            if (y < TABS_H) top &= view[y][x] == 0x0F;
+            else if (p.local_map && x > 180 && y >= 184) words |= view[y][x] != 0x0F;
+            else same &= view[y][x] == page[y][x];
+        }
+    check(top, "no buttons on the second screen");
+    check(same, "the second screen has the same map");
+    check(!words, "and no words about buttons");
+    static uint32_t pixels[VIEW_H][VIEW_W];
+    for (int y = 0; y < VIEW_H; y++)
+        for (int x = 0; x < VIEW_W; x++) pixels[y][x] = nes_color[view[y][x] & 63];
+    write_picture(name, pixels[0], VIEW_W);
+}
+
 static void check_areas(void) {
     for (int room = 0; room < ROOM_COUNT; room++) {
         if (world_area(room) == AREA_UNUSED || world_area(room) == AREA_SHOP || room == ROOM_MAZE || room == ROOM_MAZE_SHOP) continue;
@@ -376,6 +412,11 @@ static void check_areas(void) {
     begin(TAB_MAP);
     press(BTN_A);
     check(!p.local_map, "without its switch there is only the world's");
+    check_second("second-world");
+    change_set(&g, CHANGE_WORLD_MAP, false);
+    check(!secondmap_there(&g), "without any map there is none for the second screen");
+    change_set_all(&g, true);
+    check_second("second-area");
     change_set_all(&g, true);
 }
 
