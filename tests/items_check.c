@@ -293,6 +293,7 @@ static void check_treasures(void) {
         item_drop(&g, 0);
         enemies_touch(&g);
         check(!g.hands_full && !e->built && g.found_item == t.item && g.inv.carried[CARRY_MAX - 1] == t.item, "he takes a treasure");
+        check(g.found == FOUND_TREASURE && g.jingle == SOUND_START, "with the tune");
         if (getenv("PICTURES")) {
             static uint8_t view[VIEW_H][VIEW_W];
             char path[300];
@@ -337,6 +338,89 @@ static void check_bar(void) {
     }
 }
 
+/* A hidden heart or a treasure: all waits for as long as the tune plays, then the room's music is back. */
+static void put_treasure(void) {
+    memset(g.enemy, 0, sizeof g.enemy);
+    g.enemy[HEART_SLOT] = (Enemy){ .built = true, .twin = -1, .body = -1, .type = KIND_TREASURE, .view_x = g.x, .view_y = g.y, .timer = ITEM_SPLENDOR };
+}
+
+static void put_heart(void) {
+    memset(g.enemy, 0, sizeof g.enemy);
+    g.enemy[HEART_SLOT] = (Enemy){ .built = true, .twin = -1, .body = -1, .type = KIND_HEART, .view_x = g.x, .view_y = g.y };
+}
+
+static void heart_sound(Sound *s) {
+    sound_music(s, &rom, g.jingle);
+    sound_music(s, &rom, g.music);
+    sound_effect(s, &rom, g.effect);
+    g.jingle = g.music = g.effect = SOUND_NONE;
+    sound_step(s, &rom);
+}
+
+static void check_heart(void) {
+    static Sound s;
+    for (int way = 0; way < 8; way++) {
+        const bool arranged = way & 1, flows = way & 2, treasure = way & 4;
+        sound_init(&s);
+        s.clean = true, s.arranged = arranged, s.flows = flows;
+        game_start(&g, &rom);
+        change_set(&g, CHANGE_NEW_MUSIC, arranged);
+        change_set(&g, CHANGE_MUSIC, flows);
+        game_enter(&g, &rom, (Warp){ .mode = MODE_TALL, .room = 0x01, .spawn = 0x01 });
+        g.jingle = SOUND_NONE;
+        const int music = g.music;
+        for (int i = 0; i < 50; i++) memset(g.enemy, 0, sizeof g.enemy), game_step(&g, &rom, 0), heart_sound(&s);
+        if (treasure) put_treasure();
+        else put_heart();
+        g.enemy[0] = (Enemy){ .built = true, .twin = -1, .body = -1, .type = 0x00, .hp = 1, .x = 0x40, .y = 0x40 };
+        game_step(&g, &rom, 0);
+        check(!g.effect && (treasure ? g.found == FOUND_TREASURE && g.found_item == ITEM_SPLENDOR && g.hp_max == 100 : g.found == FOUND_HEART && g.hp_max == 110), "it is announced");
+        heart_sound(&s);
+        check(s.music.id == SOUND_START, "with the tune of a new game");
+        const Enemy enemy = g.enemy[0];
+        const int x = g.x, y = g.y;
+        int held = 0;
+        bool whole = true, still = true;
+        while (g.found_clock && held < 1000) {
+            whole &= s.music.id == SOUND_START && s.music.playing;
+            game_step(&g, &rom, BTN_LEFT | BTN_B);
+            heart_sound(&s);
+            still &= g.x == x && g.y == y && !g.sword.active && !memcmp(&enemy, &g.enemy[0], sizeof enemy);
+            held++;
+        }
+        check(still, "all waits for it");
+        check(whole && held > 100 && held < 200, "until it has been played to its end");
+        for (int i = 0; i < 3; i++) game_step(&g, &rom, 0), heart_sound(&s);
+        check(!g.found && !g.found_item && s.music.id == music && s.music.playing, "and the room's music is back");
+        game_step(&g, &rom, BTN_LEFT);
+        check(g.x != x || g.y != y || g.shown_dir == FACE_LEFT, "and he can move again");
+    }
+    game_start(&g, &rom);
+    game_step(&g, &rom, 0);
+    put_heart();
+    g.hp_max = 299;
+    game_step(&g, &rom, 0);
+    check(g.hp_max == 299 && !g.found_clock && g.effect == SOUND_FOUND, "no sign when there is nothing to gain");
+    change_set(&g, CHANGE_FANFARE, false);
+    g.hp_max = 100;
+    g.jingle = SOUND_NONE;
+    put_heart();
+    game_step(&g, &rom, 0);
+    check(g.hp_max == 110 && !g.found_clock && !g.jingle && g.effect == SOUND_FOUND, "switched off, a heart is taken as in the original");
+    put_treasure();
+    g.effect = SOUND_NONE;
+    game_step(&g, &rom, 0);
+    check(!g.found && g.found_item == ITEM_SPLENDOR && !g.jingle && g.effect == SOUND_FOUND, "and a treasure as before");
+    while (g.found_clock) game_step(&g, &rom, 0);
+    change_set(&g, CHANGE_FANFARE, true);
+    for (int item = 1; item < ITEM_COUNT; item++) check(!item_name(&rom, item) || strlen(item_name(&rom, item)) + strlen("ACQUIRED ") <= VIEW_W / 8 - 2, "every name fits on the sign");
+    put_heart();
+    g.hp = 1;
+    g.enemy[HEART_SLOT + 1] = (Enemy){ .built = true, .twin = -1, .body = -1, .type = 0x00, .damage = 250, .hp = 1, .view_x = g.x, .view_y = g.y };
+    game_step(&g, &rom, 0);
+    check(g.leaving == LEAVE_DEAD && !g.found_clock && g.jingle == SOUND_DEATH, "death comes first");
+}
+
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: items_check ROM\n"), 2;
@@ -349,6 +433,7 @@ int main(int argc, char **argv) {
     check_crystal();
     check_pictures();
     check_death_save();
+    check_heart();
     check_timers();
     check_necklace_shown();
     check(loss(ITEM_NONE) == 20 && loss(ITEM_BLUE_NECKLACE) == 0 && loss(ITEM_GREEN_NECKLACE) == 12 && loss(ITEM_AGATE_NECKLACE) == 19, "the necklaces");

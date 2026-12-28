@@ -5,6 +5,8 @@
 #include "world.h"
 #include "worldmap.h"
 
+#include <stdio.h>
+
 enum { REACH = 12, HOLD_STEPS = 100, FRONT_BOTTOM = 0x2C, FRONT_TOP = 0x3C };
 enum { BLACK = 0x0F, WHITE = 0x30 };
 
@@ -106,9 +108,28 @@ void finds_show_item(Game *g, int item) {
     hold_up(g);
 }
 
-bool finds_hold(Game *g) {
+/* The music comes back in finds_hold. */
+static void fanfare(Game *g, int found) {
+    enum { TUNE_STEPS = 121, NEW_TUNE_STEPS = 188 }; /* how long SOUND_START plays */
+    g->found = (uint8_t)found;
+    g->found_clock = change_on(g, CHANGE_NEW_MUSIC) ? NEW_TUNE_STEPS : TUNE_STEPS;
+    g->jingle = SOUND_START;
+}
+
+void finds_show_heart(Game *g) {
+    fanfare(g, FOUND_HEART);
+}
+
+void finds_show_treasure(Game *g, int item) {
+    finds_show_item(g, item);
+    fanfare(g, FOUND_TREASURE);
+}
+
+bool finds_hold(Game *g, const Rom *rom) {
     if (!g->found_clock) return false;
-    if (--g->found_clock == 0) g->found = g->found_item = 0;
+    if (--g->found_clock) return true;
+    if (g->found == FOUND_HEART || g->found == FOUND_TREASURE) game_music(g, rom); /* the tune took its place */
+    g->found = g->found_item = 0;
     return true;
 }
 
@@ -127,13 +148,15 @@ void render_find(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
 
 void render_found(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     if (!g->found && !g->found_item && !g->hands_full) return;
-    if (g->found) draw_find(g->found, g->x, g->y - 33, out);
+    if (g->found == FIND_MAP || g->found == FIND_COMPASS) draw_find(g->found, g->x, g->y - 33, out);
     if (g->found_item && g->new_art) art_item(rom, g->found_item, g->x, g->y - 33, out);
     else if (g->found_item) render_sprite(&g->room, rom, TREASURE_FRAME, g->x, g->y - 33, out);
 
-    enum { TOP = 40, HEIGHT = 24 };
-    const char *text = g->found == FIND_MAP ? "DUNGEON MAP" : g->found ? "COMPASS"
+    enum { TOP = 52, HEIGHT = 24 }; /* clear of the minimap, for the long ones */
+    char text[VIEW_W / 8 - 1];
+    const char *what = g->found == FOUND_HEART ? "HP MAX INCREASED" : g->found == FIND_MAP ? "DUNGEON MAP" : g->found == FIND_COMPASS ? "COMPASS"
                      : g->found_item ? item_name(rom, g->found_item) : "YOUR HANDS ARE FULL";
+    snprintf(text, sizeof text, "%s%s", g->found == FOUND_TREASURE ? "ACQUIRED " : "", what);
     int length = 0;
     while (text[length]) length++;
     const int width = length * 8 + 16, left = (VIEW_W - width) / 2;

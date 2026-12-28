@@ -10,7 +10,7 @@ enum { ENTRANCE_COUNT = 10, MAZE_CELLS = 256 };
 
 /* Each dungeon has its own Map and Compass, which its enemies drop: see finds.h. */
 typedef enum { FIND_NONE, FIND_MAP, FIND_COMPASS } DungeonFind;
-enum { FIND_KINDS = 2 };
+enum { FIND_KINDS = 2, FOUND_HEART, FOUND_TREASURE /* not a dungeon's, but told in the same way, with a tune: his most health went up, or he took found_item */ };
 
 /* One that was dropped and not taken yet. It lies there however often he leaves. */
 typedef struct {

@@ -42,6 +42,7 @@ CHANGE(HALF_LUDDER, "halfludder", RULES, "Dying costs half his Ludder. In the or
 CHANGE(SAVE, "save", RULES, "The game can be saved on the Save page of the pause screen. The original shows a password when he dies.")
 CHANGE(BOSSES, "bosses", RULES, "A boss whose bell is taken stays away.")
 CHANGE(HOLD_UP, "holdup", RULES, "He holds up a treasure he finds, with its name, and is told when his hands are full.")
+CHANGE(FANFARE, "fanfare", RULES, "When a hidden heart raises his most health, or he finds a treasure (with holdup), all waits while the tune of a new game plays and a sign says what he got.")
 CHANGE(RAISED_SHIELD, "raisedshield", RULES, "Holding the shield button raises his shield. It stops shots from the front, softens other hits there, and slows him.")
 CHANGE(DEATH_SAVE, "deathsave", RULES, "A Red Necklace he carries saves him from death once, with half his health, and shows beside his health. In the original it does nothing.")
 CHANGE(CAMERA, "camera", RULES, "The camera moves sooner on the way down a tower, clear of the status bar.")

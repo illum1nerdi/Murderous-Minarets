@@ -388,6 +388,7 @@ static void start_over(Game *g, const Rom *rom) {
 
 static void die(Game *g) {
     g->hp = 0;
+    g->found = g->found_item = g->found_clock = 0; /* taken with his last breath */
     g->leave_clock = 0;
     g->leaving = LEAVE_DEAD;
     g->jingle = SOUND_DEATH;
@@ -543,7 +544,7 @@ void game_step_with(Game *g, const Rom *rom, uint8_t buttons, uint8_t roll) {
     g->buttons = buttons;
     g->roll = roll;
     if (g->leaving != LEAVE_NO || g->found_clock || g->bell_scene != BELL_NONE) g->shield = 0;
-    if (finds_hold(g) || bells_hold(g, rom) || ending_hold(g, rom, buttons)) { /* all else waits */ }
+    if (finds_hold(g, rom) || bells_hold(g, rom) || ending_hold(g, rom, buttons)) { /* all else waits */ }
     else if (g->leaving != LEAVE_NO) step_leaving(g, rom);
     else play(g, rom, buttons);
     g->clock++;

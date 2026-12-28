@@ -31,6 +31,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 
 **Playing**
 - You save from the pause screen, in one of three slots, instead of writing down a password. Dying costs what it does in the original: you are back in the first room without your Ludder, the game's money, and without the items in your hands. You keep what you wear, your bells and your most health.
+- A hidden heart that raises your most health, or an item found in a tower or on a ledge, stops the action for a fanfare and a sign.
 - You can raise your shield to stop shots from the front.
 - The camera shows more of what lies ahead of you.
 - Coins come in five values, you can carry 999 instead of 250, and shops charge twice as much. Beaten bosses burst into coins, and dungeon dead ends hold chests.
