@@ -6,6 +6,7 @@
 #include "game/bells.h"
 #include "game/dungeonmap.h"
 #include "game/ending.h"
+#include "game/finds.h"
 #include "game/save.h"
 #include "game/world.h"
 #include "game/worldmap.h"
@@ -59,7 +60,7 @@ static void belongings(Game *g) {
     any_bytes(map->visited, sizeof map->visited);
     any_bytes(&map->maze_visited[0][0], sizeof map->maze_visited);
     any_bytes(&map->chests_broken[0][0], sizeof map->chests_broken);
-    any_bytes(map->maze_kills, sizeof map->maze_kills);
+    for (int i = 0; i < ENTRANCE_COUNT; i++) map->maze_kills[i] = any(0, FIND_ODDS - 1); /* finds_slay counts no further */
     map->entrances = (uint16_t)(rand() & 0x3FF);
     map->dungeon_maps = (uint16_t)(rand() & 0x3FF);
     map->compasses = (uint16_t)(rand() & 0x3FF);
@@ -147,6 +148,10 @@ static void try_here(void) {
     before.shot = again.shot;
     before.sword = again.sword;
     before.second = again.second;
+    /* Nor is he still holding up what he had just found; it is his all the same. */
+    before.found = again.found;
+    before.found_item = again.found_item;
+    before.found_clock = again.found_clock;
     again.inv.mace_x = before.inv.mace_x;
     again.inv.mace_y = before.inv.mace_y;
     render_game(&before, &rom, view);
