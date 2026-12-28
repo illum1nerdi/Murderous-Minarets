@@ -305,11 +305,15 @@ static bool can_get(int slot) {
     while (head < tail) {
         const State from = queue[head++];
         for (size_t way = 0; way < sizeof held; way++) {
-            restore(&from);
-            for (int i = 0; i < STRIDE && g.leaving == LEAVE_NO; i++) {
-                g.enemy[slot].remains = 0x20;
-                game_step(&g, &rom, held[way]);
-                if (g.enemy[slot].gone) return true;
+            /* Where a whole stride takes him out by a door, he goes less far: his way may lead past it. */
+            for (int stride = STRIDE; stride; stride /= 2) {
+                restore(&from);
+                for (int i = 0; i < stride && g.leaving == LEAVE_NO; i++) {
+                    g.enemy[slot].remains = 0x20;
+                    game_step(&g, &rom, held[way]);
+                    if (g.enemy[slot].gone) return true;
+                }
+                if (g.leaving == LEAVE_NO) break;
             }
             if (g.leaving != LEAVE_NO) continue;
             const bool tall = g.room.mode == MODE_TALL;
