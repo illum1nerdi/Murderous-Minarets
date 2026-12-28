@@ -110,7 +110,7 @@ int main(int argc, char **argv) {
         const int original = between_hits(type, false, false), safe = between_hits(type, true, true);
         printf("hit again after %d steps, now %d\n", original, safe);
         check(original == HURT_LENGTH - 1, "the original's time between hits");
-        check(safe == HIT_SAFE, "a second");
+        check(safe == HIT_SAFE, "a second and a half");
         check(between_hits(type, false, true) == HIT_SAFE, "with the original's knockback too");
         check(between_hits(type, true, false) == HURT_LENGTH_HALF - 1, "knockback alone");
     }
