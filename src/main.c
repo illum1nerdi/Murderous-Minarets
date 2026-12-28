@@ -647,7 +647,9 @@ static void play_sound(bool paused) {
     sound_music(&sound, &rom, game.jingle);
     sound_music(&sound, &rom, game.music);
     sound_effect(&sound, &rom, game.effect);
+    sound_coins(&sound, game.coins_heard);
     game.jingle = game.music = game.effect = SOUND_NONE;
+    game.coins_heard = 0;
     sound.waits = pause.open && sound.flows; /* on every page, and goes on from there */
     sound_mute(&sound, pause.open || menu.open || paused || shop_here(&game) >= 0);
     sound_step(&sound, &rom);

@@ -42,6 +42,7 @@ CHANGE(COINS, "coins", RULES, "Coins of 10, 25 and 50 too. The more health an en
 CHANGE(DROPS, "drops", RULES, "Every enemy he kills leaves a coin or a heart, where he can walk to it. In the original half leave nothing.")
 CHANGE(LINGER, "linger", RULES, "What an enemy leaves lies there for 10 seconds and blinks before it goes. In the original it goes after 4.")
 CHANGE(HEARTS, "hearts", RULES, "Two or three hearts at once, which heal 20 and 30, more often from enemies that had much health.")
+CHANGE(COIN_SOUND, "coinsound", RULES, "Every coin he picks up is heard, one after the other and along with other sounds. In the original the next sound, such as a sword thrown, cuts it off.")
 CHANGE(SHOWER, "shower", RULES, "A beaten boss bursts into coins.")
 CHANGE(CHESTS, "chests", RULES, "Dead ends in the dungeons hold chests of coins, which a sword breaks.")
 CHANGE(CHEST_PEACE, "chestpeace", RULES, "No enemies in the dungeon rooms that hold a chest, nor once it is broken. Without chests, the original's are there.")

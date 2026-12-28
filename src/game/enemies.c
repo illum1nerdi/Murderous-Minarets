@@ -226,8 +226,8 @@ static void remove(Enemy *e) {
 
 static void pick_up(Game *g, Enemy *e) {
     const int hearts = drop_hearts(e->drop);
-    g->effect = hearts ? SOUND_HEART : SOUND_COIN;
     if (hearts) {
+        g->effect = SOUND_HEART;
         g->hp += (uint16_t)(hearts * HEART_HP);
         if (g->hp > g->hp_max) g->hp = g->hp_max;
     } else {

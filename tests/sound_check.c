@@ -101,6 +101,43 @@ static void check_flow(bool arranged) {
 
 static uint32_t channel(int i) { return s.written >> i * 4 & 15; }
 
+/* Counts the coins that sound to their last note, while he throws a sword or strikes every few steps. */
+static int coins_heard(int steps, int every) {
+    static const uint8_t last[] = { 0x35, 0x00 }; /* its period */
+    int count = 0;
+    for (int i = 0; i < steps; i++) {
+        if (every && i % every == 0) sound_effect(&s, &rom, i / every & 1 ? SOUND_THROW : SOUND_HURT);
+        sound_step(&s, &rom);
+        count += s.coin.voice[0].changed && s.reg[2] == last[0] && (s.reg[3] & 7) == last[1];
+    }
+    return count;
+}
+
+static void check_coins(bool arranged) {
+    enum { CHEST = 15 };
+    sound_init(&s);
+    s.flows = s.clean = true;
+    s.arranged = arranged;
+    sound_music(&s, &rom, 0x14);
+    run(50);
+    sound_coins(&s, 1);
+    check(coins_heard(30, 0) == 1, "a coin is heard");
+    for (int every = 1; every < 12; every++) {
+        sound_coins(&s, 1);
+        check(coins_heard(30, every) == 1, "through swords and blows");
+        sound_coins(&s, 1);
+        const int first = coins_heard(3, every);
+        sound_coins(&s, 2);
+        check(first + coins_heard(60, every) == 3, "each of three close together");
+    }
+    sound_coins(&s, CHEST);
+    check(coins_heard(CHEST * 8, 0) == CHEST, "a chest's, in two seconds");
+    sound_coins(&s, CHEST);
+    run(10);
+    sound_effect(&s, &rom, SOUND_STOP);
+    check(coins_heard(200, 0) == 0, "and they stop when effects do");
+}
+
 /* An effect takes its channels and gives them back; the switch changes the music at once. */
 static void check_new(void) {
     sound_init(&s);
@@ -219,6 +256,7 @@ int main(int argc, char **argv) {
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     for (int arranged = 0; arranged < 2; arranged++) {
         check_flow(arranged);
+        check_coins(arranged);
         check_loudness(arranged);
     }
     check_new();

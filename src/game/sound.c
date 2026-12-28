@@ -79,6 +79,12 @@ void sound_music(Sound *s, const Rom *rom, int id) {
 
 void sound_effect(Sound *s, const Rom *rom, int id) {
     start(s, &s->effect, rom, id);
+    if (id >= SOUND_COUNT) s->coin.playing = false, s->coins = 0;
+}
+
+void sound_coins(Sound *s, int count) {
+    enum { MOST = 15 }; /* a whole chest at once */
+    s->coins = (uint8_t)(s->coins + count < MOST ? s->coins + count : MOST);
 }
 
 static uint8_t next(Voice *v, const Rom *rom) {
@@ -253,8 +259,8 @@ static void step_score(Sound *s) {
 static void hold_channels(Sound *s) {
     enum { RINGS = 8 };
     for (int i = 0; i < VOICES; i++) {
-        if (s->effect.voice[i].changed) s->held[i] = RINGS;
-        else if (s->held[i] && !s->effect.playing) s->held[i]--;
+        if (s->effect.voice[i].changed || s->coin.voice[i].changed) s->held[i] = RINGS;
+        else if (s->held[i] && !s->effect.playing && !s->coin.playing) s->held[i]--;
     }
 }
 
@@ -285,11 +291,14 @@ void sound_step(Sound *s, const Rom *rom) {
     if (s->silences) silence(s);
     s->silences = false;
     if (!s->scored && !waits) step_tune(s, &s->music, rom);
+    if (s->coins && !s->coin.playing) start(s, &s->coin, rom, SOUND_COIN), s->coins--;
+    step_tune(s, &s->coin, rom);
     step_tune(s, &s->effect, rom);
     hold_channels(s);
     if (s->scored && !waits) step_score(s);
     else if (!s->muted) write_tune(s, &s->music);
-    write_tune(s, &s->effect); /* over the music's notes of this step */
+    write_tune(s, &s->coin); /* over the music's notes of this step */
+    write_tune(s, &s->effect);
 }
 
 int sound_of_room(const Rom *rom, int room, int cell) {

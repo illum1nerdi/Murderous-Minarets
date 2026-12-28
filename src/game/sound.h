@@ -45,7 +45,8 @@ typedef struct {
 } Tune;
 
 typedef struct {
-    Tune music, effect;
+    Tune music, effect, coin; /* the coin's sound has a place of its own, so that no other cuts it off */
+    uint8_t coins; /* still to be heard after it */
     uint8_t next; /* the music after a jingle */
     bool silences; /* stop what still sounds */
     bool muted;    /* the music goes on unheard */
@@ -76,6 +77,10 @@ void sound_init(Sound *sound);
 /* Starts a piece, or stops with SOUND_STOP; SOUND_NONE changes nothing. */
 void sound_music(Sound *sound, const Rom *rom, int id);
 void sound_effect(Sound *sound, const Rom *rom, int id);
+
+/* Plays the coin's sound so many times, one after the other, along with any effect. SOUND_STOP as
+ * the effect ends these too. */
+void sound_coins(Sound *sound, int count);
 
 /* Silences the music, as in the shops and menus, or lets it be heard again. */
 void sound_mute(Sound *sound, bool muted);

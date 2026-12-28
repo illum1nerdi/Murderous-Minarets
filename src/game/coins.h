@@ -53,7 +53,7 @@ void coins_ground(const struct Game *game, int *x, int *y);
 void coins_touch(struct Game *game);
 void coins_move(struct Game *game);
 
-/* Adds to his purse. */
+/* Adds a coin to his purse, which is heard. */
 void coins_gain(struct Game *game, int value);
 
 /* Whether any are left. Where the way leads on by itself, they last eight seconds. */

@@ -188,6 +188,8 @@ void coins_from_boss(Game *g) {
 
 void coins_gain(Game *g, int value) {
     g->coins = (uint16_t)(g->coins + value < coins_most(g) ? g->coins + value : coins_most(g));
+    if (change_on(g, CHANGE_COIN_SOUND)) g->coins_heard++;
+    else g->effect = SOUND_COIN;
 }
 
 void coins_touch(Game *g) {

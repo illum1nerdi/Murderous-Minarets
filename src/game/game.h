@@ -102,6 +102,7 @@ typedef struct Game {
     uint16_t ending_clock;
     uint8_t flash, flash_color;     /* this color of each background palette is another for now; 0: none */
     uint8_t jingle, music, effect; /* the SoundIds to start, until whoever plays them clears them */
+    uint8_t coins_heard; /* as many coins to be heard besides, cleared the same way */
     uint8_t roll;  /* this step's random number */
     uint32_t seed;
     uint64_t hearts_taken; /* one bit for each room, for its heart or its treasure */

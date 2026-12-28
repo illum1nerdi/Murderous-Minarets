@@ -94,7 +94,12 @@ static void pick_up_all(void) {
         check(g.leaving == LEAVE_NO, "time to pick them up");
         g.x = c->x, g.y = c->y;
         g.hp = g.hp_max;
+        int lay = 0, lie = 0;
+        for (int k = 0; k < SHOWER_MOST; k++) lay += g.coin[k].value != 0;
+        g.coins_heard = 0;
         game_step(&g, &rom, 0);
+        for (int k = 0; k < SHOWER_MOST; k++) lie += g.coin[k].value != 0;
+        check(lay > lie && g.coins_heard == lay - lie, "every coin of a shower is heard");
     }
 }
 
@@ -345,10 +350,14 @@ static void check_kill(int slot) {
     beside += e->view_x < 0 || e->view_x > 240;
     check(e->view_x >= sight_left(&g) && e->view_x <= sight_right(&g) - 16, "all of it is in the picture");
     moved += e->view_x != x || e->view_y != y;
+    const bool is_coin = !drop_hearts(e->drop);
+    g.coins_heard = 0;
     const int spot_x = e->view_x, spot_y = e->view_y, prince_x = g.x, prince_y = g.y;
     if (!can_get(slot)) {
         printf("room %02X kind %02X at %d %d, drop at %d %d, prince at %d %d\n", g.room.id, type, x, y, spot_x, spot_y, prince_x, prince_y);
         check(false, "he can't reach what it left");
+    } else {
+        check(g.coins_heard == is_coin, "an enemy's coin is heard, and a heart is not one");
     }
 }
 

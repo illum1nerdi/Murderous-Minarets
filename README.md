@@ -24,6 +24,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 
 **Sounds**
 - 25 of the pieces of music have new arrangements around the original's tunes, with sampled bass and drums. They keep to what an NES cartridge with an MMC5 chip could play.
+- Every coin you pick up rings, also when you throw a sword at the same moment.
 
 **Finding your way**
 - A minimap fills in as you explore, and full-screen maps show the area you are in and the whole palace.

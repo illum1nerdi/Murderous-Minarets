@@ -470,6 +470,10 @@ at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
 tests them. No enemies are in these rooms, also once the chest is broken (`chestpeace`); with `chests` off the
 original's are back.
 
+Every coin he picks up is heard (switch `coinsound`): the rules count them in `coins_heard`, and the
+sound has a place of its own beside the other effects, so a sword thrown at the same moment doesn't cut it off.
+Coins picked up together are heard one after the other, about eight a second.
+
 ## Items
 
 What an item does is in `src/game/inventory.c`, from the original's code: buying, wearing,

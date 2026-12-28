@@ -30,6 +30,7 @@ void title_open(Title *t, Game *g, const Rom *rom, bool has_save) {
     *t = (Title){ .open = true, .has_save = has_save, .choice = has_save ? TITLE_CONTINUE : TITLE_NEW_GAME, .before = 0xFF, .version = t->version, .rise = STORY_RISE, .rest = STORY_LAST };
     if (rom->release == ROM_JAPAN) t->rise = STORY_RISE_JAPAN, t->rest = STORY_LAST_JAPAN;
     g->jingle = g->effect = SOUND_NONE;
+    g->coins_heard = 0;
     play_music(t, g);
 }
 
