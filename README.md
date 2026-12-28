@@ -132,8 +132,12 @@ Compass. A golden ring glows around it until he leaves the dungeon, and the exit
 that dungeon's maps after. In the original, fires burn in the rooms in line with the exit
 instead (`firemagic`).
 
-`build/finds_check` with the ROM's path
-slays enemies in every dungeon, checks the odds, takes both and checks what the maps show.
+The Orange Crystal, used in a dungeon, puts a green arrow on the minimap until he leaves: it
+points from the prince's cell to the doorway that is on the shortest way to the exit. In the
+original, floors near the exit turn grey instead (`orangecrystal`).
+
+`build/finds_check` with the ROM's path slays enemies in every dungeon, checks the odds,
+takes both and checks what the maps show. It also follows the arrow from every cell.
 
 ## Camera
 

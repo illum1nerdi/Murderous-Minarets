@@ -121,5 +121,8 @@ typedef struct {
 
 MazeEnemies maze_enemies(const Rom *rom, uint8_t seed, uint8_t cell);
 
+/* The side of a cell that the shortest way to MAZE_WAY_OUT leaves by; -1 in that cell, or if none leads there. */
+int maze_way(uint8_t seed, uint8_t cell);
+
 /* Marks the cells that can be walked to from the start, one bit for each. */
 void maze_reach(uint8_t seed, uint8_t start, uint8_t reach[MAZE_CELLS / 8]);

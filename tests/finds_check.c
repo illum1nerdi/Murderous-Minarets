@@ -284,6 +284,48 @@ int main(int argc, char **argv) {
     change_set(&game, CHANGE_FIRE_MAGIC, false);
     check(count_seen(SEEN_ON_MAP) == 0 && count_marks(MARK_EXIT) == 0, 0, "the way out shows though switched off");
 
+    /* The Orange Crystal: each cell's arrow leads through an open doorway to one that is a step nearer. */
+    for (int d = 0; d < DUNGEON_COUNT; d++) {
+        static int steps[MAZE_CELLS];
+        Dungeon dungeon;
+        dungeon_load(&dungeon, &rom, d);
+        for (int i = 0; i < MAZE_CELLS; i++) steps[i] = i == MAZE_WAY_OUT ? 0 : MAZE_CELLS;
+        for (bool changed = true; changed;) {
+            changed = false;
+            for (int i = 0; i < MAZE_CELLS; i++)
+                for (int side = 0; side < SIDES; side++) {
+                    const int next = maze_neighbor((uint8_t)i, side);
+                    if (maze_cell(dungeon.seed, (uint8_t)i).open[side] && steps[next] + 1 < steps[i]) steps[i] = steps[next] + 1, changed = true;
+                }
+        }
+        for (int i = 0; i < MAZE_CELLS; i++) {
+            const int side = maze_way(dungeon.seed, (uint8_t)i);
+            if (steps[i] == 0 || steps[i] == MAZE_CELLS) check(side < 0, d, "a way where there is none");
+            else check(side >= 0 && maze_cell(dungeon.seed, (uint8_t)i).open[side] && steps[maze_neighbor((uint8_t)i, side)] == steps[i] - 1, d, "not the shortest way");
+        }
+        printf("dungeon %d: %d rooms from the start to the way out\n", d + 1, steps[dungeon.start]);
+        check(steps[dungeon.start] < MAZE_CELLS, d, "no way out");
+    }
+    game_start(&game, &rom);
+    game_step(&game, &rom, 0);
+    enter(0, 0x08);
+    render_minimap(&game, before);
+    item_take(&game, ITEM_ORANGE_CRYSTAL);
+    item_use(&game, &rom, 0);
+    game.clock = 0;
+    memcpy(view, before, sizeof view);
+    render_minimap(&game, view);
+    check(memcmp(before, view, sizeof view) != 0, 0, "the minimap shows no arrow");
+    enter(0, 0xE0);
+    check(game.inv.orange_crystal && game.map.way_out == maze_way(game.map.seed, 0xE0), 0, "the arrow does not follow him");
+    check(game.room.palette[3] != 0x10, 0, "the floor still changes color");
+    game_enter(&game, &rom, (Warp){ .mode = MODE_WIDE, .room = 0x00, .spawn = 0x16, .screen = 1 });
+    check(!game.inv.orange_crystal, 0, "the Orange Crystal works on after he leaves");
+    change_set(&game, CHANGE_ORANGE_CRYSTAL, false);
+    game.inv.orange_crystal = true;
+    enter(0, 0xE0);
+    check(game.room.palette[3] == 0x10, 0, "switched off, the floor does not change color");
+
     /* Switched off, nothing counts or drops. */
     game_start(&game, &rom);
     change_set(&game, CHANGE_MAP_ITEMS, false);

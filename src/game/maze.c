@@ -113,7 +113,7 @@ static void set_colors(Room *room, const Rom *rom, const MazeCell *cell) {
         for (int i = 0; i < 4; i++) room->palette_of[byte / 8 * 2 + i / 2][byte % 8 * 2 + i % 2] = 1;
 }
 
-/* Around the last cell, which keeps its own color: where the Orange Crystal works. */
+/* Around the last cell, which keeps its own color: where the original's Orange Crystal works. */
 static bool near_end(uint8_t cell) {
     const int row = cell / 16, col = cell % 16;
     return cell != 0xFF && (row >= 14 || row == 0) && (col >= 14 || col == 0);
@@ -128,12 +128,13 @@ void maze_enter(Game *g, const Rom *rom, Warp warp) {
     draw_inside(&g->room, &cell);
     set_colors(&g->room, rom, &cell);
     if (g->inv.fire_magic) room_load_sprites(&g->room, rom, KIND_FLAME);
-    if (g->inv.orange_crystal && near_end(warp.cell)) g->room.palette[3] = g->room.palette[7] = g->room.palette[11] = NEAR_COLOR;
+    if (!change_on(g, CHANGE_ORANGE_CRYSTAL) && g->inv.orange_crystal && near_end(warp.cell)) g->room.palette[3] = g->room.palette[7] = g->room.palette[11] = NEAR_COLOR;
     g->map.dungeon = warp.dungeon;
     if (g->map.seed != dungeon.seed) maze_reach(dungeon.seed, dungeon.start, g->map.maze_reach); /* no two are alike */
     g->map.seed = dungeon.seed;
     g->map.entrances |= (uint16_t)(1u << warp.dungeon);
     g->map.cell = warp.cell;
+    g->map.way_out = (int8_t)maze_way(dungeon.seed, warp.cell);
     if (warp.x) g->x = warp.x;
     else if (warp.face_out) g->x += 8;
     if (warp.y) g->y = warp.y;

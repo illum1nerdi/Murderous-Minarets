@@ -20,6 +20,7 @@ CHANGE(WORLD_MAP, "worldmap", MAPS, "Select opens the map of the palace.")
 CHANGE(DUNGEON_MAP, "dungeonmap", MAPS, "Select opens the dungeon's own map in a dungeon.")
 CHANGE(MAP_ITEMS, "mapitems", MAPS, "Dungeon enemies can drop that dungeon's Map and Compass, and they work.")
 CHANGE(FIRE_MAGIC, "firemagic", MAPS, "Fire Magic shows the dungeon's exit on the maps. In the original, fires burn in the rooms in line with it.")
+CHANGE(ORANGE_CRYSTAL, "orangecrystal", MAPS, "The Orange Crystal points out the shortest way to the dungeon's exit on the minimap. In the original, floors near the exit change color.")
 CHANGE(HOLES, "holes", MAPS, "A black hole marks each dungeon entrance he has found.")
 
 CHANGE(PURSE, "purse", RULES, "He can hold 999 Ludder, not 250.")

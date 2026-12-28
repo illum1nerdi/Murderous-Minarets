@@ -157,3 +157,23 @@ void maze_reach(uint8_t seed, uint8_t start, uint8_t reach[MAZE_CELLS / 8]) {
         }
     }
 }
+
+int maze_way(uint8_t seed, uint8_t cell) {
+    uint8_t queue[MAZE_CELLS];
+    bool seen[MAZE_CELLS] = { [MAZE_WAY_OUT] = true };
+    int head = 0, tail = 0;
+    if (cell == MAZE_WAY_OUT) return -1;
+    queue[tail++] = MAZE_WAY_OUT; /* outward from the end, so the first to reach the cell is the shortest */
+    while (head < tail) {
+        const uint8_t at = queue[head++];
+        const MazeCell here = maze_cell(seed, at);
+        for (int side = 0; side < 4; side++) {
+            const uint8_t next = maze_neighbor(at, side);
+            if (!here.open[side] || seen[next]) continue;
+            if (next == cell) return side ^ 2;
+            seen[next] = true;
+            queue[tail++] = next;
+        }
+    }
+    return -1;
+}

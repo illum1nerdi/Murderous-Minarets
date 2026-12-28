@@ -29,6 +29,7 @@ typedef struct {
     uint8_t dungeon;      /* the dungeon he fell into last: 0 is Dungeon 1 */
     uint8_t seed, cell;   /* its starting number, and the cell he is in */
     uint8_t maze_reach[MAZE_CELLS / 8]; /* its cells that can be walked to: some are walled off */
+    int8_t way_out;                     /* the side of that cell to leave by for its exit, as maze_way */
     uint16_t dungeon_maps, compasses;   /* found so far, one bit for each dungeon, as in entrances */
     uint16_t exits_shown;               /* by the Fire Magic, in the same way */
     uint8_t maze_kills[ENTRANCE_COUNT]; /* enemies slain in each dungeon, up to when the finds are certain */

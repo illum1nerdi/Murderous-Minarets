@@ -101,6 +101,21 @@ static void draw_ring(Pen pen, int x, int y, int color) {
     box(pen, x + SIZE, y - 1, 1, RING, color);
 }
 
+/* From the prince's square out through a doorway. It blinks, as it covers what is there. */
+static void draw_arrow(Pen pen, int x, int y, int side) {
+    enum { LENGTH = 5 };
+    static const uint8_t half[LENGTH] = { 1, 1, 3, 2, 1 };
+    for (int i = 0; i < LENGTH; i++) {
+        const int across = SIZE / 2 - half[i], width = half[i] * 2;
+        switch (side) {
+        case SIDE_UP: box(pen, x + across, y + 1 - i, width, 1, GREEN); break;
+        case SIDE_RIGHT: box(pen, x + SIZE - 2 + i, y + across, 1, width, GREEN); break;
+        case SIDE_DOWN: box(pen, x + across, y + SIZE - 2 + i, width, 1, GREEN); break;
+        default: box(pen, x + 1 - i, y + across, 1, width, GREEN);
+        }
+    }
+}
+
 static void draw_frame(Pen pen) {
     box(pen, 1, 0, WIDTH - 2, HEIGHT, WHITE);
     box(pen, 0, 1, WIDTH, HEIGHT - 2, WHITE);
@@ -129,4 +144,7 @@ void render_minimap(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
         }
     }
     if (exit_x) draw_ring(pen, exit_x, exit_y, glow);
+    enum { BLINK = 32, SHOWN = 24 };
+    if (here.sheet >= SHEET_DUNGEON_1 && g->inv.orange_crystal && change_on(g, CHANGE_ORANGE_CRYSTAL) && g->map.way_out >= 0 && g->clock % BLINK < SHOWN)
+        draw_arrow(pen, EDGE + COLS / 2 * SIZE, EDGE + ROWS / 2 * SIZE, g->map.way_out);
 }
