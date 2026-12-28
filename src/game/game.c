@@ -305,13 +305,14 @@ static int sword_speed(const Game *g) {
 static void fly(const Game *g, Sword *s, uint8_t *diagonal_step) {
     static const int8_t dx[8] = { 1, -1, 0, 0, 1, -1, 1, -1 }, dy[8] = { 0, 0, -1, 1, -1, -1, 1, 1 };
     if (!s->active) return;
-    /* Across a wide picture it has farther to go. */
-    const int farther = SWORD_LIFE + sight_extra(g) * 3 / 8, life = farther < 0xFF ? farther : 0xFF;
+    /* On a wide picture it goes as far as the NES's is wide, however fast it flies. */
+    enum { RANGE = SCREEN_COLS * 8 };
+    const int speed = sword_speed(g), life = sight_extra(g) ? (RANGE + speed - 1) / speed : SWORD_LIFE;
     if (s->y < 0x08 || s->y >= (change_on(g, CHANGE_BAR_WALL) ? STATUS_TOP : 0xE8) || s->x < sight_left(g) + 0x08 || s->x >= sight_right(g) - 0x10 || ++s->age == life) {
         *s = (Sword){ 0 };
     } else if (s->dir < 4 || carry(diagonal_step)) {
-        s->x += dx[s->dir] * sword_speed(g);
-        s->y += dy[s->dir] * sword_speed(g);
+        s->x += dx[s->dir] * speed;
+        s->y += dy[s->dir] * speed;
     }
 }
 

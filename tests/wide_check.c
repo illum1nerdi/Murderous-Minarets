@@ -1,6 +1,6 @@
 /* Checks the wide picture: that it never shows what lies beyond a room, that Myer stays
  * about a third of the way in, that it is the NES's picture and more of the same room beside it,
- * and that creatures and swords cross all of it.
+ * that creatures cross all of it, and that swords go as far as the NES's is wide.
  *
  * usage: wide_check ROM [FOLDER], a folder for pictures */
 #include "game/colors.h"
@@ -121,32 +121,58 @@ static void check_status(int w) {
     check(wide.dot[STATUS_TOP + 8][0] == 0x0F && wide.dot[STATUS_TOP + 8][w - 1] == 0x0F, "and black beside it");
 }
 
+/* Where a sword is in the room. */
+static int flown_to(const Sword *s) { return g.screen * VIEW_W + g.scroll + s->x; }
+
+/* Each sword goes as far as the NES's picture is wide, or to the edge of this one. */
+static void check_flight(int w, int gloves, int shot, uint8_t way) {
+    start(w);
+    enter(HALL, 1);
+    g.x = 120, g.y = 120;
+    for (int i = 0; i < 100; i++) step(way);
+    g.inv.worn[WORN_GLOVES] = (uint8_t)gloves;
+    g.inv.worn[WORN_SHOT] = (uint8_t)shot;
+    g.sword_button = g.second_button = 0;
+    step(BTN_A);
+    step(0);
+    if (shot == ITEM_DOUBLE_SHOT) step(BTN_A);
+    Sword *const sword[2] = { &g.sword, &g.second };
+    const int from = g.screen * VIEW_W + g.scroll + g.x;
+    int far[2] = { 0 }, left[2] = { VIEW_W, VIEW_W };
+    check(g.sword.active && g.second.active == (shot != 0), "thrown");
+    for (int i = 0; i < 260 && (g.sword.active || g.second.active); i++) {
+        for (int n = 0; n < 2; n++) {
+            if (!sword[n]->active) continue;
+            far[n] = way == BTN_RIGHT ? flown_to(sword[n]) - from : from - flown_to(sword[n]);
+            left[n] = way == BTN_RIGHT ? sight_right(&g) - 16 - sword[n]->x : sword[n]->x - sight_left(&g) - 8;
+        }
+        step(0);
+    }
+    check(!g.sword.active && !g.second.active, "every sword is gone in the end");
+    for (int n = 0; n < (shot ? 2 : 1); n++) {
+        check(far[n] <= VIEW_W, "no farther than the NES's picture is wide");
+        check(far[n] >= VIEW_W - 12 || left[n] < 12, "nor less, unless it leaves the picture");
+        if (w > 700) check(far[n] >= VIEW_W - 12, "here it never comes to the edge");
+    }
+}
+
 /* A creature seen only at the side is awake there, and can be struck. */
 static void check_reach(int w) {
     start(w);
     enter(HALL, 1);
     g.x = 120, g.y = 120;
     for (int i = 0; i < 100; i++) step(BTN_RIGHT);
-    const int y = g.y;
-    step(BTN_A);
-    int farthest = 0;
-    for (int i = 0; i < 260 && g.sword.active; i++) {
-        farthest = g.sword.x;
-        step(0);
-    }
-    check(farthest >= sight_right(&g) - 20 && farthest > 256, "a sword flies to the edge of the picture");
-    g.sword_button = 0;
-    step(0);
+    const int y = g.y, edge = sight_right(&g) - 24, reach = g.x + VIEW_W - 24, at = edge < reach ? edge : reach;
     step(BTN_A);
     Enemy *e = &g.enemy[0];
     for (int i = 0; i < 260; i++) {
-        const int x = g.screen * VIEW_W + g.scroll + sight_right(&g) - 24;
-        *e = (Enemy){ .built = true, .type = 0x0B, .twin = -1, .body = -1, .hp = 1, .screen = (uint8_t)(x / VIEW_W), .x = (uint8_t)x, .y = (uint8_t)y, .view_x = (int16_t)(sight_right(&g) - 24), .view_y = (uint8_t)y };
+        const int x = g.screen * VIEW_W + g.scroll + at;
+        *e = (Enemy){ .built = true, .type = 0x0B, .twin = -1, .body = -1, .hp = 1, .screen = (uint8_t)(x / VIEW_W), .x = (uint8_t)x, .y = (uint8_t)y, .view_x = (int16_t)at, .view_y = (uint8_t)y };
         game_step(&g, &rom, 0);
         check(!e->hidden, "what is at the side is in the game");
         if (e->slain) break;
     }
-    check(e->slain, "a sword strikes at the side");
+    check(at >= VIEW_W && e->slain, "a sword strikes at the side");
     check(!g.hurt, "nobody is touched from afar");
 }
 
@@ -199,6 +225,9 @@ int main(int argc, char **argv) {
     check_picture(746);
     check_status(W);
     check_status(746);
+    static const int gloves[] = { 0, ITEM_GLOVES, ITEM_GLOVES + 1 }, shots[] = { 0, ITEM_DOUBLE_SHOT, ITEM_PARALLEL_SHOT };
+    for (int i = 0; i < 9; i++)
+        for (int n = 0; n < 6; n++) check_flight(n < 2 ? W : n < 4 ? 490 : 746, gloves[i % 3], shots[i / 3], n & 1 ? BTN_LEFT : BTN_RIGHT);
     check_reach(W);
     check_reach(746);
     count_hits();
