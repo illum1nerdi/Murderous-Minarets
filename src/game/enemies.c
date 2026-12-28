@@ -264,8 +264,9 @@ static void hurt(Game *g, const Enemy *by) {
     static const uint8_t facing[] = { [FACE_RIGHT] = BTN_RIGHT, [FACE_LEFT] = BTN_LEFT, [FACE_UP] = BTN_UP, [FACE_DOWN] = BTN_DOWN,
         [FACE_UP_RIGHT] = BTN_UP | BTN_RIGHT, [FACE_UP_LEFT] = BTN_UP | BTN_LEFT, [FACE_DOWN_RIGHT] = BTN_DOWN | BTN_RIGHT, [FACE_DOWN_LEFT] = BTN_DOWN | BTN_LEFT };
     int damage = by->damage;
-    if (g->inv.spell[SPELL_BLUE_NECKLACE]) return;
+    if (g->inv.spell[SPELL_BLUE_NECKLACE] || g->hit_safe) return;
     g->hurt = 1;
+    if (change_on(g, CHANGE_SAFE_TIME)) g->hit_safe = HIT_SAFE;
     g->effect = SOUND_HURT;
     g->hurt_buttons = g->shield ? facing[g->shown_dir] : g->buttons;
     /* (The original forgets that a weak hit may be less than what the necklace takes
@@ -283,7 +284,8 @@ static void hurt(Game *g, const Enemy *by) {
 
 void enemies_touch(Game *g) {
     g->hands_full = false;
-    if (g->hurt && ++g->hurt == HURT_LENGTH) g->hurt = 0;
+    if (g->hurt && ++g->hurt >= hurt_length(g)) g->hurt = 0; /* past it if the switch was flipped meanwhile */
+    if (g->hit_safe) g->hit_safe--;
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
         if (!e->built || e->hidden || !near(e->view_y, g->y) || !near(e->view_x, g->x) || g->hurt) continue;

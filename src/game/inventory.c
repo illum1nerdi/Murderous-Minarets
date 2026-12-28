@@ -139,7 +139,7 @@ bool necklace_saves(Game *g) {
     if (slot < 0) return false;
     item_drop(g, slot);
     g->hp = g->hp_max / 2;
-    g->hurt = 0;
+    g->hurt = g->hit_safe = 0; /* the necklace's own safe time takes over */
     g->inv.spell[SPELL_BLUE_NECKLACE] = (uint8_t)(spell_length[SPELL_BLUE_NECKLACE] - SAFE);
     g->inv.necklace_broke = true;
     g->effect = SOUND_USE;

@@ -129,7 +129,8 @@ static void try_here(void) {
     save_store(&before, 7, data);
     check(memcmp(data, twice, sizeof data) == 0, "saving it again gives the same bytes");
 
-    /* What is not saved, and only matters within a step or two. */
+    /* What is not saved, and only matters for a moment. */
+    again.hit_safe = before.hit_safe;
     again.clock = before.clock;
     again.seed = before.seed;
     again.diagonal_step = before.diagonal_step;

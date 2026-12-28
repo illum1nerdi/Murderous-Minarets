@@ -435,6 +435,16 @@ from `tools/art/merchant.py`. `build/menu_check` with the ROM's path plays both 
 through the merchants' rooms, whose rules are in `src/game/merchant.c`: no goods lie on
 the floor, and the hint and the A button work within about a tile of the merchant.
 
+## Being hit
+
+In the original a hit throws him back for 32 steps, some 30 pixels and half a second. Nothing
+can hurt him while he flies, but the next hit may come as soon as he stands. Here he flies half as
+far, in half the time (`knockback`), and is safe for a second counted from the hit
+(`safetime`). From when he stands until that second is over he blinks, can walk and throw, and
+can pick things up. The time runs on through a door, and stands still while the game waits, such as for a
+fanfare. `enemies_touch` in `src/game/enemies.c` counts both, and `build/hit_check` with the ROM's
+path tests them.
+
 ## The raised shield
 
 The original has nothing like it. While B is held and he wears a shield, he holds it up,

@@ -125,6 +125,10 @@ target_link_libraries(items_check PRIVATE game)
 add_executable(shield_check tests/shield_check.c)
 target_link_libraries(shield_check PRIVATE game)
 
+# How far a hit throws him, and how long he is safe after it.
+add_executable(hit_check tests/hit_check.c)
+target_link_libraries(hit_check PRIVATE game)
+
 # Saving and loading in every room, and what a damaged save does.
 add_executable(save_check tests/save_check.c)
 target_link_libraries(save_check PRIVATE game)

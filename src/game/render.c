@@ -91,6 +91,7 @@ void render_health(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
 void render_prince(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     const int reel = g->hurt ? g->clock - 1 : 0;
     if (ending_fills_view(g)) return; /* he is among its figures */
+    if (game_blinks(g)) return;
     if (g->new_art || g->shield) {
         art_prince(g, rom, reel, out);
     } else {

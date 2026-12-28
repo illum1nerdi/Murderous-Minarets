@@ -225,10 +225,20 @@ static bool unwedge(Game *g) {
     return true;
 }
 
+int hurt_length(const Game *g) {
+    return change_on(g, CHANGE_KNOCKBACK) ? HURT_LENGTH_HALF : HURT_LENGTH;
+}
+
+bool game_blinks(const Game *g) {
+    /* Not while all else waits: he would stay away, or blink on and on. */
+    if (!g->hit_safe || g->hurt || g->leaving != LEAVE_NO || g->found_clock || g->bell_scene != BELL_NONE || g->ending) return false;
+    return g->clock >> 1 & 1;
+}
+
 static void animate(Game *g, const Rom *rom) {
     g->shown_dir = g->dir;
     int i = (g->dir - 1) * 2 + (g->clock >> 3 & 1);
-    const bool reeling = g->hurt && g->hurt != HURT_LENGTH - 1;
+    const bool reeling = g->hurt && g->hurt != hurt_length(g) - 1;
     g->frame_bottom = rom_byte(rom, 0, (reeling ? HURT_BOTTOM : PRINCE_BOTTOM) + i);
     g->frame_top = rom_byte(rom, 0, (reeling ? HURT_TOP : PRINCE_TOP) + i);
     g->frame_between = g->clock >> 2 & 1;
@@ -263,7 +273,7 @@ static void move_prince(Game *g, const Rom *rom, uint8_t buttons) {
     g->slowed = false;
     const uint8_t held = g->hurt_buttons >> 4;
     if (!g->hurt) g->dir = facing[buttons >> 4];
-    else if (g->hurt != HURT_LENGTH - 1) g->dir = pushed[held];
+    else if (g->hurt != hurt_length(g) - 1) g->dir = pushed[held];
     else g->dir = facing[held] ? facing[held] : FACE_UP;
     if (g->dir == FACE_NONE) return;
     if (shield_slows(g)) {
@@ -388,6 +398,7 @@ static void start_over(Game *g, const Rom *rom) {
 
 static void die(Game *g) {
     g->hp = 0;
+    g->hit_safe = 0;
     g->found = g->found_item = g->found_clock = 0; /* taken with his last breath */
     g->leave_clock = 0;
     g->leaving = LEAVE_DEAD;

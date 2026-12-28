@@ -38,7 +38,11 @@ enum { STATUS_TOP = 208 };
 
 enum { SHIELD_CURSED = 4, SHIELD_RINGS = 8 };
 
-enum { FADE_STEPS = 5, HURT_LENGTH = 0x20 };
+enum { FADE_STEPS = 5 };
+
+/* A hit throws him back for so many steps, in the original and here, where that is half as
+ * far; and here nothing hurts him for a second from the hit. */
+enum { HURT_LENGTH = 0x20, HURT_LENGTH_HALF = 0x11, HIT_SAFE = 60 };
 
 typedef struct {
     bool active;
@@ -82,6 +86,7 @@ typedef struct Game {
     uint64_t undone; /* a bit for each Change that is switched back to the original's way */
     bool new_art; /* the new graphics (art.h) instead of the original's; no rule may read it */
     uint8_t hurt; /* counts up after a hit: he is pushed back and can't be hit again */
+    uint8_t hit_safe; /* counts down after a hit: he can move, and still nothing hurts him */
     uint8_t buttons, hurt_buttons;
 
     Enemy enemy[ENEMY_MAX];
@@ -128,6 +133,13 @@ void game_step_with(Game *game, const Rom *rom, uint8_t buttons, uint8_t roll);
 
 /* No sword is thrown and no shield raised at a merchant's. */
 bool game_in_shop(const Game *game);
+
+/* How long a hit throws him back. */
+int hurt_length(const Game *game);
+
+/* He blinks while he is safe after a hit, once he is on his feet again: true when he is
+ * not to be drawn. */
+bool game_blinks(const Game *game);
 
 /* The music of where he is. */
 void game_music(Game *game, const Rom *rom);
