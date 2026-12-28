@@ -13,5 +13,6 @@ typedef struct {
 bool audio_open(Audio *audio);
 void audio_close(Audio *audio);
 
-/* Sends what the sound player wrote this step, and the sound of the step. */
-void audio_step(Audio *audio, const Sound *sound);
+/* Sends what the sound player wrote this step, and the sound of the step. Muted it does the
+ * same work, but nothing is heard. */
+void audio_step(Audio *audio, const Sound *sound, bool mute);

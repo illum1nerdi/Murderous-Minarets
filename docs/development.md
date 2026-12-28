@@ -22,7 +22,20 @@ the ROM's path. For example:
     build/play_check "rom/Deadly Towers (USA).nes"
 
 `MurderousMinarets --selftest` starts the game in a hidden window and plays it through a
-virtual controller. The Python scripts in `tests` compare the new game with the original,
+virtual controller, without sound.
+
+**A test must never be heard.** Somebody may be working at the PC. Whenever you start the game to test
+or look at something, also from a script, pass `--mute`, before the ROM's path:
+
+    build/MurderousMinarets --mute "rom/Deadly Towers (USA).nes"
+
+- `--mute` silences music and effects from the start. All else goes on as with sound, so it changes no result.
+- `--selftest` and `tests/compare_update.py` do it by themselves. The programs named `*_check` never play a sound.
+- A build from before there was `--mute` does not know it and is heard. It needs `SDL_AUDIO_DRIVER=dummy` in the environment instead.
+- The original as a program knows neither: start it with `--headless` and `SDL_AUDIODRIVER=dummy`, as the scripts do.
+- In the emulator, give `--mute` to `adb` as `android/README.md` shows.
+
+The Python scripts in `tests` compare the new game with the original,
 step by step. They need the original as a program, or a recording made with it, and
 [`reference/README.md`](../reference/README.md) says how to build that. Each script lists its
 arguments at the top. The tools in `tools/art` need Python too, and some need numpy or Pillow.
@@ -170,7 +183,8 @@ title and story with the original.
 
 The console opens over the game, which waits meanwhile. It lists a switch for each change
 from the original game. Up and down move, right is the new game's way, left the
-original's, and A or Enter flips. The first two rows set everything at once. B, Start,
+original's, and A or Enter flips. The first two rows set everything at once.
+The third, `mute`, is no change from the original, and those two leave it alone. B, Start,
 Escape or the key that opened it closes it. The switches last until you quit, also
 through a new game. A change shows at once or when he next enters a room.
 
@@ -184,6 +198,7 @@ You can also type a command and press Enter; Tab brings back the last one.
 | `room 1C`, `tower 3`, `boss 3`, `dungeon 5`, `dungeon 5 7F` | Goes there (7F is a cell) |
 | `give shield` | Gives an item; part of the name will do |
 | `ludder 500`, `health 80 150`, `bells 5 2` | Sets his Ludder, his health and the most he can have, or the bells taken and burned |
+| `mute`, `mute on`, `mute off` | Turns all sound off or back on; `--mute` starts the game without it |
 | `safe` | Nothing hurts him, until you say it again |
 | `slay` | Slays the enemies in the room |
 | `load` | Goes on with the saved game |
@@ -570,7 +585,8 @@ shop it goes on unheard, and so does the original's on the status screen.
 
 `tests/compare_sound.py` plays every piece in the original and here, and compares each
 note; `tests/compare_enemies.py` also compares when each sound starts. `build/sound_check`
-with the ROM's path tests how the music follows the prince from room to room.
+with the ROM's path tests how the music follows the prince from room to room. All of these look at the notes and
+not at the loudspeakers, so they work the same with `mute`, which only turns the finished sound down to nothing in `src/platform/audio.c`.
 
 The new music (switch `newmusic`) is arranged when a piece starts. The tunes are read from
 your ROM by `sound_read`; `src/game/arrangements.c` holds what is ours, the plan for each piece:

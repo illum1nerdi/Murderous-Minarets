@@ -41,7 +41,10 @@ static int walk_list(SDL_Renderer *r, const Console *c, const Game *g, int first
                 SDL_RenderFillRect(r, &(SDL_FRect){ 0, y - 1, WIDTH, LINE });
                 put(r, 0, y, GOLD, ">");
             }
-            if (change < 0) {
+            if (row == ROW_MUTE) {
+                put(r, 2, y, row == c->row ? GOLD : WHITE, "mute");
+                put(r, CONSOLE_WIDTH - 9, y, c->mute ? ORANGE : GREEN, c->mute ? "on" : "off");
+            } else if (change < 0) {
                 put(r, 2, y, row == c->row ? GOLD : WHITE, row == ROW_ALL_NEW ? "Everything new" : "Everything original");
             } else {
                 const bool on = change_on(g, (Change)change);

@@ -91,6 +91,7 @@ this once.
 | `--old-art` | Starts with the original's graphics |
 | `--fullscreen`, `--windowed` | Starts in full screen, or in a window |
 | `--options FILE` | Keeps the options in another file |
+| `--mute` | Starts without any sound; `mute` in the debug console brings it back |
 | `--game FILE` | Plays with this ROM |
 | `--save FILE` | Keeps the saved games in other files: FILE, FILE2 and FILE3 |
 
@@ -228,7 +229,8 @@ If you change single switches in the debug console, an option can say Partly.
 ## Debug console
 
 The console pauses the game and lists a switch for each change from the original. Up and
-down move, right picks the new way, left the original's. The first two rows set everything at once.
+down move, right picks the new way, left the original's. The first two rows set everything at once,
+and the third, `mute`, turns all sound off.
 The switches last until you quit.
 
 You can also type commands there, such as `original`, `new`, `minimap`, `tower 3` or

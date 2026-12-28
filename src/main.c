@@ -651,7 +651,7 @@ static void play_sound(bool paused) {
     sound.waits = pause.open && sound.flows; /* on every page, and goes on from there */
     sound_mute(&sound, pause.open || menu.open || paused || shop_here(&game) >= 0);
     sound_step(&sound, &rom);
-    audio_step(&audio, &sound);
+    audio_step(&audio, &sound, console.mute);
 }
 
 int main(int argc, char **argv) {
@@ -667,6 +667,7 @@ int main(int argc, char **argv) {
         if (SDL_strcmp(argv[i], "--selftest") == 0) test.on = true;
         else if (SDL_strcmp(argv[i], "--no-crt") == 0) no_crt = true;
         else if (SDL_strcmp(argv[i], "--old-art") == 0) old_art = true;
+        else if (SDL_strcmp(argv[i], "--mute") == 0) console.mute = true;
         else if (SDL_strcmp(argv[i], "--fullscreen") == 0) fullscreen = true, windowed = false;
         else if (SDL_strcmp(argv[i], "--windowed") == 0) fullscreen = false, windowed = true;
         else if (SDL_strcmp(argv[i], "--game") == 0 && i + 1 < argc) rom_path = argv[++i];
@@ -678,7 +679,8 @@ int main(int argc, char **argv) {
         else rom_path = argv[i];
     }
     SDL_SetAppMetadata(TITLE, GAME_VERSION, "MurderousMinarets");
-    if (test.on) { /* never the player's own saves and options */
+    if (test.on) { /* never the player's own saves and options, and never a sound */
+        console.mute = true;
         savefile_at(SELFTEST_SAVE);
         savefile_remove_all();
         options_path = SELFTEST_OPTIONS;

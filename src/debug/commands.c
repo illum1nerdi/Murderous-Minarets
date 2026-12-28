@@ -220,6 +220,7 @@ static void help(Console *c, Game *g, const Rom *rom, const char *rest) {
     (void)g, (void)rom, (void)rest;
     console_say(c, "new, original: every switch");
     console_say(c, "minimap: flips that switch");
+    console_say(c, "mute: no sound at all");
     for (size_t i = 1; i < sizeof COMMANDS / sizeof *COMMANDS - 1; i++) console_say(c, "%s %s", COMMANDS[i].name, COMMANDS[i].help);
 }
 

@@ -41,6 +41,7 @@ void console_say(Console *c, const char *format, ...) {
 const char *console_help(const Console *c) {
     if (c->row == ROW_ALL_NEW) return "Everything the new game's way.";
     if (c->row == ROW_ALL_ORIGINAL) return "Everything the original's way, as far as there is a switch for it.";
+    if (c->row == ROW_MUTE) return "No music and no effects are heard. The game goes on as with them. --mute starts it like this.";
     return change_info[c->row - ROW_FIRST_CHANGE].help;
 }
 
@@ -54,8 +55,14 @@ static void set_all(Console *c, Game *g, bool on) {
     console_say(c, on ? "Everything is new." : "Everything is the original's.");
 }
 
+static void set_mute(Console *c, bool on) {
+    c->mute = on;
+    console_say(c, on ? "All sound is off." : "The sound is back.");
+}
+
 static void flip(Console *c, Game *g) {
-    if (c->row < ROW_FIRST_CHANGE) set_all(c, g, c->row == ROW_ALL_NEW);
+    if (c->row == ROW_MUTE) set_mute(c, !c->mute);
+    else if (c->row < ROW_FIRST_CHANGE) set_all(c, g, c->row == ROW_ALL_NEW);
     else set(c, g, (Change)(c->row - ROW_FIRST_CHANGE), !change_on(g, (Change)(c->row - ROW_FIRST_CHANGE)));
 }
 
@@ -69,6 +76,7 @@ void console_step(Console *c, Game *g, const Rom *rom, uint8_t buttons) {
     if (move & BTN_UP) c->row = (c->row + CONSOLE_ROWS - 1) % CONSOLE_ROWS;
     else if (move & BTN_DOWN) c->row = (c->row + 1) % CONSOLE_ROWS;
     else if (fresh & BTN_A) flip(c, g);
+    else if (fresh & (BTN_LEFT | BTN_RIGHT) && c->row == ROW_MUTE) set_mute(c, fresh & BTN_RIGHT);
     else if (fresh & (BTN_LEFT | BTN_RIGHT) && c->row >= ROW_FIRST_CHANGE) set(c, g, (Change)(c->row - ROW_FIRST_CHANGE), fresh & BTN_RIGHT);
     else if (fresh & (BTN_B | BTN_START)) c->open = false;
 }
@@ -93,6 +101,17 @@ void console_key(Console *c, Game *g, const Rom *rom, ConsoleKey key) {
         c->input[0] = 0;
         console_run(c, g, rom, c->last);
     }
+}
+
+/* The switch that is no change from the original. */
+static bool run_mute(Console *c, const char *name, const char *rest) {
+    if (!same_text(name, "mute")) return false;
+    c->row = ROW_MUTE;
+    if (!*rest) set_mute(c, !c->mute);
+    else if (same_text(rest, "on")) set_mute(c, true);
+    else if (same_text(rest, "off")) set_mute(c, false);
+    else console_say(c, "Say mute on or mute off.");
+    return true;
 }
 
 /* A switch by its name: on or new, off or original, or nothing to flip it. */
@@ -122,7 +141,7 @@ void console_run(Console *c, Game *g, const Rom *rom, const char *command) {
     for (size_t end = strlen(rest); end && rest[end - 1] == ' '; end--) rest[end - 1] = 0;
     console_say(c, "> %s %s", name, rest);
     if (same_text(name, "original") || same_text(name, "new")) set_all(c, g, same_text(name, "new"));
-    else if (!run_switch(c, g, name, rest) && !command_run(c, g, rom, name, rest)) console_say(c, "There is no %s. Type help.", name);
+    else if (!run_mute(c, name, rest) && !run_switch(c, g, name, rest) && !command_run(c, g, rom, name, rest)) console_say(c, "There is no %s. Type help.", name);
 }
 
 void console_tick(const Console *c, Game *g) {

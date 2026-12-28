@@ -77,6 +77,31 @@ static void check_switches(void) {
     check(!g.map.no_finds && coins_most(&g) == 999, "and what depends on them");
 }
 
+static void check_mute(void) {
+    check(!c.mute, "the sound is on at first");
+    run("mute");
+    check(c.mute && c.row == ROW_MUTE, "mute");
+    run("original");
+    run("new");
+    check(c.mute, "the other switches leave mute alone");
+    run("mute on");
+    check(c.mute, "mute on");
+    run("mute off");
+    check(!c.mute, "mute off");
+    run("mute loud");
+    check(!c.mute, "mute takes only on and off");
+    c.row = ROW_MUTE;
+    press(BTN_RIGHT);
+    check(c.mute, "right mutes");
+    press(BTN_LEFT);
+    check(!c.mute, "left brings the sound back");
+    press(BTN_A);
+    check(c.mute, "A flips mute");
+    press(BTN_A);
+    check(!c.mute, "A flips it back");
+    for (int i = 0; i < CHANGE_COUNT; i++) check(change_on(&g, (Change)i), "mute flips no other switch");
+}
+
 static void check_commands(void) {
     int rooms = 0;
     char command[CONSOLE_INPUT];
@@ -202,6 +227,7 @@ int main(int argc, char **argv) {
     g.new_art = true;
     game_start(&g, &rom);
     check_switches();
+    check_mute();
     check_commands();
     check_typing();
     printf("%d switches, %d problems\n", CHANGE_COUNT, problems);

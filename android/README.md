@@ -26,4 +26,4 @@ deletes the save. An app with the debug key never looks for updates, because it 
 
 A debug build takes the options of the PC version:
 
-    adb shell am start -n io.github.illum1nerdi.murderousminarets/.GameActivity --es args "--no-crt"
+    adb shell am start -n io.github.illum1nerdi.murderousminarets/.GameActivity --es args "--mute --no-crt"

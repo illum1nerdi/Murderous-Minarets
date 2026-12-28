@@ -4,8 +4,8 @@
 #pragma once
 #include "game/game.h"
 
-/* The list: two rows that set everything, then the switches in the order of changes.def. */
-enum { ROW_ALL_NEW, ROW_ALL_ORIGINAL, ROW_FIRST_CHANGE, CONSOLE_ROWS = ROW_FIRST_CHANGE + CHANGE_COUNT };
+/* The list: two rows that set everything, the one that mutes, then the switches in the order of changes.def. */
+enum { ROW_ALL_NEW, ROW_ALL_ORIGINAL, ROW_MUTE, ROW_FIRST_CHANGE, CONSOLE_ROWS = ROW_FIRST_CHANGE + CHANGE_COUNT };
 
 enum { CONSOLE_WIDTH = 34, CONSOLE_LINES = 15, CONSOLE_INPUT = 64 };
 
@@ -16,6 +16,7 @@ typedef struct {
     char input[CONSOLE_INPUT], last[CONSOLE_INPUT]; /* being typed, and the command before it */
     char line[CONSOLE_LINES][CONSOLE_WIDTH + 1];    /* what it said, the latest at the end */
     bool safe; /* nothing hurts the prince */
+    bool mute; /* no sound is heard. Not a change from the original, so "new" and "original" leave it alone */
     bool went; /* a command took him somewhere, so the title is over; whoever shows it clears this */
     bool (*load)(Game *game, const Rom *rom); /* goes on with the saved game; NULL where none is kept */
 } Console;

@@ -107,7 +107,7 @@ class Place:
             env["PATH"] = os.environ["SystemRoot"] + "\\System32"
         env = {**os.environ, "RECOMPLAUNCHER_DATA": self.data, "UPDATE_ANSWER": says, **env}
         self.log = open(os.path.join(self.top, "log.txt"), "wb")
-        return subprocess.Popen([self.program, "--windowed", "--no-crt", self.rom], env=env, stdout=self.log, stderr=self.log, cwd=self.top)
+        return subprocess.Popen([self.program, "--mute", "--windowed", "--no-crt", self.rom], env=env, stdout=self.log, stderr=self.log, cwd=self.top)
 
     def running(self, everything=False):
         """The games of this copy, whoever started them."""

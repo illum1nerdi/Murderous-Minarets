@@ -26,11 +26,12 @@ void audio_close(Audio *a) {
     a->stream = NULL;
 }
 
-void audio_step(Audio *a, const Sound *s) {
+void audio_step(Audio *a, const Sound *s, bool mute) {
     float samples[APU_STEP_SAMPLES];
     chip_write(&a->apu, s);
     apu_run(&a->apu, samples);
     if (!a->stream) return;
+    SDL_SetAudioStreamGain(a->stream, mute ? 0 : LOUDNESS);
     /* The sound card's clock and the game's differ a little, so the speed gives way a little. */
     const int waiting = SDL_GetAudioStreamQueued(a->stream) / (int)sizeof(float);
     if (waiting > TOO_MUCH) return;
