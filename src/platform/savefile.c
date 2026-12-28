@@ -2,7 +2,8 @@
 
 #include <SDL3/SDL.h>
 
-#define FOLDER "Murderous Minarets"
+#include "folder.h"
+
 #define NAME "game.sav"
 
 static const char *chosen;
@@ -16,7 +17,7 @@ static char *file_path(const char *ending) {
         if (SDL_asprintf(&path, "%s%s", chosen, ending) < 0) path = NULL;
         return path;
     }
-    char *folder = SDL_GetPrefPath(NULL, FOLDER);
+    char *folder = data_folder();
     if (folder && SDL_asprintf(&path, "%s" NAME "%s", folder, ending) < 0) path = NULL;
     SDL_free(folder);
     return path;

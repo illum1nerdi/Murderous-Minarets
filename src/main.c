@@ -17,6 +17,10 @@
 
 #define TITLE "Murderous Minarets"
 
+/* What the program ends with when the ROM it was given is not the right one;
+ * recomplauncher.json has the words for it. */
+enum { EXIT_BAD_ROM = 20 };
+
 /* The original steps once per NES picture. */
 static const double STEP_SECONDS = 1.0 / 60.0988;
 
@@ -260,11 +264,17 @@ static void play_sound(bool paused) {
 int main(int argc, char **argv) {
     const char *rom_path = NULL, *screenshot = NULL, *save_path = NULL, *error = NULL;
     bool no_crt = false, old_art = false;
+    /* RecompLauncher's view for a television and a controller. */
+    const char *mode = SDL_getenv("RECOMPLAUNCHER_MODE");
+    bool fullscreen = mode && SDL_strcmp(mode, "bigpicture") == 0;
     SelfTest test = { 0 };
     for (int i = 1; i < argc; i++) {
         if (SDL_strcmp(argv[i], "--selftest") == 0) test.on = true;
         else if (SDL_strcmp(argv[i], "--no-crt") == 0) no_crt = true;
         else if (SDL_strcmp(argv[i], "--old-art") == 0) old_art = true;
+        else if (SDL_strcmp(argv[i], "--fullscreen") == 0) fullscreen = true;
+        else if (SDL_strcmp(argv[i], "--windowed") == 0) fullscreen = false;
+        else if (SDL_strcmp(argv[i], "--game") == 0 && i + 1 < argc) rom_path = argv[++i];
         else if (SDL_strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) screenshot = argv[++i];
         else if (SDL_strcmp(argv[i], "--save") == 0 && i + 1 < argc) save_path = argv[++i];
         else rom_path = argv[i];
@@ -281,15 +291,16 @@ int main(int argc, char **argv) {
         return 1;
     }
     if (!find_rom(rom_path, &error)) {
-        if (test.on) SDL_Log("%s", error);
+        const bool launcher = rom_path && SDL_getenv("RECOMPLAUNCHER"); /* it tells the player itself */
+        if (test.on || launcher) SDL_Log("%s", error);
         else SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, TITLE, error, NULL);
         SDL_Quit();
-        return 1;
+        return rom_path ? EXIT_BAD_ROM : 1;
     }
     SDL_Window *window = NULL;
     SDL_Renderer *renderer = NULL;
     if (!SDL_CreateWindowAndRenderer(TITLE, VIEW_W * 32 / 7, VIEW_H * 4,
-                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (test.on ? SDL_WINDOW_HIDDEN : 0),
+                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (test.on ? SDL_WINDOW_HIDDEN : fullscreen ? SDL_WINDOW_FULLSCREEN : 0),
                                      &window, &renderer)) {
         SDL_Log("Could not open a window: %s", SDL_GetError());
         SDL_Quit();

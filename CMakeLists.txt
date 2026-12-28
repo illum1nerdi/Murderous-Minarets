@@ -44,7 +44,7 @@ target_sources(game PRIVATE src/game/title.c src/game/title_art.c)
 add_library(console STATIC src/debug/console.c src/debug/commands.c)
 target_link_libraries(console PUBLIC game)
 
-add_executable(MurderousMinarets WIN32 src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c)
+add_executable(MurderousMinarets WIN32 src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c)
 target_link_libraries(MurderousMinarets PRIVATE console game SDL3::SDL3)
 if(WIN32)
     add_custom_command(TARGET MurderousMinarets POST_BUILD
@@ -140,3 +140,19 @@ target_link_libraries(chain_check PRIVATE game)
 # The camera that looks ahead: turning, taps, hits, and the edges of every room.
 add_executable(camera_check tests/camera_check.c)
 target_link_libraries(camera_check PRIVATE game)
+
+# What a release holds: `cmake --build build --target package` packs it, for players and for
+# RecompLauncher, which reads recomplauncher.json from the top of the zip. Never a ROM.
+# Configure a release with -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON, so that SDL3 needs no other library.
+if(WIN32)
+    install(TARGETS MurderousMinarets RUNTIME DESTINATION .)
+    install(FILES $<TARGET_FILE:SDL3::SDL3> DESTINATION .)
+    if(SDL3_FOUND AND EXISTS "${_mingw_bin}/libiconv-2.dll")
+        install(FILES "${_mingw_bin}/libiconv-2.dll" DESTINATION .)
+    endif()
+    install(FILES recomplauncher.json README.md DESTINATION .)
+    set(CPACK_GENERATOR ZIP)
+    set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY OFF)
+    set(CPACK_PACKAGE_FILE_NAME "MurderousMinarets-v${PROJECT_VERSION}-Windows-x64")
+    include(CPack)
+endif()
