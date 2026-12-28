@@ -1,307 +1,159 @@
 # Murderous Minarets
 
-A rebuild of the NES game Deadly Towers on SDL3. It needs your own copy of the
-USA release: put the `.nes` file in a folder named `rom`.
+A rebuild of the NES game *Deadly Towers*, with new graphics, maps, saving and a long
+list of fixes. It is written from scratch in C on [SDL3](https://www.libsdl.org/) and plays
+with a controller or the keyboard.
 
-## Build
+**You need your own copy of the game.** Murderous Minarets reads the rooms, sprites, music
+and text from your ROM file of the USA release each time it starts. No ROM and none of the
+original's graphics, music or story are included here.
 
-    cmake -S . -B build -G Ninja
-    cmake --build build
+The game can be played from the title screen to the ending. It runs on Windows so far, and
+you build it yourself.
 
-SDL3 is taken from the system when installed, else downloaded and built.
+## What's new
+
+Beyond the original's rooms, enemies, bosses, items and music:
+
+**Looks**
+- The prince, enemies, bosses, items and rooms are repainted in the style of the NES's last years. F9 flips between them and the original's at any time.
+- A status bar shows health, sword, money, spells and the seven bells.
+- The picture can look like a CRT television's, or be plain pixels.
+
+**Finding your way**
+- A minimap fills in as you explore, and a full-screen map shows the whole palace.
+- Dungeon entrances stay marked once you have found them.
+- Each dungeon's enemies can drop its Map and its Compass. The Map shows the rooms you haven't been to; the Compass marks shops, chests, items and the exit.
+
+**Playing**
+- You save from the map, instead of writing down a password. Dying costs you nothing you have found.
+- You can raise your shield to stop shots from the front.
+- The camera shows more of what lies ahead of you.
+- Coins come in five values, you can carry 999 instead of 250, and shops charge twice as much. Beaten bosses burst into coins, and dungeon dead ends hold chests.
+- Fire Magic, the Blue Crystal, the Orange Crystal and the Red Necklace have new or repaired uses, and shops and the status screen explain every item.
+
+**Fixes**
+- Many of the original's bugs are gone, such as a door that led back into its own room.
+
+Do you prefer the original's way? Nearly every change has its own switch in the
+[debug console](#debug-console).
+
+## Getting started
+
+### 1. Build it
+
+You need Git, CMake 3.20 or later, Ninja and a C compiler. It is built and tested on Windows with
+GCC from [MSYS2](https://www.msys2.org/). In MSYS2's MINGW64 shell, this installs everything:
+
+```sh
+pacman -S git mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-sdl3
+```
+
+Then, in the folder with this file:
+
+```sh
+cmake -S . -B build -G Ninja
+cmake --build build
+```
+
+If SDL3 3.4 or later isn't installed, CMake downloads and builds it, which takes longer.
+
+### 2. Add your ROM
+
+Make a folder named `rom` beside this file and put your `.nes` file in it. The file's name
+doesn't matter. It must be the unmodified USA release of *Deadly Towers*, with the usual
+16-byte header: 131,088 bytes in all. The game checks this and says so if the file is another.
+
+Git ignores that folder and every `.nes` file, so your ROM stays out of commits.
+
+### 3. Play
+
+```sh
+build/MurderousMinarets.exe
+```
+
+You can also give it the ROM's path, or drop the `.nes` file on the program.
+
+| Option | |
+|---|---|
+| `--no-crt` | Starts with plain pixels |
+| `--old-art` | Starts with the original's graphics |
+| `--save FILE` | Keeps the saved game in another file |
 
 ## Controls
+
+Controller buttons go by their place, so they are the same on every brand.
 
 | Action | Controller | Keyboard |
 |---|---|---|
 | Move | D-pad or left stick | Arrows or WASD |
-| Throw sword | Bottom or left face button | Z or Space |
-| Raise the shield, while held | Right face button | X |
+| Throw your sword | Bottom or left face button | Z or Space |
+| Raise your shield, while held | Right face button | X |
+| Open or close the map | Back (Select) | M or Backspace |
 | Status screen, which pauses the game | Start | Enter |
-| On it: wear or use, and drop (twice) | Bottom and right face buttons | Z and X |
-| Trade, close to a merchant; then buy, and leave | Bottom face button; then bottom and right | Z; then Z and X |
-| Map: the dungeon's in a dungeon, else the world map (up and down scroll it) | Back (Select) | M or Backspace |
-| Dungeon map or world map, while a map is open in a dungeon | Bottom face button | Z or Space |
-| Save the game, while a map is open | Right face button | X |
+| Trade, close to a merchant | Bottom face button | Z |
+
+| On a screen | Controller | Keyboard |
+|---|---|---|
+| Status: wear or use an item | Bottom face button | Z |
+| Status: drop it for good (press twice) | Right face button | X |
+| Shop: buy, leave | Bottom, right face button | Z, X |
+| Map: **save the game** | Right face button | X |
+| World map: scroll | Up and down | Up and down |
+| Map in a dungeon: switch to the world map and back | Bottom face button | Z |
+
+| At any time | Controller | Keyboard |
+|---|---|---|
 | New or original graphics | | F9 |
-| CRT filter on or off | | F10 |
+| CRT picture on or off | | F10 |
 | Full screen | | F11 or Alt+Enter |
-| Debug console, open and close | Both shoulder buttons together | ` (left of 1) |
-| Quit | | Escape |
+| Debug console | Both shoulder buttons | ` (left of 1) |
+| Quit, **without saving** | | Escape |
 
-## Title
+If a controller is unplugged, the game pauses until you press Start or Enter.
 
-The picture slides in, and Start or A begins. When there is a saved game, Up and Down
-choose between Continue and New Game. If nobody presses a button, the story scrolls by
-and the picture comes back; any button cuts it short. After the credits the title returns.
+## How to play
 
-`src/game/title.c` runs and draws it. The logo, its letters and the story come from your
-ROM; the towers, the moon and the lake are our own, made by `tools/art/title.py`. With the
-switch `title` off, or the original's graphics, it looks as the original does and is silent
-as well: the music here is the original's password screen's. `build/title_check` with the
-ROM's path tries the buttons, and `tests/compare_title.py` compares every picture of the
-title and story with the original.
+Seven towers rise around the courtyard. At the top of each, a boss guards a bell. Beat the boss, take
+the bell and carry it into the Holy Flame in the courtyard, which burns it and heals you. When
+all seven have burned, a gate opens in the first room, and the last three bosses wait behind it.
+
+- **Save on the map.** There is one saved game, and Continue on the title screen loads it. You start again where you came into the room you saved in.
+- **Watch the floor.** Ten dungeons lie under hidden spots in the floor, and each is a maze of 256 cells. The glowing rings on a dungeon's floor lead to a shop, back to the castle or nowhere. The broken edges of some castle floors are deadly.
+- **Break the chests.** A sword opens them, and the coins inside pay for better gear.
+- **Expect it to get harder.** Worse creatures move in after the third bell and again after the fifth.
+
+On Windows your saved game is `%APPDATA%\Murderous Minarets\game.sav`. Copy that file to back it up.
 
 ## Debug console
 
-The console opens over the game, which waits meanwhile. It lists a switch for each change
-from the original game. Up and down move, right is the new game's way, left the
-original's, and A or Enter flips. The first two rows set everything at once. B, Start,
-Escape or the key that opened it closes it. The switches last until you quit, also
-through a new game. A change shows at once or when he next enters a room.
+The console pauses the game and lists a switch for each change from the original. Up and
+down move, right picks the new way, left the original's. The first two rows set everything at once.
+The switches last until you quit.
 
-You can also type a command and press Enter; Tab brings back the last one.
+You can also type commands there, such as `original`, `new`, `minimap`, `tower 3` or
+`give shield`; `help` lists them. The [development notes](docs/development.md#debug-console) explain each one.
 
-| Command | |
-|---|---|
-| `new`, `original` | Sets every switch |
-| `minimap`, `minimap original`, `minimap new` | Flips or sets one switch, by its name in the list |
-| `where` | The room he is in, and where |
-| `room 1C`, `tower 3`, `boss 3`, `dungeon 5`, `dungeon 5 7F` | Goes there (7F is a cell) |
-| `give shield` | Gives an item; part of the name will do |
-| `ludder 500`, `health 80 150`, `bells 5 2` | Sets his Ludder, his health and the most he can have, or the bells taken and burned |
-| `safe` | Nothing hurts him, until you say it again |
-| `slay` | Slays the enemies in the room |
-| `load` | Goes on with the saved game |
-| `help`, `close` | |
+## Planned
 
-One thing has no switch, since the original's are not in this game: its own item and
-shop screens. With `keep` off, dying does what typing the password
-back in does in the original, without the password screen.
+- Choosing the ROM file in the game the first time it starts
+- Linux and Android versions
+- RecompLauncher support
+- New arrangements of the music
+- Later, bringing the changes back to the original NES hardware
 
-To add a switch, put one line in `src/game/changes.def` and ask `change_on(game,
-CHANGE_...)` where the two games differ. The list, the commands and `build/console_check`,
-which flips every switch and plays on, pick it up from there. The comparisons with the
-original turn every switch but the graphics off, through `original` in `src/game/game.h`;
-nothing else should read that. The console is in `src/debug`, and `src/platform/overlay.c`
-draws it.
+## Development
 
-## Picture
+[docs/development.md](docs/development.md) explains how each part works, where to find it and
+how to test it. In short:
 
-The picture goes through a simulated CRT television, wired with an RCA (composite)
-cable. `--no-crt` starts with plain pixels instead. The defaults are in
-`src/platform/screen.h`, ready for an options menu.
+- `src/game` has the rules, in plain C without platform code.
+- `src/platform` and `src/main.c` handle the window, sound, controllers and files.
+- `src/debug` is the debug console.
+- `tests` has checks, many of which compare the game with the original step by step.
+- `reference` explains how to build the original as a Windows program for those comparisons. No code is shared with it.
 
-## Graphics
+## Legal
 
-New graphics are being drawn to the standard of the NES's last years. F9 flips between
-them and the original's at any time, and `--old-art` starts with the original's. So far
-they cover the prince, the enemies and bosses, the merchants, the swords, coins, hearts
-and items lying about, the smoke of slain enemies, the Magic Mace, the towers' bells and
-all flames, and every room, all in torchlight; what is left looks as it did. The switch is `CHANGE_GRAPHICS`,
-for an options menu to use as well, and `src/game/art.c` draws. The prince and the enemies
-are repainted while the game runs, from the pictures in your ROM, so nothing of the
-original's is stored here. His walk has a picture between each two steps, made the same
-way; the original's graphics keep their walk of two pictures. How each enemy is painted
-is in `src/game/enemy_paint.c`, and each item in `src/game/item_art.c`. The icons of the
-swords, Double Shot and Parallel Shot are drawings of our own, from `tools/art/menus.py`.
-The rest is made by `tools/art/sprites.py`. The rooms keep the shapes they have in your ROM, and
-`src/game/scenery.c` lays new stonework, firelight and furniture over them, drawn by
-`tools/art/scenery.py`; `build/scenery_check` checks that they keep to the NES's colors.
-`build/art_check` with the ROM's path plays the same game both
-ways to check that only the picture differs.
-
-## Map
-
-The window in the upper right shows one square for each screen around you. White
-lines are walls and the gaps in them are doors. Orange is where you are. Only screens
-you have stood in appear, so a gap with nothing behind it is a door you have not been
-through. A black dot is a dungeon entrance you have fallen into. Red squares are the
-hidden doubles of a room. In a dungeon each square is one cell. The squares are in `src/game/map.c`, for the full-screen map to use as well.
-
-The areas, the ways between rooms and the ten dungeons are in `src/game/world.h`, and
-every place name is in `src/game/names.c`. `build/world` with the ROM's path checks
-them against the original's data and lists them. The dungeons are not stored: each is
-worked out from a starting number, as in the original. So are the enemies in each
-of its rooms. What the shops sell is in `src/game/items.h`. Prices are twice the original's,
-and he can hold 999 Ludder where the original stops at 250.
-
-The world map shows the whole palace, with the castle in cutaway. Up and down scroll it. The white ladders are the real ways up
-from floor to floor, the upright walls are the ones that cut a floor in two, and the
-white passage in the courtyard's wall shows where the castle comes out. Each dungeon is
-joined by an orange line to the place that drops you in. The passage between the first and fifth towers runs
-behind the others; the towers' small side rooms and the hidden doubles are not drawn. The flashing helmet is where you
-are, and the name at the top says the same. In the final tower, it is in the middle of the moon.
-Dungeons are drawn once you have fallen into them;
-`SHOW_ALL_DUNGEONS` in `src/game/worldmap.c` draws all ten from the start. The picture is
-made by `tools/art/worldmap.py` from the same tables as the minimap, within the NES's
-limits: 256 tiles and four palettes. Run it again when the rooms or their ways change.
-
-## Saving
-
-B saves while a map is open. There is one save. If it is from another game, B asks first,
-and a second press replaces it. It can't be done in the middle of a scene or on the way out
-of a room, nor between beating a boss and taking its bell. A loaded game begins where the
-prince came into the room he saved in, with that room's enemies back. All he has found,
-carries and wears is kept, his health and running spells too. The debug switches are not
-part of it. The switch is `save`.
-
-On Windows the save is `game.sav` in `%APPDATA%\Murderous Minarets`; `--save FILE` keeps it
-elsewhere. It is 854 bytes, small enough for a cartridge's battery RAM: `src/game/save.c`
-lists them, with a version and a checksum in front, so a damaged save is never loaded. When
-the list changes, raise `SAVE_VERSION`. `src/platform/savefile.c` keeps the file.
-`build/save_check` with the ROM's path saves and loads in every room and compares.
-
-## Dungeon Map and Compass
-
-Each dungeon has a Map and a Compass, which the original does not have. They work for that
-dungeon only and are kept until a new game. Its enemies drop them: the first one slain
-there has a chance of 1 in 200 to leave the Map, and the same again for the Compass. Each
-enemy slain in that dungeon takes one off the 200, so either comes with the 200th at the
-latest and after 100 on average. Every dungeon counts for itself, and keeps its count when
-you leave. What was dropped stays where it fell until you take it. The odds are at the top
-of `src/game/finds.h`.
-
-The Map adds every cell you can walk to, in grey until you visit it. The Compass marks
-shops (red houses), items, chests and the exit (a green arrow), visited or not. Both work on
-the minimap and on the dungeon's full-screen map. Without the Map, the Compass's marks stand
-alone on the black.
-
-Fire Magic, used in a dungeon, puts its exit on both maps, with or without the Map and the
-Compass. A golden ring glows around it until he leaves the dungeon, and the exit stays on
-that dungeon's maps after. In the original, fires burn in the rooms in line with the exit
-instead (`firemagic`).
-
-The Orange Crystal, used in a dungeon, puts a green arrow on the minimap until he leaves: it
-points from the prince's cell to the doorway that is on the shortest way to the exit. In the
-original, floors near the exit turn grey instead (`orangecrystal`).
-
-`build/finds_check` with the ROM's path slays enemies in every dungeon, checks the odds,
-takes both and checks what the maps show. It also follows the arrow from every cell.
-
-## Camera
-
-The camera keeps the prince a third of the way in from the edge behind him, so two thirds
-of the picture lie ahead. When he turns around it waits a moment, so that taps don't sway
-it, and then glides over in a little over a second. It does the same up and down in the
-towers, where it waits longer. It stops at the ends of a room. The numbers are at the top
-of `src/game/camera.h`. It moves at most 4 pixels a frame. The original loads at most one
-column of 30 tiles in a frame, which would allow 8.
-
-As in the original, enemies wake when they come into the picture, so those ahead wake
-sooner and those behind are left sooner. Swords fly as far as the picture goes, so they
-reach farther ahead. With the switch `lookahead` off, he pushes the camera along as in the
-original. `build/camera_check` with the ROM's path checks all this, and
-`build/status_check` that every exit still leads the same way with either camera.
-
-## Status bar
-
-The bottom 32 lines show health, the sword in use, Ludder (the coins) and seven bells,
-one for each tower in order: an outline while it is still in the tower, solid once it is
-carried, a flame once it is burned. The picture is made by `tools/art/status.py` within
-the NES's limits: 93 tiles and three palettes. To make way for it, the camera moves
-sooner on the way down a tower than in the original, also with `lookahead` off. `build/status_check` with the ROM's
-path plays both versions side by side to check that every exit still leads the same way.
-With its switch off, his health stands at the top as in the original, dot for dot.
-
-## The ball chain
-
-The chain of balls that rises from a dungeon's floor lies right by the doorways, and in the
-original throws the prince back out as he comes in. Here it stays down, and can't hurt
-him, until he is clear of the doorway or strikes it. `build/chain_check` with the ROM's
-path walks him in at every door of every reachable room that has one.
-
-## Coins
-
-Slain enemies leave coins as often as in the original, but stronger ones leave dearer
-coins: silver 10s, gold 25s and platinum 50s besides the original's 1 and 5, which are a
-penny and bronze. A beaten boss leaves a shower of
-them. A chest stands in every dead end of the dungeons without a ring; a sword
-breaks it for good, and 5 to 15 coins of one value fly out. How likely each value is stands
-at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
-tests them.
-
-## Items
-
-What an item does is in `src/game/inventory.c`, from the original's code: buying, wearing,
-using and dropping. The status screen shows what he carries and wears, and it and the
-merchants' screen explain the highlighted item (`item_help` in `src/game/names.c`).
-`build/items_check` with the ROM's path tests the rules, and `tests/compare_items.py`
-uses every item in the original and here and compares what follows. Five things differ
-on purpose: the Blue Crystal strikes up to four enemies in sight as he goes back to the room, and
-can't be used up with none there (the original has a routine for it but never calls it),
-the sword still flies while the Green Crystal holds the enemies, the Green Necklace no
-longer turns a weak hit into a deadly one, and the Evil Bell cannot be used up. The Red
-Necklace, which does nothing in the original, saves him from death once while he carries
-it: it breaks, and he has half his health back, safe for 3 seconds. If he fell off an edge, he is back where he came
-into the room. While he carries one it shows at the end of a shorter health bar (`deathsave`). Spells that wear off take the bells' place
-in the status bar with the seconds they have left, three at most (`timers`).
-
-Thirteen items lie about in the towers' side rooms, on the ledges and in the last tower,
-where the original has them, and each can be taken once. He holds up what he takes, and
-with nine things in his hands he has to leave it. `src/game/treasures.c` says where they
-are, and can put one in any room or in a dungeon, though no dungeon has any yet.
-`tests/compare_treasures.py` takes each of them in the original and here.
-
-What the buttons do on the two screens is in `src/game/menu.c`, and how they look is
-apart, in a `MenuLook` that `src/main.c` picks: `src/game/menu_ledger.c` is the one in use. Its
-pictures are made by `tools/art/menus.py` and need the MMC5 for a palette on each 8x8
-tile. The merchant keeps the original's shape, which is read from the ROM, in new colors
-from `tools/art/merchant.py`. `build/menu_check` with the ROM's path plays both screens. It also walks
-through the merchants' rooms, whose rules are in `src/game/merchant.c`: no goods lie on
-the floor, and the hint and the A button work within about a tile of the merchant.
-
-## The raised shield
-
-The original has nothing like it. While B is held and he wears a shield, he holds it up,
-walks at three quarters of his pace and can't throw. It stops every shot from the front
-(some 70 degrees to each side of where he faces). Any other hit from there still throws
-him back, but costs 20% less with the Shield, 40% with the Lion Shield and 60% with the
-Shield of the King, on top of what his armor takes off. The cursed shield goes up too, and
-stops nothing. He can't raise one at a merchant's or while the Magic Mace circles him. The rules are in
-`src/game/shield.c`, the shields' pictures in `tools/art/sprites.py`, and `build/shield_check` with
-the ROM's path tests them. The switch is `raisedshield`. The shield is
-drawn into his own sprite, which is swapped, so on an NES he takes four sprites on a line,
-as without it. That is two with the original's graphics, and four while the shield is up.
-
-## Rooms
-
-The castle, its towers and the ledges outside are connected as in the original.
-The ten dungeons are mazes of 256 cells each, reached through spots in the floor that
-nothing marks. Once you have fallen through one, a black hole marks it from then on.
-Glowing rings on a dungeon's floor lead to a shop, back to the castle, or nowhere.
-The broken edges of some castle floors are deadly, as in the original.
-The right-hand door
-in room 1C leads out to the ledge; in the original a bug sends you back into the
-same room.
-
-## Enemies
-
-The castle, the towers, the ledges and the dungeons have their enemies: small ones,
-some in two halves or four parts, and some that throw things. The hidden hearts that
-raise your most health are there too. As you take the bells, worse creatures move
-into the castle and the towers, at the third bell and again at the fifth. After dying
-you are back in the first room, with everything you have found.
-
-## Bosses and bells
-
-At the top of each of the seven towers a boss guards a bell. Beat it, take the bell,
-and step into the Holy Flame in the courtyard to burn it, which also heals you. A tower
-closes once you have its bell. After the seventh burns, a gate opens in the first room,
-and behind it wait the last three bosses and the ending, with the original's story and
-credits from the ROM. Hold A to hurry those along; at the end A starts a new game.
-A beaten boss stays away; in the original it comes back, without a bell.
-
-`build/play_check` with the ROM's path plays from the first boss to the ending, and
-`tests/compare_enemies.py` with `--beat` or `--burn` compares the fights and the flame
-with the original.
-
-## Sound
-
-All the original's music and effects, read from your ROM and played through an imitation
-of the NES sound chip. `src/game/sound.c` reads the notes, `src/platform/apu.c` makes the
-sound, and the rules only say which piece to start (`music`, `jingle` and `effect` in
-`src/game/game.h`). The shops and the status screen are silent but for effects, as in the
-original.
-
-`tests/compare_sound.py` plays every piece in the original and here, and compares each
-note; `tests/compare_enemies.py` also compares when each sound starts. `build/sound_check`
-with the ROM's path tests how the music follows the prince from room to room.
-
-## Layout
-
-- `src/game`: the rules, in integer arithmetic with no platform code, so they can go back to the NES later
-- `src/platform`, `src/main.c`: window, controllers, sound and timing
-- `tests`: compares the rules, every link between rooms, and the enemies with the original
-- `tools/re`: tools for reading the original
-- `reference`: the original recompiled for Windows, for comparison only
+This is an unofficial fan project. It is not connected with or endorsed by the makers or
+owners of *Deadly Towers*, whose names and trademarks belong to them.
