@@ -143,6 +143,27 @@ static void check_status(void) {
     check(!m.open, "it does not open on the way out of a room");
 }
 
+/* Gear that is no better stays in his hands, and can be dropped. */
+static void check_weaker(void) {
+    begin(-1);
+    g.inv.worn[WORN_SHIELD] = ITEM_KINGS_SHIELD;
+    item_take(&g, ITEM_LION_SHIELD);
+    item_take(&g, ITEM_SHORT_SWORD);
+    open_status();
+    check(!strncmp(menu_line(&m, &g, &rom), "Yours is better", 15), "the status screen says that his is better");
+    press(BTN_A);
+    check(g.inv.worn[WORN_SHIELD] == ITEM_KINGS_SHIELD && g.inv.carried[0] == ITEM_LION_SHIELD, "a weaker shield stays off");
+    check(!strncmp(menu_line(&m, &g, &rom), "Yours is better", 15), "and the line still says why");
+    save("status-weaker");
+    press(BTN_RIGHT);
+    check(!strncmp(menu_line(&m, &g, &rom), "Yours is as good", 16), "a second Short Sword is no better");
+    save("status-same");
+    press(BTN_LEFT);
+    press(BTN_B);
+    press(BTN_B);
+    check(g.inv.carried[0] == ITEM_SHORT_SWORD, "weaker gear can be dropped");
+}
+
 static void walk(uint8_t buttons, int steps) {
     while (steps--) game_step(&g, &rom, buttons);
 }
@@ -228,6 +249,19 @@ static void check_shop(void) {
     menu_open_shop(&m, &g);
     check(m.open == MENU_SHOP, "the dungeons' shop opens too");
     save("shop-maze");
+    begin(0x31);
+    approach();
+    g.coins = 999;
+    g.inv.worn[WORN_HELMET] = ITEM_HYPER_HELMET;
+    menu_open_shop(&m, &g);
+    menu_step(&m, &g, &rom, 0);
+    for (int i = 0; i < SHOP_GOODS && worn_place(menu_item(&m, &g, &rom)) != WORN_HELMET; i++) press(BTN_RIGHT);
+    char change[MENU_CHANGE_MAX];
+    menu_change(&g, &rom, menu_item(&m, &g, &rom), change);
+    check(!strncmp(menu_line(&m, &g, &rom), "Yours is better", 15) && !change[0], "the merchant's screen says that his is better");
+    press(BTN_A);
+    check(g.coins == 999 && !g.inv.carried[0] && !strncmp(menu_line(&m, &g, &rom), "Yours is better", 15), "and sells him none");
+    save("shop-weaker");
     begin(0x36);
     approach();
     g.coins = 0;
@@ -266,6 +300,14 @@ static void check_texts(void) {
         m.say = (uint8_t)say;
         check(strlen(menu_line(&m, &g, &rom)) <= ITEM_HELP_WIDTH, "a line is too long");
     }
+    for (int kind = MENU_STATUS; kind <= MENU_SHOP; kind++)
+        for (int worn = 0; worn < 2; worn++) {
+            m = (Menu){ .look = &menu_look_ledger, .open = (MenuKind)kind };
+            const int item = g.inv.carried[0] = (uint8_t)menu_item_at(&(Menu){ .open = MENU_SHOP }, &g, &rom, 1);
+            g.inv.worn[worn_place(item)] = (uint8_t)(item + worn);
+            m.place = kind == MENU_SHOP;
+            check(strlen(menu_line(&m, &g, &rom)) <= ITEM_HELP_WIDTH, "a line on gear is too long");
+        }
     m.open = MENU_STATUS;
     m.place = 0;
     for (int i = 0; i < 60; i++) menu_step(&m, &g, &rom, BTN_RIGHT);
@@ -304,6 +346,7 @@ int main(int argc, char **argv) {
     }
     folder = argc > 2 ? argv[2] : NULL;
     check_status();
+    check_weaker();
     check_room();
     check_shop();
     check_texts();

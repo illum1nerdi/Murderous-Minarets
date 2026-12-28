@@ -53,6 +53,18 @@ int worn_place(int item) {
     return -1;
 }
 
+/* Within a place the items' numbers go from the weakest to the best, but the cursed shield counts as none. */
+static int gear_rank(int item) {
+    return item == ITEM_CURSED_SHIELD ? ITEM_SHIELD - 1 : item;
+}
+
+Gear gear_compare(const Game *g, int item) {
+    const int place = worn_place(item);
+    if (!change_on(g, CHANGE_BETTER_GEAR) || place < 0 || place == WORN_SHOT || !g->inv.worn[place]) return GEAR_BETTER;
+    const int rank = gear_rank(item), worn = gear_rank(g->inv.worn[place]);
+    return rank > worn ? GEAR_BETTER : rank == worn ? GEAR_SAME : GEAR_WEAKER;
+}
+
 static void drink(Game *g, int amount) {
     g->hp = (uint16_t)(g->hp + amount < g->hp_max ? g->hp + amount : g->hp_max);
 }
@@ -113,6 +125,7 @@ bool item_use(Game *g, const Rom *rom, int slot) {
     if (change_on(g, CHANGE_NO_WASTE) && (item == ITEM_EVIL_BELL || item == ITEM_RED_NECKLACE)) return false;
     if (change_on(g, CHANGE_DEATH_SAVE) && item == ITEM_RED_NECKLACE) return false; /* it works by itself */
     if (change_on(g, CHANGE_BLUE_CRYSTAL) && item == ITEM_BLUE_CRYSTAL && !enemies_in_crystals_reach(g)) return false;
+    if (gear_compare(g, item) != GEAR_BETTER) return false;
     item_drop(g, slot);
     if (place >= 0) g->inv.worn[place] = (uint8_t)item;
     else take_effect(g, rom, item);
@@ -165,8 +178,10 @@ ShopGood shop_offer(const Game *g, const Rom *rom, int place) {
 Buy shop_check(const Game *g, const Rom *rom, int place) {
     if (shop_here(g) < 0 || place < 0 || place >= SHOP_GOODS) return BUY_NO_SHOP;
     if (g->inv.bought) return BUY_ONE_ONLY;
+    const ShopGood good = shop_offer(g, rom, place);
+    if (gear_compare(g, good.item) != GEAR_BETTER) return BUY_NO_BETTER;
     if (carried_count(&g->inv) == CARRY_MAX) return BUY_FULL;
-    return shop_offer(g, rom, place).price > g->coins ? BUY_TOO_DEAR : BUY_DONE;
+    return good.price > g->coins ? BUY_TOO_DEAR : BUY_DONE;
 }
 
 Buy shop_buy(Game *g, const Rom *rom, int place) {

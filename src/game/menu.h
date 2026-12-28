@@ -51,7 +51,8 @@ int menu_item_at(const Menu *menu, const Game *game, const Rom *rom, int place);
 /* The line on what the buttons do, or on what has just been done; at most ITEM_HELP_WIDTH characters. */
 const char *menu_line(const Menu *menu, const Game *game, const Rom *rom);
 
-/* What putting the item on would change, such as "DEF 13>18"; empty for other items. */
+/* What putting the item on would change, such as "DEF 13>18"; empty for other items
+ * and for gear no better than his. */
 enum { MENU_CHANGE_MAX = 12 };
 void menu_change(const Game *game, const Rom *rom, int item, char text[MENU_CHANGE_MAX]);
 

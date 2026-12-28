@@ -68,10 +68,55 @@ static void check_using(void) {
     check(item_use(&g, &rom, 1) && sword_kind(&g) == 2 && carried_count(&g.inv) == 1, "wearing a sword");
     check(item_use(&g, &rom, 0) && g.inv.worn[WORN_SHIELD] == ITEM_SHIELD && g.inv.defense > 0, "wearing a shield");
     item_take(&g, ITEM_CURSED_SHIELD);
+    change_set(&g, CHANGE_BETTER_GEAR, false);
     check(item_use(&g, &rom, 0) && g.inv.defense == 0, "the cursed shield is none");
+    change_set(&g, CHANGE_BETTER_GEAR, true);
     item_take(&g, ITEM_EVIL_BELL);
     check(!item_use(&g, &rom, 0) && carried_count(&g.inv) == 1, "the evil bell is not wasted");
     check(!item_use(&g, &rom, -1) && !item_use(&g, &rom, CARRY_MAX), "no such place");
+}
+
+/* Every piece over every other of its place: only a better one goes on, and none is lost. */
+static void check_gear(void) {
+    static const uint8_t gear[][5] = {
+        { ITEM_CHAIN_HELMET, ITEM_IRON_HELMET, ITEM_HYPER_HELMET },
+        { ITEM_CURSED_SHIELD, ITEM_SHIELD, ITEM_LION_SHIELD, ITEM_KINGS_SHIELD },
+        { ITEM_LEATHER_ARMOR, ITEM_PLATE_ARMOR, ITEM_HYPER_ARMOR },
+        { ITEM_SHORT_SWORD, ITEM_NORMAL_SWORD, ITEM_DRAGON_SLAYER, ITEM_SPLENDOR },
+        { ITEM_GLOVES, ITEM_NORMAL_GLOVES, ITEM_GAUNTLETS },
+    };
+    for (size_t row = 0; row < sizeof gear / sizeof *gear; row++)
+        for (int old = 0; gear[row][old]; old++)
+            for (int new = 0; gear[row][new]; new++)
+                for (int on = 0; on < 2; on++) {
+                    const int place = worn_place(gear[row][old]), item = gear[row][new];
+                    game_start(&g, &rom);
+                    change_set(&g, CHANGE_BETTER_GEAR, on);
+                    g.inv.worn[place] = gear[row][old];
+                    item_take(&g, item);
+                    const bool goes = !on || new > old;
+                    check(item_use(&g, &rom, 0) == goes, "only better gear goes on");
+                    check(g.inv.worn[place] == (goes ? item : gear[row][old]) && g.inv.carried[0] == (goes ? ITEM_NONE : item), "what he wears and carries then");
+                }
+    change_set(&g, CHANGE_BETTER_GEAR, true);
+    game_start(&g, &rom);
+    item_take(&g, ITEM_CURSED_SHIELD);
+    check(item_use(&g, &rom, 0), "the cursed shield goes on a bare arm");
+    for (int i = 0; i < 4; i++) {
+        const int shot = i & 1 ? ITEM_PARALLEL_SHOT : ITEM_DOUBLE_SHOT;
+        item_take(&g, shot);
+        check(item_use(&g, &rom, 0) && g.inv.worn[WORN_SHOT] == shot, "the two shots change places");
+    }
+    /* A merchant's: he sells no gear that is no use, and takes no Ludder for it. */
+    enter_shop(0x31);
+    int place = 0;
+    while (place < SHOP_GOODS && worn_place(shop_offer(&g, &rom, place).item) != WORN_HELMET) place++;
+    check(place < SHOP_GOODS, "room 31 sells a helmet");
+    g.coins = 999;
+    g.inv.worn[WORN_HELMET] = ITEM_HYPER_HELMET;
+    check(shop_buy(&g, &rom, place) == BUY_NO_BETTER && g.coins == 999 && !g.inv.bought && !carried_count(&g.inv), "no weaker gear is sold");
+    g.inv.worn[WORN_HELMET] = ITEM_NONE;
+    check(shop_buy(&g, &rom, place) == BUY_DONE, "but better gear is");
 }
 
 static void check_crystal(void) {
@@ -430,6 +475,7 @@ int main(int argc, char **argv) {
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     check_buying();
     check_using();
+    check_gear();
     check_crystal();
     check_pictures();
     check_death_save();

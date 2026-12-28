@@ -87,6 +87,8 @@ static void step_status(Menu *m, Game *g, const Rom *rom, uint8_t fresh) {
     } else if (fresh & BTN_A) {
         if (m->say == SAY_DROP) {
             m->say = SAY_NOTHING;
+        } else if (gear_compare(g, item) != GEAR_BETTER) {
+            m->say = SAY_NOTHING; /* menu_line says why */
         } else if (!item_use(g, rom, m->place)) {
             m->say = SAY_USELESS;
         } else {
@@ -99,7 +101,7 @@ static void step_status(Menu *m, Game *g, const Rom *rom, uint8_t fresh) {
 
 static void step_shop(Menu *m, Game *g, const Rom *rom, uint8_t fresh) {
     static const uint8_t say[] = {
-        [BUY_DONE] = SAY_SOLD, [BUY_NO_SHOP] = SAY_NOTHING, [BUY_ONE_ONLY] = SAY_ONE_ONLY, [BUY_FULL] = SAY_FULL, [BUY_TOO_DEAR] = SAY_TOO_DEAR,
+        [BUY_DONE] = SAY_SOLD, [BUY_NO_SHOP] = SAY_NOTHING, [BUY_ONE_ONLY] = SAY_ONE_ONLY, [BUY_NO_BETTER] = SAY_NOTHING, [BUY_FULL] = SAY_FULL, [BUY_TOO_DEAR] = SAY_TOO_DEAR,
     };
     if (fresh & (BTN_B | BTN_START)) m->open = MENU_CLOSED;
     else if (fresh & BTN_A) {
@@ -132,11 +134,15 @@ const char *menu_line(const Menu *m, const Game *g, const Rom *rom) {
     case SAY_TOO_DEAR: return "You can't afford that.";
     default: break;
     }
-    if (m->open == MENU_SHOP) return g->inv.bought ? SIGN_BACK " Leave" : SIGN_OK " Buy    " SIGN_BACK " Leave";
     const int item = menu_item(m, g, rom);
+    const Gear gear = gear_compare(g, item);
+    if (m->open == MENU_SHOP && !g->inv.bought && gear != GEAR_BETTER)
+        return gear == GEAR_SAME ? "Yours is as good   " SIGN_BACK " Leave" : "Yours is better   " SIGN_BACK " Leave";
+    if (m->open == MENU_SHOP) return g->inv.bought ? SIGN_BACK " Leave" : SIGN_OK " Buy    " SIGN_BACK " Leave";
     if (!item) return m->say == SAY_USED ? "Done." : "";
     if (m->place >= MENU_WORN) return "In use";
     if (item == ITEM_RED_NECKLACE && change_on(g, CHANGE_DEATH_SAVE)) return "Works by itself   " SIGN_BACK " Drop";
+    if (gear != GEAR_BETTER) return gear == GEAR_SAME ? "Yours is as good   " SIGN_BACK " Drop" : "Yours is better   " SIGN_BACK " Drop";
     return worn_place(item) >= 0 ? SIGN_OK " Wear   " SIGN_BACK " Drop" : SIGN_OK " Use    " SIGN_BACK " Drop";
 }
 
@@ -156,7 +162,7 @@ void menu_change(const Game *g, const Rom *rom, int item, char text[MENU_CHANGE_
     uint8_t worn[WORN_COUNT];
     memcpy(worn, g->inv.worn, sizeof worn);
     text[0] = 0;
-    if (place < 0 || item == ITEM_CURSED_SHIELD || worn[place] == item) return;
+    if (place < 0 || item == ITEM_CURSED_SHIELD || worn[place] == item || gear_compare(g, item) != GEAR_BETTER) return;
     int before, after;
     if (place == WORN_SWORD) {
         before = sword_strength(rom, sword_kind(g));

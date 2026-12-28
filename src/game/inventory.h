@@ -33,6 +33,12 @@ int sword_kind(const struct Game *game);
 /* The Worn place an item goes to, or -1 if it is not worn. */
 int worn_place(int item);
 
+/* How gear compares with what he wears in its place. Only a better piece can be put on, so
+ * the others are of no use to him. GEAR_BETTER too for what isn't gear, for the two shots,
+ * of which neither is the better, and with the switch bettergear off. */
+typedef enum { GEAR_BETTER, GEAR_SAME, GEAR_WEAKER } Gear;
+Gear gear_compare(const struct Game *game, int item);
+
 int carried_count(const Inventory *inventory);
 
 /* False when his hands are full. */
@@ -54,7 +60,7 @@ bool necklace_guards(const struct Game *game);
 int shop_here(const struct Game *game);
 ShopGood shop_offer(const struct Game *game, const Rom *rom, int place);
 
-typedef enum { BUY_DONE, BUY_NO_SHOP, BUY_ONE_ONLY, BUY_FULL, BUY_TOO_DEAR } Buy;
+typedef enum { BUY_DONE, BUY_NO_SHOP, BUY_ONE_ONLY, BUY_NO_BETTER, BUY_FULL, BUY_TOO_DEAR } Buy;
 /* What shop_buy would answer. */
 Buy shop_check(const struct Game *game, const Rom *rom, int place);
 Buy shop_buy(struct Game *game, const Rom *rom, int place);
