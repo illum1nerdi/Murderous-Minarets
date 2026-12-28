@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Murderous Minarets
+Comment=A rebuild of the NES game Deadly Towers; needs your own copy
+Exec=MurderousMinarets
+Icon=MurderousMinarets
+Terminal=false
+Categories=Game;ActionGame;
+StartupWMClass=MurderousMinarets

@@ -240,7 +240,7 @@ int main(int argc, char **argv) {
         else if (SDL_strcmp(argv[i], "--rom-home") == 0 && i + 1 < argc) romfile_at(argv[++i]);
         else rom_path = argv[i];
     }
-    SDL_SetAppMetadata(TITLE, "0.1.0", NULL);
+    SDL_SetAppMetadata(TITLE, "0.1.0", "MurderousMinarets");
     if (test.on) { /* never the player's own save */
         save_path = SELFTEST_SAVE;
         SDL_RemovePath(save_path);
@@ -341,6 +341,7 @@ int main(int argc, char **argv) {
         last = now;
         if (due > 0.1) due = 0.1; /* after a stall, carry on instead of racing to catch up */
         for (; due >= STEP_SECONDS && running; due -= STEP_SECONDS) {
+            if (test.on) SDL_UpdateJoysticks(); /* after a stall many steps follow one poll, and its taps are short */
             const uint8_t buttons = input_take(&input);
             const uint8_t fresh = buttons & (uint8_t)~before;
             before = buttons;
