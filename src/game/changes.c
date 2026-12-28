@@ -10,11 +10,11 @@ const ChangeInfo change_info[CHANGE_COUNT] = {
 
 const char *const change_group_name[GROUP_COUNT] = { "LOOK", "MUSIC", "MAPS", "RULES", "ORIGINAL'S BUGS, FIXED" };
 
-_Static_assert(CHANGE_COUNT <= 64, "Game.undone has a bit for each");
+_Static_assert(CHANGE_COUNT <= sizeof ((Game *)0)->undone.bits * 8, "Game.undone has a bit for each");
 
 bool change_on(const Game *g, Change change) {
     if (change == CHANGE_GRAPHICS) return g->new_art;
-    return !g->original && !(g->undone >> change & 1);
+    return !g->original && !(g->undone.bits[change / 64] >> change % 64 & 1);
 }
 
 void change_refresh(Game *g) {
@@ -24,10 +24,10 @@ void change_refresh(Game *g) {
 }
 
 void change_set(Game *g, Change change, bool on) {
-    const uint64_t bit = (uint64_t)1 << change;
+    const uint64_t bit = (uint64_t)1 << change % 64;
     if (change == CHANGE_GRAPHICS) g->new_art = on;
-    else if (on) g->undone &= ~bit;
-    else g->undone |= bit;
+    else if (on) g->undone.bits[change / 64] &= ~bit;
+    else g->undone.bits[change / 64] |= bit;
     change_refresh(g);
 }
 

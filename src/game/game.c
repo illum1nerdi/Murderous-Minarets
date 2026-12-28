@@ -502,7 +502,7 @@ void game_start(Game *g, const Rom *rom) {
     const uint32_t seed = g->seed ? g->seed : 1; /* a new game after the first plays out differently */
     const bool original = g->original, new_art = g->new_art;
     const uint16_t extra = g->extra;
-    const uint64_t undone = g->undone;
+    const ChangeBits undone = g->undone;
     memset(g, 0, sizeof *g);
     g->shown_dir = FACE_DOWN;
     g->hp = g->hp_max = 100;

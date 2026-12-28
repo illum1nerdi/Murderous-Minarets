@@ -33,7 +33,7 @@ typedef enum {
     ITEM_GREEN_CRYSTAL,  /* enemies stand still for 8 s */
     ITEM_ORANGE_CRYSTAL, /* in a dungeon, until he leaves it: the minimap points along the shortest way out */
     ITEM_RED_CRYSTAL,    /* in a dungeon: takes him to the room with the way out */
-    ITEM_BLUE_SCROLL,    /* in a dungeon: takes him to a random room */
+    ITEM_BLUE_SCROLL,    /* in a dungeon: takes him to a chest, or out when none is left */
     ITEM_GREEN_SCROLL,   /* takes him to the castle hall, by the way in */
     ITEM_ORANGE_SCROLL,  /* takes him outside, to the sacred flame in room 00 */
     ITEM_RED_SCROLL,     /* in a dungeon: the room's enemies vanish */

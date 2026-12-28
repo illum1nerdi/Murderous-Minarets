@@ -2,6 +2,7 @@
  * on purpose.
  *
  * usage: items_check ROM */
+#include "game/chests.h"
 #include "game/game.h"
 #include "game/item_art.h"
 #include "game/render.h"
@@ -196,10 +197,10 @@ static void check_death_save(void) {
         if (with) check(g.leaving == LEAVE_NO && g.room.id == 0x1C && g.x == x && g.y == y && g.hp == 50 && !carried_count(&g.inv), "saved from a fall, back where he came in");
         else check(g.leaving == LEAVE_DEAD, "a fall is deadly without it");
     }
-    g.undone = (uint64_t)1 << CHANGE_DEATH_SAVE;
+    change_set(&g, CHANGE_DEATH_SAVE, false);
     item_take(&g, ITEM_RED_NECKLACE);
     check(!necklace_saves(&g) && g.inv.carried[0] == ITEM_RED_NECKLACE, "no saving with the switch off");
-    g.undone = 0;
+    change_set(&g, CHANGE_DEATH_SAVE, true);
 }
 
 /* The Red Necklace beside the health bar: there while it can save him, and at any health. */
@@ -220,10 +221,10 @@ static void check_necklace_shown(void) {
         lit = red;
     }
     g.hp = g.hp_max;
-    g.undone = (uint64_t)1 << CHANGE_DEATH_SAVE;
+    change_set(&g, CHANGE_DEATH_SAVE, false);
     render_status(&g, with);
     check(memcmp(without, with, sizeof with) == 0, "no necklace shown with the switch off");
-    g.undone = 0;
+    change_set(&g, CHANGE_DEATH_SAVE, true);
     item_drop(&g, 0);
     render_status(&g, with);
     check(memcmp(without, with, sizeof with) == 0, "no necklace shown once it is gone");
@@ -281,11 +282,12 @@ static int loss(int item) {
     return g.hp_max - g.hp;
 }
 
-/* Every cell the scrolls and the crystal may take him to must have room to stand. */
+/* Every cell the original's scroll and the crystal may take him to must have room to stand. */
 static void check_cells(void) {
     for (int i = 0; i < DUNGEON_COUNT; i++)
         for (int cell = 0; cell < 256; cell++) {
             game_start(&g, &rom);
+            change_set(&g, cell & 1 ? CHANGE_CHEST_SCROLL : CHANGE_CHESTS, false);
             game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)i, .x = 0x34, .y = 0x90 });
             g.clock = (uint8_t)cell;
             item_take(&g, ITEM_BLUE_SCROLL);
@@ -293,7 +295,75 @@ static void check_cells(void) {
             bool open = g.map.cell == cell;
             for (int corner = 0; corner < 4; corner++) open &= g.room.terrain[game_tile_under(&g, corner)] == TERRAIN_FLOOR;
             check(open, "a cell with no room to stand");
+            change_set(&g, CHANGE_CHEST_SCROLL, true);
+            change_set(&g, CHANGE_CHESTS, true);
         }
+}
+
+static int chests_left(void) {
+    int count = 0;
+    for (int cell = 0; cell < MAZE_CELLS; cell++) count += map_chest(&g.map, cell);
+    return count;
+}
+
+static bool read_scroll(void) {
+    item_take(&g, ITEM_BLUE_SCROLL);
+    const bool used = item_use(&g, &rom, 0);
+    if (!used) item_drop(&g, 0);
+    return used;
+}
+
+/* The scroll takes him to every chest of a dungeon, where he only has to strike, and then out. */
+static void check_chest_scroll(void) {
+    int first_cells = 0, hit_at_once = 0, all = 0;
+    for (int d = 0; d < DUNGEON_COUNT; d++) {
+        Dungeon dungeon;
+        dungeon_load(&dungeon, &rom, d);
+        const Warp in = { .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = dungeon.start, .x = 0x78, .y = 0xA0 };
+        bool seen[MAZE_CELLS] = { false };
+        for (int i = 0; i < 200; i++) {
+            game_start(&g, &rom);
+            game_enter(&g, &rom, in);
+            for (int k = 0; k < i % 7; k++) game_step(&g, &rom, 0);
+            if (i & 1) g.room.id = ROOM_MAZE_SHOP; /* it works there too */
+            check(read_scroll() && chest_here(&g) && !carried_count(&g.inv), "the scroll finds a chest");
+            first_cells += !seen[g.map.cell];
+            seen[g.map.cell] = true;
+        }
+        game_start(&g, &rom);
+        game_enter(&g, &rom, in);
+        for (int left = chests_left(), before = -1; left > 0; left--) {
+            all++;
+            check(read_scroll() && chest_here(&g) && g.map.cell != before, "on to the next chest");
+            before = g.map.cell;
+            bool open = true;
+            for (int corner = 0; corner < 4; corner++) open &= g.room.terrain[game_tile_under(&g, corner)] == TERRAIN_FLOOR;
+            check(open, "room to stand at a chest");
+            for (int i = 0; i < 10; i++) game_step(&g, &rom, 0);
+            hit_at_once += g.hp < g.hp_max;
+            if (left > 1) {
+                check(read_scroll() && chest_here(&g) && g.map.cell != before, "from an unbroken chest to another");
+                before = g.map.cell;
+            } else {
+                check(!read_scroll() && g.map.cell == before && g.leaving == LEAVE_NO, "the scroll is not wasted at the last chest");
+            }
+            enemies_clear(&g);
+            for (int i = 0; i < 100 && chest_here(&g); i++) {
+                g.hp = g.hp_max;
+                game_step(&g, &rom, BTN_UP | (i & 8 ? BTN_A : 0));
+            }
+            check(!chest_here(&g) && chests_left() == left - 1, "a blow from there breaks the chest");
+        }
+        check(read_scroll() && g.leaving != LEAVE_NO, "the scroll takes him out when no chest is left");
+        for (int i = 0; i < 300 && g.room.id == ROOM_MAZE; i++) game_step(&g, &rom, 0);
+        static Game out;
+        out = g;
+        game_enter(&out, &rom, dungeon.out);
+        check(g.room.id == dungeon.out.room && g.room.id != ROOM_MAZE && g.x == out.x && g.y == out.y && g.screen == out.screen, "to where the way out leads");
+    }
+    printf("the Blue Scroll: %d chests, %d different ones in 2000 tries, hit within 10 steps at %d\n", all, first_cells, hit_at_once);
+    game_start(&g, &rom);
+    check(read_scroll() && g.room.id == ROOM_START && g.leaving == LEAVE_NO, "the scroll is wasted outside a dungeon");
 }
 
 static void check_red_scroll(void) {
@@ -484,6 +554,7 @@ int main(int argc, char **argv) {
     check_necklace_shown();
     check(loss(ITEM_NONE) == 20 && loss(ITEM_BLUE_NECKLACE) == 0 && loss(ITEM_GREEN_NECKLACE) == 12 && loss(ITEM_AGATE_NECKLACE) == 19, "the necklaces");
     check_cells();
+    check_chest_scroll();
     check_red_scroll();
     check_treasures();
     check_bar();

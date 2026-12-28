@@ -116,7 +116,7 @@ static void try_here(void) {
     again.extra = game.extra;
     again.undone = game.undone;
     if (!check(save_load(&again, &rom, data, sizeof data), "a save can be loaded")) return;
-    check(again.own_slot == game.own_slot && again.played == game.played && again.seed == 77 && again.new_art && again.undone == game.undone, "loading keeps the switches");
+    check(again.own_slot == game.own_slot && again.played == game.played && again.seed == 77 && again.new_art && !memcmp(&again.undone, &game.undone, sizeof game.undone), "loading keeps the switches");
 
     before = game;
     Warp in = game.entered;

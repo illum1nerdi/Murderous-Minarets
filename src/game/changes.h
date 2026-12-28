@@ -2,6 +2,7 @@
  * says how to add one; the debug console flips them. */
 #pragma once
 #include <stdbool.h>
+#include <stdint.h>
 
 struct Game;
 
@@ -18,6 +19,9 @@ typedef struct {
     const char *name, *help;
     ChangeGroup group;
 } ChangeInfo;
+
+/* A bit for each Change. */
+typedef struct { uint64_t bits[2]; } ChangeBits;
 
 extern const ChangeInfo change_info[CHANGE_COUNT];
 extern const char *const change_group_name[GROUP_COUNT];

@@ -1,6 +1,7 @@
 #include "inventory.h"
 
 #include "bells.h"
+#include "chests.h"
 #include "finds.h"
 #include "game.h"
 #include "world.h"
@@ -80,6 +81,37 @@ static void go_to_cell(Game *g, const Rom *rom, int cell) {
     game_enter(g, rom, warp);
 }
 
+/* The Blue Scroll goes to the dungeon's chests, unless they or that are switched off. */
+static bool scroll_finds_chests(const Game *g) {
+    return change_on(g, CHANGE_CHEST_SCROLL) && !g->map.no_chests;
+}
+
+/* The unbroken chests of the dungeon he is in, but for one in his own cell. The cell of the
+ * one with this number goes to *cell. */
+static int chests_elsewhere(const Game *g, int number, int *cell) {
+    int count = 0;
+    for (int i = 0; i < MAZE_CELLS; i++)
+        if (i != g->map.cell && map_chest(&g->map, i) && count++ == number) *cell = i;
+    return count;
+}
+
+/* To a chest, or out of the dungeon as by its way out when none is left. */
+static void go_to_chest(Game *g, const Rom *rom) {
+    if (g->room.id != ROOM_MAZE && g->room.id != ROOM_MAZE_SHOP) return;
+    int cell = 0;
+    const int count = chests_elsewhere(g, -1, &cell);
+    if (!count) {
+        Dungeon dungeon;
+        dungeon_load(&dungeon, rom, g->map.dungeon);
+        game_leave(g, dungeon.out);
+        return;
+    }
+    const uint32_t mixed = (g->seed + g->clock) * 1103515245u + 12345u;
+    chests_elsewhere(g, (int)((mixed >> 16) % (unsigned)count), &cell);
+    /* Below the chest, where he can strike it at once. */
+    game_enter(g, rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = g->map.dungeon, .cell = (uint8_t)cell, .x = 0x78, .y = 0xA8 });
+}
+
 uint16_t coins_most(const Game *g) {
     return change_on(g, CHANGE_PURSE) ? COINS_MAX : COINS_MAX_ORIGINAL;
 }
@@ -98,7 +130,10 @@ static void take_effect(Game *g, const Rom *rom, int item) {
     case ITEM_GREEN_CRYSTAL: inv->spell[SPELL_FREEZE] = 1; break;
     case ITEM_ORANGE_CRYSTAL: inv->orange_crystal = true; break;
     case ITEM_RED_CRYSTAL: go_to_cell(g, rom, LAST_CELL); break;
-    case ITEM_BLUE_SCROLL: go_to_cell(g, rom, g->clock); break;
+    case ITEM_BLUE_SCROLL:
+        if (scroll_finds_chests(g)) go_to_chest(g, rom);
+        else go_to_cell(g, rom, g->clock);
+        break;
     case ITEM_GREEN_SCROLL: game_leave(g, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0x3C, .screen = 1 }); break;
     case ITEM_ORANGE_SCROLL: game_leave(g, (Warp){ .mode = MODE_WIDE, .room = 0x00, .spawn = 0x16, .screen = 1 }); break;
     case ITEM_RED_SCROLL:
@@ -125,6 +160,7 @@ bool item_use(Game *g, const Rom *rom, int slot) {
     if (change_on(g, CHANGE_NO_WASTE) && (item == ITEM_EVIL_BELL || item == ITEM_RED_NECKLACE)) return false;
     if (change_on(g, CHANGE_DEATH_SAVE) && item == ITEM_RED_NECKLACE) return false; /* it works by itself */
     if (change_on(g, CHANGE_BLUE_CRYSTAL) && item == ITEM_BLUE_CRYSTAL && !enemies_in_crystals_reach(g)) return false;
+    if (item == ITEM_BLUE_SCROLL && scroll_finds_chests(g) && chest_here(g) && !chests_elsewhere(g, -1, &(int){ 0 })) return false; /* he is at the last one */
     if (gear_compare(g, item) != GEAR_BETTER) return false;
     item_drop(g, slot);
     if (place >= 0) g->inv.worn[place] = (uint8_t)item;

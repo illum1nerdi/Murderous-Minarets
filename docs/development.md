@@ -470,6 +470,10 @@ it: it breaks, and he has half his health back, safe for 3 seconds. If he fell o
 into the room. While he carries one it shows at the end of a shorter health bar (`deathsave`). Spells that wear off take the bells' place
 in the status bar with the seconds they have left, three at most (`timers`).
 
+The Blue Scroll takes him to a random unbroken chest of the dungeon, just below it, and once all are broken to where
+the way out leads (`chestscroll`). The original's takes him to any room, as ours does with `chests` off. It works in a
+dungeon's shop too, and can't be used up at the last chest. Every dungeon has chests.
+
 A helmet, shield, armor, sword or pair of gloves only goes on if it is better than what he wears
 (`bettergear`); in the original the last one put on counts. `gear_compare` ranks them by kind, not by the
 defense they add up to: that is a table of combinations, and in a few without armor the lesser piece
