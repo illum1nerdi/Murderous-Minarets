@@ -112,8 +112,9 @@ void render_game(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
             const Cell at = game_cell(g, x, y);
             const int px = (room->mode == MODE_TALL ? x : x + g->scroll) & 7, py = (room->mode == MODE_TALL ? y + g->scroll : y) & 7;
             const int c = pattern(room, 0x1000u + room->tile[at.row][at.col] * 16u, px, py);
-            if (c && c == g->flash) out[y][x] = g->flash_color;
-            else if (new_room[at.col / SCREEN_COLS]) out[y][x] = (*new_room[at.col / SCREEN_COLS])[at.row * 8 + py][at.col % SCREEN_COLS * 8 + px];
+            const int screen = at.col / SCREEN_COLS;
+            if (c && c == g->flash && (!new_room[screen] || scenery_flashes(screen, at.row, at.col % SCREEN_COLS))) out[y][x] = g->flash_color;
+            else if (new_room[screen]) out[y][x] = (*new_room[screen])[at.row * 8 + py][at.col % SCREEN_COLS * 8 + px];
             else out[y][x] = room->palette[c ? room->palette_of[at.row / 2][at.col / 2] * 4 + c : 0];
         }
     }

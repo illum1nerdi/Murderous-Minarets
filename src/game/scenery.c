@@ -938,6 +938,11 @@ static int difference(int a, int b) {
     return sum + light / 10 * (light / 10) / 100 * 169;
 }
 
+static uint8_t used[ROOM_SCREENS][SCREEN_ROWS][SCREEN_COLS]; /* the palette each tile got */
+static bool only_grass_flashes;
+
+bool scenery_flashes(int screen, int row, int col) { return !only_grass_flashes || used[screen][row][col] == GRASS; }
+
 static void choose_palettes(const Canvas *c, SceneryScreen *out) {
     int miss[4][4][4]; /* a palette's and level's color, shown with another palette */
     uint8_t best[4][4][4];
@@ -963,6 +968,7 @@ static void choose_palettes(const Canvas *c, SceneryScreen *out) {
                 }
             }
             const int screen = c->h > SCREEN_H ? c->h / SCREEN_H - 1 - row / SCREEN_ROWS : col / SCREEN_COLS;
+            used[screen][row % SCREEN_ROWS][col % SCREEN_COLS] = (uint8_t)palette;
             for (int i = 0; i < 64; i++) {
                 const int x = col * 8 + i % 8, y = row * 8 + i / 8;
                 out[screen][y % SCREEN_H][x % VIEW_W] = best[AT(palette, x, y)][AT(level, x, y)][palette];
@@ -983,6 +989,7 @@ const SceneryScreen *scenery_screen(const Room *room, int screen, uint8_t clock)
         kept = *room;
         memset(done, 0, sizeof done);
     }
+    only_grass_flashes = style == &yard;
     const int frame = clock >> 3 & (FRAMES - 1);
     if (!done[frame]) {
         canvas.room = room;

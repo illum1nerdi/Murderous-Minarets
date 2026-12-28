@@ -11,3 +11,7 @@ typedef uint8_t SceneryScreen[SCREEN_ROWS * 8][VIEW_W];
  * picks one of the pictures that make fire and water move. The result is kept until the
  * room changes, so asking again costs little. */
 const SceneryScreen *scenery_screen(const Room *room, int screen, uint8_t clock);
+
+/* Whether the original's flashing colors reach a tile of the picture asked for last. In the
+ * courtyard only the grass flashes, not what stands on it. */
+bool scenery_flashes(int screen, int row, int col);
