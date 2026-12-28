@@ -130,7 +130,7 @@ slays enemies in every dungeon, checks the odds, takes both and checks what the 
 
 The camera keeps the prince a third of the way in from the edge behind him, so two thirds
 of the picture lie ahead. When he turns around it waits a moment, so that taps don't sway
-it, and then glides over in about half a second. It does the same up and down in the
+it, and then glides over in a little over a second. It does the same up and down in the
 towers, where it waits longer. It stops at the ends of a room. The numbers are at the top
 of `src/game/camera.h`. It moves at most 4 pixels a frame. The original loads at most one
 column of 30 tiles in a frame, which would allow 8.

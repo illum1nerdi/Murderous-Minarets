@@ -10,15 +10,20 @@ struct Game;
  * goes to and fro on them in a fight. */
 enum { WALKING = 3, TURN_ACROSS = 24, TURN_ALONG = 60 };
 
-/* His place on the screen by the way he looks, and the most pixels the camera moves in
- * a step. The NES can draw one new column or row of tiles in a frame, as the original
- * does, so 8 is as far as it could go. */
-enum { AHEAD_RIGHT = 77, AHEAD_LEFT = 163, AHEAD_DOWN = 69, AHEAD_UP = 139, GLIDE_MOST = 4 };
+/* His place on the screen by the way he looks. */
+enum { AHEAD_RIGHT = 77, AHEAD_LEFT = 163, AHEAD_DOWN = 69, AHEAD_UP = 139 };
+
+/* How fast it glides over, in PARTS of a pixel a step, besides keeping up with his walk;
+ * and the most pixels it moves in a step in all. The NES can draw one new column or row of
+ * tiles in a frame, as the original does, so 8 is as far as that could go. */
+enum { PARTS = 16, GLIDE_SPEED = 24, MOVE_MOST = 4 };
 
 typedef struct {
     unsigned char look;  /* 0: not known yet; 1: right or down; 2: left or up */
     unsigned char turn;  /* counts up while he faces the other way */
-    unsigned char speed; /* pixels in the last step */
+    unsigned char speed; /* of the glide, in PARTS */
+    unsigned char part;  /* PARTS left over from the last step */
+    unsigned char at;    /* his place on the screen after it */
 } CameraAxis;
 
 /* Forgets where he looked, in a new room. */
