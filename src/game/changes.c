@@ -8,7 +8,7 @@ const ChangeInfo change_info[CHANGE_COUNT] = {
 #undef CHANGE
 };
 
-const char *const change_group_name[GROUP_COUNT] = { "LOOK", "MAPS", "RULES", "ORIGINAL'S BUGS, FIXED" };
+const char *const change_group_name[GROUP_COUNT] = { "LOOK", "MUSIC", "MAPS", "RULES", "ORIGINAL'S BUGS, FIXED" };
 
 _Static_assert(CHANGE_COUNT <= 64, "Game.undone has a bit for each");
 
@@ -33,4 +33,28 @@ void change_set(Game *g, Change change, bool on) {
 
 void change_set_all(Game *g, bool on) {
     for (int i = 0; i < CHANGE_COUNT; i++) change_set(g, (Change)i, on);
+}
+
+static bool belongs(int change, Modern modern) {
+    switch (change) {
+    case CHANGE_CRT: case CHANGE_SAVE: case CHANGE_WORLD_MAP: case CHANGE_DUNGEON_MAP: return false;
+    default: break;
+    }
+    const ChangeGroup group = change_info[change].group;
+    return modern == (group == GROUP_LOOK ? MODERN_GRAPHICS : group == GROUP_MUSIC ? MODERN_MUSIC : MODERN_GAMEPLAY);
+}
+
+ModernState modern_state(const Game *g, Modern modern) {
+    bool on = false, off = false;
+    for (int i = 0; i < CHANGE_COUNT; i++) {
+        if (!belongs(i, modern)) continue;
+        if (change_on(g, (Change)i)) on = true;
+        else off = true;
+    }
+    return on && off ? MODERN_PARTLY : on ? MODERN_ON : MODERN_OFF;
+}
+
+void modern_set(Game *g, Modern modern, bool on) {
+    for (int i = 0; i < CHANGE_COUNT; i++)
+        if (belongs(i, modern)) change_set(g, (Change)i, on);
 }

@@ -16,6 +16,7 @@ typedef struct {
     SDL_FPoint middle;  /* of the stick, while a thumb is on it */
     uint8_t pressed;    /* went down since the last step */
     bool tapped;        /* the picture was touched; whoever uses it clears it */
+    SDL_FPoint tap;     /* where, in pixels */
     bool wants_console; /* likewise */
     float w, h;
     SDL_FRect safe; /* what no camera covers */

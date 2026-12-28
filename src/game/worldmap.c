@@ -9,7 +9,7 @@
 #endif
 
 enum { SHOWN = 24, HIDDEN = 12, NAME_ROW = 2, NAME_MAX = 18, SCROLL_SPEED = 3, ARROW_UP = 39, ARROW_DOWN = 40, ARROW_COL = 28 };
-enum { PANEL_H = WORLDMAP_PANEL_ROWS * 8, WINDOW_H = VIEW_H - PANEL_H, SCROLL_MAX = WORLDMAP_ROWS * 8 - WINDOW_H, PANEL_PALETTE = 3 };
+enum { PANEL_H = TABS_H + WORLDMAP_PANEL_ROWS * 8, WINDOW_H = VIEW_H - PANEL_H, SCROLL_MAX = WORLDMAP_ROWS * 8 - WINDOW_H, PANEL_PALETTE = 3 };
 
 /* As drawn by tools/art/worldmap.py. */
 enum {
@@ -84,7 +84,7 @@ void worldmap_text(const char *text, int x, int y, uint8_t out[VIEW_H][VIEW_W]) 
 static void draw_name(const char *name, uint8_t out[VIEW_H][VIEW_W]) {
     int length = 0;
     while (name[length] && length < NAME_MAX) length++;
-    for (int i = 0; i < length; i++) draw_tile((16 - length / 2 + i) * 8, NAME_ROW * 8, letter(name[i]), PANEL_PALETTE, 0, out);
+    for (int i = 0; i < length; i++) draw_tile((16 - length / 2 + i) * 8, TABS_H + NAME_ROW * 8, letter(name[i]), PANEL_PALETTE, 0, out);
 }
 
 static void draw_marker(WorldmapSpot at, uint8_t out[VIEW_H][VIEW_W]) {
@@ -130,10 +130,10 @@ void render_worldmap(const Game *g, const WorldmapView *view, uint8_t out[VIEW_H
     if (at.x >= 0 && view->clock % (SHOWN + HIDDEN) < SHOWN) draw_marker(at, out);
 
     for (int cell = 0; cell < WORLDMAP_PANEL_ROWS * 32; cell++)
-        draw_tile(cell % 32 * 8, cell / 32 * 8, worldmap_panel[cell], PANEL_PALETTE, 0, out);
+        draw_tile(cell % 32 * 8, TABS_H + cell / 32 * 8, worldmap_panel[cell], PANEL_PALETTE, 0, out);
     /* Arrows while there is more to see that way. */
-    if (view->scroll > 0) draw_tile(ARROW_COL * 8, 12, ARROW_UP, PANEL_PALETTE, 0, out);
-    if (view->scroll < SCROLL_MAX) draw_tile(ARROW_COL * 8, 20, ARROW_DOWN, PANEL_PALETTE, 0, out);
+    if (view->scroll > 0) draw_tile(ARROW_COL * 8, TABS_H + 12, ARROW_UP, PANEL_PALETTE, 0, out);
+    if (view->scroll < SCROLL_MAX) draw_tile(ARROW_COL * 8, TABS_H + 20, ARROW_DOWN, PANEL_PALETTE, 0, out);
 
     const int room = g->room.id;
     int area = world_area(room);

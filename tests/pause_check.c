@@ -1,0 +1,320 @@
+/* Plays the pause screen with buttons: the row across its top, the pages behind it, every
+ * option, what is remembered of them, and that all their words fit.
+ *
+ * usage: pause_check ROM EMPTY_FOLDER
+ * Writes pictures there: the pages as they are, and one through each of the television's cables. */
+#include "game/pause.h"
+#include "game/world.h"
+#include "platform/settings.h"
+#include "platform/signal.h"
+
+#include <SDL3/SDL.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "game/colors.h"
+
+static Rom rom;
+static Game g;
+static Menu m = { .look = &menu_look_ledger };
+static Pause p;
+static Display d = { .signal = SIGNAL_RCA, .window = 4, .window_w = 1170, .window_h = 960, .windows = true, .window_most = 5 };
+static uint8_t view[VIEW_H][VIEW_W];
+static const char *folder;
+static int problems;
+
+static void check(bool ok, const char *what) {
+    if (ok) return;
+    printf("FAIL %s\n", what);
+    problems++;
+}
+
+static void write_picture(const char *name, uint32_t *pixels, int w) {
+    char path[600];
+    SDL_snprintf(path, sizeof path, "%s/%s.png", folder, name);
+    SDL_Surface *s = SDL_CreateSurfaceFrom(w, VIEW_H, SDL_PIXELFORMAT_XRGB8888, pixels, w * 4);
+    check(s && SDL_SavePNG(s, path), path);
+    SDL_DestroySurface(s);
+}
+
+static void save(const char *name) {
+    static uint32_t pixels[VIEW_H][VIEW_W];
+    render_game(&g, &rom, view);
+    if (p.open) render_pause(&p, &m, &d, &g, &rom, view);
+    for (int y = 0; y < VIEW_H; y++)
+        for (int x = 0; x < VIEW_W; x++) pixels[y][x] = nes_color[view[y][x] & 63];
+    write_picture(name, pixels[0], VIEW_W);
+}
+
+static PauseAsk press(uint8_t buttons) {
+    const PauseAsk ask = pause_step(&p, &m, &d, &g, &rom, buttons, 0);
+    pause_step(&p, &m, &d, &g, &rom, 0, 0);
+    return ask;
+}
+
+static void turn(int way) { pause_step(&p, &m, &d, &g, &rom, 0, way); }
+
+static void begin(PauseTab tab) {
+    p = (Pause){ 0 };
+    pause_open(&p, &m, &g, tab);
+    pause_step(&p, &m, &d, &g, &rom, BTN_START | BTN_SELECT, 0); /* still down from opening it */
+    pause_step(&p, &m, &d, &g, &rom, 0, 0);
+    check(p.open && p.tab == tab, "it opens on that page, and stays open");
+}
+
+static bool at(PauseTab tab, bool on_row) { return p.open && p.tab == tab && p.on_row == on_row && (m.open == MENU_STATUS) == (tab == TAB_INV); }
+
+static void check_row(void) {
+    begin(TAB_INV);
+    check(at(TAB_INV, false) && m.place == 0, "Start is ready to choose an item, as before");
+    save("inventory");
+    press(BTN_DOWN);
+    press(BTN_UP);
+    check(at(TAB_INV, false) && m.place == 0, "up goes back to the first row of items");
+    press(BTN_UP);
+    check(at(TAB_INV, true) && m.away, "and then to the buttons");
+    save("inventory-row");
+    press(BTN_LEFT);
+    check(at(TAB_INV, true), "there is nothing left of it");
+    press(BTN_DOWN);
+    check(at(TAB_INV, false) && !m.away && m.place == 0, "down goes back in, and no further");
+    press(BTN_UP);
+    press(BTN_RIGHT);
+    check(at(TAB_MAP, true), "right is the map");
+    save("map");
+    press(BTN_RIGHT);
+    check(at(TAB_OPTS, true), "then the options");
+    save("options-row");
+    press(BTN_RIGHT);
+    check(at(TAB_SAVE, true), "then the save page");
+    save("save-row");
+    press(BTN_RIGHT);
+    check(at(TAB_SAVE, true), "and that is the last");
+    check(press(BTN_A) == PAUSE_NOTHING && at(TAB_SAVE, false), "A goes in, and does not save yet");
+    save("save");
+    check(press(BTN_A) == PAUSE_SAVE, "A saves");
+    pause_note(&p, SAVE_NOTE_REPLACE);
+    save("save-replace");
+    press(BTN_UP);
+    check(at(TAB_SAVE, true) && p.note == SAVE_NOTE_NONE, "going away is a no");
+    press(BTN_SELECT);
+    check(at(TAB_MAP, true), "Select goes to the map");
+    check(press(BTN_B) == PAUSE_SAVE && p.open, "where B saves");
+    const int scroll = p.map.scroll;
+    press(BTN_UP | BTN_RIGHT);
+    check(at(TAB_MAP, true) && p.map.scroll < scroll, "a slanted push scrolls the map and turns no page");
+    press(BTN_LEFT);
+    check(at(TAB_INV, true), "left of the map are the items");
+    turn(1), turn(1);
+    check(at(TAB_OPTS, true), "the shoulder buttons turn the page");
+    press(BTN_DOWN);
+    turn(-1);
+    check(at(TAB_MAP, true), "from inside one too");
+    press(BTN_SELECT);
+    check(!p.open && !m.open, "Select closes the map");
+    begin(TAB_OPTS);
+    p.on_row = true;
+    press(BTN_B);
+    check(!p.open, "B closes it from the buttons");
+    begin(TAB_INV);
+    press(BTN_START);
+    check(!p.open && !m.open, "Start closes it");
+    for (int x = 0; x < VIEW_W; x++) check(tab_at(x, 30) < 0 && tab_at(x, 10) == (x < 8 ? -1 : x < 248 ? (x - 8) / 60 : -1), "a finger finds the buttons");
+}
+
+static void check_items(void) {
+    begin(TAB_INV);
+    item_take(&g, ITEM_BLUE_NECKLACE);
+    press(BTN_A);
+    check(!p.open && !m.open && g.inv.spell[SPELL_BLUE_NECKLACE] == 1, "a spell closes the whole screen");
+    g.leaving = LEAVE_FADE;
+    p.open = false;
+    pause_open(&p, &m, &g, TAB_INV);
+    check(!p.open, "no inventory on the way out of a room");
+    begin(TAB_MAP);
+    press(BTN_LEFT);
+    check(at(TAB_MAP, true), "nor from the map");
+    g.leaving = LEAVE_NO;
+    change_set(&g, CHANGE_SAVE, false);
+    change_set(&g, CHANGE_WORLD_MAP, false);
+    begin(TAB_OPTS);
+    save("no-map-no-save");
+    turn(1);
+    check(at(TAB_OPTS, false), "a page that is switched off is passed over");
+    turn(-1);
+    check(at(TAB_INV, true), "both ways");
+    change_set_all(&g, true);
+}
+
+static void check_options(void) {
+    begin(TAB_OPTS);
+    save("options");
+    for (int i = 0; i < OPTION_COUNT; i++) {
+        check((int)p.option == i, "down goes through all of them");
+        press(BTN_DOWN);
+    }
+    check(p.option == OPTION_GAMEPLAY, "and stops at the last");
+    check(press(BTN_A) == PAUSE_OPTION && modern_state(&g, MODERN_GAMEPLAY) == MODERN_OFF, "modern gameplay off");
+    check(!change_on(&g, CHANGE_MINIMAP) && !change_on(&g, CHANGE_KEEP) && !change_on(&g, CHANGE_DOOR), "with the rules, the small map and the fixes");
+    check(change_on(&g, CHANGE_SAVE) && change_on(&g, CHANGE_WORLD_MAP) && change_on(&g, CHANGE_DUNGEON_MAP), "but the pages stay");
+    check(change_on(&g, CHANGE_NEW_MUSIC) && change_on(&g, CHANGE_BAR), "and the rest is not touched");
+    press(BTN_UP);
+    press(BTN_LEFT);
+    check(modern_state(&g, MODERN_MUSIC) == MODERN_OFF && !change_on(&g, CHANGE_NEW_MUSIC) && !change_on(&g, CHANGE_TUNES), "modern music off");
+    press(BTN_UP);
+    press(BTN_RIGHT);
+    check(modern_state(&g, MODERN_GRAPHICS) == MODERN_OFF && !g.new_art && !change_on(&g, CHANGE_BAR) && change_on(&g, CHANGE_CRT), "modern graphics off, and the CRT is its own");
+    save("options-off");
+    change_set(&g, CHANGE_WALK, true);
+    check(modern_state(&g, MODERN_GRAPHICS) == MODERN_PARTLY, "a switch of the console makes it partly");
+    save("options-partly");
+    press(BTN_A);
+    check(modern_state(&g, MODERN_GRAPHICS) == MODERN_ON, "and then it goes on");
+    modern_set(&g, MODERN_MUSIC, true);
+    modern_set(&g, MODERN_GAMEPLAY, true);
+    for (int i = 0; i < CHANGE_COUNT; i++) check(change_on(&g, (Change)i), "the three together are all switches");
+
+    press(BTN_UP);
+    check(p.option == OPTION_WINDOW, "the window's size");
+    press(BTN_RIGHT);
+    check(d.window == 5, "a larger one");
+    press(BTN_RIGHT);
+    check(d.window == 2, "round to the smallest");
+    press(BTN_LEFT);
+    check(d.window == 5, "and back");
+    d.window = 0, d.window_w = 1000, d.window_h = 700;
+    save("options-own-window");
+    press(BTN_RIGHT);
+    check(d.window == 3, "from his own size up");
+    d.window = 0;
+    press(BTN_LEFT);
+    check(d.window == 2, "or down");
+    d.window = 0, d.window_w = 300, d.window_h = 200;
+    press(BTN_LEFT);
+    check(d.window == 2, "never below the smallest");
+    press(BTN_UP);
+    press(BTN_A);
+    check(d.fullscreen && !option_there(&d, &g, OPTION_WINDOW), "full screen has no size");
+    save("options-fullscreen");
+    press(BTN_DOWN);
+    check(p.option == OPTION_GRAPHICS, "which is passed over");
+    press(BTN_UP);
+    press(BTN_A);
+    press(BTN_UP);
+    check(p.option == OPTION_SIGNAL && d.signal == SIGNAL_RCA, "the signal");
+    press(BTN_LEFT);
+    check(d.signal == SIGNAL_RF, "RF is left of it");
+    press(BTN_LEFT);
+    check(d.signal == SIGNAL_RGB, "round to RGB");
+    press(BTN_UP);
+    press(BTN_A);
+    press(BTN_DOWN);
+    check(p.option == OPTION_FULLSCREEN && !change_on(&g, CHANGE_CRT), "without the CRT there is no signal");
+    save("options-no-crt");
+    press(BTN_UP);
+    press(BTN_A);
+    press(BTN_UP);
+    check(at(TAB_OPTS, true), "up from the first goes to the buttons");
+    press(BTN_DOWN);
+    d.windows = false;
+    save("options-phone");
+    press(BTN_DOWN);
+    press(BTN_DOWN);
+    check(p.option == OPTION_GRAPHICS, "a phone has no window");
+    d.windows = true;
+}
+
+static void check_words(void) {
+    static uint8_t second[VIEW_H][VIEW_W];
+    for (int i = 0; i < OPTION_COUNT; i++)
+        for (int value = 0; value < 4; value++) {
+            char text[OPTION_TEXT_MAX];
+            option_text(&d, &g, (Option)i, text);
+            check(strlen(text) <= 10, text);
+            render_options(&d, &g, (Option)i, false, view);
+            /* The explanation has two lines; the third would be in the one below. */
+            memcpy(second, view, sizeof second);
+            for (int y = 27 * 8; y < 28 * 8; y++)
+                for (int x = 16; x < 240; x++) check(second[y][x] == 0x0F, "an explanation is too long");
+            option_change(&d, &g, (Option)i, 1);
+        }
+    d.windows = true, d.fullscreen = false, d.window = 4;
+    change_set_all(&g, true);
+}
+
+static void check_kept(void) {
+    char path[600];
+    SDL_snprintf(path, sizeof path, "%s/options.txt", folder);
+    settings_at(path);
+    Settings s = settings_load();
+    const Settings usual = SETTINGS_USUAL;
+    check(memcmp(&s, &usual, sizeof s) == 0, "the usual ones without a file");
+    for (int n = 0; n < 64; n++) {
+        Settings out;
+        memset(&out, 0, sizeof out);
+        out.crt = n & 1, out.fullscreen = n & 2, out.signal = (SignalQuality)(n / 4 % SIGNAL_COUNT), out.window = WINDOW_LEAST + n % (WINDOW_MOST - 1);
+        for (int i = 0; i < MODERN_COUNT; i++) out.modern[i] = n >> (3 + i) & 1;
+        settings_store(&out);
+        s = settings_load();
+        bool same = s.crt == out.crt && s.fullscreen == out.fullscreen && s.signal == out.signal && s.window == out.window;
+        for (int i = 0; i < MODERN_COUNT; i++) same &= s.modern[i] == out.modern[i];
+        check(same, "they come back as they were");
+    }
+    static const char nonsense[] = "crt\n=\nsignal=blue\nwindow=400\ncrt=perhaps\n\nmodern music=off";
+    SDL_SaveFile(path, nonsense, sizeof nonsense - 1);
+    s = settings_load();
+    check(s.crt && s.signal == SIGNAL_RCA && s.window == WINDOW_USUAL && !s.modern[MODERN_MUSIC] && s.modern[MODERN_GRAPHICS], "nonsense is passed over");
+    SDL_RemovePath(path);
+}
+
+static void draw_signals(void) {
+    static uint32_t out[VIEW_H][SIGNAL_W];
+    static const char *const name[SIGNAL_COUNT] = { "signal-rf", "signal-rca", "signal-svhs", "signal-rgb" };
+    begin(TAB_OPTS);
+    render_pause(&p, &m, &d, &g, &rom, view);
+    signal_decode(view, SIGNAL_RF, 0, out[0], sizeof out[0]);
+    write_picture("signal-rf-options", out[0], SIGNAL_W);
+    p.open = false;
+    render_game(&g, &rom, view);
+    double light[SIGNAL_COUNT][3] = { { 0 } };
+    for (int i = 0; i < SIGNAL_COUNT; i++) {
+        const Uint64 before = SDL_GetTicksNS();
+        for (unsigned tick = 0; tick < 30; tick++) signal_decode(view, (SignalQuality)i, tick, out[0], sizeof out[0]);
+        printf("%s: %.2f ms a picture\n", name[i], (double)(SDL_GetTicksNS() - before) / 30e6);
+        for (int y = 0; y < VIEW_H; y++)
+            for (int x = 0; x < SIGNAL_W; x++)
+                for (int c = 0; c < 3; c++) light[i][c] += (out[y][x] >> (16 - c * 8) & 255) / (double)(VIEW_H * SIGNAL_W);
+        write_picture(name[i], out[0], SIGNAL_W);
+        for (int c = 0; c < 3; c++) check(SDL_fabs(light[i][c] - light[0][c]) < 9, "a cable makes the picture brighter or another color");
+    }
+}
+
+int main(int argc, char **argv) {
+    static uint8_t image[16 + ROM_PRG_SIZE + 1];
+    FILE *f = argc > 2 ? fopen(argv[1], "rb") : NULL;
+    if (!f) return fprintf(stderr, "usage: pause_check ROM EMPTY_FOLDER\n"), 2;
+    const size_t size = fread(image, 1, sizeof image, f);
+    fclose(f);
+    const char *error;
+    if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
+    folder = argv[2];
+    g.new_art = true;
+    game_start(&g, &rom);
+    for (int i = 0; i < 3; i++) game_step(&g, &rom, 0);
+    check_row();
+    check_items();
+    check_options();
+    check_words();
+    check_kept();
+    draw_signals();
+    game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = 0x77, .x = 0x78, .y = 0x87 });
+    g.map.dungeon_maps = g.map.compasses = 0x3FF;
+    for (int i = 0; i < 3; i++) game_step(&g, &rom, 0);
+    begin(TAB_MAP);
+    check(p.dungeon_map, "in a dungeon its own map comes first");
+    save("dungeon");
+    press(BTN_A);
+    check(!p.dungeon_map && p.open, "and A goes to the world's");
+    printf("%d problems\n", problems);
+    return problems > 0;
+}

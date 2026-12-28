@@ -148,7 +148,10 @@ void touch_release(Touch *t) {
 static void finger_down(Touch *t, const SDL_TouchFingerEvent *e, float x, float y) {
     const int control = control_at(t, x, y);
     t->shown = true;
-    if (control == PICTURE) t->tapped = true;
+    if (control == PICTURE) {
+        t->tapped = true;
+        t->tap = (SDL_FPoint){ x, y };
+    }
     if (control == DEBUG) t->wants_console = true;
     if (control == NOTHING || control == PICTURE || control == DEBUG) return;
     int place = -1;

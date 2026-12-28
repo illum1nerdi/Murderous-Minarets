@@ -1,0 +1,20 @@
+/* What he chose on the Options page, kept from one start to the next in options.txt, in the
+ * player's own folder. The debug console's switches are not kept. */
+#pragma once
+#include "game/options.h"
+
+typedef struct {
+    bool crt, fullscreen;
+    SignalQuality signal;
+    int window;
+    bool modern[MODERN_COUNT];
+} Settings;
+
+#define SETTINGS_USUAL ((Settings){ .crt = true, .signal = SIGNAL_RCA, .window = WINDOW_USUAL, .modern = { true, true, true } })
+
+/* Keeps them there instead, for tests; NULL for the usual place. */
+void settings_at(const char *path);
+
+/* The usual ones in place of what is missing or makes no sense. */
+Settings settings_load(void);
+void settings_store(const Settings *settings);

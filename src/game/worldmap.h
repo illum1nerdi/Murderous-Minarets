@@ -6,6 +6,9 @@ typedef struct {
     int x, y; /* in the whole picture: the middle of the marker; x is -1 where the map has no place for it */
 } WorldmapSpot;
 
+/* The lines at the top that belong to the pause screen's row of buttons. */
+enum { TABS_H = 24 };
+
 /* Where a screen of a room lies on the picture. */
 WorldmapSpot worldmap_spot(const Map *map, int room, int screen);
 

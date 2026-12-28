@@ -48,9 +48,13 @@ void input_event(Input *input, const SDL_Event *event) {
     } else if (event->type == SDL_EVENT_KEY_DOWN && !event->key.repeat && !(event->key.mod & SDL_KMOD_ALT)) {
         for (size_t i = 0; i < key_count(input); i++)
             if (KEYS[i].key == event->key.scancode) input->pressed |= KEYS[i].button;
+        if (!input->typing && event->key.scancode == SDL_SCANCODE_Q) input->turned = -1;
+        if (!input->typing && event->key.scancode == SDL_SCANCODE_E) input->turned = 1;
     } else if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
         for (size_t i = 0; i < SDL_arraysize(PAD_BUTTONS); i++)
             if (PAD_BUTTONS[i].pad == event->gbutton.button) input->pressed |= PAD_BUTTONS[i].button;
+        if (event->gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) input->turned = -1;
+        if (event->gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) input->turned = 1;
     }
 }
 

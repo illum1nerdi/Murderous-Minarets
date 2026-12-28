@@ -12,7 +12,7 @@ typedef enum {
     CHANGE_COUNT
 } Change;
 
-typedef enum { GROUP_LOOK, GROUP_MAPS, GROUP_RULES, GROUP_FIXES, GROUP_COUNT } ChangeGroup;
+typedef enum { GROUP_LOOK, GROUP_MUSIC, GROUP_MAPS, GROUP_RULES, GROUP_FIXES, GROUP_COUNT } ChangeGroup;
 
 typedef struct {
     const char *name, *help;
@@ -28,6 +28,13 @@ bool change_on(const struct Game *game, Change change);
 
 void change_set(struct Game *game, Change change, bool on);
 void change_set_all(struct Game *game, bool on);
+
+/* The three options for players, each for many switches: LOOK but the CRT, MUSIC, and all the
+ * rest but the pause screen's own pages, so that he can still look at the map and save. */
+typedef enum { MODERN_GRAPHICS, MODERN_MUSIC, MODERN_GAMEPLAY, MODERN_COUNT } Modern;
+typedef enum { MODERN_OFF, MODERN_PARTLY, MODERN_ON } ModernState;
+ModernState modern_state(const struct Game *game, Modern modern);
+void modern_set(struct Game *game, Modern modern, bool on);
 
 /* Brings along what depends on the switches; after a Game has been cleared. */
 void change_refresh(struct Game *game);

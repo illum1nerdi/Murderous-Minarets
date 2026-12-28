@@ -25,6 +25,7 @@ typedef struct {
 typedef struct Menu {
     MenuKind open;
     const MenuLook *look;
+    bool away; /* the highlight is outside, on the pause screen's row of buttons */
     uint8_t place, say;
     uint8_t before, held; /* buttons of the last step, and for how long a direction */
     unsigned clock;       /* steps since it was opened */
@@ -34,6 +35,7 @@ extern const MenuLook menu_look_ledger;
 
 /* Start opens the status screen, and A the merchant's close to him. These do nothing at
  * a time when they can't be opened. */
+bool menu_may_open(const Game *game);
 void menu_open_status(Menu *menu, const Game *game);
 void menu_open_shop(Menu *menu, const Game *game);
 

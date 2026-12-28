@@ -10,9 +10,10 @@ typedef struct {
 enum { MERCHANT_COLORS = 7 };
 
 extern const uint8_t menu_palette[5][4];
-extern const uint16_t menu_ledger_name[30 * 32], menu_counter_name[30 * 32]; /* tiles with nothing filled in */
-extern const uint8_t menu_ledger_block[30 * 32], menu_counter_block[30 * 32]; /* and the palette of each */
-extern const uint16_t menu_font[2][96]; /* white, and gold for names; from the space on, as in ASCII */
+extern const uint16_t menu_ledger_name[30 * 32], menu_counter_name[30 * 32], menu_plain_name[30 * 32]; /* tiles with nothing filled in */
+extern const uint8_t menu_ledger_block[30 * 32], menu_counter_block[30 * 32], menu_plain_block[30 * 32]; /* and the palette of each */
+extern const uint16_t menu_font[3][96]; /* white, gold for names, and dim; from the space on, as in ASCII */
+extern const uint16_t menu_tabs[4][2][3 * 32]; /* the pause screen's row of buttons: by the chosen one, and whether the highlight is there */
 extern const MenuIcon menu_icon[ITEM_COUNT];
 extern const uint16_t menu_gauge[3][9]; /* left end, middle, right end; by pixels lit; in palette 1 */
 extern const uint16_t menu_bell[3][3]; /* by state: a whole bell and the two halves of the next; in palette 1 */

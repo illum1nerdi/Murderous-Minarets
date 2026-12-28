@@ -9,10 +9,15 @@
 
 enum { REPEAT_AFTER = 20, REPEAT_EVERY = 8, DIRECTIONS = BTN_UP | BTN_DOWN | BTN_LEFT | BTN_RIGHT };
 
+bool menu_may_open(const Game *g) {
+    if (g->leaving != LEAVE_NO || g->arriving || g->found_clock || g->hp == 0) return false;
+    return !g->ending && (g->bell_scene == BELL_NONE || g->bell_scene == BELL_HANGS);
+}
+
 static void open(Menu *m, const Game *g, MenuKind kind) {
-    if (g->leaving != LEAVE_NO || g->arriving || g->found_clock || g->hp == 0) return;
-    if (g->ending || (g->bell_scene != BELL_NONE && g->bell_scene != BELL_HANGS)) return;
+    if (!menu_may_open(g)) return;
     m->open = kind;
+    m->away = false;
     m->place = 0;
     m->say = SAY_NOTHING;
     m->before = 0xFF;

@@ -1,11 +1,8 @@
 /* Puts the game's picture on the window, as a CRT television or as plain pixels. */
 #pragma once
-#include "game/render.h"
+#include "game/options.h"
 
 #include <SDL3/SDL.h>
-
-/* How the console is wired to the television. */
-typedef enum { SIGNAL_RCA, SIGNAL_COUNT } SignalQuality;
 
 typedef struct {
     bool crt;
@@ -19,6 +16,7 @@ typedef struct {
     SDL_Renderer *renderer;
     SDL_Texture *plain, *signal, *glow, *glass;
     int glass_w, glass_h;
+    SDL_FRect area; /* where the last picture went, in pixels */
     SDL_Rect within; /* the part of the window it gets, in pixels; no width for all of it */
 } Screen;
 

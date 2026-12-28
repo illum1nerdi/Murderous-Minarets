@@ -8,6 +8,7 @@ enum { MAX_PADS = 8 };
 typedef struct {
     SDL_Gamepad *pads[MAX_PADS];
     bool typing;     /* the keyboard writes: only its arrows count as buttons */
+    int turned;      /* a shoulder button, or Q or E: 1 for the next page, -1 for the one before; whoever uses it clears it */
     uint8_t pressed; /* went down since the last step, so quick taps are never lost */
 } Input;
 

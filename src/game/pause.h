@@ -1,0 +1,53 @@
+/* The pause screen: four pages, and a row of buttons across the top that switches between
+ * them. Start opens it on the inventory and Select on the map; the game waits meanwhile.
+ *
+ * Up from the top of a page goes to the row. There Left and Right switch, and Down or A
+ * goes into the page. The map scrolls up and down, so there Left and Right switch at once. */
+#pragma once
+#include "menu.h"
+#include "options.h"
+#include "save.h"
+#include "worldmap.h"
+
+typedef enum { TAB_INV, TAB_MAP, TAB_OPTS, TAB_SAVE, TAB_COUNT } PauseTab;
+
+/* What only src/main.c can do. */
+typedef enum { PAUSE_NOTHING, PAUSE_SAVE, PAUSE_OPTION /* act on it, and remember it: see Pause.option */ } PauseAsk;
+
+typedef struct {
+    bool open;
+    PauseTab tab;
+    bool on_row; /* the highlight is on the row of buttons, as it always is with the map */
+    uint8_t before;
+    unsigned clock;
+    WorldmapView map;
+    bool dungeon_map; /* the dungeon's own map, not the world's */
+    Option option;    /* the highlighted one */
+    SaveNote note;    /* what the last try to save came to, */
+    int note_left;    /* and for how many more steps that is shown */
+} Pause;
+
+/* Whether a page can be opened now. */
+bool pause_there(const Game *game, PauseTab tab);
+
+/* Nothing happens if the page can't be opened. */
+void pause_open(Pause *pause, Menu *menu, const Game *game, PauseTab tab);
+void pause_close(Pause *pause, Menu *menu);
+
+/* Straight to a page, for a finger on its button. */
+void pause_go(Pause *pause, Menu *menu, Game *game, PauseTab tab);
+
+/* One step, with the buttons that are down. Turn is 1 or -1 for the next page or the one
+ * before, from wherever the highlight is, else 0. */
+PauseAsk pause_step(Pause *pause, Menu *menu, Display *display, Game *game, const Rom *rom, uint8_t buttons, int turn);
+
+/* What came of saving. */
+void pause_note(Pause *pause, SaveNote note);
+
+void render_pause(const Pause *pause, const Menu *menu, const Display *display, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
+
+/* The row alone, on the top TABS_H lines. */
+void render_tabs(PauseTab tab, bool on_row, const Game *game, uint8_t out[VIEW_H][VIEW_W]);
+
+/* The button at a place in the picture, or -1. */
+int tab_at(int x, int y);

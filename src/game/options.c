@@ -1,0 +1,112 @@
+#include "options.h"
+
+#include "menu_art.h"
+#include "menu_draw.h"
+
+#include <string.h>
+
+int window_width(int window) { return (VIEW_W * 8 * window + 3) / 7; }
+int window_height(int window) { return VIEW_H * window; }
+
+static Modern modern_of(Option option) { return (Modern)(MODERN_GRAPHICS + option - OPTION_GRAPHICS); }
+
+bool option_there(const Display *d, const Game *g, Option option) {
+    switch (option) {
+    case OPTION_SIGNAL: return change_on(g, CHANGE_CRT);
+    case OPTION_FULLSCREEN: return d->windows;
+    case OPTION_WINDOW: return d->windows && !d->fullscreen;
+    default: return true;
+    }
+}
+
+/* From a size of his own to the nearest one that way. */
+static int next_window(const Display *d, int way) {
+    int window = d->window;
+    if (!window) {
+        for (window = WINDOW_LEAST; window < d->window_most && window_height(window) < d->window_h; window++) {}
+        if (way < 0 && window > WINDOW_LEAST && window_height(window) >= d->window_h) window--;
+        return window;
+    }
+    window += way;
+    return window > d->window_most ? WINDOW_LEAST : window < WINDOW_LEAST ? d->window_most : window;
+}
+
+void option_change(Display *d, Game *g, Option option, int way) {
+    if (!option_there(d, g, option)) return;
+    g->effect = SOUND_MOVE;
+    switch (option) {
+    case OPTION_CRT: change_set(g, CHANGE_CRT, !change_on(g, CHANGE_CRT)); break;
+    case OPTION_SIGNAL: d->signal = (SignalQuality)((d->signal + SIGNAL_COUNT + way) % SIGNAL_COUNT); break;
+    case OPTION_FULLSCREEN: d->fullscreen = !d->fullscreen; break;
+    case OPTION_WINDOW: d->window = next_window(d, way); break;
+    default: modern_set(g, modern_of(option), modern_state(g, modern_of(option)) != MODERN_ON); break;
+    }
+}
+
+static char *put_number(char *at, int value) {
+    if (value >= 10) at = put_number(at, value / 10);
+    *at++ = (char)('0' + value % 10);
+    return at;
+}
+
+void option_text(const Display *d, const Game *g, Option option, char text[OPTION_TEXT_MAX]) {
+    static const char *const signals[SIGNAL_COUNT] = { "RF", "RCA", "SVHS", "RGB" };
+    static const char *const states[] = { "Off", "Partly", "On" };
+    const char *word;
+    switch (option) {
+    case OPTION_CRT: word = states[change_on(g, CHANGE_CRT) ? MODERN_ON : MODERN_OFF]; break;
+    case OPTION_SIGNAL: word = signals[d->signal]; break;
+    case OPTION_FULLSCREEN: word = d->fullscreen ? "Fullscreen" : "Window"; break;
+    case OPTION_WINDOW: {
+        const bool own = !d->window;
+        char *at = put_number(text, own ? d->window_w : window_width(d->window));
+        *at++ = 'x';
+        *put_number(at, own ? d->window_h : window_height(d->window)) = 0;
+        return;
+    }
+    default: word = states[modern_state(g, modern_of(option))]; break;
+    }
+    strcpy(text, word);
+}
+
+static const char *help(const Display *d, const Game *g, Option option) {
+    static const char *const signals[SIGNAL_COUNT] = {
+        "The antenna plug: snow, blur and wrong colors.", "The yellow plug: soft, with colored edges.",
+        "Colors on their own wire: sharp, no fringes.", "Each color on its own wire: the clearest.",
+    };
+    switch (option) {
+    case OPTION_CRT: return change_on(g, CHANGE_CRT) ? "The glass and lines of an old television." : "Plain square dots.";
+    case OPTION_SIGNAL: return change_on(g, CHANGE_CRT) ? signals[d->signal] : "Needs the CRT filter.";
+    case OPTION_FULLSCREEN: return "The whole screen, or a window on it.";
+    case OPTION_WINDOW: return d->fullscreen ? "Only for a window." : "How large the window is.";
+    case OPTION_GRAPHICS: return "Repainted art, the status bar and the new title.";
+    case OPTION_MUSIC: return "New arrangements, and music that plays on.";
+    default: return "New rules, minimap and fixes. You can always save.";
+    }
+}
+
+void render_options(const Display *d, const Game *g, Option chosen, bool away, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { FIRST = 5, NAME_COL = 3, VALUE = 19, VALUE_W = 10, STEP = 2, HEADING = 23, HELP = 25, LINE = 28 };
+    static const char *const name[OPTION_COUNT] = { "CRT Filter", "Signal", "Display", "Window Size", "Modern Graphics", "Modern Music", "Modern Gameplay" };
+    menu_draw_screen(menu_plain_name, menu_plain_block, out);
+    int row = FIRST;
+    for (int i = 0; i < OPTION_COUNT; i++) {
+        if (i == OPTION_GRAPHICS) row++;
+        if (!d->windows && (i == OPTION_FULLSCREEN || i == OPTION_WINDOW)) continue;
+        const bool here = !away && i == (int)chosen;
+        const int font = !option_there(d, g, (Option)i) ? DIM_TEXT : here ? GOLD_TEXT : WHITE_TEXT;
+        char text[OPTION_TEXT_MAX];
+        option_text(d, g, (Option)i, text);
+        menu_draw_words(name[i], NAME_COL, row, font, out);
+        menu_draw_words(text, VALUE + (VALUE_W - menu_text_length(text)) / 2, row, font, out);
+        if (here) {
+            menu_draw_words(">", NAME_COL - 1, row, GOLD_TEXT, out);
+            menu_draw_words("<", VALUE - 1, row, GOLD_TEXT, out);
+            menu_draw_words(">", VALUE + VALUE_W, row, GOLD_TEXT, out);
+        }
+        row += STEP;
+    }
+    menu_draw_words(away ? "Options" : name[chosen], TEXT_COL, HEADING, GOLD_TEXT, out);
+    menu_draw_help(away ? "Down goes to the list." : help(d, g, chosen), HELP, out);
+    if (!away) menu_draw_words("Left and Right change it", TEXT_COL, LINE, GOLD_TEXT, out);
+}

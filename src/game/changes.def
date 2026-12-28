@@ -4,7 +4,8 @@
  *
  * To add one, put a line here and ask change_on(game, CHANGE_ID) where the two differ:
  * true is the new game's way, false the original's. The console, its "all" commands and
- * tests/console_check.c pick it up by themselves. Groups are in changes.h. */
+ * tests/console_check.c pick it up by themselves. Groups are in changes.h; the group also
+ * says which of the three Modern options on the pause screen turns it on and off. */
 
 CHANGE(GRAPHICS, "graphics", LOOK, "All the new drawings: the prince, items, enemies, rooms (F9).")
 CHANGE(WALK, "walk", LOOK, "Four pictures to the prince's walk, not two. Needs the new graphics.")
@@ -15,6 +16,11 @@ CHANGE(BAR, "bar", LOOK, "The gold status bar. The original shows only health, a
 CHANGE(TIMERS, "timers", LOOK, "Spells that wear off take the bells' place in the status bar, with the seconds they have left.")
 CHANGE(ENDING, "ending", LOOK, "The ending's figures, fire and small pictures repainted, and its text in gold. Needs the new graphics.")
 CHANGE(TITLE, "title", LOOK, "The title's picture, its shaded logo and its music. Needs the new graphics.")
+
+CHANGE(NEW_MUSIC, "newmusic", MUSIC, "New arrangements of the music, with two more channels and sampled bass and drums. The original's tunes are in them.")
+CHANGE(MUSIC, "music", MUSIC, "Music plays on into a room that has the same, and a jingle to its end. The original starts and cuts it at every door.")
+CHANGE(FLAME_MUSIC, "flamemusic", MUSIC, "The courtyard's music comes back once a bell has burned.")
+CHANGE(TUNES, "tunes", MUSIC, "Every piece of music starts clean. In the original one that is cut short can put the next out of tune.")
 
 CHANGE(MINIMAP, "minimap", MAPS, "The small map in the corner.")
 CHANGE(WORLD_MAP, "worldmap", MAPS, "Select opens the map of the palace.")
@@ -39,14 +45,10 @@ CHANGE(DEATH_SAVE, "deathsave", RULES, "A Red Necklace he carries saves him from
 CHANGE(CAMERA, "camera", RULES, "The camera moves sooner on the way down a tower, clear of the status bar.")
 CHANGE(LOOK_AHEAD, "lookahead", RULES, "The camera shows more of what lies ahead of him, and glides over when he turns around. Without it he pushes the camera along.")
 CHANGE(BAR_WALL, "barwall", RULES, "Walking enemies and swords stop at the status bar.")
-CHANGE(NEW_MUSIC, "newmusic", RULES, "New arrangements of the music, with two more channels and sampled bass and drums. The original's tunes are in them.")
-CHANGE(MUSIC, "music", RULES, "Music plays on into a room that has the same, and a jingle to its end. The original starts and cuts it at every door.")
-CHANGE(FLAME_MUSIC, "flamemusic", RULES, "The courtyard's music comes back once a bell has burned.")
 CHANGE(HURRY, "hurry", RULES, "Holding A hurries the ending's story and credits along.")
 CHANGE(BALL_CHAIN, "ballchain", RULES, "The ball chain waits to rise until he clears the doorway or attacks it.")
 
 CHANGE(DOOR, "door", FIXES, "The right-hand door of room 1C leads on, not back into the same room.")
-CHANGE(TUNES, "tunes", FIXES, "Every piece of music starts clean. In the original one that is cut short can put the next out of tune.")
 CHANGE(TWO_AT_ONCE, "twoatonce", FIXES, "A sword that touches two enemies hurts both. The original hurts a wrong one second.")
 CHANGE(TALL, "tall", FIXES, "The halves of a tall enemy share one health.")
 CHANGE(BLUE_CRYSTAL, "bluecrystal", FIXES, "The Blue Crystal strikes four enemies in sight. In the original it does nothing.")

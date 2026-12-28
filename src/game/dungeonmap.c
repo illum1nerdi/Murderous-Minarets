@@ -7,8 +7,8 @@
 /* A cell is a tile and a half wide, so two by two of them take three by three
  * tiles. The cells share one palette; tests/finds_check.c counts the tiles. The
  * marks are sprites. */
-enum { SIZE = 12, LEFT = 8, TOP = 32, MAP_SIZE = SIZE * MAZE_SIZE, DOOR = 4, SHOWN = 24, HIDDEN = 12 };
-enum { TITLE_Y = 12, PANEL_X = 208, ITEMS_Y = 36, KEY_Y = 72, KEY_STEP = 16, HINT_Y = 184 };
+enum { SIZE = 12, LEFT = 8, TOP = 40, MAP_SIZE = SIZE * MAZE_SIZE, DOOR = 4, SHOWN = 24, HIDDEN = 12 };
+enum { TITLE_Y = 24, PANEL_X = 208, ITEMS_Y = 44, KEY_Y = 76, KEY_STEP = 16, HINT_Y = 192 };
 enum { BLACK = 0x0F, GREY = 0x00, BLUE = 0x1C, WHITE = 0x30 };
 
 enum { MARK_YOU = MARK_EXIT + 1 };

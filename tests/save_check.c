@@ -248,7 +248,7 @@ static void check_words(const char *folder) {
             memcpy(other_view, view, sizeof view);
             render_save_note((SaveNote)note, dungeon, view);
             bool clear = true, changed = false;
-            const int name_top = dungeon ? 12 : 16;
+            const int name_top = dungeon ? 24 : 40;
             for (int y = 0; y < VIEW_H; y++)
                 for (int x = 0; x < VIEW_W; x++) {
                     if (view[y][x] == other_view[y][x]) continue;

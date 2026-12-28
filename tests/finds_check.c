@@ -68,7 +68,7 @@ static int count_tiles(void) {
     render_dungeonmap(&plain, 30, view); /* while his own marker is hidden */
     for (int at = 0; at < 24 * 24; at++) {
         uint8_t tile[64];
-        for (int i = 0; i < 64; i++) tile[i] = view[32 + at / 24 * 8 + i / 8][8 + at % 24 * 8 + i % 8];
+        for (int i = 0; i < 64; i++) tile[i] = view[40 + at / 24 * 8 + i / 8][8 + at % 24 * 8 + i % 8];
         int same = 0;
         while (same < count && memcmp(tiles[same], tile, 64) != 0) same++;
         if (same == count) memcpy(tiles[count++], tile, 64);

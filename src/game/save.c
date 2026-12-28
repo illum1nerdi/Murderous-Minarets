@@ -167,15 +167,15 @@ void render_save_note(SaveNote note, bool dungeon_map, uint8_t out[VIEW_H][VIEW_
     enum { LETTER = 8, LONGEST = 18, BLANK = 0x0F };
     const bool asks = note == SAVE_NOTE_REPLACE;
     if (dungeon_map) {
-        worldmap_text(asks ? "B FOR" : "B TO", 208, 148, out);
-        worldmap_text(asks ? "YES" : "SAVE", 208, 160, out);
+        worldmap_text(asks ? "B FOR" : "B TO", 208, 156, out);
+        worldmap_text(asks ? "YES" : "SAVE", 208, 168, out);
     } else {
-        worldmap_text("B", 8, 11, out);
-        worldmap_text(asks ? "YES" : "SAVE", 8, 20, out);
+        worldmap_text("B", 8, TABS_H + 11, out);
+        worldmap_text(asks ? "YES" : "SAVE", 8, TABS_H + 20, out);
     }
     if (note == SAVE_NOTE_NONE) return;
     /* In place of the name: in the middle of the dungeon's map, or in the world map's frame. */
-    const int middle = dungeon_map ? 104 : 128, top = dungeon_map ? 12 : 16;
+    const int middle = dungeon_map ? 104 : 128, top = TABS_H + (dungeon_map ? 0 : 16);
     for (int y = top; y < top + LETTER; y++) memset(&out[y][middle - LONGEST * LETTER / 2], BLANK, LONGEST * LETTER);
     worldmap_text(text[note], middle - length_of(text[note]) / 2 * LETTER, top, out);
 }

@@ -1,4 +1,4 @@
-"""Draws the status screen (Royal ledger) and the merchant's (Shop counter) for src/game/menu_art.c.
+"""Draws the pause screen's pages and its buttons (Royal ledger) and the merchant's (Shop counter) for src/game/menu_art.c.
 
     python tools/art/menus.py [PREVIEW_FOLDER]
 
@@ -69,10 +69,11 @@ F('-', "0000000 0000000 0000000 0111110 0000000 0000000 0000000")
 F(':', "0000000 0110000 0110000 0000000 0110000 0110000 0000000")
 F('+', "0000000 0001100 0001100 0111111 0001100 0001100 0000000")
 F('>', "0110000 0111000 0111100 0111110 0111100 0111000 0110000")
+F('<', "0000110 0001110 0011110 0111110 0011110 0001110 0000110")
 F('%', "1100011 1100110 0001100 0011000 0110000 1100110 1000110")
 
 
-CAPS, FLAT = (3, 3, 3, 3, 2, 2, 2, 2), (3,)*8
+CAPS, FLAT, DIM = (3, 3, 3, 3, 2, 2, 2, 2), (3,)*8, (1,)*8
 
 # ---- items: 1 is the item's own color, 2 gold, 3 cream ----
 
@@ -155,17 +156,54 @@ class Picture:
     def tile(s, c, r): return tuple(tuple(s.px[r*8+y][c*8:c*8+8]) for y in range(8))
 
 
+DOWN = 24                                                  # the pages start below the row of buttons
+
+
 def ledger():
     """Health, Ludder and bells on top, then what he wears and what he carries, then the explanation."""
     s = Picture()
-    s.panel(8, 2, 247, 38)
-    s.tiles(2, 12, 3, 3, 1)                                # the gauge
-    s.tiles(18, 28, 3, 3, 1)                               # and the bells
-    s.panel(8, 41, 119, 151)
-    s.panel(122, 41, 247, 151)
-    for i in range(6): s.box(24+i % 3*32, 64+i//3*32)
-    for i in range(9): s.box(144+i % 3*32, 64+i//3*32)
-    s.panel(8, 154, 247, 231)
+    s.panel(8, DOWN+2, 247, DOWN+38)
+    s.tiles(2, 12, 6, 6, 1)                                # the gauge
+    s.tiles(18, 28, 6, 6, 1)                               # and the bells
+    s.panel(8, DOWN+41, 119, DOWN+151)
+    s.panel(122, DOWN+41, 247, DOWN+151)
+    for i in range(6): s.box(24+i % 3*32, DOWN+64+i//3*32)
+    for i in range(9): s.box(144+i % 3*32, DOWN+64+i//3*32)
+    s.panel(8, DOWN+154, 247, DOWN+213)
+    return s
+
+
+def plain():
+    """A page of text, and the explanation below."""
+    s = Picture()
+    s.panel(8, DOWN+2, 247, DOWN+151)
+    s.panel(8, DOWN+154, 247, DOWN+213)
+    return s
+
+
+TABS = ['Inv', 'Map', 'Opts', 'Save']                      # in the order of PauseTab in pause.h
+TAB_X, TAB_Y, TAB_W, TAB_H, TAB_APART = 8, 3, 58, 18, 60   # also in pause.c
+
+
+def tabs(chosen, lit):
+    """The row of buttons with the chosen one bright, or all of gold while the highlight is on it."""
+    s = Picture()
+    for i, name in enumerate(TABS):
+        x0, y0, x1, y1 = TAB_X+i*TAB_APART, TAB_Y, TAB_X+i*TAB_APART+TAB_W-1, TAB_Y+TAB_H-1
+        here = i == chosen
+        for y in range(y0, y1+1):
+            for x in range(x0, x1+1):
+                dx, dy = min(x-x0, x1-x), min(y-y0, y1-y)
+                if dx+dy < 2: continue
+                edge = min(dx, dy) == 0 or dx+dy == 2
+                if edge: s.dot(x, y, 3 if here else 1)
+                elif here and min(dx, dy) == 1: s.dot(x, y, 0 if lit else 2)
+                elif here and lit: s.dot(x, y, 2)
+        left = (x0+x1+1-len(name)*8+1)//2
+        for k, ch in enumerate(name):
+            for j, row in enumerate(FONT[ch].split()):
+                for i2, c in enumerate(row):
+                    if c == '1': s.dot(left+k*8+i2, TAB_Y+5+j, (0 if lit else 3) if here else 2)
     return s
 
 
@@ -281,13 +319,15 @@ def glyph(ch, ramp):
 
 def main():
     number(((0,)*8,)*8)
-    screens = {'ledger': ledger(), 'counter': counter()}
+    screens = {'ledger': ledger(), 'counter': counter(), 'plain': plain()}
     names = {k: [number(s.tile(c, r)) for r in range(30) for c in range(32)] for k, s in screens.items()}
     for k, s in screens.items():
         used = {p for row in s.attr for p in row}
         assert len(used) <= 4, f'{k} uses {len(used)} palettes'
         print(k, len(set(names[k])), 'tiles')
-    fonts = [[number(glyph(chr(c), ramp)) for c in range(32, 128)] for ramp in (FLAT, CAPS)]
+    fonts = [[number(glyph(chr(c), ramp)) for c in range(32, 128)] for ramp in (FLAT, CAPS, DIM)]
+    pictures = [tabs(i, lit) for i in range(len(TABS)) for lit in (False, True)]
+    rows = [[number(s.tile(c, r)) for r in range(DOWN//8) for c in range(32)] for s in pictures]
     icons = []
     for name in ITEMS:
         art, p = ICON[name] if name else (['.'*16]*16, 0)
@@ -304,7 +344,8 @@ def main():
         for k, s in screens.items():
             f.write(f'const uint16_t menu_{k}_name[30 * 32] = {{\n' + listing(names[k], 32) + '};\n\n')
             f.write(f'const uint8_t menu_{k}_block[30 * 32] = {{\n' + listing(sum(s.attr, []), 32) + '};\n\n')
-        f.write('const uint16_t menu_font[2][96] = {\n' + ''.join('    {\n' + listing(t, 24) + '    },\n' for t in fonts) + '};\n\n')
+        f.write('const uint16_t menu_font[3][96] = {\n' + ''.join('    {\n' + listing(t, 24) + '    },\n' for t in fonts) + '};\n\n')
+        f.write('const uint16_t menu_tabs[4][2][3 * 32] = {\n' + ''.join('    {{\n' + listing(rows[i], 32) + '    }, {\n' + listing(rows[i+1], 32) + '    }},\n' for i in range(0, len(rows), 2)) + '};\n\n')
         f.write('const MenuIcon menu_icon[ITEM_COUNT] = {\n' + ''.join(f'    {{ {p}, {{ ' + ', '.join(map(str, t)) + ' } },\n' for p, t in icons) + '};\n\n')
         f.write('const uint16_t menu_gauge[3][9] = {\n' + ''.join('    { ' + ', '.join(map(str, t)) + ' },\n' for t in gauges) + '};\n\n')
         f.write('const uint16_t menu_bell[3][3] = {\n' + ''.join('    { ' + ', '.join(map(str, t)) + ' },\n' for t in bell) + '};\n\n')
