@@ -268,6 +268,14 @@ static void play_part(Song *s, int channel, const Part *part, int at, int a, int
         }
         return;
     }
+    case PART_SHIMMER: /* the chord's notes in turn, two steps each */
+        DUTY(1, 0);
+        for (int f = a; f < b; f++) {
+            const int count = song_voicing(s, f, OR(part->center, 74), n);
+            const double x = (double)((f - a) % (s->beat * 4)) / (s->beat * 4);
+            put_square(s, channel, (at + f) % s->score->steps, m.duty[0], OR(loud, 5) * (.5 + .5 * sin(PI * x)), square_period(n[f / 2 % count]), f % 2 == 0 || f == a);
+        }
+        return;
     case PART_STABS: /* a short note of the chord on the pattern's hits */
         DUTY(1, 1);
         m.gap = 0;

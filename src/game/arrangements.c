@@ -13,6 +13,7 @@
 #define SECOND(...) { .kind = PART_SECOND, __VA_ARGS__ }
 #define ECHO(...) { .kind = PART_ECHO, __VA_ARGS__ }
 #define HARP(...) { .kind = PART_HARP, __VA_ARGS__ }
+#define SHIMMER(...) { .kind = PART_SHIMMER, __VA_ARGS__ }
 #define STABS(...) { .kind = PART_STABS, __VA_ARGS__ }
 #define PAD(...) { .kind = PART_PAD, __VA_ARGS__ }
 #define REST { .kind = PART_NONE }
@@ -31,22 +32,23 @@ static void three_times(Song *s, const char *drums1, const char *bass1, const ch
     song_section(s, 2, 2, 4, PARTS(TUNE(.loud = 14, .up = up), HARMONY(.loud = 10, .up = up), DOUBLED, HARP(.loud = 7, .center = center, .step = step)), drums2, bass2, true);
 }
 
-/* The original has only a pulsing bass there, so the slow line is ours. */
+/* The original has only a pulsing bass there, so the slow line is ours. The only piece
+ * with shimmers and quiet parts: the user likes them here and nowhere else. */
 static void courtyard(Song *s, Score *score, const Rom *rom) {
     static const char high[] = "Ab4:4 G4:4 Gb4:4 F4:4", *beat = "B.......";
     song_open(s, score, rom, 0x03, 256, 8, "Dbm Em Ebdim Dm", 64, 16, 8);
     s->tune = OWN;
     song_line(&s->line[OWN], high, 16);
-    song_section(s, 0, 0, 4, PARTS(REST, PAD(.loud = 3, .center = 68), REST, PAD(.loud = 4, .center = 61)), "", "", false);
-    song_section(s, 1, 0, 4, PARTS(REST, PAD(.loud = 4, .center = 68), REST, PAD(.loud = 4, .center = 61)), "k.......", beat, false);
+    song_section(s, 0, 0, 4, PARTS(REST, SHIMMER(.loud = 3, .center = 68), REST, PAD(.loud = 4, .center = 61)), "", "", false);
+    song_section(s, 1, 0, 4, PARTS(REST, SHIMMER(.loud = 4, .center = 68), REST, PAD(.loud = 4, .center = 61)), "k.......", beat, false);
     for (int p = 2; p < 4; p++)
-        song_section(s, p, 0, 4, PARTS(TUNE(.loud = 9, .vibrato = 20, TONE(1)), PAD(.loud = 5, .center = 56, .voice = 1, TONE(1)), ECHO(.loud = 3, .wait = 24), PAD(.loud = 3, .center = 74)), "k..h..h.", beat, false);
+        song_section(s, p, 0, 4, PARTS(TUNE(.loud = 9, .vibrato = 20, TONE(1)), PAD(.loud = 5, .center = 56, .voice = 1, TONE(1)), ECHO(.loud = 3, .wait = 24), SHIMMER(.loud = 3)), "k..h..h.", beat, false);
     song_line(&s->line[OWN], "Ab4:2 B4:2 G4:2 E4:2 Gb4:2 A4:2 F4:4", 16);
     for (int p = 4; p < 6; p++)
         song_section(s, p, 0, 4, PARTS(TUNE(.loud = 10, .vibrato = 20), HARMONY(.loud = 6), ECHO(.loud = 3, .wait = 24), HARP(.loud = 5)), "k..hs.h.", "B.....B.", p == 5);
     song_line(&s->line[OWN], high, 16);
-    for (int p = 6; p < 8; p++)
-        song_section(s, p, 0, 4, PARTS(TUNE(.loud = 9, .vibrato = 20, TONE(1)), PAD(.loud = 5, .center = 56, .voice = 1, TONE(1)), ECHO(.loud = 3, .wait = 24), PAD(.loud = 3, .center = 74)), "k..h..h.", beat, false);
+    song_section(s, 6, 0, 4, PARTS(SHIMMER(.loud = 5, .center = 78), REST, PAD(.loud = 5, .center = 66, .voice = 3), PAD(.loud = 4, .center = 58, .voice = 1)), "k.......", beat, false);
+    song_section(s, 7, 0, 4, PARTS(TUNE(.loud = 8, .vibrato = 20, TONE(1)), SHIMMER(.loud = 3, .center = 68), ECHO(.loud = 3, .wait = 24), REST), "", beat, false);
 }
 
 /* In the original the bass of these pieces is shorter than the tune and drifts away from it. */

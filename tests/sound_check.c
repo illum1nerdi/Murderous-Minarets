@@ -115,7 +115,8 @@ static void check_new(void) {
 }
 
 /* The original's notes must be in the arrangement, and at most a frame's worth of work goes into it. */
-/* Where a square changes its note five times within twelve steps, or -1. The user wants none of that. */
+/* Where a square changes its note five times within twelve steps, or -1. The user wants none of that
+ * but in the courtyard. */
 static int trill_at(const Score *score, int square) {
     int change[5] = { -99, -99, -99, -99, -99 };
     for (int f = 1; f < score->steps; f++) {
@@ -141,7 +142,7 @@ static void check_scores(void) {
         check(score.steps && score.steps <= SCORE_STEPS, "a piece's length");
         for (int i = 0; i < 4; i++) for (int f = 0; f < score.steps; f++)
             if (score.square[i].period[f] < 8 || score.square[i].period[f] > 2047 || !(score.square[i].volume[f] & 0x30)) check(false, "a square's values"), i = 4, f = SCORE_STEPS;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 4 && id != 0x03; i++) {
             const int at = trill_at(&score, i);
             if (at >= 0) printf("piece %02X, square %d, step %d\n", (unsigned)id, i + 1, at), check(false, "no trills");
         }
