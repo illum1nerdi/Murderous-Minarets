@@ -44,7 +44,7 @@ static void put_sword(Names names, int kind) {
 static void put_bells(Names names, const Game *g) {
     for (int i = 0; i < BELL_COUNT; i++) {
         const int state = g->bells_burned >> i & 1 ? BELL_BURNED : g->bells_taken >> i & 1 ? BELL_CARRIED : BELL_IN_TOWER;
-        const int first = i & 1, count = i & 1 ? 2 : 1;
+        const int first = i & 1 ? 2 : 0, count = i & 1 ? 1 : 2;
         for (int part = first; part < first + count; part++)
             for (int row = 0; row < 2; row++) names[2 + row][BELL_COL + i / 2 * 3 + part] = status_bell[state * 6 + row * 3 + part];
     }

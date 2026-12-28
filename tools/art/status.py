@@ -127,7 +127,7 @@ def draw(hp, hp_max, ludder, bells="0200210", weapon=0):
         for j in range(4):
             if i < lit: b.dot(19+i, 20+j-0 if j < 3 else 23, 3 if j == 0 else 1)
     b.text(19, 9, "LUDDER"); b.text(27, 9, f"{ludder:03d}")
-    for i, state in enumerate(bells): b.art(152+i*12, 18, (BELL_OUT, BELL, FLAME)[int(state)])
+    for i, state in enumerate(bells): b.art(156+i*12, 18, (BELL_OUT, BELL, FLAME)[int(state)])
     return b
 
 
@@ -158,7 +158,7 @@ def main():
     gauge = [[number(full[min(n, 5)].tile(2, 2)) for n in range(9)], [number(full[5+n].tile(3, 2)) for n in range(9)],
              [number(full[77+min(n, 5)].tile(12, 2)) for n in range(9)]]
     swords = [number(draw(0, 100, 0, "0000000", w).tile(15+i % 2, 1+i//2)) for w in range(4) for i in range(4)]
-    # Bells are 12 pixels apart, so every other one straddles two columns.
+    # Bells are 12 pixels apart, so every other one, from the first, straddles two columns.
     bells = [number(draw(0, 100, 0, str(s)*7, 0).tile(19+c, 2+r)) for s in range(3) for r in (0, 1) for c in range(3)]
     # In the bells' place: an icon, then the seconds, one dot to the right and two down.
     bare = draw(0, 100, 0, "", 0)
