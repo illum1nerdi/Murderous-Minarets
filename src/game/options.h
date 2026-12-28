@@ -1,6 +1,7 @@
 /* The pause screen's Options page: the picture, the window, and how modern the game is. It
  * only changes the values here and the switches; src/main.c acts on them and remembers them. */
 #pragma once
+#include "controls.h"
 #include "render.h"
 
 /* How the console is wired to the television, from the worst to the best. */
@@ -14,6 +15,7 @@ typedef struct {
     bool fullscreen;
     int window;             /* its size: WINDOW_LEAST to window_most, or 0 when he has dragged it to another */
     int window_w, window_h; /* its size now */
+    PadChoice pad;          /* what his controller is to be taken for */
     bool second_map;        /* the map is on the second screen, not in the corner */
     /* What the machine offers: */
     bool windows;    /* false on a phone, which has no such choice */
@@ -28,7 +30,7 @@ typedef struct {
 int window_width(int window, bool wide);
 int window_height(int window);
 
-typedef enum { OPTION_CRT, OPTION_SIGNAL, OPTION_PICTURE, OPTION_FULLSCREEN, OPTION_WINDOW, OPTION_SECOND, OPTION_GRAPHICS, OPTION_MUSIC, OPTION_GAMEPLAY, OPTION_UPDATES, OPTION_QUIT /* no value: it leaves the game, see Pause.sure */, OPTION_COUNT } Option;
+typedef enum { OPTION_CRT, OPTION_SIGNAL, OPTION_PICTURE, OPTION_FULLSCREEN, OPTION_WINDOW, OPTION_SECOND, OPTION_GRAPHICS, OPTION_MUSIC, OPTION_GAMEPLAY, OPTION_UPDATES, OPTION_CONTROLLER, OPTION_QUIT /* no value: it leaves the game, see Pause.sure */, OPTION_COUNT } Option;
 
 /* Whether it can be changed now: the signal only with the CRT, the size only of a window. */
 bool option_there(const Display *display, const Game *game, Option option);

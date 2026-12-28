@@ -1,6 +1,7 @@
 /* What he chose on the Options page, kept from one start to the next in options.txt, in the
  * player's own folder. The debug console's switches are not kept. */
 #pragma once
+#include "bindings.h"
 #include "game/options.h"
 
 /* The map on a second screen. Until he chooses, it depends on what kind of screen that is. */
@@ -13,6 +14,8 @@ typedef struct {
     int window;
     SecondMap second;
     bool modern[MODERN_COUNT];
+    PadChoice pad;
+    Controls controls;
 } Settings;
 
 #define SETTINGS_USUAL ((Settings){ .crt = true, .wide = true, .signal = SIGNAL_RCA, .window = WINDOW_USUAL, .updates = true, .modern = { true, true, true } })

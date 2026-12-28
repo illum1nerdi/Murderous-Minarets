@@ -29,7 +29,7 @@ endif()
 # The game rules: plain C with no platform code.
 add_library(game STATIC src/game/changes.c src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/camera.c src/game/enemies.c src/game/bosses.c src/game/bells.c src/game/coins.c src/game/chests.c src/game/ending.c src/game/ending_art.c src/game/render.c)
 target_include_directories(game PUBLIC src)
-target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/buttons.c src/game/maze.c src/game/items.c src/game/item_art.c src/game/inventory.c src/game/shield.c src/game/treasures.c src/game/menu.c src/game/menu_ledger.c src/game/menu_art.c src/game/merchant.c src/game/merchant_art.c src/game/menu_draw.c src/game/options.c src/game/pause.c)
+target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/buttons.c src/game/maze.c src/game/items.c src/game/item_art.c src/game/inventory.c src/game/shield.c src/game/treasures.c src/game/menu.c src/game/menu_ledger.c src/game/menu_art.c src/game/merchant.c src/game/merchant_art.c src/game/menu_draw.c src/game/options.c src/game/controls.c src/game/pause.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/areamap.c src/game/worldmap_art.c)
 target_sources(game PRIVATE src/game/status.c src/game/status_art.c)
 target_sources(game PRIVATE src/game/art.c src/game/enemy_art.c src/game/enemy_paint.c src/game/sprite_art.c src/game/scenery.c src/game/scenery_art.c src/game/colors.c)
@@ -45,7 +45,7 @@ target_sources(game PRIVATE src/game/title.c src/game/title_art.c src/game/updat
 add_library(console STATIC src/debug/console.c src/debug/commands.c)
 target_link_libraries(console PUBLIC game)
 
-set(PROGRAM_SOURCES src/main.c src/platform/overlay.c src/platform/input.c src/platform/screen.c src/platform/second.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/settings.c src/platform/romfile.c src/platform/zip.c src/platform/askrom.c src/platform/suspend.c src/platform/touch.c src/platform/icon.c src/platform/icon_art.c)
+set(PROGRAM_SOURCES src/main.c src/platform/overlay.c src/platform/input.c src/platform/bindings.c src/platform/screen.c src/platform/second.c src/platform/signal.c src/platform/audio.c src/platform/apu.c src/platform/savefile.c src/platform/folder.c src/platform/settings.c src/platform/romfile.c src/platform/zip.c src/platform/askrom.c src/platform/suspend.c src/platform/touch.c src/platform/icon.c src/platform/icon_art.c)
 list(APPEND PROGRAM_SOURCES src/platform/update.c src/platform/release.c src/platform/sha256.c src/platform/fetch.c)
 set_source_files_properties(src/main.c src/platform/update.c PROPERTIES COMPILE_DEFINITIONS "GAME_VERSION=\"${VERSION}\"")
 if(UPDATE_SOURCE)
@@ -114,7 +114,7 @@ add_executable(menu_check tests/menu_check.c)
 target_link_libraries(menu_check PRIVATE game)
 
 # The pause screen: its row of buttons, the options and what is remembered of them.
-add_executable(pause_check tests/pause_check.c src/platform/settings.c src/platform/folder.c src/platform/signal.c)
+add_executable(pause_check tests/pause_check.c src/platform/settings.c src/platform/bindings.c src/platform/folder.c src/platform/signal.c)
 target_link_libraries(pause_check PRIVATE game SDL3::SDL3)
 
 # Buying, carrying and wearing; tests/compare_items.py checks what each item does.
@@ -183,7 +183,7 @@ add_executable(wide_check tests/wide_check.c)
 target_link_libraries(wide_check PRIVATE game)
 
 # Which controller he plays with, and what its buttons do, on virtual ones of each kind.
-add_executable(pad_check tests/pad_check.c src/platform/input.c)
+add_executable(pad_check tests/pad_check.c src/platform/input.c src/platform/bindings.c src/platform/settings.c src/platform/folder.c)
 target_link_libraries(pad_check PRIVATE game SDL3::SDL3)
 
 # Fingers on a phone's touch controls.

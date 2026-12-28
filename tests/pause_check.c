@@ -213,6 +213,7 @@ static void check_options(void) {
     check(press(0) == PAUSE_NOTHING && !d.updates && p.option == OPTION_CRT, "under RecompLauncher there is no such choice");
     for (int i = 0; i < OPTION_COUNT; i++) press(BTN_DOWN);
     press(BTN_UP);
+    press(BTN_UP);
     check(p.option == OPTION_GAMEPLAY, "and it is passed over");
     d.launcher = false;
     press(BTN_DOWN);
@@ -310,7 +311,7 @@ static void check_words(void) {
         for (int value = 0; value < 4; value++) {
             char text[OPTION_TEXT_MAX];
             option_text(&d, &g, (Option)i, text);
-            check(strlen(text) <= 10, text);
+            check(strlen(text) <= 11, text);
             render_options(&d, &g, (Option)i, false, i == OPTION_QUIT && value & 1, view);
             /* The explanation has two lines; the third would be in the one below. */
             memcpy(second, view, sizeof second);
@@ -327,22 +328,26 @@ static void check_kept(void) {
     SDL_snprintf(path, sizeof path, "%s/options.txt", folder);
     settings_at(path);
     Settings s = settings_load();
-    const Settings usual = SETTINGS_USUAL;
+    Settings usual = SETTINGS_USUAL;
+    for (int side = 0; side < CONTROL_SIDES; side++) controls_usual(&usual.controls, (ControlSide)side);
     check(memcmp(&s, &usual, sizeof s) == 0, "the usual ones without a file");
     for (int n = 0; n < 64; n++) {
         Settings out;
         memset(&out, 0, sizeof out);
+        for (int side = 0; side < CONTROL_SIDES; side++) controls_usual(&out.controls, (ControlSide)side);
+        out.pad = (PadChoice)(n % PAD_CHOICES);
         out.crt = n & 1, out.wide = n >> 5 & 1, out.fullscreen = n & 2, out.updates = n % 3 == 0, out.signal = (SignalQuality)(n / 4 % SIGNAL_COUNT), out.window = WINDOW_LEAST + n % (WINDOW_MOST - 1), out.second = (SecondMap)(n % 3);
         for (int i = 0; i < MODERN_COUNT; i++) out.modern[i] = n >> (3 + i) & 1;
         settings_store(&out);
         s = settings_load();
-        bool same = s.crt == out.crt && s.wide == out.wide && s.fullscreen == out.fullscreen && s.updates == out.updates && s.signal == out.signal && s.window == out.window && s.second == out.second;
+        bool same = s.pad == out.pad && memcmp(&s.controls, &out.controls, sizeof s.controls) == 0 && s.crt == out.crt && s.wide == out.wide && s.fullscreen == out.fullscreen && s.updates == out.updates && s.signal == out.signal && s.window == out.window && s.second == out.second;
         for (int i = 0; i < MODERN_COUNT; i++) same &= s.modern[i] == out.modern[i];
         check(same, "they come back as they were");
     }
-    static const char nonsense[] = "crt\n=\nsignal=blue\nwindow=400\ncrt=perhaps\n\nmodern music=off";
+    static const char nonsense[] = "crt\n=\nsignal=blue\nwindow=400\ncrt=perhaps\ncontroller=broom\nbutton attack=nose\nkey shield=Z\nkey left=Escape\n\nmodern music=off";
     SDL_SaveFile(path, nonsense, sizeof nonsense - 1);
     s = settings_load();
+    check(s.pad == PAD_AUTO && memcmp(&s.controls, &usual.controls, sizeof s.controls) == 0, "nor does it leave him without a button");
     check(s.crt && s.signal == SIGNAL_RCA && s.window == WINDOW_USUAL && !s.modern[MODERN_MUSIC] && s.modern[MODERN_GRAPHICS], "nonsense is passed over");
     SDL_RemovePath(path);
 }

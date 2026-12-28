@@ -371,6 +371,7 @@ static void option_changed(SDL_Window *window, Option option) {
         if (display.window) settings.window = display.window;
         size_window(window);
         break;
+    case OPTION_CONTROLLER: settings.pad = display.pad; break;
     case OPTION_UPDATES: settings.updates = display.updates; break;
     case OPTION_SECOND: settings.second = display.second_map ? SECOND_MAP_ON : SECOND_MAP_OFF; break;
     default: {
@@ -524,8 +525,10 @@ static bool on_screen(void) {
 /* The buttons on the glass are A and B. */
 static void show_buttons(const Input *input) {
     ButtonStyle style;
+    ButtonFace face[SIGNS];
     const bool known = input_style(input, &style), glass = touch.on && touch.shown;
-    buttons_show(glass ? BUTTONS_TOUCH : style, known);
+    input_faces(input, style, face);
+    buttons_show(glass ? BUTTONS_TOUCH : style, known, face);
 }
 
 /* Keys for the open console. False for those that do what they always do. */
@@ -644,6 +647,7 @@ int main(int argc, char **argv) {
     SDL_Renderer *renderer = NULL;
     display.signal = settings.signal;
     display.windows = !PHONE;
+    display.pad = settings.pad;
     display.updates = settings.updates;
     display.launcher = SDL_getenv("RECOMPLAUNCHER") != NULL;
     title.version = GAME_VERSION;
@@ -666,7 +670,10 @@ int main(int argc, char **argv) {
         SDL_Quit();
         return 1;
     }
-    Input input = { 0 };
+    Input input;
+    input_begin(&input);
+    input.controls = settings.controls;
+    input.choice = settings.pad;
     int result = 0;
     bool running = true;
     if (!found) {
@@ -797,7 +804,13 @@ int main(int argc, char **argv) {
                 const PauseAsk ask = pause_step(&pause, &menu, &display, &game, &rom, buttons, turned);
                 if (ask == PAUSE_SAVE) save_from_pause();
                 if (ask == PAUSE_QUIT) quit_to_title();
-                if (ask == PAUSE_OPTION) option_changed(window, pause.option);
+                if (ask == PAUSE_OPTION) {
+                    option_changed(window, pause.option);
+                    if (input.choice != display.pad) {
+                        input.choice = display.pad;
+                        input_changed(&input);
+                    }
+                }
             } else if (menu.open) {
                 menu_step(&menu, &game, &rom, buttons);
             } else if (paused) { /* a controller was unplugged */

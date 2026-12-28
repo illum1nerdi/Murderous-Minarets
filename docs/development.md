@@ -213,6 +213,16 @@ their place, the same on every controller, and `input_use` says which of two job
 `on_screen` in `src/main.c` chooses, so a new screen must be added there. A button held while
 that changes does nothing until it is let go.
 
+These are only the usual ones. `Controls` in `src/game/controls.h` says which code does each action,
+on the controller and on the keyboard, and `src/platform/bindings.c` knows what the codes are, how they are drawn and
+which keys can't be chosen. `controls_set` keeps every action on a button of its own, so nobody can lose the way
+to confirm or go back. A controller that lacks a chosen button has the usual ones instead.
+
+Controller on the Options page (`PadChoice`) overrules what SDL makes of the controller. Android passes on the letter of a
+button, not its place, and SDL takes a controller it doesn't know for Xbox's. So a Retroid whose system is
+set to Retro has A on the right and X at the top, while the game thinks of them as the lower and the left one. With
+Switch/SNES chosen, `goes_by_letter` in `src/platform/input.c` puts them right.
+
 `src/game/buttons.c` draws the buttons as on the controller he used last, or as keys. In a text for
 `menu_draw_words` or `worldmap_text`, write `SIGN_OK` or `SIGN_BACK` for what they do on a screen,
 `SIGN_ATTACK` or `SIGN_SHIELD` for play, never a letter: `SIGN_OK " Use"`. A sign takes the
@@ -220,7 +230,7 @@ place of one letter and is a little larger, so leave a space around it. SDL know
 of controller, also behind Steam; one it doesn't know counts as Xbox's. On a phone's glass
 the signs are the A and B of its buttons. The original shows no buttons, so there is no switch.
 
-`build/pad_check` tries virtual controllers of each kind.
+`build/pad_check` tries virtual controllers of each kind, that choice, and buttons and keys mixed at random.
 
 ## Picture
 

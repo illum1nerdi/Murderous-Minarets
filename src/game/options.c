@@ -45,6 +45,7 @@ void option_change(Display *d, Game *g, Option option, int way) {
     case OPTION_FULLSCREEN: d->fullscreen = !d->fullscreen; break;
     case OPTION_WINDOW: d->window = next_window(d, way); break;
     case OPTION_UPDATES: d->updates = !d->updates; break;
+    case OPTION_CONTROLLER: d->pad = (PadChoice)((d->pad + PAD_CHOICES + way) % PAD_CHOICES); break;
     case OPTION_SECOND: d->second_map = !d->second_map; break;
     default: modern_set(g, modern_of(option), modern_state(g, modern_of(option)) != MODERN_ON); break;
     }
@@ -58,6 +59,7 @@ static char *put_number(char *at, int value) {
 
 void option_text(const Display *d, const Game *g, Option option, char text[OPTION_TEXT_MAX]) {
     static const char *const signals[SIGNAL_COUNT] = { "RF", "RCA", "SVHS", "RGB" };
+    static const char *const pads[PAD_CHOICES] = { "Auto", "Xbox", "PlayStation", "Switch/SNES" };
     static const char *const states[] = { "Off", "Partly", "On" };
     const char *word;
     switch (option) {
@@ -67,6 +69,7 @@ void option_text(const Display *d, const Game *g, Option option, char text[OPTIO
     case OPTION_FULLSCREEN: word = d->fullscreen ? "Fullscreen" : "Window"; break;
     case OPTION_UPDATES: word = d->launcher ? "Launcher" : states[d->updates ? MODERN_ON : MODERN_OFF]; break;
     case OPTION_SECOND: word = states[d->second_map ? MODERN_ON : MODERN_OFF]; break;
+    case OPTION_CONTROLLER: word = pads[d->pad]; break;
     case OPTION_QUIT: word = ""; break;
     case OPTION_WINDOW: {
         const bool own = !d->window;
@@ -85,6 +88,10 @@ static const char *help(const Display *d, const Game *g, Option option) {
         "The antenna plug: snow, blur and wrong colors.", "The yellow plug: soft, with colored edges.",
         "Colors on their own wire: sharp, no fringes.", "Each color on its own wire: the clearest.",
     };
+    static const char *const pads[PAD_CHOICES] = {
+        "The game finds out which controller you have.", "A is the lower button, and X attacks.",
+        "Cross is the lower button, and Square attacks.", "B is the lower button, and Y attacks.",
+    };
     switch (option) {
     case OPTION_CRT: return change_on(g, CHANGE_CRT) ? "The glass and lines of an old television." : "Plain square dots.";
     case OPTION_SIGNAL: return change_on(g, CHANGE_CRT) ? signals[d->signal] : "Needs the CRT filter.";
@@ -94,6 +101,7 @@ static const char *help(const Display *d, const Game *g, Option option) {
     case OPTION_GRAPHICS: return "Repainted art, the status bar and the new title.";
     case OPTION_UPDATES: return "Asks on the title screen when there is a new version.";
     case OPTION_SECOND: return "The map on the other screen, not in the corner.";
+    case OPTION_CONTROLLER: return pads[d->pad];
     case OPTION_QUIT: return "Leaves this game. Save it first to keep it.";
     case OPTION_MUSIC: return "New arrangements, and music that plays on.";
     default: return "New rules, minimap and fixes. You can always save.";
@@ -118,7 +126,7 @@ void render_options(const Display *d, const Game *g, Option chosen, bool away, b
     /* Ten rows at once; a longer list scrolls. With fewer there is a gap in it. */
     enum { FIRST = 4, SHOWN = 10, NAME_COL = 3, VALUE = 19, VALUE_W = 10, STEP = 2, HELP = 25, LINE = 28 };
     enum { LEFT = 8, RIGHT = 247, TOP = 26, MIDDLE = 191, BOTTOM = 237 };
-    static const char *const name[OPTION_COUNT] = { "CRT Filter", "Signal", "Picture", "Display", "Window Size", "Second Screen", "Modern Graphics", "Modern Music", "Modern Gameplay", "Find Updates", "Quit to Title" };
+    static const char *const name[OPTION_COUNT] = { "CRT Filter", "Signal", "Picture", "Display", "Window Size", "Second Screen", "Modern Graphics", "Modern Music", "Modern Gameplay", "Find Updates", "Controller", "Quit to Title" };
     menu_draw_screen(menu_plain_name, menu_plain_block, out);
     menu_draw_frame(LEFT, TOP, RIGHT, MIDDLE - 1, true, out);
     menu_draw_frame(LEFT, MIDDLE, RIGHT, BOTTOM, true, out);
@@ -146,10 +154,11 @@ void render_options(const Display *d, const Game *g, Option chosen, bool away, b
         char text[OPTION_TEXT_MAX];
         option_text(d, g, (Option)i, text);
         menu_draw_words(name[i], NAME_COL, row, font, out);
-        menu_draw_words(text, VALUE + (VALUE_W - menu_text_length(text)) / 2, row, font, out);
+        const int length = menu_text_length(text), left = length > VALUE_W ? VALUE + VALUE_W - length : VALUE; /* a longer one starts sooner */
+        menu_draw_words(text, left + (VALUE + VALUE_W - left - length) / 2, row, font, out);
         if (here) menu_draw_words(">", NAME_COL - 1, row, GOLD_TEXT, out);
         if (here && i != OPTION_QUIT) {
-            menu_draw_words("<", VALUE - 1, row, GOLD_TEXT, out);
+            menu_draw_words("<", left - 1, row, GOLD_TEXT, out);
             menu_draw_words(">", VALUE + VALUE_W, row, GOLD_TEXT, out);
         }
         row += STEP;
