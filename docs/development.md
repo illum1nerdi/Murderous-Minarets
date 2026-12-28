@@ -216,7 +216,9 @@ that changes does nothing until it is let go.
 These are only the usual ones. `Controls` in `src/game/controls.h` says which code does each action,
 on the controller and on the keyboard, and `src/platform/bindings.c` knows what the codes are, how they are drawn and
 which keys can't be chosen. `controls_set` keeps every action on a button of its own, so nobody can lose the way
-to confirm or go back. A controller that lacks a chosen button has the usual ones instead.
+to confirm or go back. A controller that lacks a chosen button has the usual ones instead. `src/game/bindmenu.c` is the
+screen behind Set Buttons; `follow_bind` in `src/main.c` waits for the button. For a new action, add it to `Action`
+and to the tables that have a place for each, and a row to that screen.
 
 Controller on the Options page (`PadChoice`) overrules what SDL makes of the controller. Android passes on the letter of a
 button, not its place, and SDL takes a controller it doesn't know for Xbox's. So a Retroid whose system is

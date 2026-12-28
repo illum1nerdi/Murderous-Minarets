@@ -11,6 +11,8 @@ int window_height(int window) { return VIEW_H * window; }
 
 static Modern modern_of(Option option) { return (Modern)(MODERN_GRAPHICS + option - OPTION_GRAPHICS); }
 
+bool option_acts(Option option) { return option == OPTION_BUTTONS || option == OPTION_QUIT; }
+
 bool option_there(const Display *d, const Game *g, Option option) {
     switch (option) {
     case OPTION_SIGNAL: return change_on(g, CHANGE_CRT);
@@ -36,7 +38,7 @@ static int next_window(const Display *d, int way) {
 }
 
 void option_change(Display *d, Game *g, Option option, int way) {
-    if (!option_there(d, g, option) || option == OPTION_QUIT) return;
+    if (!option_there(d, g, option) || option_acts(option)) return;
     g->effect = SOUND_MOVE;
     switch (option) {
     case OPTION_CRT: change_set(g, CHANGE_CRT, !change_on(g, CHANGE_CRT)); break;
@@ -70,6 +72,7 @@ void option_text(const Display *d, const Game *g, Option option, char text[OPTIO
     case OPTION_UPDATES: word = d->launcher ? "Launcher" : states[d->updates ? MODERN_ON : MODERN_OFF]; break;
     case OPTION_SECOND: word = states[d->second_map ? MODERN_ON : MODERN_OFF]; break;
     case OPTION_CONTROLLER: word = pads[d->pad]; break;
+    case OPTION_BUTTONS:
     case OPTION_QUIT: word = ""; break;
     case OPTION_WINDOW: {
         const bool own = !d->window;
@@ -102,6 +105,7 @@ static const char *help(const Display *d, const Game *g, Option option) {
     case OPTION_UPDATES: return "Asks on the title screen when there is a new version.";
     case OPTION_SECOND: return "The map on the other screen, not in the corner.";
     case OPTION_CONTROLLER: return pads[d->pad];
+    case OPTION_BUTTONS: return "Choose the buttons and the keys yourself.";
     case OPTION_QUIT: return "Leaves this game. Save it first to keep it.";
     case OPTION_MUSIC: return "New arrangements, and music that plays on.";
     default: return "New rules, minimap and fixes. You can always save.";
@@ -126,7 +130,7 @@ void render_options(const Display *d, const Game *g, Option chosen, bool away, b
     /* Ten rows at once; a longer list scrolls. With fewer there is a gap in it. */
     enum { FIRST = 4, SHOWN = 10, NAME_COL = 3, VALUE = 19, VALUE_W = 10, STEP = 2, HELP = 25, LINE = 28 };
     enum { LEFT = 8, RIGHT = 247, TOP = 26, MIDDLE = 191, BOTTOM = 237 };
-    static const char *const name[OPTION_COUNT] = { "CRT Filter", "Signal", "Picture", "Display", "Window Size", "Second Screen", "Modern Graphics", "Modern Music", "Modern Gameplay", "Find Updates", "Controller", "Quit to Title" };
+    static const char *const name[OPTION_COUNT] = { "CRT Filter", "Signal", "Picture", "Display", "Window Size", "Second Screen", "Modern Graphics", "Modern Music", "Modern Gameplay", "Find Updates", "Controller", "Set Buttons", "Quit to Title" };
     menu_draw_screen(menu_plain_name, menu_plain_block, out);
     menu_draw_frame(LEFT, TOP, RIGHT, MIDDLE - 1, true, out);
     menu_draw_frame(LEFT, MIDDLE, RIGHT, BOTTOM, true, out);
@@ -157,7 +161,7 @@ void render_options(const Display *d, const Game *g, Option chosen, bool away, b
         const int length = menu_text_length(text), left = length > VALUE_W ? VALUE + VALUE_W - length : VALUE; /* a longer one starts sooner */
         menu_draw_words(text, left + (VALUE + VALUE_W - left - length) / 2, row, font, out);
         if (here) menu_draw_words(">", NAME_COL - 1, row, GOLD_TEXT, out);
-        if (here && i != OPTION_QUIT) {
+        if (here && !option_acts((Option)i)) {
             menu_draw_words("<", left - 1, row, GOLD_TEXT, out);
             menu_draw_words(">", VALUE + VALUE_W, row, GOLD_TEXT, out);
         }
@@ -166,6 +170,7 @@ void render_options(const Display *d, const Game *g, Option chosen, bool away, b
     menu_draw_help(away ? "Down goes to the list." : sure ? "What you did since you last saved is lost." : help(d, g, chosen), HELP, out);
     if (away) return;
     const char *line = "Left and Right change it";
+    if (chosen == OPTION_BUTTONS) line = SIGN_OK " Open    " SIGN_BACK " Back";
     if (chosen == OPTION_QUIT) line = sure ? "Quit?   " SIGN_OK " Yes   " SIGN_BACK " No" : SIGN_OK " Quit    " SIGN_BACK " Back";
     menu_draw_words(line, TEXT_COL, LINE, GOLD_TEXT, out);
 }

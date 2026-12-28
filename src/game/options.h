@@ -30,7 +30,10 @@ typedef struct {
 int window_width(int window, bool wide);
 int window_height(int window);
 
-typedef enum { OPTION_CRT, OPTION_SIGNAL, OPTION_PICTURE, OPTION_FULLSCREEN, OPTION_WINDOW, OPTION_SECOND, OPTION_GRAPHICS, OPTION_MUSIC, OPTION_GAMEPLAY, OPTION_UPDATES, OPTION_CONTROLLER, OPTION_QUIT /* no value: it leaves the game, see Pause.sure */, OPTION_COUNT } Option;
+typedef enum { OPTION_CRT, OPTION_SIGNAL, OPTION_PICTURE, OPTION_FULLSCREEN, OPTION_WINDOW, OPTION_SECOND, OPTION_GRAPHICS, OPTION_MUSIC, OPTION_GAMEPLAY, OPTION_UPDATES, OPTION_CONTROLLER, OPTION_BUTTONS /* no value: it opens the BindMenu */, OPTION_QUIT /* no value: it leaves the game, see Pause.sure */, OPTION_COUNT } Option;
+
+/* Whether A does something with it, and Left and Right don't. */
+bool option_acts(Option option);
 
 /* Whether it can be changed now: the signal only with the CRT, the size only of a window. */
 bool option_there(const Display *display, const Game *game, Option option);

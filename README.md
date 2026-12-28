@@ -147,7 +147,7 @@ time, it asks for your `.nes` file with the phone's file selector and keeps a co
 The game tells Xbox, PlayStation and Switch controllers apart and shows their own button symbols on
 its screens. If it can't tell, it shows Xbox's. The buttons are in the same places on all of them.
 If it is wrong about yours, choose the right one under Controller in the [options](#options). A Retroid in its Retro
-style needs Switch/SNES.
+style needs Switch/SNES. Set Buttons, below it, changes any button or key; these are the usual ones:
 When you play with the keyboard, the screens show keys.
 
 | Action | Xbox | PlayStation | Switch | Keyboard |
@@ -217,6 +217,7 @@ Press Start and go to Opts. What you choose there is kept for the next start.
 | Modern Gameplay | The new rules, minimap and fixes, or the original's. The map and saving stay either way |
 | Find Updates | Whether the game looks for a [newer version](#updates) when it starts |
 | Controller | Which controller you have: Auto lets the game find out; Xbox, PlayStation or Switch/SNES overrules it. It decides the symbols and, on Android, which button is which |
+| Set Buttons | Opens a screen where you choose the button and the key for each action. If another action had it, that one gets a free one. Escape stops choosing, and Reset All brings the usual ones back |
 | Quit to Title | Leaves the game for the title screen, after asking. What you did since you last saved is lost |
 
 If you change single switches in the debug console, an option can say Partly.

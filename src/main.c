@@ -116,7 +116,7 @@ static bool selftest_begin(SelfTest *t) {
 static int selftest_step(SelfTest *t) {
     if (quitting) {
         SDL_Log("selftest: Quit ends the program");
-        return t->step > 580 ? 0 : 1;
+        return t->step > 640 ? 0 : 1;
     }
     const int walked = game.screen * 256 + game.scroll + game.x;
     switch (t->step++) {
@@ -281,21 +281,47 @@ static int selftest_step(SelfTest *t) {
     case 505: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, false); break;
     case 510: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
     case 515: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
-    case 520: pause.option = OPTION_QUIT; break;
-    case 525: case 540: case 560: case 580: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, true); break;
-    case 530: case 545: case 565: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, false); break;
-    case 535:
+    /* The upper button becomes the one that attacks, and then Reset All takes that back. */
+    case 520: pause.option = OPTION_BUTTONS; break;
+    case 525: case 532: case 562: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, true); break;
+    case 528: case 535: case 565: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, false); break;
+    case 540: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_NORTH, true); break;
+    case 545: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_NORTH, false); break;
+    case 550: {
+        const Settings kept = settings_load();
+        const bool ok = pause.bind.open && kept.controls.code[ON_PAD][ACT_ATTACK][0] == PAD_CODE(SDL_GAMEPAD_BUTTON_NORTH);
+        SDL_Log("selftest: another button for the sword %s", ok ? "is kept" : "is not");
+        if (!ok) return 1;
+        pause.bind.place = ACTION_COUNT;
+        break;
+    }
+    case 568: {
+        const Settings kept = settings_load();
+        const bool ok = kept.controls.code[ON_PAD][ACT_ATTACK][0] == PAD_CODE(SDL_GAMEPAD_BUTTON_WEST);
+        SDL_Log("selftest: Reset All %s", ok ? "takes it back" : "fails");
+        if (!ok) return 1;
+        break;
+    }
+    case 570: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_EAST, true); break;
+    case 575:
+        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_EAST, false);
+        if (pause.bind.open || !pause.open) return 1;
+        break;
+    case 580: pause.option = OPTION_QUIT; break;
+    case 585: case 600: case 620: case 640: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, true); break;
+    case 590: case 605: case 625: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, false); break;
+    case 595:
         SDL_Log("selftest: Quit to Title %s", pause.open && pause.sure ? "asks" : "does not ask");
         if (!pause.open || !pause.sure) return 1;
         break;
-    case 555:
+    case 615:
         SDL_Log("selftest: and %s", title.open && !pause.open ? "leaves the game" : "stays");
         if (!title.open || pause.open) return 1;
         break;
-    case 570: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
-    case 573: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
-    case 575: title.choice = TITLE_QUIT; break;
-    case 600: SDL_Log("selftest: Quit fails"); return 1;
+    case 630: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
+    case 633: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
+    case 635: title.choice = TITLE_QUIT; break;
+    case 660: SDL_Log("selftest: Quit fails"); return 1;
     default: break;
     }
     return -1;
@@ -529,6 +555,43 @@ static void show_buttons(const Input *input) {
     const bool known = input_style(input, &style), glass = touch.on && touch.shown;
     input_faces(input, style, face);
     buttons_show(glass ? BUTTONS_TOUCH : style, known, face);
+    if (!pause.bind.open) return;
+    for (int action = 0; action < ACTION_COUNT; action++) {
+        BindRow *row = &pause.bind.row[action];
+        const uint16_t key = input->controls.code[ON_KEYS][action][0];
+        row->face[ON_PAD] = pad_face(input->controls.code[ON_PAD][action][0], input_pad_style(input));
+        row->face[ON_KEYS] = key_face(key);
+        key_short_name(key, row->key_name, sizeof row->key_name);
+    }
+}
+
+static void keep_controls(const Input *input) {
+    settings.controls = input->controls;
+    settings_store(&settings);
+}
+
+/* What the screen for the buttons asked for. */
+static void bind_asked(Input *input, BindAsk ask) {
+    if (ask == BIND_WAIT) input_wait(input, pause.bind.side);
+    if (ask == BIND_STOP) bindmenu_answer(&pause.bind, &game, false, false);
+    if (ask != BIND_RESET) return;
+    for (int side = 0; side < CONTROL_SIDES; side++) controls_usual(&input->controls, (ControlSide)side);
+    input_changed(input);
+    keep_controls(input);
+}
+
+/* While he is to press the button that he chooses. */
+static void follow_bind(Input *input) {
+    if (!input->waiting) return;
+    const bool still = pause.open && pause.bind.open && pause.bind.waiting;
+    if (still && !input->chosen && !input->refused) return;
+    if (still) {
+        const bool done = input->chosen != 0;
+        const bool moved = done && bind(&input->controls, input->wanted, (Action)pause.bind.place, input->chosen);
+        bindmenu_answer(&pause.bind, &game, done, moved);
+        if (done) keep_controls(input);
+    }
+    input_wait_end(input);
 }
 
 /* Keys for the open console. False for those that do what they always do. */
@@ -721,6 +784,7 @@ int main(int argc, char **argv) {
                 screen_close(&screen);
                 if (!screen_open(&screen, renderer)) SDL_Log("Could not create the picture again: %s", SDL_GetError());
             }
+            if (input.waiting && event.type == SDL_EVENT_KEY_DOWN) continue; /* it is only the key he chooses, or Escape */
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_AC_BACK) {
                 if (!event.key.repeat) asked |= go_back(window);
                 continue;
@@ -772,6 +836,7 @@ int main(int argc, char **argv) {
                 if (!tap_place(&screen, &x, &y)) x = y = -1;
                 if (title_tap(&title, &game, x, y)) asked |= BTN_START;
             }
+            else if (!title.open && pause.open && input.waiting) input.refused = true;
             else if (!title.open && pause.open) tap_pause(&screen);
         }
         touch.tapped = touch.wants_console = false;
@@ -783,6 +848,7 @@ int main(int argc, char **argv) {
         if (due > 0.1) due = 0.1; /* after a stall, carry on instead of racing to catch up */
         for (; due >= STEP_SECONDS && running; due -= STEP_SECONDS) {
             if (test.on) SDL_UpdateJoysticks(); /* after a stall many steps follow one poll, and its taps are short */
+            follow_bind(&input);
             input_use(&input, on_screen());
             const uint8_t buttons = input_take(&input) | touch_take(&touch) | asked;
             const int turned = input.turned;
@@ -811,6 +877,7 @@ int main(int argc, char **argv) {
                         input_changed(&input);
                     }
                 }
+                if (ask == PAUSE_BIND) bind_asked(&input, pause.bind_ask);
             } else if (menu.open) {
                 menu_step(&menu, &game, &rom, buttons);
             } else if (paused) { /* a controller was unplugged */

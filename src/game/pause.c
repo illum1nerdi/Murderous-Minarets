@@ -33,7 +33,7 @@ bool pause_there(const Game *g, PauseTab tab) {
 static void show(Pause *p, Menu *m, const Game *g, PauseTab tab) {
     m->open = MENU_CLOSED;
     p->tab = tab;
-    p->sure = false;
+    p->sure = p->bind.open = false;
     if (tab == TAB_INV) menu_open_status(m, g);
     if (tab == TAB_MAP) {
         p->local_map = has_local_map(g);
@@ -115,6 +115,12 @@ static PauseAsk step_options(Pause *p, Menu *m, Display *d, Game *g, uint8_t fre
     const bool was_sure = p->sure && p->option == OPTION_QUIT;
     if (fresh || p->option != OPTION_QUIT) p->sure = false;
     if (fresh & BTN_B && was_sure) return PAUSE_NOTHING;
+    if (p->option == OPTION_BUTTONS && fresh & (BTN_LEFT | BTN_RIGHT | BTN_A) && !(fresh & BTN_B)) {
+        if (!(fresh & BTN_A)) return PAUSE_NOTHING;
+        bindmenu_open(&p->bind);
+        g->effect = SOUND_MOVE;
+        return PAUSE_NOTHING;
+    }
     if (p->option == OPTION_QUIT && fresh & (BTN_LEFT | BTN_RIGHT | BTN_A) && !(fresh & BTN_B)) {
         if (!(fresh & BTN_A)) return PAUSE_NOTHING;
         if (was_sure) return PAUSE_QUIT;
@@ -149,6 +155,10 @@ PauseAsk pause_step(Pause *p, Menu *m, Display *d, Game *g, const Rom *rom, uint
     const uint8_t fresh = buttons & (uint8_t)~p->before, sideways = BTN_LEFT | BTN_RIGHT;
     p->before = buttons;
     p->clock++;
+    if (p->bind.open) {
+        p->bind_ask = bindmenu_step(&p->bind, g, buttons);
+        return p->bind_ask == BIND_NOTHING ? PAUSE_NOTHING : PAUSE_BIND;
+    }
     if (fresh & BTN_START || (fresh & BTN_SELECT && p->tab == TAB_MAP)) {
         pause_close(p, m);
         return PAUSE_NOTHING;
@@ -204,6 +214,7 @@ int tab_at(int x, int y) {
 
 void pause_tap(Pause *p, Menu *m, Game *g, int x, int y) {
     const int tab = tab_at(x, y);
+    if (tab == TAB_OPTS) p->bind.open = false;
     if (tab >= 0) pause_go(p, m, g, (PauseTab)tab);
     if (tab >= 0 || p->tab != TAB_MAP) return;
     if (p->local_map ? x >= AREAMAP_PANEL_X && y >= WORLD_Y - 8 : x < LOCAL_X + LOCAL_W && y >= TABS_H && y < LOCAL_Y + 24) switch_map(p, g);
@@ -230,7 +241,10 @@ void render_pause(const Pause *p, const Menu *m, const Display *d, const Game *g
     switch (p->tab) {
     case TAB_INV: render_menu(m, g, rom, out); break;
     case TAB_MAP: render_map(p, g, out); break;
-    case TAB_OPTS: render_options(d, g, p->option, p->on_row, p->sure, out); break;
+    case TAB_OPTS:
+        if (p->bind.open) render_bindmenu(&p->bind, out);
+        else render_options(d, g, p->option, p->on_row, p->sure, out);
+        break;
     default: render_savemenu(&p->saves, rom, !p->on_row, out); break;
     }
     render_tabs(p->tab, p->on_row || p->tab == TAB_MAP, g, out);

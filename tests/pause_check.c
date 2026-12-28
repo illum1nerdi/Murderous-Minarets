@@ -214,6 +214,7 @@ static void check_options(void) {
     for (int i = 0; i < OPTION_COUNT; i++) press(BTN_DOWN);
     press(BTN_UP);
     press(BTN_UP);
+    press(BTN_UP);
     check(p.option == OPTION_GAMEPLAY, "and it is passed over");
     d.launcher = false;
     press(BTN_DOWN);
@@ -302,6 +303,92 @@ static void check_options(void) {
     press(BTN_DOWN);
     check(p.option == OPTION_GRAPHICS, "a phone has no window");
     d.windows = true;
+}
+
+/* As src/main.c does it. */
+static void show_faces(ButtonStyle style, bool keys) {
+    Controls c;
+    ButtonFace face[SIGNS];
+    static const Action sign[SIGNS] = { ACT_CONFIRM, ACT_BACK, ACT_ATTACK, ACT_SHIELD, ACT_MAP, ACT_PAUSE };
+    for (int side = 0; side < CONTROL_SIDES; side++) controls_usual(&c, (ControlSide)side);
+    if (keys) {
+        bind(&c, ON_KEYS, ACT_SHIELD, SDL_SCANCODE_LSHIFT);
+        bind(&c, ON_KEYS, ACT_MAP, SDL_SCANCODE_KP_7);
+        bind(&c, ON_KEYS, ACT_PAGE_LEFT, SDL_SCANCODE_PAGEUP);
+        bind(&c, ON_KEYS, ACT_PAGE_RIGHT, SDL_SCANCODE_SPACE);
+        bind(&c, ON_PAD, ACT_MAP, PAD_TRIGGERS);
+        bind(&c, ON_PAD, ACT_ATTACK, PAD_CODE(SDL_GAMEPAD_BUTTON_NORTH));
+    }
+    for (int i = 0; i < SIGNS; i++) face[i] = keys ? key_face(c.code[ON_KEYS][sign[i]][0]) : pad_face(c.code[ON_PAD][sign[i]][0], style);
+    buttons_show(keys ? BUTTONS_KEYBOARD : style, true, face);
+    for (int i = 0; i < ACTION_COUNT; i++) {
+        p.bind.row[i].face[ON_PAD] = pad_face(c.code[ON_PAD][i][0], style);
+        p.bind.row[i].face[ON_KEYS] = key_face(c.code[ON_KEYS][i][0]);
+        key_short_name(c.code[ON_KEYS][i][0], p.bind.row[i].key_name, KEY_NAME_MAX);
+    }
+}
+
+static void check_bind(void) {
+    begin(TAB_OPTS);
+    for (int i = 0; i < OPTION_COUNT; i++) press(BTN_DOWN);
+    press(BTN_UP);
+    press(BTN_UP);
+    check(p.option == OPTION_CONTROLLER && press(BTN_LEFT) == PAUSE_OPTION && d.pad == PAD_NINTENDO, "round to the last controller");
+    show_faces(BUTTONS_SWITCH, false);
+    save("options-controller");
+    check(press(BTN_RIGHT) == PAUSE_OPTION && d.pad == PAD_AUTO, "and back to Auto");
+    press(BTN_DOWN);
+    check(p.option == OPTION_BUTTONS && press(BTN_RIGHT) == PAUSE_NOTHING && !p.bind.open, "Set Buttons has no value");
+    save("options-buttons");
+    press(BTN_A);
+    check(p.bind.open && p.bind.place == ACT_ATTACK, "it opens the screen");
+    show_faces(BUTTONS_SWITCH, false);
+    save("bind-switch");
+    show_faces(BUTTONS_PLAYSTATION, false);
+    save("bind-playstation");
+    show_faces(BUTTONS_XBOX, false);
+    save("bind-xbox");
+    turn(1);
+    check(at(TAB_OPTS, false) && p.bind.open, "a shoulder button turns no page there");
+    check(pause_step(&p, &m, &d, &g, &rom, BTN_A, 0) == PAUSE_BIND && p.bind_ask == BIND_WAIT, "it asks for a button");
+    for (int i = 0; i < 16; i++) pause_step(&p, &m, &d, &g, &rom, 0, 0);
+    save("bind-wait");
+    bindmenu_answer(&p.bind, &g, true, true);
+    save("bind-moved");
+    pause_step(&p, &m, &d, &g, &rom, 0, 0);
+    press(BTN_RIGHT);
+    show_faces(BUTTONS_XBOX, true);
+    save("bind-keys");
+    PauseAsk ask = press(BTN_A);
+    int steps = 1;
+    while (steps < 1000 && !(ask == PAUSE_BIND && p.bind_ask == BIND_STOP)) ask = pause_step(&p, &m, &d, &g, &rom, 0, 0), steps++;
+    check(steps > 200 && steps < 400, "without one it gives up after five seconds");
+    bindmenu_answer(&p.bind, &g, false, false);
+    pause_step(&p, &m, &d, &g, &rom, 0, 0);
+    while (p.bind.place != ACTION_COUNT) press(BTN_DOWN);
+    save("bind-reset");
+    pause_step(&p, &m, &d, &g, &rom, BTN_A, 0);
+    check(p.bind_ask == BIND_RESET, "and the way back to the usual ones");
+    pause_step(&p, &m, &d, &g, &rom, 0, 0);
+    press(BTN_B);
+    check(p.open && !p.bind.open && p.option == OPTION_BUTTONS, "B goes back to the options");
+    press(BTN_A);
+    press(BTN_START);
+    check(p.open && !p.bind.open, "and so does Start");
+    press(BTN_A);
+    pause_tap(&p, &m, &g, 140, 10);
+    check(p.open && !p.bind.open, "and a finger on Opts");
+    /* All its words fit: nothing in the third line of an explanation, nor beside the frame. */
+    press(BTN_A);
+    for (int i = 0; i < ACTION_COUNT * 4 + 8; i++) {
+        p.bind.place = i % (ACTION_COUNT + 1), p.bind.side = (ControlSide)(i / 2 & 1), p.bind.waiting = i % 3 == 0;
+        p.bind.note = NULL;
+        render_bindmenu(&p.bind, view);
+        for (int y = 27 * 8; y < 28 * 8 - 2; y++)
+            for (int x = 16; x < 240; x++) check(view[y][x] == 0x0F, "an explanation of a button is too long");
+    }
+    p.bind.waiting = 0;
+    show_faces(BUTTONS_XBOX, false);
 }
 
 static void check_words(void) {
@@ -472,6 +559,7 @@ int main(int argc, char **argv) {
     check_row();
     check_items();
     check_options();
+    check_bind();
     check_words();
     check_kept();
     draw_signals();
