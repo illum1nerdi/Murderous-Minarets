@@ -6,7 +6,7 @@
 /* Where the changing parts are, in tiles from the bar's upper left. */
 enum {
     COLS = 32, ROWS = (VIEW_H - STATUS_TOP) / 8,
-    HP_COL = 5, HP_MAX_COL = 9, LUDDER_COL = 27, GAUGE_COL = 2, SWORD_COL = 15, BELL_COL = 19,
+    HP_COL = 6, HP_MAX_COL = 10, LUDDER_COL = 27, GAUGE_COL = 2, SWORD_COL = 15, BELL_COL = 19,
     GAUGE_TILES = 11, GAUGE_PIXELS = 82, GAUGE_END = 5 /* pixels in the tile at either end */
 };
 enum { BELL_IN_TOWER, BELL_CARRIED, BELL_BURNED };

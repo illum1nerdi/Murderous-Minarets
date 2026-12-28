@@ -117,7 +117,7 @@ def draw(hp, hp_max, ludder, bells="0200210", weapon=0):
             for cy in (5, 26): b.rect(cx, cy, cx+1, cy+1, 3)
     panel(8, 111); panel(114, 141); panel(144, 247)
     sword(b, 120, 8, weapon)
-    b.text(2, 9, "HP" ); b.text(5, 9, hits(hp, hp_max))
+    b.text(2, 9, "HP" ); b.text(6, 9, hits(hp, hp_max))
     b.rect(18, 18, 101, 18, 2); b.rect(18, 24, 101, 24, 2); b.rect(17, 19, 17, 23, 2); b.rect(102, 19, 102, 23, 2)
     lit = (hp*82+hp_max-1)//hp_max
     for i in range(82):
