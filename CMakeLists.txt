@@ -55,7 +55,7 @@ target_link_libraries(MurderousMinarets PRIVATE console game SDL3::SDL3)
 if(WIN32)
     enable_language(RC)
     target_sources(MurderousMinarets PRIVATE src/platform/icon.rc)
-    set_source_files_properties(src/platform/icon.rc PROPERTIES OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/assets/icon/MurderousMinarets.ico)
+    set_source_files_properties(src/platform/icon.rc PROPERTIES INCLUDE_DIRECTORIES ${CMAKE_SOURCE_DIR} OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/assets/icon/MurderousMinarets.ico)
     add_custom_command(TARGET MurderousMinarets POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3::SDL3> $<TARGET_FILE_DIR:MurderousMinarets>)
     if(MINGW)
