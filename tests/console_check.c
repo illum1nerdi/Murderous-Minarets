@@ -145,10 +145,14 @@ static void check_commands(void) {
     check(g.bells_taken == 0x1F && g.bells_burned == 3, "bells");
     run("nonsense");
     run("help");
-    /* Dying, both ways. */
-    for (int keep = 0; keep < 2; keep++) {
+    /* Dying, both ways, and what it costs: half, or in the original all, with 50 to start
+     * again on before the first bell. */
+    for (int way = 0; way < 8; way++) {
+        const bool keep = way & 1, half = way & 2, bell = way & 4;
         run(keep ? "keep new" : "keep original");
-        g.coins = 300;
+        run(half ? "halfludder new" : "halfludder original");
+        g.bells_taken = g.bells_burned = bell;
+        g.coins = 301;
         g.hearts_taken = 6;
         g.inv.carried[0] = ITEM_FIGURE;
         g.inv.worn[WORN_SWORD] = ITEM_SPLENDOR;
@@ -156,7 +160,8 @@ static void check_commands(void) {
         c.safe = false;
         for (int i = 0; i < 400 && g.hp == 0; i++) game_step(&g, &rom, 0);
         check(g.hp == 100 && g.room.id == ROOM_START && g.inv.worn[WORN_SWORD] == ITEM_SPLENDOR && g.hp_max == 150, "back after dying");
-        check(keep ? g.coins == 300 && g.hearts_taken == 6 && g.inv.carried[0] : !g.coins && !g.hearts_taken && !g.inv.carried[0], "what he keeps");
+        check(g.coins == (half ? 151 : bell ? 0 : 50), "the Ludder he keeps");
+        check(keep ? g.hearts_taken == 6 && g.inv.carried[0] : !g.hearts_taken && !g.inv.carried[0], "what he keeps");
     }
     printf("%d rooms\n", rooms);
 }

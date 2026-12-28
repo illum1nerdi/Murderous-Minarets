@@ -120,12 +120,14 @@ static void check_death_save(void) {
     game_step(&g, &rom, 0);
     g.hp_max = 180;
     g.hp = 90;
+    g.coins = 301;
     item_take(&g, ITEM_RED_DRINK);
     item_take(&g, ITEM_RED_NECKLACE);
     check(!item_use(&g, &rom, 1) && carried_count(&g.inv) == 2, "the red necklace is not used by hand");
     strike_dead();
     game_step(&g, &rom, 0);
     check(g.hp == 90 && g.leaving == LEAVE_NO && carried_count(&g.inv) == 1 && g.found_item == ITEM_RED_NECKLACE, "the red necklace saves him, and breaks");
+    check(g.coins == 301, "being saved costs no Ludder");
     while (g.found_clock) game_step(&g, &rom, 0);
     int safe = 0;
     while (g.leaving == LEAVE_NO && safe < 1000) {
@@ -134,6 +136,8 @@ static void check_death_save(void) {
         safe++;
     }
     check(safe > 170 && safe < 210 && g.leaving == LEAVE_DEAD && g.hp == 0, "safe for 3 seconds, then no second time");
+    for (int i = 0; i < 400 && g.hp == 0; i++) game_step(&g, &rom, 0);
+    check(g.hp == 100 && g.room.id == ROOM_START && g.coins == 151, "dying sends him to the start with half his Ludder");
 
     for (int with = 0; with < 2; with++) {
         game_start(&g, &rom);

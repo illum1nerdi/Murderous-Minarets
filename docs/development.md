@@ -124,7 +124,7 @@ You can also type a command and press Enter; Tab brings back the last one.
 | `help`, `close` | |
 
 One thing has no switch, since the original's are not in this game: its own item and
-shop screens. With `keep` off, dying does what typing the password
+shop screens. With `keep` and `halfludder` off, dying does what typing the password
 back in does in the original, without the password screen.
 
 To add a switch, put one line in `src/game/changes.def` and ask `change_on(game,
@@ -371,7 +371,9 @@ The castle, the towers, the ledges and the dungeons have their enemies: small on
 some in two halves or four parts, and some that throw things. The hidden hearts that
 raise your most health are there too. As you take the bells, worse creatures move
 into the castle and the towers, at the third bell and again at the fifth. After dying
-you are back in the first room, with everything you have found.
+you are back in the first room with 100 health, everything you have found and half your
+Ludder (`halfludder`); an odd coin stays yours. The original takes all of it, but gives you 50 if you have no
+bell yet. The Red Necklace saves you before that, so it costs no Ludder.
 
 ## Bosses and bells
 

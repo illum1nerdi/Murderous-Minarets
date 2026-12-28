@@ -369,14 +369,16 @@ static void forget(Game *g, const Rom *rom) {
     memset(inv->carried, 0, sizeof inv->carried);
     inv->agate = inv->blue_crystal = false;
     inv->defense = (uint8_t)item_defense(rom, inv->worn[WORN_HELMET], inv->worn[WORN_SHIELD], inv->worn[WORN_ARMOR]);
-    g->coins = g->bells_taken ? 0 : FIRST_COINS;
     g->hearts_taken = 0;
     g->maze_treasures_taken = 0;
     memset(g->map.chests_broken, 0, sizeof g->map.chests_broken);
 }
 
-/* After dying he is back in the first room, with what he has found so far. */
+/* After dying he is back in the first room, with what he has found so far but half his
+ * Ludder. The original takes all of it, and gives him a new game's if he has no bell yet. */
 static void start_over(Game *g, const Rom *rom) {
+    if (change_on(g, CHANGE_HALF_LUDDER)) g->coins -= g->coins / 2;
+    else g->coins = g->bells_taken ? 0 : FIRST_COINS;
     if (!change_on(g, CHANGE_KEEP)) forget(g, rom);
     g->hp = 100;
     memset(g->inv.spell, 0, sizeof g->inv.spell);
