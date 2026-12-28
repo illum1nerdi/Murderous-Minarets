@@ -139,6 +139,7 @@ bool askrom_run(SDL_Window *window, Screen *screen, Input *input, Rom *rom, cons
             break;
         case FAILED: {
             char *folder = romfile_folder();
+            if (folder) SDL_CreateDirectory(folder);
             SDL_snprintf(no_selector, sizeof no_selector, "No file selector could be opened here. Put the file in this folder and start the game again: %s", folder ? folder : "rom");
             SDL_free(folder);
             error = no_selector;
