@@ -103,10 +103,30 @@ static void check_gear(void) {
     game_start(&g, &rom);
     item_take(&g, ITEM_CURSED_SHIELD);
     check(item_use(&g, &rom, 0), "the cursed shield goes on a bare arm");
+    change_set(&g, CHANGE_BOTH_SHOTS, false);
     for (int i = 0; i < 4; i++) {
         const int shot = i & 1 ? ITEM_PARALLEL_SHOT : ITEM_DOUBLE_SHOT;
         item_take(&g, shot);
-        check(item_use(&g, &rom, 0) && g.inv.worn[WORN_SHOT] == shot, "the two shots change places");
+        check(item_use(&g, &rom, 0) && g.inv.worn[WORN_SHOT] == shot && !shot_behind(&g) && !shot_switch(&g), "the original's shots replace each other");
+    }
+    change_set(&g, CHANGE_BOTH_SHOTS, true);
+    for (int first = ITEM_DOUBLE_SHOT; first <= ITEM_PARALLEL_SHOT; first++) {
+        const int second = ITEM_DOUBLE_SHOT + ITEM_PARALLEL_SHOT - first;
+        game_start(&g, &rom);
+        item_take(&g, first);
+        check(item_use(&g, &rom, 0) && !shot_behind(&g) && !shot_switch(&g), "nothing to switch to with one shot");
+        item_take(&g, second);
+        check(item_use(&g, &rom, 0) && g.inv.worn[WORN_SHOT] == second && shot_behind(&g) == first, "he keeps the first shot behind the second");
+        check(shot_switch(&g) && g.inv.worn[WORN_SHOT] == first && shot_behind(&g) == second, "and switches back to it");
+        for (int again = ITEM_DOUBLE_SHOT; again <= ITEM_PARALLEL_SHOT; again++) {
+            item_take(&g, again);
+            check(!item_use(&g, &rom, 0) && g.inv.carried[0] == again, "another of the same is not used up");
+            item_drop(&g, 0);
+        }
+        g.leaving = LEAVE_DEAD;
+        g.hp = 0;
+        for (int i = 0; i < 3000 && !(g.hp && g.leaving == LEAVE_NO); i++) game_step(&g, &rom, BTN_START);
+        check(g.hp && g.inv.worn[WORN_SHOT] == first && shot_behind(&g) == second, "dying takes neither");
     }
     /* A merchant's: he sells no gear that is no use, and takes no Ludder for it. */
     enter_shop(0x31);

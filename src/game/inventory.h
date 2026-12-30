@@ -15,6 +15,7 @@ typedef enum { SPELL_FREEZE, SPELL_BLUE_NECKLACE, SPELL_MACE, SPELL_GREEN_NECKLA
 typedef struct {
     uint8_t carried[CARRY_MAX]; /* ItemId, with no gaps; ITEM_NONE after the last */
     uint8_t worn[WORN_COUNT];   /* ItemId */
+    uint8_t spare_shot;         /* ItemId: the Double or Parallel Shot he has put away for the other */
     uint8_t defense;
     uint8_t spell[SPELL_COUNT];
     bool agate, boots, magic_key;
@@ -34,10 +35,14 @@ int sword_kind(const struct Game *game);
 int worn_place(int item);
 
 /* How gear compares with what he wears in its place. Only a better piece can be put on, so
- * the others are of no use to him. GEAR_BETTER too for what isn't gear, for the two shots,
- * of which neither is the better, and with the switch bettergear off. */
+ * the others are of no use to him. GEAR_BETTER too for what isn't gear, for a shot he
+ * doesn't have yet, as neither is the better, and with the switch bettergear off. */
 typedef enum { GEAR_BETTER, GEAR_SAME, GEAR_WEAKER } Gear;
 Gear gear_compare(const struct Game *game, int item);
+
+/* The shot he has beside the one he uses, or ITEM_NONE, and changing over to it. */
+int shot_behind(const struct Game *game);
+bool shot_switch(struct Game *game);
 
 int carried_count(const Inventory *inventory);
 

@@ -13,6 +13,22 @@ static void draw_icon(const Rom *rom, int item, MenuSpot at, uint8_t out[VIEW_H]
         for (int x = 0; x < ITEM_ART; x++) out[at.y + y][at.x + x] = (*picture)[y][x] == ART_CLEAR ? 0x0F : (*picture)[y][x];
 }
 
+/* The shot he has put away sits in a box of its own behind the slot, like a drop shadow: dark, and
+ * lower to the right. What shows beside the slot is the right part of its picture. */
+static void draw_behind(const Rom *rom, int item, MenuSpot at, uint8_t out[VIEW_H][VIEW_W]) {
+    enum { EDGE = 3, SIZE = ITEM_ART + EDGE * 2, RIGHT = 9, DOWN = 4, FRAME = 0x07, SHADE = 0x10, BLACK = 0x0F };
+    const ItemPicture *picture = item_picture(rom, item);
+    for (int y = 0; y < SIZE; y++)
+        for (int x = 0; x < SIZE; x++) {
+            if (x + RIGHT < SIZE && y + DOWN < SIZE) continue; /* the slot covers it */
+            const bool side = x == 0 || x == SIZE - 1, level = y == 0 || y == SIZE - 1;
+            if (side && level) continue;
+            const int px = x - EDGE, py = y - EDGE;
+            const uint8_t c = px >= 0 && px < ITEM_ART && py >= 0 && py < ITEM_ART ? (*picture)[py][px] : ART_CLEAR;
+            out[at.y - EDGE + DOWN + y][at.x - EDGE + RIGHT + x] = side || level ? FRAME : c == ART_CLEAR || c == BLACK ? BLACK : c < SHADE ? c : (uint8_t)(c - SHADE);
+        }
+}
+
 /* Four corners around the item, which move in and out. */
 static void draw_highlight(MenuSpot at, unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
     const int apart = clock >> 4 & 1 ? 4 : 5;
@@ -80,6 +96,7 @@ static void draw_status(const Menu *m, const Game *g, const Rom *rom, uint8_t ou
 
     for (int i = 0; i < MENU_PLACES; i++) {
         const int item = menu_item_at(m, g, rom, i);
+        if (i == MENU_WORN + WORN_SHOT && shot_behind(g)) draw_behind(rom, shot_behind(g), m->look->status_spot[i], out);
         if (item) draw_icon(rom, item, m->look->status_spot[i], out);
     }
     if (m->away) { /* the highlight is on the row of buttons above */

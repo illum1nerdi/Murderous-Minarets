@@ -52,6 +52,7 @@ static void belongings(Game *g) {
     const int carried = rand() % (CARRY_MAX + 1);
     for (int i = 0; i < CARRY_MAX; i++) g->inv.carried[i] = i < carried ? any(ITEM_SHORT_SWORD, ITEM_COUNT - 1) : ITEM_NONE;
     for (int i = 0; i < WORN_COUNT; i++) g->inv.worn[i] = any(worn[i][0], worn[i][1]);
+    if (rand() & 1) g->inv.spare_shot = (uint8_t)(ITEM_DOUBLE_SHOT + ITEM_PARALLEL_SHOT - g->inv.worn[WORN_SHOT]);
     g->inv.agate = rand() & 1;
     g->inv.boots = rand() & 1;
     g->inv.magic_key = rand() & 1;
@@ -198,9 +199,9 @@ static void check_damage(void) {
     check(memcmp(&before, &game, sizeof game) == 0, "a bad save changes nothing");
 
     /* The last field is the last byte. */
-    game.bells_again = 2, game.again_burned = 1;
+    game.bells_again = 2, game.again_burned = 1, game.inv.spare_shot = ITEM_PARALLEL_SHOT;
     save_store(&game, 0x5A33, data);
-    check(data[SAVE_SIZE_2 - 2] == 0x33 && data[SAVE_SIZE_2 - 1] == 0x5A && data[SAVE_SIZE - 2] == 2 && data[SAVE_SIZE - 1] == 1 && !data[SAVE_SIZE], "SAVE_SIZE fits the fields");
+    check(data[SAVE_SIZE_2 - 2] == 0x33 && data[SAVE_SIZE_2 - 1] == 0x5A && data[SAVE_SIZE_3 - 2] == 2 && data[SAVE_SIZE_3 - 1] == 1 && data[SAVE_SIZE - 1] == ITEM_PARALLEL_SHOT && !data[SAVE_SIZE], "SAVE_SIZE fits the fields");
 }
 
 /* The saves of older versions are the start of today's, without the last fields. */
@@ -223,7 +224,7 @@ static void check_older(int version, int size) {
     check(!save_good(data, SAVE_SIZE) && save_good(data, (size_t)size), "an older save is good");
     const SaveSlot slot = save_describe(data, (size_t)size);
     check(slot.state == SLOT_GOOD && slot.area == AREA_TOWER_3 && slot.seconds == (version < 2 ? 0 : 10) && slot.order == (version < 2 ? 0 : 9) && slot.hp == game.hp, "and can be described");
-    check(save_load(&again, &rom, data, (size_t)size) && again.played == (version < 2 ? 0u : 600u) && !again.bells_again && !again.again_burned, "and loaded");
+    check(save_load(&again, &rom, data, (size_t)size) && again.played == (version < 2 ? 0u : 600u) && (version < 3 ? !again.bells_again && !again.again_burned : again.bells_again == game.bells_again && again.again_burned == game.again_burned) && !again.inv.spare_shot, "and loaded");
     check(again.room.id == 3 && again.coins == game.coins && again.hearts_taken == game.hearts_taken &&
           memcmp(again.map.dropped, game.map.dropped, sizeof again.map.dropped) == 0, "with all it holds");
 }
@@ -359,6 +360,7 @@ int main(int argc, char **argv) {
     check_moments();
     check_older(1, SAVE_SIZE_1);
     check_older(2, SAVE_SIZE_2);
+    check_older(3, SAVE_SIZE_3);
     check_slots();
     check_menu(argc > 2 ? argv[2] : NULL);
     printf("%d saves of %d bytes, %d problems\n", saves, SAVE_SIZE, problems);

@@ -164,6 +164,32 @@ static void check_weaker(void) {
     check(g.inv.carried[0] == ITEM_SHORT_SWORD, "weaker gear can be dropped");
 }
 
+/* Both shots: the second goes behind the first, and A changes them over where they are shown. */
+static void check_shots(void) {
+    for (int first = ITEM_DOUBLE_SHOT; first <= ITEM_PARALLEL_SHOT; first++) {
+        begin(-1);
+        item_take(&g, first);
+        item_take(&g, ITEM_DOUBLE_SHOT + ITEM_PARALLEL_SHOT - first);
+        open_status();
+        press(BTN_A);
+        m.place = MENU_WORN + WORN_SHOT;
+        check(!strcmp(menu_line(&m, &g, &rom), "In use"), "one shot can't be switched");
+        press(BTN_A);
+        check(g.inv.worn[WORN_SHOT] == first, "nor does A do anything");
+        save(first == ITEM_DOUBLE_SHOT ? "shots-one-double" : "shots-one-parallel");
+        m.place = 0;
+        press(BTN_A);
+        m.place = MENU_WORN + WORN_SHOT;
+        check(g.inv.worn[WORN_SHOT] != first && strstr(menu_line(&m, &g, &rom), "Switch to"), "with both, the screen says he can switch");
+        check(strlen(menu_line(&m, &g, &rom)) <= ITEM_HELP_WIDTH, "a line on switching is too long");
+        press(BTN_A);
+        check(g.inv.worn[WORN_SHOT] == first && m.open, "A switches, and the screen stays open");
+        save(first == ITEM_DOUBLE_SHOT ? "shots-double" : "shots-parallel");
+        m.place = 0;
+        save(first == ITEM_DOUBLE_SHOT ? "shots-double-away" : "shots-parallel-away");
+    }
+}
+
 static void walk(uint8_t buttons, int steps) {
     while (steps--) game_step(&g, &rom, buttons);
 }
@@ -347,6 +373,7 @@ int main(int argc, char **argv) {
     folder = argc > 2 ? argv[2] : NULL;
     check_status();
     check_weaker();
+    check_shots();
     check_room();
     check_shop();
     check_texts();

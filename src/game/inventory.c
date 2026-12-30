@@ -68,8 +68,34 @@ static int gear_rank(int item) {
     return item == ITEM_CURSED_SHIELD ? ITEM_SHIELD - 1 : item;
 }
 
+int shot_behind(const Game *g) {
+    return change_on(g, CHANGE_BOTH_SHOTS) ? g->inv.spare_shot : ITEM_NONE;
+}
+
+bool shot_switch(Game *g) {
+    const int behind = shot_behind(g);
+    if (!behind) return false;
+    g->inv.spare_shot = g->inv.worn[WORN_SHOT];
+    g->inv.worn[WORN_SHOT] = (uint8_t)behind;
+    return true;
+}
+
+/* He has a shot for good, so another of the same is no use. */
+static bool has_shot(const Game *g, int item) {
+    return change_on(g, CHANGE_BOTH_SHOTS) && worn_place(item) == WORN_SHOT && (g->inv.worn[WORN_SHOT] == item || g->inv.spare_shot == item);
+}
+
+/* The one he used until now goes behind the new one, or is gone with the switch off. */
+static void put_on_shot(Game *g, int item) {
+    Inventory *inv = &g->inv;
+    if (change_on(g, CHANGE_BOTH_SHOTS) && inv->worn[WORN_SHOT]) inv->spare_shot = inv->worn[WORN_SHOT];
+    else if (inv->spare_shot == item) inv->spare_shot = ITEM_NONE; /* never the same twice */
+    inv->worn[WORN_SHOT] = (uint8_t)item;
+}
+
 Gear gear_compare(const Game *g, int item) {
     const int place = worn_place(item);
+    if (has_shot(g, item)) return GEAR_SAME;
     if (!change_on(g, CHANGE_BETTER_GEAR) || place < 0 || place == WORN_SHOT || !g->inv.worn[place]) return GEAR_BETTER;
     const int rank = gear_rank(item), worn = gear_rank(g->inv.worn[place]);
     return rank > worn ? GEAR_BETTER : rank == worn ? GEAR_SAME : GEAR_WEAKER;
@@ -172,7 +198,8 @@ bool item_use(Game *g, const Rom *rom, int slot) {
     if (item == ITEM_BLUE_SCROLL && scroll_finds_chests(g) && chest_here(g) && !chests_elsewhere(g, -1, &(int){ 0 })) return false; /* he is at the last one */
     if (gear_compare(g, item) != GEAR_BETTER) return false;
     item_drop(g, slot);
-    if (place >= 0) g->inv.worn[place] = (uint8_t)item;
+    if (place == WORN_SHOT) put_on_shot(g, item);
+    else if (place >= 0) g->inv.worn[place] = (uint8_t)item;
     else take_effect(g, rom, item);
     const uint8_t *worn = g->inv.worn;
     g->inv.defense = (uint8_t)(item_defense(rom, worn[WORN_HELMET], worn[WORN_SHIELD], worn[WORN_ARMOR]) + g->inv.agate);

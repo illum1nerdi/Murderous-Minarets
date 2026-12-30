@@ -76,6 +76,8 @@ static void step_status(Menu *m, Game *g, const Rom *rom, uint8_t fresh) {
     const int item = menu_item(m, g, rom);
     if (fresh & BTN_START) {
         m->open = MENU_CLOSED;
+    } else if (m->place == MENU_WORN + WORN_SHOT) {
+        if (fresh & BTN_A && shot_switch(g)) g->effect = SOUND_USE;
     } else if (m->place >= MENU_WORN || !item) {
         return;
     } else if (fresh & BTN_B) { /* the second time it is gone for good */
@@ -140,6 +142,8 @@ const char *menu_line(const Menu *m, const Game *g, const Rom *rom) {
         return gear == GEAR_SAME ? "Yours is as good   " SIGN_BACK " Leave" : "Yours is better   " SIGN_BACK " Leave";
     if (m->open == MENU_SHOP) return g->inv.bought ? SIGN_BACK " Leave" : SIGN_OK " Buy    " SIGN_BACK " Leave";
     if (!item) return m->say == SAY_USED ? "Done." : "";
+    if (m->place == MENU_WORN + WORN_SHOT && shot_behind(g))
+        return shot_behind(g) == ITEM_DOUBLE_SHOT ? SIGN_OK " Switch to Double Shot" : SIGN_OK " Switch to Parallel Shot";
     if (m->place >= MENU_WORN) return "In use";
     if (item == ITEM_RED_NECKLACE && change_on(g, CHANGE_DEATH_SAVE)) return "Works by itself   " SIGN_BACK " Drop";
     if (gear != GEAR_BETTER) return gear == GEAR_SAME ? "Yours is as good   " SIGN_BACK " Drop" : "Yours is better   " SIGN_BACK " Drop";

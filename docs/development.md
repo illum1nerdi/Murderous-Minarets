@@ -381,10 +381,10 @@ carries and wears is kept, his health and running spells too. The debug switches
 part of it. The switch is `save`.
 
 On Windows the saves are `game.sav`, `game2.sav` and `game3.sav` in `%APPDATA%\Murderous Minarets`;
-`--save FILE` keeps them in FILE, FILE2 and FILE3. Each is 863 bytes, small enough for a cartridge's battery RAM: `src/game/save.c`
+`--save FILE` keeps them in FILE, FILE2 and FILE3. Each is 864 bytes, small enough for a cartridge's battery RAM: `src/game/save.c`
 lists them, with a version and a checksum in front, so a damaged save is never loaded. When
 the list changes, raise `SAVE_VERSION` and let `fields` skip what older saves lack; those of
-version 1, from when there was one save, and version 2 are still read. `src/platform/savefile.c` keeps the file.
+version 1, from when there was one save, and versions 2 and 3 are still read. `src/platform/savefile.c` keeps the file.
 `build/save_check` with the ROM's path saves and loads in every room and compares.
 
 ## Dungeon Map and Compass
@@ -511,7 +511,8 @@ A helmet, shield, armor, sword or pair of gloves only goes on if it is better th
 (`bettergear`); in the original the last one put on counts. `gear_compare` ranks them by kind, not by the
 defense they add up to: that is a table of combinations, and in a few without armor the lesser piece
 gives more. The cursed shield ranks below every other, and of the Double and the Parallel Shot neither is
-better. Gear that is no better stays in his hands until he drops it, merchants don't sell it to him, and both screens
+better. He keeps both (`bothshots`): the one he isn't using is `spare_shot`, drawn like a shadow behind the other,
+and `shot_switch` changes them over in their place on the status screen. In the original the new one replaces the old. Gear that is no better stays in his hands until he drops it, merchants don't sell it to him, and both screens
 say why.
 
 Thirteen items lie about in the towers' side rooms, on the ledges and in the last tower,
