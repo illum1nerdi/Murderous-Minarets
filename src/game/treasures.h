@@ -16,5 +16,8 @@ Treasure treasure_here(const struct Game *game, const Rom *rom);
 /* Puts one in the room, unless it has been taken. After enemies_enter has filled the room. */
 void treasure_place(struct Game *game, const Rom *rom, Treasure treasure);
 
+/* Puts one on the floor of the dungeon room he is in, out of a chest. It lies there until he leaves. */
+void treasure_drop(struct Game *game, const Rom *rom, int item, int x, int y);
+
 /* Touching it: it goes into his hands, if they are not full. */
 void treasure_take(struct Game *game, Enemy *enemy);

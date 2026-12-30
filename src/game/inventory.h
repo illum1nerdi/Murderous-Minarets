@@ -40,6 +40,14 @@ int worn_place(int item);
 typedef enum { GEAR_BETTER, GEAR_SAME, GEAR_WEAKER } Gear;
 Gear gear_compare(const struct Game *game, int item);
 
+/* How good a piece of gear is, from 1 to 3: merchants sell the first until three bells are
+ * taken and the second after that, and the third only lies about in the world. 0 for all else. */
+int gear_tier(int item);
+
+/* Whether it could still do something for him: not gear like what he wears or carries, or
+ * weaker, nor another of what works for good. */
+bool item_wanted(const struct Game *game, int item);
+
 /* The shot he has beside the one he uses, or ITEM_NONE, and changing over to it. */
 int shot_behind(const struct Game *game);
 bool shot_switch(struct Game *game);

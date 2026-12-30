@@ -8,7 +8,8 @@ enum {
     BANK = 1, ROOM_PLACES = 0xD15F, SLOTS_BEFORE = 20, PLACE_SIZE = 5,
     TOWER_ITEMS = 0xD12D, FIRST_TOWER_ROOM = 0x17, LAST_TOWER_ROOM = 0x1B, /* in the heart's place */
     LEDGE_ITEMS = 0xD132, FIRST_LEDGE_ROOM = 0x1C, LAST_LEDGE_ROOM = 0x24, /* x, y and the item */
-    SPLENDOR_ROOM = 0x39 /* in the heart's place too, with its item beside it */
+    SPLENDOR_ROOM = 0x39, /* in the heart's place too, with its item beside it */
+    FROM_CHEST = 1 /* in Enemy.stage */
 };
 
 /* A dungeon has its cells for rooms, and may hold one treasure in all. (None does so far;
@@ -35,11 +36,19 @@ Treasure treasure_here(const Game *g, const Rom *rom) {
                        .above = rom_byte(rom, BANK, at + 2), .y = rom_byte(rom, BANK, at + 3) };
 }
 
-void treasure_place(Game *g, const Rom *rom, Treasure t) {
-    if (t.item == ITEM_NONE || taken(g)) return;
+static void put(Game *g, const Rom *rom, Treasure t) {
     room_load_item(&g->room, rom, t.item);
     g->enemy[HEART_SLOT] = (Enemy){ .type = KIND_TREASURE, .built = true, .screen = t.screen, .x = t.x, .above = t.above, .y = t.y,
                                     .twin = -1, .body = -1, .view_y = 0xF0, .hidden = true, .frame = TREASURE_FRAME, .timer = t.item };
+}
+
+void treasure_place(Game *g, const Rom *rom, Treasure t) {
+    if (t.item != ITEM_NONE && !taken(g)) put(g, rom, t);
+}
+
+void treasure_drop(Game *g, const Rom *rom, int item, int x, int y) {
+    put(g, rom, (Treasure){ .item = (uint8_t)item, .x = (uint8_t)x, .y = (uint8_t)y });
+    g->enemy[HEART_SLOT].stage = FROM_CHEST;
 }
 
 void treasure_take(Game *g, Enemy *e) {
@@ -47,8 +56,9 @@ void treasure_take(Game *g, Enemy *e) {
         g->hands_full = change_on(g, CHANGE_HOLD_UP);
         return;
     }
-    mark_taken(g);
-    if (change_on(g, CHANGE_HOLD_UP) && change_on(g, CHANGE_FANFARE)) {
+    const bool from_chest = e->stage == FROM_CHEST; /* these are many, so no tune */
+    if (!from_chest) mark_taken(g);
+    if (!from_chest && change_on(g, CHANGE_HOLD_UP) && change_on(g, CHANGE_FANFARE)) {
         finds_show_treasure(g, e->timer);
     } else {
         g->effect = SOUND_FOUND;

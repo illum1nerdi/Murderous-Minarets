@@ -475,7 +475,11 @@ The original has only the 1 and the 5, a penny and bronze here; ours are silver,
 
 A beaten boss leaves a shower of
 them. A chest stands in every dead end of the dungeons without a ring; a sword
-breaks it for good, and 5 to 15 coins of one value fly out. All these odds stand
+breaks it for good, and 5 to 15 coins of one value fly out, or one chest in three (`CHEST_ITEM_ODDS`)
+leaves an item (switch `chestitems`, `src/game/chests.c`). It is anything that a shop ever sells,
+each as likely. Gear goes by `gear_tier`: the first tier only in Dungeons 1 to 5, the
+second only in 6 to 10, the third, which no shop sells, never. What he has no use for is left out. The item
+takes a treasure's place among the enemies and lies there until he leaves the room. All these odds stand
 at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
 tests them. No enemies are in these rooms, also once the chest is broken (`chestpeace`); with `chests` off the
 original's are back.

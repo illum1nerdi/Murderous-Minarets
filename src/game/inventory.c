@@ -101,6 +101,32 @@ Gear gear_compare(const Game *g, int item) {
     return rank > worn ? GEAR_BETTER : rank == worn ? GEAR_SAME : GEAR_WEAKER;
 }
 
+int gear_tier(int item) {
+    if (item >= ITEM_CHAIN_HELMET && item <= ITEM_HYPER_HELMET) return item - ITEM_CHAIN_HELMET + 1;
+    if (item >= ITEM_SHIELD && item <= ITEM_KINGS_SHIELD) return item - ITEM_SHIELD + 1;
+    if (item >= ITEM_LEATHER_ARMOR && item <= ITEM_HYPER_ARMOR) return item - ITEM_LEATHER_ARMOR + 1;
+    if (item >= ITEM_GLOVES && item <= ITEM_GAUNTLETS) return item - ITEM_GLOVES + 1;
+    switch (item) {
+    case ITEM_SHORT_SWORD: return 1;
+    case ITEM_NORMAL_SWORD: case ITEM_CURSED_SHIELD: return 2; /* the shield is sold beside the Lion Shield */
+    case ITEM_DRAGON_SLAYER: case ITEM_SPLENDOR: return 3;
+    default: return 0;
+    }
+}
+
+bool item_wanted(const Game *g, int item) {
+    const int place = worn_place(item);
+    const bool for_good = item == ITEM_MAGIC_KEY || item == ITEM_HYPER_BOOTS || item == ITEM_AGATE_NECKLACE;
+    if (gear_compare(g, item) != GEAR_BETTER) return false;
+    if ((item == ITEM_MAGIC_KEY && g->inv.magic_key) || (item == ITEM_HYPER_BOOTS && g->inv.boots) || (item == ITEM_AGATE_NECKLACE && g->inv.agate)) return false;
+    for (int i = 0; i < CARRY_MAX; i++) {
+        const int carried = g->inv.carried[i];
+        if (carried == item && (place >= 0 || for_good)) return false;
+        if (place >= 0 && place != WORN_SHOT && worn_place(carried) == place && gear_rank(carried) >= gear_rank(item)) return false;
+    }
+    return true;
+}
+
 static void drink(Game *g, int amount) {
     g->hp = (uint16_t)(g->hp + amount < g->hp_max ? g->hp + amount : g->hp_max);
 }

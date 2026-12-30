@@ -639,7 +639,7 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
             return;
         }
         enemies_struck(g, rom);
-        chest_struck(g);
+        chest_struck(g, rom);
         if (bells_watch(g) || ending_watch(g) || boss_opens_way(g, rom)) {
             step_sword(g, buttons);
             return;

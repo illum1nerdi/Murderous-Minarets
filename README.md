@@ -45,7 +45,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - Falling off a broken edge in the castle costs 15 health instead of your life, unless that is all you have left. You are back a little way in from the edge.
 - The camera shows more of what lies ahead of you.
 - Every enemy you kill drops a coin or hearts, where you can reach it. The more health it had, the better the drop: coins of 1 to 50, and one, two or three hearts that heal 10, 20 or 30. A drop stays for 10 seconds and blinks before it goes.
-- You can carry 999 instead of 250, and shops charge twice as much. Beaten bosses burst into coins, and dungeon dead ends hold chests, with no enemies around them.
+- You can carry 999 instead of 250, and shops charge twice as much. Beaten bosses burst into coins, and dungeon dead ends hold chests, with no enemies around them. Most chests hold coins, and one in three something that merchants sell. Dungeons 1 to 5 have the simpler gear and Dungeons 6 to 10 the better, but the best is never in a chest.
 - The Blue Scroll takes you to a dungeon chest you haven't opened yet, or out of the dungeon if none is left.
 - Fire Magic, the Blue Crystal, the Orange Crystal and the Red Necklace have new or repaired uses, and shops and the status screen explain every item.
 
@@ -203,7 +203,7 @@ all seven have burned, a gate opens in the first room, and the last three bosses
 
 - **Save on the pause screen.** Its Save page has three slots, and starts on the one this game is in. Before it replaces another game, it asks. On the title screen, Continue goes on from the latest save and Load lets you pick one. Quit closes the game, on Android too. You start again where you came into the room you saved in.
 - **Watch the floor.** Ten dungeons lie under hidden spots in the floor, and each is a maze of 256 cells. The glowing rings on a dungeon's floor lead to a shop, back to the castle or nowhere. The broken edges of some castle floors are deadly.
-- **Break the chests.** A sword opens them, and the coins inside pay for better gear.
+- **Break the chests.** A sword opens them. Some hold an item or better gear, and the coins in the others pay for it. An item is gone once you leave the room, so make space for it if your hands are full.
 - **Expect it to get harder.** Worse creatures move in after the third bell and again after the fifth.
 
 Your saved games are `game.sav`, `game2.sav` and `game3.sav`, in `%APPDATA%\Murderous Minarets` on Windows and
