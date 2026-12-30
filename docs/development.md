@@ -329,6 +329,14 @@ The rest is made by `tools/art/sprites.py`. The rooms keep the shapes they have 
 `build/art_check` with the ROM's path plays the same game both
 ways to check that only the picture differs.
 
+An enemy whose colors are close to the floor of its room wears other colors there (switch `swap`):
+orange scorpions are blue and cream on orange floors, green snakes blue on green ones. `src/game/enemy_swap.c`
+decides this by itself in every room, from the floor as it is drawn and a table of how much each enemy
+has of each color. `SWAP_BELOW` in `enemy_swap.h` says how close is too close. Bosses, shots and the Holy
+Flame are never swapped, and only floors count, not walls. `build/swap_check` with the ROM's
+path visits every room and dungeon cell and fails if an enemy still blends in or has other colors than the table says; add `list`
+to see each swap. After repainting an enemy, `shares` prints a new table.
+
 ## Map
 
 The window in the upper right shows one square for each screen around you. White

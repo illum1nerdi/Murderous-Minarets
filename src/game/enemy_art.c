@@ -1,6 +1,7 @@
 #include "art.h"
 
 #include "enemy_paint.h"
+#include "enemy_swap.h"
 #include "world.h"
 
 #include <string.h>
@@ -103,29 +104,44 @@ static void dungeon_colors(const Room *room, uint8_t out[4][3]) {
     out[2][2] = trim == 0x0F ? 0x0C : trim < 0x10 ? trim + 16 : trim;
 }
 
+bool art_dyed(const Game *g) { return g->room.id == ROOM_MAZE && g->room.palette[21] != 0x0F; }
+
+/* The four sprite palettes. */
+static void sprite_colors(const Game *g, int kind, bool undyed, uint8_t out[4][3]) {
+    static const uint8_t prince[3] = { 0x0F, 0x2C, 0x1C }, gold[3] = { 0x16, 0x27, 0x37 };
+    memcpy(out[0], prince, 3);
+    memcpy(out[1], enemy_paint_colors(kind)[0], 3);
+    memcpy(out[2], enemy_paint_colors(kind)[1], 3);
+    memcpy(out[3], gold, 3);
+    if (g->room.id == ROOM_MAZE && !undyed) dungeon_colors(&g->room, out);
+}
+
+/* The palette of each of the picture's three layers. */
+static const uint8_t palette_of[3] = { 1, 3, 2 };
+
+void art_creature_layers(const Game *g, int kind, bool undyed, uint8_t out[3][3]) {
+    uint8_t colors[4][3];
+    sprite_colors(g, kind, undyed, colors);
+    for (int i = 0; i < 3; i++) memcpy(out[i], colors[palette_of[i]], 3);
+}
+
 /* Draws one sprite of a creature, whose picture has its corner at left, top. */
 static void draw_painted(const Game *g, const Rom *rom, int kind, const Picture *whole, const Enemy *e, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
-    const bool maze = g->room.id == ROOM_MAZE, dungeon = maze && g->room.palette[21] != 0x0F;
-    const Picture *p = painted(kind, dungeon, whole);
-    static const uint8_t prince[3] = { 0x0F, 0x2C, 0x1C }, gold[3] = { 0x16, 0x27, 0x37 };
+    const Picture *p = painted(kind, art_dyed(g), whole);
     uint8_t colors[4][3];
-    memcpy(colors[0], prince, 3);
-    memcpy(colors[1], enemy_paint_colors(kind)[0], 3);
-    memcpy(colors[2], enemy_paint_colors(kind)[1], 3);
-    memcpy(colors[3], gold, 3);
-    if (maze) dungeon_colors(&g->room, colors);
-    static const uint8_t layer[3] = { 1, 3, 2 };
+    const Swap swap = enemy_swap(g, e->slain ? KIND_NONE : kind); /* smoke is smoke */
+    sprite_colors(g, kind, swap.swapped, colors);
     for (int y = 0; y < SPRITE; y++)
         for (int x = 0; x < SPRITE; x++) {
             const int px = e->view_x + x, py = e->view_y + y;
             if (px < 0 || px >= VIEW_W || py >= VIEW_H || !sprite_pixel(&g->room, rom, e->frame, x, y)) continue;
             const int c = p->dot[py - top][px - left] - 1;
-            out[py][px] = colors[(layer[c / 3] + e->stun) & 3][c % 3]; /* blinks as the original does */
+            out[py][px] = colors[(palette_of[swap.layer[c / 3]] + e->stun) & 3][c % 3]; /* blinks as the original does */
         }
 }
 
-bool art_creature(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
-    static Picture whole;
+/* Puts together the creature a slot belongs to; left and top are its corner. False if it can't be painted. */
+static bool compose(const Game *g, const Rom *rom, const Enemy *e, Picture *whole, int *as, int *corner_x, int *corner_y) {
     const Part part = part_of(g, e);
     int kind = part.kind;
     if (e->twin >= 0 && !e->slain && e->type == KIND_NONE) kind = painted_as(g->enemy[e->twin].type);
@@ -142,13 +158,30 @@ bool art_creature(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIE
         if (g->enemy[i].view_y < top) top = g->enemy[i].view_y;
     }
     if (e->view_x - left + SPRITE > PAINT_W || e->view_y - top + SPRITE > PAINT_H) return false; /* torn apart at the screen's edge */
-    memset(&whole, 0, sizeof whole);
+    memset(whole, 0, sizeof *whole);
     for (int i = part.first; i < part.last; i++)
-        if (part.last - part.first == 1 || shows(&g->enemy[i])) add(g, rom, &g->enemy[i], left, top, &whole);
-    if (half) add(g, rom, half, left, top, &whole);
+        if (part.last - part.first == 1 || shows(&g->enemy[i])) add(g, rom, &g->enemy[i], left, top, whole);
+    if (half) add(g, rom, half, left, top, whole);
 
+    *as = kind;
+    *corner_x = left;
+    *corner_y = top;
+    return true;
+}
+
+bool art_creature(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
+    static Picture whole;
+    int kind, left, top;
+    if (!compose(g, rom, e, &whole, &kind, &left, &top)) return false;
     draw_painted(g, rom, kind, &whole, e, left, top, out);
     return true;
+}
+
+const Picture *art_creature_paint(const Game *g, const Rom *rom, const Enemy *e, int *kind) {
+    static Picture whole;
+    int left, top;
+    if (!compose(g, rom, e, &whole, kind, &left, &top)) return NULL;
+    return painted(*kind, art_dyed(g), &whole);
 }
 
 void art_holy_flame(const Game *g, const Rom *rom, int frame, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {

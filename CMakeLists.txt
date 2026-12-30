@@ -32,7 +32,7 @@ target_include_directories(game PUBLIC src)
 target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/buttons.c src/game/maze.c src/game/items.c src/game/item_art.c src/game/inventory.c src/game/shield.c src/game/treasures.c src/game/menu.c src/game/menu_ledger.c src/game/menu_art.c src/game/merchant.c src/game/merchant_art.c src/game/menu_draw.c src/game/options.c src/game/controls.c src/game/bindmenu.c src/game/pause.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/areamap.c src/game/worldmap_art.c)
 target_sources(game PRIVATE src/game/status.c src/game/status_art.c)
-target_sources(game PRIVATE src/game/art.c src/game/enemy_art.c src/game/enemy_paint.c src/game/sprite_art.c src/game/scenery.c src/game/scenery_art.c src/game/colors.c)
+target_sources(game PRIVATE src/game/art.c src/game/enemy_art.c src/game/enemy_paint.c src/game/enemy_swap.c src/game/sprite_art.c src/game/scenery.c src/game/scenery_art.c src/game/colors.c)
 if(UNIX)
     target_link_libraries(game PUBLIC m)
 endif()
@@ -88,6 +88,10 @@ target_link_libraries(sound_check PRIVATE game)
 
 add_executable(map_check tests/map_check.c)
 target_link_libraries(map_check PRIVATE game)
+
+# Every enemy on every floor it can be on: which blend in, and what they wear instead.
+add_executable(swap_check tests/swap_check.c)
+target_link_libraries(swap_check PRIVATE game)
 
 # The map against everywhere the prince can walk.
 add_executable(reach tests/reach.c)

@@ -10,6 +10,7 @@
 CHANGE(GRAPHICS, "graphics", LOOK, "All the new drawings: the prince, items, enemies, rooms (F9).")
 CHANGE(WALK, "walk", LOOK, "Four pictures to the prince's walk, not two. Needs the new graphics.")
 CHANGE(ENEMIES, "enemies", LOOK, "Repainted enemies, bosses and Holy Flame. Needs the new graphics.")
+CHANGE(SWAP, "swap", LOOK, "Enemies that are close to the color of a room's floor wear other colors there. Needs the repainted enemies.")
 CHANGE(ROOMS, "rooms", LOOK, "Rooms redrawn in torchlight. Needs the new graphics.")
 CHANGE(CRT, "crt", LOOK, "The picture of a CRT television (F10).")
 CHANGE(WIDE, "wide", LOOK, "The picture is as wide as the screen and shows more of the castle and the courtyard. The original's is nearly square, with bars beside it.")
