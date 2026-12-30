@@ -508,7 +508,7 @@ ground, as below. While he carries one it shows at the end of a shorter health b
 in the status bar with the seconds they have left, three at most (`timers`).
 
 The cursed Shield, which a merchant sells and chests can hold, is never worn (`curse`). It acts as he takes it: for 99 seconds
-his own shield adds no defense (`defense_now`) and can't be raised, and the status bar shows a shield with a red arrow down in it and the
+his own shield adds no defense (`defense_now`) and can't be raised, and the status bar shows half a shield with a red arrow down beside it and, in red, the
 time left. The time is `Inventory.curse`, and is saved. Dying ends it. With the switch off he wears it in place of his own, as in the original.
 
 The Blue Scroll takes him to a random unbroken chest of the dungeon, just below it, and once all are broken to where

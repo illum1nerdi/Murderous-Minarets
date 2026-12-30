@@ -92,18 +92,18 @@ def hits(v, m): return f"{v:03d}/{m:03d}"
 # A Red Necklace he carries, at the end of a shorter gauge and as high as it is.
 NECKLACE = [".222222.", "2......2", "2..11..2", ".213112.", "..1111..", "..1111..", "...11..."]
 
-# A shield with a red arrow down in it. It is higher than the others and takes a second tile.
-CURSE = ["33333333", "3..11..3", "3..11..3", "3..11..3", "31111113", "3.1111.3", "2..11..2", ".2....2.", "..2222.."]
+# Half a shield and a red arrow down: 11 wide, so it begins 3 dots left of the others' icons.
+CURSE = ["3333.......", "3222..111..", "3222..111..", "3222..111..", "3222..111..", "3222..111..",
+         "222.1111111", ".222.11111.", "..22..111..", "...2...1..."]
 
 # The spells that wear off, 8 by 7, each in one palette: the fourth is theirs, with blue,
 # green and cream. They keep to one row of tiles, clear of the gold frame.
-SPELL_ICONS = [  # as in the enum Spell, then the curse and a broken Red Necklace
+SPELL_ICONS = [  # as in the enum Spell, then a broken Red Necklace
     (3, ["..2222..", ".222332.", "22223322", "22222222", "22222222", ".222222.", "..2222.."]),   # Green Crystal
     (3, ["..3333..", ".3....3.", "3......3", "3......3", ".331133.", "..1111..", "...11..."]),   # Blue Necklace
     (0, [".2.2..2.", "..3332..", ".333322.", "33333222", ".333221.", "..3221..", ".2..2.2."]),   # Magic Mace
     (3, ["..3333..", ".3....3.", "3......3", "3......3", ".332233.", "..2222..", "...22..."]),   # Green Necklace
     (3, ["..113...", "..113...", ".11113..", ".1.11.3.", "..111...", "..1.3...", ".11.33.."]),   # Figure
-    (1, CURSE[:7]),   # the cursed Shield's curse
     (1, NECKLACE),   # Red Necklace
 ]
 
@@ -173,16 +173,19 @@ def main():
         b.art(152, 17, rows)
         spells.append((palette, number(b.tile(19, 2))))
     b = draw(0, 100, 0, "", 0)
-    b.art(152, 24, CURSE[7:])
-    foot = number(b.tile(19, 3))
     b.art(22*8, 18, NECKLACE)
     necklace = [number(b.tile(22, r)) for r in (2, 3)]
+    curse = []  # first in the row it is beside the panel's frame, and after another spell it isn't
+    for col in (19, 23):
+        b = draw(0, 100, 0, "", 0)
+        b.art(col*8-3, 17, CURSE)
+        curse += [number(b.tile(c, r)) for r in (2, 3) for c in (col-1, col)]
     seconds = []
-    for d in range(10):
+    for red, d in ((red, d) for red in (0, 1) for d in range(10)):
         b = draw(0, 100, 0, "", 0)
         for j, row in enumerate(FONT[str(d)].split()):
             for k, bit in enumerate(row):
-                if bit == '1': b.dot(161+k, 18+j, 3 if j < 4 else 2)
+                if bit == '1': b.dot(161+k, 18+j, 1 if red else 3 if j < 4 else 2)
         seconds += [number(b.tile(20, r)) for r in (2, 3)]
     byte = lambda v: f"0x{v:02X}"
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/game/status_art.c")
@@ -198,9 +201,9 @@ def main():
         f.write("const uint8_t status_bell[3 * 6] = {\n" + listing(bells, 6) + "};\n\n")
         f.write("const uint8_t status_necklace[2] = { " + ", ".join(map(str, necklace)) + " };\n\n")
         f.write("const uint8_t status_empty[2] = { " + ", ".join(map(str, empty)) + " };\n\n")
-        f.write("const uint8_t status_spell[7][2] = {\n" + "".join(f"    {{ {p}, {t} }},\n" for p, t in spells) + "};\n\n")
-        f.write(f"const uint8_t status_curse_foot[2] = {{ 1, {foot} }};\n\n")
-        f.write("const uint8_t status_second[10][2] = {\n" + "".join(f"    {{ {a}, {b} }},\n" for a, b in zip(seconds[::2], seconds[1::2])) + "};\n\n")
+        f.write("const uint8_t status_spell[6][2] = {\n" + "".join(f"    {{ {p}, {t} }},\n" for p, t in spells) + "};\n\n")
+        f.write("const uint8_t status_curse[2 * 4] = {\n" + listing(curse, 4) + "};\n\n")
+        f.write("const uint8_t status_second[20][2] = {\n" + "".join(f"    {{ {a}, {b} }},\n" for a, b in zip(seconds[::2], seconds[1::2])) + "};\n\n")
         f.write(f"const uint8_t status_tile[{len(tiles)}][16] = {{\n" + "".join("    { " + ", ".join(map(byte, planes(t))) + " },\n" for t in tiles) + "};\n")
     print(len(tiles), "tiles")
 
