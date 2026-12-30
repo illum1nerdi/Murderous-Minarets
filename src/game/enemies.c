@@ -286,7 +286,7 @@ static void hurt(Game *g, const Enemy *by) {
         else weak = false;
         damage = weak ? 0 : (uint8_t)(damage - NECKLACE);
     }
-    damage = !weak && damage >= g->inv.defense ? damage - g->inv.defense : (g->clock & 3) + 1;
+    damage = !weak && damage >= defense_now(g) ? (uint8_t)(damage - defense_now(g)) : (g->clock & 3) + 1;
     if (shield_faces(g, by->view_x, by->view_y)) damage = shield_softens(g, damage);
     g->hp = (uint16_t)(g->hp > damage ? g->hp - damage : 0);
 }

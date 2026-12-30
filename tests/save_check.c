@@ -58,7 +58,8 @@ static void belongings(Game *g) {
     g->inv.magic_key = rand() & 1;
     g->inv.fire_magic = rand() & 1;
     g->inv.orange_crystal = rand() & 1;
-    g->inv.defense = (uint8_t)(item_defense(&rom, g->inv.worn[WORN_HELMET], g->inv.worn[WORN_SHIELD], g->inv.worn[WORN_ARMOR]) + g->inv.agate);
+    g->inv.curse = (uint16_t)(rand() & 1 ? rand() % 1486 : 0);
+    defense_settle(g, &rom);
     Map *map = &g->map;
     any_bytes(map->visited, sizeof map->visited);
     any_bytes(&map->maze_visited[0][0], sizeof map->maze_visited);
@@ -199,9 +200,9 @@ static void check_damage(void) {
     check(memcmp(&before, &game, sizeof game) == 0, "a bad save changes nothing");
 
     /* The last field is the last byte. */
-    game.bells_again = 2, game.again_burned = 1, game.inv.spare_shot = ITEM_PARALLEL_SHOT;
+    game.bells_again = 2, game.again_burned = 1, game.inv.spare_shot = ITEM_PARALLEL_SHOT, game.inv.curse = 0x0234;
     save_store(&game, 0x5A33, data);
-    check(data[SAVE_SIZE_2 - 2] == 0x33 && data[SAVE_SIZE_2 - 1] == 0x5A && data[SAVE_SIZE_3 - 2] == 2 && data[SAVE_SIZE_3 - 1] == 1 && data[SAVE_SIZE - 1] == ITEM_PARALLEL_SHOT && !data[SAVE_SIZE], "SAVE_SIZE fits the fields");
+    check(data[SAVE_SIZE_2 - 2] == 0x33 && data[SAVE_SIZE_2 - 1] == 0x5A && data[SAVE_SIZE_3 - 2] == 2 && data[SAVE_SIZE_3 - 1] == 1 && data[SAVE_SIZE_4 - 1] == ITEM_PARALLEL_SHOT && data[SAVE_SIZE - 2] == 0x34 && data[SAVE_SIZE - 1] == 2 && !data[SAVE_SIZE], "SAVE_SIZE fits the fields");
 }
 
 /* The saves of older versions are the start of today's, without the last fields. */
@@ -224,7 +225,7 @@ static void check_older(int version, int size) {
     check(!save_good(data, SAVE_SIZE) && save_good(data, (size_t)size), "an older save is good");
     const SaveSlot slot = save_describe(data, (size_t)size);
     check(slot.state == SLOT_GOOD && slot.area == AREA_TOWER_3 && slot.seconds == (version < 2 ? 0 : 10) && slot.order == (version < 2 ? 0 : 9) && slot.hp == game.hp, "and can be described");
-    check(save_load(&again, &rom, data, (size_t)size) && again.played == (version < 2 ? 0u : 600u) && (version < 3 ? !again.bells_again && !again.again_burned : again.bells_again == game.bells_again && again.again_burned == game.again_burned) && !again.inv.spare_shot, "and loaded");
+    check(save_load(&again, &rom, data, (size_t)size) && again.played == (version < 2 ? 0u : 600u) && (version < 3 ? !again.bells_again && !again.again_burned : again.bells_again == game.bells_again && again.again_burned == game.again_burned) && again.inv.spare_shot == (version < 4 ? 0 : game.inv.spare_shot) && !again.inv.curse, "and loaded");
     check(again.room.id == 3 && again.coins == game.coins && again.hearts_taken == game.hearts_taken &&
           memcmp(again.map.dropped, game.map.dropped, sizeof again.map.dropped) == 0, "with all it holds");
 }
@@ -361,6 +362,7 @@ int main(int argc, char **argv) {
     check_older(1, SAVE_SIZE_1);
     check_older(2, SAVE_SIZE_2);
     check_older(3, SAVE_SIZE_3);
+    check_older(4, SAVE_SIZE_4);
     check_slots();
     check_menu(argc > 2 ? argv[2] : NULL);
     printf("%d saves of %d bytes, %d problems\n", saves, SAVE_SIZE, problems);

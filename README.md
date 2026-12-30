@@ -40,6 +40,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - The Double Shot and the Parallel Shot are both yours to keep. The inventory shows the one you aren't using behind the other: highlight them and press the confirm button to switch.
 - Your sword flies two thirds as far as the original's picture is wide. Gloves take it to three quarters, and Normal Gloves or Gauntlets to the whole width.
 - You can raise your shield to stop shots from the front.
+- One Shield is cursed. Taking it leaves your own shield useless for 99 seconds, and the status bar counts them down.
 - You can throw your sword while the Magic Mace circles you, and it stays for 20 seconds instead of 16.
 - A hit throws you back only half as far, and nothing can hurt you for a second and a half after it. You blink meanwhile.
 - Falling off a broken edge in the castle costs 15 health instead of your life, unless that is all you have left. You are back a little way in from the edge.

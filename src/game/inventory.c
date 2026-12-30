@@ -8,7 +8,7 @@
 
 #include <string.h>
 
-enum { COINS_MAX = 999, COINS_MAX_ORIGINAL = 250, PRICE_RISE = 2, LAST_CELL = 0xFF, MACE_REACH = 16 };
+enum { COINS_MAX = 999, COINS_MAX_ORIGINAL = 250, PRICE_RISE = 2, LAST_CELL = 0xFF, MACE_REACH = 16, CURSE_LENGTH = 99 * 15 };
 
 /* How far each spell counts, one for every four steps: 15 are a second. */
 static const uint8_t spell_length[SPELL_COUNT] = {
@@ -31,7 +31,19 @@ int carried_count(const Inventory *inv) {
     return count;
 }
 
+bool item_curses(const Game *g, int item) {
+    return item == ITEM_CURSED_SHIELD && change_on(g, CHANGE_CURSE);
+}
+
+bool is_cursed(const Game *g) {
+    return g->inv.curse && change_on(g, CHANGE_CURSE);
+}
+
 bool item_take(Game *g, int item) {
+    if (item_curses(g, item)) {
+        g->inv.curse = CURSE_LENGTH;
+        return true;
+    }
     const int count = carried_count(&g->inv);
     if (count == CARRY_MAX) return false;
     g->inv.carried[count] = (uint8_t)item;
@@ -93,8 +105,27 @@ static void put_on_shot(Game *g, int item) {
     inv->worn[WORN_SHOT] = (uint8_t)item;
 }
 
+int defense_with(const Game *g, const Rom *rom, const uint8_t worn[WORN_COUNT]) {
+    const int whole = item_defense(rom, worn[WORN_HELMET], worn[WORN_SHIELD], worn[WORN_ARMOR]);
+    const int bare = item_defense(rom, worn[WORN_HELMET], ITEM_NONE, worn[WORN_ARMOR]);
+    return (is_cursed(g) && bare < whole ? bare : whole) + g->inv.agate;
+}
+
+void defense_settle(Game *g, const Rom *rom) {
+    Inventory *inv = &g->inv;
+    const int bare = item_defense(rom, inv->worn[WORN_HELMET], ITEM_NONE, inv->worn[WORN_ARMOR]);
+    inv->defense = (uint8_t)(item_defense(rom, inv->worn[WORN_HELMET], inv->worn[WORN_SHIELD], inv->worn[WORN_ARMOR]) + inv->agate);
+    inv->unshielded = (uint8_t)(bare + inv->agate);
+}
+
+/* The original's table has a few combinations that are better without the shield: a curse must not help. */
+int defense_now(const Game *g) {
+    return is_cursed(g) && g->inv.unshielded < g->inv.defense ? g->inv.unshielded : g->inv.defense;
+}
+
 Gear gear_compare(const Game *g, int item) {
     const int place = worn_place(item);
+    if (item_curses(g, item)) return GEAR_BETTER; /* no gear at all */
     if (has_shot(g, item)) return GEAR_SAME;
     if (!change_on(g, CHANGE_BETTER_GEAR) || place < 0 || place == WORN_SHOT || !g->inv.worn[place]) return GEAR_BETTER;
     const int rank = gear_rank(item), worn = gear_rank(g->inv.worn[place]);
@@ -127,6 +158,7 @@ bool armor_complete(const Game *g) {
 bool item_wanted(const Game *g, int item) {
     const int place = worn_place(item);
     const bool for_good = item == ITEM_MAGIC_KEY || item == ITEM_HYPER_BOOTS || item == ITEM_AGATE_NECKLACE;
+    if (item_curses(g, item)) return !g->inv.curse;
     if (gear_compare(g, item) != GEAR_BETTER) return false;
     if ((item == ITEM_MAGIC_KEY && g->inv.magic_key) || (item == ITEM_HYPER_BOOTS && g->inv.boots) || (item == ITEM_AGATE_NECKLACE && g->inv.agate)) return false;
     for (int i = 0; i < CARRY_MAX; i++) {
@@ -220,13 +252,14 @@ static void take_effect(Game *g, const Rom *rom, int item) {
     case ITEM_MAGIC_MACE: inv->spell[SPELL_MACE] = 1; break;
     case ITEM_FULL_CUP: g->coins = coins_most(g); break;
     case ITEM_EMPTY_CUP: g->coins = 0; break;
+    case ITEM_CURSED_SHIELD: inv->curse = CURSE_LENGTH; break;
     default: break;
     }
 }
 
 bool item_use(Game *g, const Rom *rom, int slot) {
     if (slot < 0 || slot >= CARRY_MAX || !g->inv.carried[slot] || g->leaving != LEAVE_NO) return false;
-    const int item = g->inv.carried[slot], place = worn_place(item);
+    const int item = g->inv.carried[slot], place = item_curses(g, item) ? -1 : worn_place(item);
     /* These two do nothing; the original lets him waste them. */
     if (change_on(g, CHANGE_NO_WASTE) && (item == ITEM_EVIL_BELL || item == ITEM_RED_NECKLACE)) return false;
     if (change_on(g, CHANGE_DEATH_SAVE) && item == ITEM_RED_NECKLACE) return false; /* it works by itself */
@@ -237,8 +270,7 @@ bool item_use(Game *g, const Rom *rom, int slot) {
     if (place == WORN_SHOT) put_on_shot(g, item);
     else if (place >= 0) g->inv.worn[place] = (uint8_t)item;
     else take_effect(g, rom, item);
-    const uint8_t *worn = g->inv.worn;
-    g->inv.defense = (uint8_t)(item_defense(rom, worn[WORN_HELMET], worn[WORN_SHIELD], worn[WORN_ARMOR]) + g->inv.agate);
+    defense_settle(g, rom);
     return true;
 }
 
@@ -307,6 +339,7 @@ Buy shop_buy(Game *g, const Rom *rom, int place) {
 static bool mace_lasts(const Game *g) { return change_on(g, CHANGE_MACE); }
 
 int spell_left(const Game *g, Spell spell) {
+    if (spell == SPELL_CURSE) return is_cursed(g) ? g->inv.curse : 0;
     const int left = g->inv.spell[spell] ? spell_length[spell] - g->inv.spell[spell] : 0;
     return spell == SPELL_MACE && mace_lasts(g) ? (left * 5 + 3) / 4 : left;
 }
@@ -318,6 +351,7 @@ int spell_seconds(const Game *g, Spell spell) {
 
 void inventory_tick(Game *g) {
     if (g->clock & 3) return;
+    if (g->inv.curse) g->inv.curse--;
     const bool mace_waits = mace_lasts(g) && (g->clock >> 2) % 5 == 0;
     for (int i = 0; i < SPELL_COUNT; i++)
         if (g->inv.spell[i] && !(i == SPELL_MACE && mace_waits) && ++g->inv.spell[i] == spell_length[i]) g->inv.spell[i] = 0;

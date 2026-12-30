@@ -68,13 +68,64 @@ static void check_using(void) {
     check(g.inv.carried[0] == ITEM_SHIELD && g.inv.carried[1] == ITEM_DRAGON_SLAYER && carried_count(&g.inv) == 2, "dropping closes the gap");
     check(item_use(&g, &rom, 1) && sword_kind(&g) == 2 && carried_count(&g.inv) == 1, "wearing a sword");
     check(item_use(&g, &rom, 0) && g.inv.worn[WORN_SHIELD] == ITEM_SHIELD && g.inv.defense > 0, "wearing a shield");
+    change_set(&g, CHANGE_CURSE, false);
     item_take(&g, ITEM_CURSED_SHIELD);
     change_set(&g, CHANGE_BETTER_GEAR, false);
     check(item_use(&g, &rom, 0) && g.inv.defense == 0, "the cursed shield is none");
     change_set(&g, CHANGE_BETTER_GEAR, true);
+    change_set(&g, CHANGE_CURSE, true);
     item_take(&g, ITEM_EVIL_BELL);
     check(!item_use(&g, &rom, 0) && carried_count(&g.inv) == 1, "the evil bell is not wasted");
     check(!item_use(&g, &rom, -1) && !item_use(&g, &rom, CARRY_MAX), "no such place");
+}
+
+/* It is never worn: his own shield does nothing for 99 seconds, and is as before after that. */
+static void check_curse(void) {
+    static uint8_t before[VIEW_H][VIEW_W], during[VIEW_H][VIEW_W], after[VIEW_H][VIEW_W];
+    static Game copy;
+    for (int shield = ITEM_NONE; shield <= ITEM_KINGS_SHIELD; shield = shield ? shield + 1 : ITEM_SHIELD)
+        for (int old = 0; old < 2; old++) {
+            game_start(&g, &rom);
+            game_step(&g, &rom, 0);
+            g.inv.worn[WORN_HELMET] = ITEM_IRON_HELMET;
+            g.inv.worn[WORN_ARMOR] = ITEM_PLATE_ARMOR;
+            g.inv.worn[WORN_SHIELD] = (uint8_t)shield;
+            defense_settle(&g, &rom);
+            const int whole = defense_now(&g), bare = item_defense(&rom, ITEM_IRON_HELMET, ITEM_NONE, ITEM_PLATE_ARMOR);
+            check(shield ? whole > bare : whole == bare, "what a shield is good for");
+            render_status(&g, before);
+            if (old) g.inv.carried[0] = ITEM_CURSED_SHIELD; /* from a save made when it could be carried */
+            else memset(g.inv.carried, ITEM_RED_DRINK, sizeof g.inv.carried);
+            check(old ? item_use(&g, &rom, 0) && !g.inv.carried[0] : item_take(&g, ITEM_CURSED_SHIELD), "it curses him, with full hands too");
+            check(is_cursed(&g) && g.inv.worn[WORN_SHIELD] == shield && defense_now(&g) == bare && spell_seconds(&g, SPELL_CURSE) == 99, "his own stays on, and is no defense");
+            render_status(&g, during);
+            check(memcmp(before, during, sizeof before) != 0, "the status bar shows it");
+            if (shield == ITEM_LION_SHIELD) {
+                copy = g;
+                item_take(&g, ITEM_KINGS_SHIELD);
+                memset(g.inv.carried, 0, sizeof g.inv.carried);
+                g.inv.carried[0] = ITEM_KINGS_SHIELD;
+                check(item_use(&g, &rom, 0) && defense_now(&g) == bare, "a better one doesn't help");
+                g = copy;
+                change_set(&g, CHANGE_CURSE, false);
+                check(defense_now(&g) == whole && !spell_left(&g, SPELL_CURSE), "no curse with the switch off");
+                change_set(&g, CHANGE_CURSE, true);
+            }
+            int steps = 0;
+            bool never = true;
+            for (; is_cursed(&g) && steps < 9999; steps++) {
+                memset(g.enemy, 0, sizeof g.enemy);
+                game_step(&g, &rom, BTN_B);
+                never &= !g.shield || !is_cursed(&g);
+            }
+            check(never, "he can't raise it");
+            check(steps > 98 * 60 && steps <= 99 * 60, "for 99 seconds");
+            check(defense_now(&g) == whole, "then it is as good as before");
+            game_step(&g, &rom, BTN_B);
+            check(!g.shield == !shield, "and goes up again");
+            render_status(&g, after);
+            check(memcmp(before, after, sizeof before) == 0, "and the bells are back");
+        }
 }
 
 /* Every piece over every other of its place: only a better one goes on, and none is lost. */
@@ -93,6 +144,7 @@ static void check_gear(void) {
                     const int place = worn_place(gear[row][old]), item = gear[row][new];
                     game_start(&g, &rom);
                     change_set(&g, CHANGE_BETTER_GEAR, on);
+                    change_set(&g, CHANGE_CURSE, false);
                     g.inv.worn[place] = gear[row][old];
                     item_take(&g, item);
                     const bool goes = !on || new > old;
@@ -103,6 +155,7 @@ static void check_gear(void) {
     game_start(&g, &rom);
     item_take(&g, ITEM_CURSED_SHIELD);
     check(item_use(&g, &rom, 0), "the cursed shield goes on a bare arm");
+    change_set(&g, CHANGE_CURSE, true);
     change_set(&g, CHANGE_BOTH_SHOTS, false);
     for (int i = 0; i < 4; i++) {
         const int shot = i & 1 ? ITEM_PARALLEL_SHOT : ITEM_DOUBLE_SHOT;
@@ -666,6 +719,7 @@ int main(int argc, char **argv) {
     check_buying();
     check_using();
     check_gear();
+    check_curse();
     check_crystal();
     check_mace();
     check_pictures();

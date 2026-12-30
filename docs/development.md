@@ -381,7 +381,7 @@ carries and wears is kept, his health and running spells too. The debug switches
 part of it. The switch is `save`.
 
 On Windows the saves are `game.sav`, `game2.sav` and `game3.sav` in `%APPDATA%\Murderous Minarets`;
-`--save FILE` keeps them in FILE, FILE2 and FILE3. Each is 864 bytes, small enough for a cartridge's battery RAM: `src/game/save.c`
+`--save FILE` keeps them in FILE, FILE2 and FILE3. Each is 866 bytes, small enough for a cartridge's battery RAM: `src/game/save.c`
 lists them, with a version and a checksum in front, so a damaged save is never loaded. When
 the list changes, raise `SAVE_VERSION` and let `fields` skip what older saves lack; those of
 version 1, from when there was one save, and versions 2 and 3 are still read. `src/platform/savefile.c` keeps the file.
@@ -507,6 +507,10 @@ it: it breaks, and he has half his health back, safe for 3 seconds. If he fell o
 ground, as below. While he carries one it shows at the end of a shorter health bar (`deathsave`). Spells that wear off take the bells' place
 in the status bar with the seconds they have left, three at most (`timers`).
 
+The cursed Shield, which a merchant sells and chests can hold, is never worn (`curse`). It acts as he takes it: for 99 seconds
+his own shield adds no defense (`defense_now`) and can't be raised, and the status bar shows a shield with a red arrow down in it and the
+time left. The time is `Inventory.curse`, and is saved. Dying ends it. With the switch off he wears it in place of his own, as in the original.
+
 The Blue Scroll takes him to a random unbroken chest of the dungeon, just below it, and once all are broken to where
 the way out leads (`chestscroll`). The original's takes him to any room, as ours does with `chests` off. It works in a
 dungeon's shop too, and can't be used up at the last chest. Every dungeon has chests.
@@ -514,7 +518,7 @@ dungeon's shop too, and can't be used up at the last chest. Every dungeon has ch
 A helmet, shield, armor, sword or pair of gloves only goes on if it is better than what he wears
 (`bettergear`); in the original the last one put on counts. `gear_compare` ranks them by kind, not by the
 defense they add up to: that is a table of combinations, and in a few without armor the lesser piece
-gives more. The cursed shield ranks below every other, and of the Double and the Parallel Shot neither is
+gives more. With the switch `curse` off the cursed shield ranks below every other. Of the Double and the Parallel Shot neither is
 better. He keeps both (`bothshots`): the one he isn't using is `spare_shot`, drawn like a shadow behind the other,
 and `shot_switch` changes them over in their place on the status screen. In the original the new one replaces the old. Gear that is no better stays in his hands until he drops it, merchants don't sell it to him, and both screens
 say why.
@@ -559,8 +563,8 @@ The original has nothing like it. While B is held and he wears a shield, he hold
 walks at three quarters of his pace and can't throw. It stops every shot from the front
 (some 70 degrees to each side of where he faces). Any other hit from there still throws
 him back, but costs 20% less with the Shield, 40% with the Lion Shield and 60% with the
-Shield of the King, on top of what his armor takes off. The cursed shield goes up too, and
-stops nothing. He can't raise one at a merchant's or while the Magic Mace circles him. The rules are in
+Shield of the King, on top of what his armor takes off. While he is cursed he
+can't raise any; with the switch `curse` off the cursed shield goes up too, and stops nothing. He can't raise one at a merchant's or while the Magic Mace circles him. The rules are in
 `src/game/shield.c`, the shields' pictures in `tools/art/sprites.py`, and `build/shield_check` with
 the ROM's path tests them. The switch is `raisedshield`. The shield is
 drawn into his own sprite, which is swapped, so on an NES he takes four sprites on a line,

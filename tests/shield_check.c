@@ -95,7 +95,16 @@ int main(int argc, char **argv) {
                 check(loss(item, way, shots[i], way, 50, 0) == 50, "a shot while it is down");
             }
         }
+        change_set(&g, CHANGE_CURSE, false);
         check(loss(ITEM_CURSED_SHIELD, way, KIND_SHOT, way, 50, BTN_B) == 50 && g.shield == SHIELD_CURSED, "the cursed shield stops nothing");
+        change_set(&g, CHANGE_CURSE, true);
+        ready(ITEM_KINGS_SHIELD, way);
+        item_take(&g, ITEM_CURSED_SHIELD);
+        g.inv.defense = g.inv.unshielded = 0;
+        put(KIND_SHOT, DX[way] * 7, DY[way] * 7, 50);
+        const int health = g.hp;
+        game_step(&g, &rom, BTN_B);
+        check(health - g.hp == 50 && !g.shield, "a cursed one can't raise his own");
     }
     /* No throwing, nor afterward by a button held all along. */
     ready(ITEM_SHIELD, 0);

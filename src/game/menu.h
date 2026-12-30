@@ -6,7 +6,7 @@
 typedef enum { MENU_CLOSED, MENU_STATUS, MENU_SHOP } MenuKind;
 
 /* What there is to say about the last button. */
-typedef enum { SAY_NOTHING, SAY_DROP, SAY_USELESS, SAY_USED, SAY_SOLD, SAY_ONE_ONLY, SAY_FULL, SAY_TOO_DEAR } MenuSay;
+typedef enum { SAY_NOTHING, SAY_DROP, SAY_USELESS, SAY_USED, SAY_SOLD, SAY_ONE_ONLY, SAY_FULL, SAY_TOO_DEAR, SAY_CURSED } MenuSay;
 
 /* The highlight: on the status screen first what he carries, then what he wears. */
 enum { MENU_WORN = CARRY_MAX, MENU_PLACES = CARRY_MAX + WORN_COUNT };

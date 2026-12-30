@@ -107,8 +107,10 @@ static void step_shop(Menu *m, Game *g, const Rom *rom, uint8_t fresh) {
     };
     if (fresh & (BTN_B | BTN_START)) m->open = MENU_CLOSED;
     else if (fresh & BTN_A) {
+        const int item = menu_item(m, g, rom);
         const Buy answer = shop_buy(g, rom, m->place);
         m->say = say[answer];
+        if (answer == BUY_DONE && item_curses(g, item)) m->say = SAY_CURSED;
         if (answer == BUY_DONE) g->effect = SOUND_FOUND;
     }
 }
@@ -131,6 +133,7 @@ const char *menu_line(const Menu *m, const Game *g, const Rom *rom) {
     case SAY_DROP: return SIGN_BACK " Drop it for good   " SIGN_OK " Keep";
     case SAY_USELESS: return "Nothing happens.";
     case SAY_SOLD: return "Sold! May it serve you well.";
+    case SAY_CURSED: return "It was cursed!";
     case SAY_ONE_ONLY: return "Only one thing a visit.";
     case SAY_FULL: return "Your hands are full.";
     case SAY_TOO_DEAR: return "You can't afford that.";
@@ -144,10 +147,11 @@ const char *menu_line(const Menu *m, const Game *g, const Rom *rom) {
     if (!item) return m->say == SAY_USED ? "Done." : "";
     if (m->place == MENU_WORN + WORN_SHOT && shot_behind(g))
         return shot_behind(g) == ITEM_DOUBLE_SHOT ? SIGN_OK " Switch to Double Shot" : SIGN_OK " Switch to Parallel Shot";
+    if (m->place == MENU_WORN + WORN_SHIELD && is_cursed(g)) return "No use while you are cursed";
     if (m->place >= MENU_WORN) return "In use";
     if (item == ITEM_RED_NECKLACE && change_on(g, CHANGE_DEATH_SAVE)) return "Works by itself   " SIGN_BACK " Drop";
     if (gear != GEAR_BETTER) return gear == GEAR_SAME ? "Yours is as good   " SIGN_BACK " Drop" : "Yours is better   " SIGN_BACK " Drop";
-    return worn_place(item) >= 0 ? SIGN_OK " Wear   " SIGN_BACK " Drop" : SIGN_OK " Use    " SIGN_BACK " Drop";
+    return worn_place(item) >= 0 && !item_curses(g, item) ? SIGN_OK " Wear   " SIGN_BACK " Drop" : SIGN_OK " Use    " SIGN_BACK " Drop";
 }
 
 static char *put(char *at, const char *text) {
@@ -167,14 +171,15 @@ void menu_change(const Game *g, const Rom *rom, int item, char text[MENU_CHANGE_
     memcpy(worn, g->inv.worn, sizeof worn);
     text[0] = 0;
     if (place < 0 || item == ITEM_CURSED_SHIELD || worn[place] == item || gear_compare(g, item) != GEAR_BETTER) return;
+    if (place == WORN_SHIELD && is_cursed(g)) return; /* no gain until the curse is over */
     int before, after;
     if (place == WORN_SWORD) {
         before = sword_strength(rom, sword_kind(g));
         after = sword_strength(rom, item - ITEM_SHORT_SWORD);
     } else if (place <= WORN_ARMOR) {
         worn[place] = (uint8_t)item;
-        before = g->inv.defense;
-        after = item_defense(rom, worn[WORN_HELMET], worn[WORN_SHIELD], worn[WORN_ARMOR]) + g->inv.agate;
+        before = defense_now(g);
+        after = defense_with(g, rom, worn);
     } else {
         return;
     }

@@ -469,7 +469,7 @@ static void forget(Game *g, const Rom *rom) {
     Inventory *inv = &g->inv;
     memset(inv->carried, 0, sizeof inv->carried);
     inv->agate = inv->blue_crystal = false;
-    inv->defense = (uint8_t)item_defense(rom, inv->worn[WORN_HELMET], inv->worn[WORN_SHIELD], inv->worn[WORN_ARMOR]);
+    defense_settle(g, rom);
     g->hearts_taken = 0;
     g->bells_again = g->again_burned; /* it has a bit for each tower */
     g->maze_treasures_taken = 0;
@@ -487,6 +487,7 @@ static void start_over(Game *g, const Rom *rom) {
     if (!change_on(g, CHANGE_KEEP)) forget(g, rom);
     g->hp = 100;
     memset(g->inv.spell, 0, sizeof g->inv.spell);
+    g->inv.curse = 0;
     game_enter(g, rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START, .spawn = 0 });
 }
 

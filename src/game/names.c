@@ -125,7 +125,7 @@ static const char *const help[ITEM_COUNT] = {
     [ITEM_RED_DRINK] = "Restores 50 HP.",
     [ITEM_MAGIC_MACE] = "A mace circles you for 20 seconds. No raised shield.",
     [ITEM_FULL_CUP] = "Fills your purse to 999 Ludder.",
-    [ITEM_CURSED_SHIELD] = "Cold, dull and thin. Hold " SIGN_SHIELD " to raise it.",
+    [ITEM_CURSED_SHIELD] = "Cold, dull and thin. Something feels wrong.",
     [ITEM_EMPTY_CUP] = "A thirsty old cup. It smells of other people's money.",
 };
 

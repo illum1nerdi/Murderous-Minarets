@@ -50,7 +50,7 @@ typedef enum {
 
     ITEM_MAGIC_MACE,   /* for 20 s a mace circles him, and he cannot raise his shield */
     ITEM_FULL_CUP,     /* as many coins as he can hold */
-    ITEM_CURSED_SHIELD, /* takes the place of his shield, and counts as none */
+    ITEM_CURSED_SHIELD, /* a curse of 99 s on his own shield; in the original it takes its place, and counts as none */
     ITEM_EMPTY_CUP,    /* takes all his coins */
     ITEM_COUNT
 } ItemId;

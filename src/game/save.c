@@ -102,6 +102,8 @@ static void fields(Tape *t, Game *g, int version, uint16_t *order) {
     byte(t, &g->again_burned);
     if (version < 4) return;
     byte(t, &g->inv.spare_shot);
+    if (version < 5) return;
+    word(t, &g->inv.curse);
 }
 
 /* CRC-16 (CCITT). */
@@ -138,7 +140,7 @@ void save_store(const Game *g, uint16_t order, uint8_t out[SAVE_SIZE]) {
 
 bool save_good(const uint8_t *data, size_t size) {
     if (size < SAVE_HEAD || data[0] != 'M' || data[1] != 'M') return false;
-    static const uint16_t sizes[] = { 0, SAVE_SIZE_1, SAVE_SIZE_2, SAVE_SIZE_3, SAVE_SIZE };
+    static const uint16_t sizes[] = { 0, SAVE_SIZE_1, SAVE_SIZE_2, SAVE_SIZE_3, SAVE_SIZE_4, SAVE_SIZE };
     if (data[2] == 0 || data[2] > SAVE_VERSION || size != sizes[data[2]]) return false;
     return checksum(data + SAVE_HEAD, (int)size - SAVE_HEAD) == (data[SUM_AT] | data[SUM_AT + 1] << 8);
 }
@@ -196,8 +198,7 @@ bool save_load(Game *g, const Rom *rom, const uint8_t *data, size_t size) {
     game_start(g, rom);
     read_fields(g, data, size, &order);
 
-    const uint8_t *worn = g->inv.worn;
-    g->inv.defense = (uint8_t)(item_defense(rom, worn[WORN_HELMET], worn[WORN_SHIELD], worn[WORN_ARMOR]) + g->inv.agate);
+    defense_settle(g, rom);
     if (g->coins > coins_most(g)) g->coins = coins_most(g);
     g->map.gate_open = bells_burned(g) == BELL_COUNT;
 

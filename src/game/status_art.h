@@ -12,6 +12,7 @@ extern const uint8_t status_sword[4 * 4]; /* by sword: upper left, upper right, 
 extern const uint8_t status_bell[3 * 6];  /* by state: two rows of a bell's two halves and the whole of the next */
 extern const uint8_t status_necklace[2];  /* the Red Necklace at the end of the gauge, over two rows */
 extern const uint8_t status_empty[2];     /* the bells' two rows without any */
-extern const uint8_t status_spell[6][2];  /* by Spell, then a broken Red Necklace: palette and tile */
+extern const uint8_t status_spell[7][2];  /* by Spell, then a broken Red Necklace: palette and tile */
+extern const uint8_t status_curse_foot[2]; /* the same, the lower end of SPELL_CURSE */
 extern const uint8_t status_second[10][2]; /* the digits as they stand in the bells' two rows */
 extern const uint8_t status_tile[][16];

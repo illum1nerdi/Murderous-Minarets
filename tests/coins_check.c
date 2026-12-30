@@ -160,7 +160,7 @@ static void check_chest_item(const Warp warp) {
     memset(g.inv.carried, 0, sizeof g.inv.carried);
     g.x = e->x, g.y = e->y;
     game_step(&g, &rom, 0);
-    check(!item_lying() && carried_count(&g.inv) == 1 && g.inv.carried[0] == item && g.found_item == item, "he takes it and holds it up");
+    check(!item_lying() && (item == ITEM_CURSED_SHIELD ? is_cursed(&g) : carried_count(&g.inv) == 1 && g.inv.carried[0] == item) && g.found_item == item, "he takes it and holds it up");
     if (items <= 6) g.new_art = items != 2, shoot("held", items), g.new_art = false;
     while (g.found_clock) game_step(&g, &rom, 0);
     check(g.maze_treasures_taken == treasures, "it is no treasure of the dungeon");
@@ -245,7 +245,7 @@ static void check_goods(void) {
             for (int item = 0; item < ITEM_COUNT; item++) {
                 const int tier = gear_tier(item);
                 const bool good = item == ITEM_AGATE_NECKLACE || item == ITEM_HYPER_BOOTS || item == ITEM_MAGIC_KEY;
-                const bool may = is_sold(item) && item != ITEM_SHORT_SWORD && (rich == 1 ? !tier && !good : rich ? !tier || item == ITEM_GLOVES + (d > 0) || (d && tier == 2 && item != ITEM_CURSED_SHIELD) : !tier || tier == 1);
+                const bool may = is_sold(item) && item != ITEM_SHORT_SWORD && (rich == 1 ? (!tier && !good) || (d && item == ITEM_CURSED_SHIELD) : rich ? !tier || item == ITEM_GLOVES + (d > 0) || (d && tier == 2) : !tier || tier == 1);
                 check(may == (of[item] > 0), "every item that may be in a chest, and no other");
                 if (of[item]) printf(" %s %.1f%%,", item_name(&rom, item), of[item] * 100.0 / TRIES);
             }

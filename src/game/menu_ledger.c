@@ -92,7 +92,7 @@ static void draw_status(const Menu *m, const Game *g, const Rom *rom, uint8_t ou
     menu_draw_words("ATTACK", 3, ATTACK, GOLD_TEXT, out);
     menu_draw_number(sword_strength(rom, sword_kind(g)), NUMBERS, ATTACK, out);
     menu_draw_words("DEFENSE", 3, DEFENSE, GOLD_TEXT, out);
-    menu_draw_number(g->inv.defense, NUMBERS, DEFENSE, out);
+    menu_draw_number(defense_now(g), NUMBERS, DEFENSE, out);
 
     for (int i = 0; i < MENU_PLACES; i++) {
         const int item = menu_item_at(m, g, rom, i);

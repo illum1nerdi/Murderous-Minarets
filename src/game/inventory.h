@@ -10,14 +10,15 @@ typedef enum { WORN_HELMET, WORN_SHIELD, WORN_ARMOR, WORN_SWORD, WORN_SHOT, WORN
 enum { CARRY_MAX = 9 };
 
 /* Spells that wear off count up from 1 every fourth step (the mace a little slower); 0 is not in effect. */
-typedef enum { SPELL_FREEZE, SPELL_BLUE_NECKLACE, SPELL_MACE, SPELL_GREEN_NECKLACE, SPELL_FIGURE, SPELL_COUNT } Spell;
+typedef enum { SPELL_FREEZE, SPELL_BLUE_NECKLACE, SPELL_MACE, SPELL_GREEN_NECKLACE, SPELL_FIGURE, SPELL_COUNT, SPELL_CURSE = SPELL_COUNT /* Inventory.curse, too long for the others' bytes */, SPELLS_TIMED } Spell;
 
 typedef struct {
     uint8_t carried[CARRY_MAX]; /* ItemId, with no gaps; ITEM_NONE after the last */
     uint8_t worn[WORN_COUNT];   /* ItemId */
     uint8_t spare_shot;         /* ItemId: the Double or Parallel Shot he has put away for the other */
-    uint8_t defense;
+    uint8_t defense, unshielded; /* what he wears takes off a hit, and without the shield: see defense_now */
     uint8_t spell[SPELL_COUNT];
+    uint16_t curse;              /* counts down, 15 a second, while the cursed Shield's curse is on him */
     bool agate, boots, magic_key;
     bool necklace_broke;         /* the Blue Necklace's spell is the last of a Red one's */
     bool blue_crystal;           /* goes off in the next step */
@@ -51,6 +52,18 @@ bool armor_complete(const struct Game *game);
  * weaker, nor another of what works for good. */
 bool item_wanted(const struct Game *game, int item);
 
+/* With the switch curse, the cursed Shield is never worn. To take it, or to use one from an
+ * older save, starts a curse: for 99 seconds his own shield is no defense, and he can't raise it. */
+bool item_curses(const struct Game *game, int item);
+bool is_cursed(const struct Game *game);
+
+/* After what he wears has changed. */
+void defense_settle(struct Game *game, const Rom *rom);
+
+/* What his gear takes off a hit now, and what this gear would. */
+int defense_now(const struct Game *game);
+int defense_with(const struct Game *game, const Rom *rom, const uint8_t worn[WORN_COUNT]);
+
 /* The shot he has beside the one he uses, or ITEM_NONE, and changing over to it. */
 int shot_behind(const struct Game *game);
 bool shot_switch(struct Game *game);
@@ -60,7 +73,7 @@ int carried_count(const Inventory *inventory);
 /* The best gloves he wears or carries, or ITEM_NONE: they decide how far his swords fly. */
 int best_gloves(const struct Game *game);
 
-/* False when his hands are full. */
+/* False when his hands are full. What curses him at once needs no hand. */
 bool item_take(struct Game *game, int item);
 
 /* Uses, puts on or drops what is in this place; the rest move up. What he wore

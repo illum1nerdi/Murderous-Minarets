@@ -14,7 +14,7 @@ enum {
 };
 enum { BELL_IN_TOWER, BELL_CARRIED, BELL_BURNED };
 
-enum { BELL_COLS = 11, SPELLS_SHOWN = 3, SPELL_APART = 4, BROKEN_NECKLACE = SPELL_COUNT };
+enum { BELL_COLS = 11, SPELLS_SHOWN = 3, SPELL_APART = 4, BROKEN_NECKLACE = SPELLS_TIMED };
 
 typedef uint8_t Names[ROWS][COLS];
 
@@ -58,7 +58,7 @@ static void put_spells(Names names, Names palettes, const Game *g) {
     int last = -1, last_left = -1; /* the one put before */
     for (int place = 0; place < SPELLS_SHOWN; place++) {
         int next = -1, next_left = 0;
-        for (int i = 0; i < SPELL_COUNT; i++) {
+        for (int i = 0; i < SPELLS_TIMED; i++) {
             const int left = spell_left(g, (Spell)i);
             if (!left || left < last_left || (left == last_left && i <= last)) continue;
             if (next < 0 || left < next_left) next = i, next_left = left;
@@ -70,6 +70,10 @@ static void put_spells(Names names, Names palettes, const Game *g) {
         const uint8_t *icon = status_spell[next == SPELL_BLUE_NECKLACE && g->inv.necklace_broke ? BROKEN_NECKLACE : next];
         names[2][col] = icon[1];
         palettes[2][col] = icon[0];
+        if (next == SPELL_CURSE) {
+            names[3][col] = status_curse_foot[1];
+            palettes[3][col] = status_curse_foot[0];
+        }
         for (int row = 0; row < 2; row++) {
             if (seconds >= 10) names[2 + row][col + 1] = status_second[seconds / 10][row];
             names[2 + row][col + (seconds >= 10 ? 2 : 1)] = status_second[seconds % 10][row];

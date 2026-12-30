@@ -171,7 +171,7 @@ void render_found(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     enum { TOP = 52, HEIGHT = 24 }; /* clear of the minimap, for the long ones */
     char text[VIEW_W / 8 - 1];
     const char *what = g->found == FOUND_HEART ? "HP MAX INCREASED" : g->found == FIND_MAP ? "DUNGEON MAP" : g->found == FIND_COMPASS ? "COMPASS"
-                     : g->found_item ? item_name(rom, g->found_item) : "YOUR HANDS ARE FULL";
+                     : g->found_item && item_curses(g, g->found_item) ? "CURSED SHIELD" : g->found_item ? item_name(rom, g->found_item) : "YOUR HANDS ARE FULL";
     snprintf(text, sizeof text, "%s%s", g->found == FOUND_TREASURE ? "ACQUIRED " : "", what);
     int length = 0;
     while (text[length]) length++;
