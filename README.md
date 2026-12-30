@@ -34,7 +34,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - Each dungeon's enemies can drop its Map and its Compass. The Map shows the rooms you haven't been to; the Compass marks shops, chests, items and the exit.
 
 **Playing**
-- You save from the pause screen, in one of three slots, instead of writing down a password. Dying costs what it does in the original: you are back in the first room without your Ludder, the game's money, and without the items in your hands. You keep what you wear, your bells and your most health.
+- You save from the pause screen, in one of three slots, instead of writing down a password. After dying you are back in the first room without the items in your hands, and with half your Ludder, the game's money, but never more than 200. You keep what you wear, your bells and your most health.
 - A hidden heart that raises your most health, or an item found in a tower or on a ledge, stops the action for a fanfare and a sign.
 - Better gear is for good. You can't put on a helmet, shield, armor, sword or gloves weaker than what you wear, and merchants won't sell you any.
 - Your sword flies two thirds as far as the original's picture is wide. Once you own gloves of any kind, it flies the whole width.

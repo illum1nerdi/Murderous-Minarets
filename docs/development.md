@@ -205,8 +205,8 @@ You can also type a command and press Enter; Tab brings back the last one.
 | `help`, `close` | |
 
 One thing has no switch, since the original's are not in this game: its own item and
-shop screens. With `keep` and `halfludder` off, as they are at the start, dying does what typing the password
-back in does in the original, without the password screen. `new` turns these two on as well.
+shop screens. With `keep` and `halfludder` off, dying does what typing the password
+back in does in the original, without the password screen. `keep` is the one switch that is off at the start; `new` turns it on as well.
 
 To add a switch, put one line in `src/game/changes.def` and ask `change_on(game,
 CHANGE_...)` where the two games differ. The list, the commands and `build/console_check`,
@@ -580,9 +580,9 @@ raise your most health are there too. When one does, everything waits while the 
 plays under a sign, "HP MAX INCREASED"; then the room's music starts again (`src/game/finds.c`, switch `fanfare`). As you take the bells, worse creatures move
 into the castle and the towers, at the third bell and again at the fifth. After dying
 you are back in the first room with 100 health, as in the original. You keep what you wear, your bells and
-your most health, but lose the items in your hands and all your Ludder; with no bell yet you get 50.
-Hearts, treasures and chests are there again. The switches `keep` and `halfludder`, off by default
-(`change_defaults`), leave you your items and half your Ludder. The Red Necklace saves you before any of that.
+your most health, but lose the items in your hands. Hearts, treasures and chests are there again. Of your
+Ludder half is left, but no more than 200 (`start_over` in `src/game/game.c`); with the switch `halfludder` at `original`
+you lose all of it, and with no bell yet you get 50. The switch `keep`, off by default (`change_defaults`), leaves you your items. The Red Necklace saves you before any of that.
 
 ## Bosses and bells
 

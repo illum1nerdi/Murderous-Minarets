@@ -38,12 +38,11 @@ void change_set_all(Game *g, bool on) {
 void change_defaults(Game *g) {
     change_set_all(g, true);
     change_set(g, CHANGE_KEEP, false);
-    change_set(g, CHANGE_HALF_LUDDER, false);
 }
 
 static bool belongs(int change, Modern modern) {
     switch (change) {
-    case CHANGE_KEEP: case CHANGE_HALF_LUDDER: return false; /* the original's by default */
+    case CHANGE_KEEP: return false; /* the original's by default */
     case CHANGE_CRT: case CHANGE_WIDE: case CHANGE_VERSION: case CHANGE_QUIT: case CHANGE_SAVE: case CHANGE_WORLD_MAP: case CHANGE_AREA_MAP: case CHANGE_DUNGEON_MAP: return false;
     default: break;
     }

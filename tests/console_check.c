@@ -170,14 +170,15 @@ static void check_commands(void) {
     check(g.bells_taken == 0x1F && g.bells_burned == 3, "bells");
     run("nonsense");
     run("help");
-    /* Dying, both ways, and what it costs: half, or in the original all, with 50 to start
-     * again on before the first bell. */
-    for (int way = 0; way < 8; way++) {
+    /* Dying, both ways, and what it costs: half and all above 200, or in the original all,
+     * with 50 to start again on before the first bell. */
+    static const int purse[][2] = { { 0, 0 }, { 1, 1 }, { 50, 25 }, { 301, 151 }, { 399, 200 }, { 400, 200 }, { 402, 200 }, { 999, 200 } }; /* held, left */
+    for (int way = 0; way < 8 * (int)(sizeof purse / sizeof purse[0]); way++) {
         const bool keep = way & 1, half = way & 2, bell = way & 4;
         run(keep ? "keep new" : "keep original");
         run(half ? "halfludder new" : "halfludder original");
         g.bells_taken = g.bells_burned = bell;
-        g.coins = 301;
+        g.coins = purse[way / 8][0];
         g.hearts_taken = 6;
         g.inv.carried[0] = ITEM_FIGURE;
         g.inv.worn[WORN_SWORD] = ITEM_SPLENDOR;
@@ -185,16 +186,17 @@ static void check_commands(void) {
         c.safe = false;
         for (int i = 0; i < 400 && g.hp == 0; i++) game_step(&g, &rom, 0);
         check(g.hp == 100 && g.room.id == ROOM_START && g.inv.worn[WORN_SWORD] == ITEM_SPLENDOR && g.hp_max == 150, "back after dying");
-        check(g.coins == (half ? 151 : bell ? 0 : 50), "the Ludder he keeps");
+        check(g.coins == (half ? purse[way / 8][1] : bell ? 0 : 50), "the Ludder he keeps");
         check(keep ? g.hearts_taken == 6 && g.inv.carried[0] : !g.hearts_taken && !g.inv.carried[0], "what he keeps");
     }
     /* What a player starts with. */
     change_defaults(&g);
-    for (int i = 0; i < CHANGE_COUNT; i++) check(change_on(&g, (Change)i) == (i != CHANGE_KEEP && i != CHANGE_HALF_LUDDER), "the defaults");
+    for (int i = 0; i < CHANGE_COUNT; i++) check(change_on(&g, (Change)i) == (i != CHANGE_KEEP), "the defaults");
     check(modern_state(&g, MODERN_GAMEPLAY) == MODERN_ON, "which count as modern gameplay");
     modern_set(&g, MODERN_GAMEPLAY, false);
+    check(!change_on(&g, CHANGE_HALF_LUDDER), "the option brings back what dying costs in the original");
     modern_set(&g, MODERN_GAMEPLAY, true);
-    check(!change_on(&g, CHANGE_KEEP) && !change_on(&g, CHANGE_HALF_LUDDER), "the option leaves dying alone");
+    check(!change_on(&g, CHANGE_KEEP) && change_on(&g, CHANGE_HALF_LUDDER), "the option leaves the items he loses alone");
     printf("%d rooms\n", rooms);
 }
 
