@@ -145,7 +145,7 @@ static void check_chest_item(const Warp warp) {
     check(e != NULL, "an item in one of 100 tries");
     if (!e) return;
     const int item = e->timer, tier = gear_tier(item);
-    check(is_sold(item) && (!tier || tier == (warp.dungeon < 5 ? 1 : 2)), "an item that may lie here");
+    check(is_sold(item) && (!tier || tier == 1), "an item that may lie here");
     items_far += e->x != CHEST_X + 8 || e->y != CHEST_Y + 8;
     items++;
     all_items[item]++;
@@ -232,23 +232,40 @@ static void check_chest(int dungeon, int cell) {
 static void check_goods(void) {
     enum { TRIES = 200000 };
     static const uint8_t best[WORN_COUNT] = { ITEM_HYPER_HELMET, ITEM_KINGS_SHIELD, ITEM_HYPER_ARMOR, ITEM_SPLENDOR, ITEM_DOUBLE_SHOT, ITEM_GAUNTLETS };
-    for (int rich = 0; rich < 2; rich++)
+    static const uint8_t first[WORN_COUNT] = { ITEM_CHAIN_HELMET, ITEM_SHIELD, ITEM_LEATHER_ARMOR, ITEM_SHORT_SWORD };
+    for (int rich = 0; rich < 3; rich++)
         for (int d = 0; d < DUNGEON_COUNT; d += DUNGEON_COUNT / 2) {
             game_start(&g, &rom);
             g.map.dungeon = (uint8_t)d;
-            if (rich) memcpy(g.inv.worn, best, sizeof best), g.inv.agate = g.inv.boots = g.inv.magic_key = true;
+            if (rich == 2) memcpy(g.inv.worn, first, sizeof first);
+            if (rich == 1) memcpy(g.inv.worn, best, sizeof best), g.inv.agate = g.inv.boots = g.inv.magic_key = true;
             int of[ITEM_COUNT] = { 0 };
             for (uint32_t i = 0; i < TRIES; i++) of[chest_item(&g, &rom, i * 0x9E3779B9u)]++;
-            printf("%s, from dungeon %d on:", rich ? "with the best gear" : "with nothing", d + 1);
+            printf("%s, from dungeon %d on:", rich == 2 ? "with the first set" : rich ? "with the best gear" : "with nothing", d + 1);
             for (int item = 0; item < ITEM_COUNT; item++) {
                 const int tier = gear_tier(item);
                 const bool good = item == ITEM_AGATE_NECKLACE || item == ITEM_HYPER_BOOTS || item == ITEM_MAGIC_KEY;
-                const bool may = is_sold(item) && item != ITEM_SHORT_SWORD && (rich ? !tier && !good : !tier || tier == (d ? 2 : 1));
+                const bool may = is_sold(item) && item != ITEM_SHORT_SWORD && (rich == 1 ? !tier && !good : rich ? !tier || item == ITEM_GLOVES + (d > 0) || (d && tier == 2 && item != ITEM_CURSED_SHIELD) : !tier || tier == 1);
                 check(may == (of[item] > 0), "every item that may be in a chest, and no other");
                 if (of[item]) printf(" %s %.1f%%,", item_name(&rom, item), of[item] * 100.0 / TRIES);
             }
             puts("");
         }
+    /* The set, piece by piece in his hands or on him: the first tier until it is full. */
+    for (int have = 0; have < 32; have++) {
+        game_start(&g, &rom);
+        g.map.dungeon = DUNGEON_COUNT - 1;
+        g.inv.worn[WORN_HELMET] = have & 1 ? ITEM_IRON_HELMET : ITEM_NONE;
+        g.inv.worn[WORN_SHIELD] = have & 8 ? ITEM_CURSED_SHIELD : have & 2 ? ITEM_SHIELD : ITEM_NONE;
+        if (have & 8 && have & 2) g.inv.carried[0] = ITEM_SHIELD;
+        if (have & 4) *(have & 16 ? &g.inv.carried[1] : &g.inv.worn[WORN_ARMOR]) = ITEM_LEATHER_ARMOR;
+        if (have & 4 && have & 16 && !g.inv.carried[0]) g.inv.carried[0] = ITEM_RED_DRINK;
+        const bool full = (have & 7) == 7;
+        int of[ITEM_COUNT] = { 0 };
+        for (uint32_t i = 0; i < 5000; i++) of[chest_item(&g, &rom, i * 0x9E3779B9u)]++;
+        check((of[ITEM_CHAIN_HELMET] > 0) == !(have & 1) && (of[ITEM_SHIELD] > 0) == !(have & 2) && (of[ITEM_LEATHER_ARMOR] > 0) == !(have & 4), "the pieces of the first set he lacks");
+        check((of[ITEM_LION_SHIELD] > 0) == full && (of[ITEM_PLATE_ARMOR] > 0) == full && (of[ITEM_NORMAL_SWORD] > 0) == full && !of[ITEM_IRON_HELMET] == !(full && !(have & 1)), "the better ones once it is full");
+    }
     change_set(&g, CHANGE_CHEST_ITEMS, true);
     game_start(&g, &rom);
     int held = 0;

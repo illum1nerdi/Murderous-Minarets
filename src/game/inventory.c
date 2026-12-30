@@ -114,6 +114,16 @@ int gear_tier(int item) {
     }
 }
 
+bool armor_complete(const Game *g) {
+    bool has[WORN_COUNT] = { false };
+    for (int i = 0; i < WORN_COUNT + CARRY_MAX; i++) {
+        const int item = i < WORN_COUNT ? g->inv.worn[i] : g->inv.carried[i - WORN_COUNT];
+        const int place = worn_place(item);
+        if (place >= 0 && item != ITEM_CURSED_SHIELD) has[place] = true;
+    }
+    return has[WORN_HELMET] && has[WORN_SHIELD] && has[WORN_ARMOR];
+}
+
 bool item_wanted(const Game *g, int item) {
     const int place = worn_place(item);
     const bool for_good = item == ITEM_MAGIC_KEY || item == ITEM_HYPER_BOOTS || item == ITEM_AGATE_NECKLACE;

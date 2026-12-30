@@ -18,7 +18,7 @@ static bool hits(const Sword *s) {
 
 static bool may_hold(const Game *g, int item) {
     const int tier = gear_tier(item);
-    return (!tier || tier == (g->map.dungeon < DUNGEON_COUNT / 2 ? 1 : 2)) && item_wanted(g, item);
+    return (!tier || tier == (g->map.dungeon < DUNGEON_COUNT / 2 || !armor_complete(g) ? 1 : 2)) && item_wanted(g, item);
 }
 
 static unsigned next(uint32_t *seed) {

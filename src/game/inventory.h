@@ -44,6 +44,9 @@ Gear gear_compare(const struct Game *game, int item);
  * taken and the second after that, and the third only lies about in the world. 0 for all else. */
 int gear_tier(int item);
 
+/* Whether he wears or carries a helmet, a shield and an armor, of any tier. The cursed shield is none. */
+bool armor_complete(const struct Game *game);
+
 /* Whether it could still do something for him: not gear like what he wears or carries, or
  * weaker, nor another of what works for good. */
 bool item_wanted(const struct Game *game, int item);

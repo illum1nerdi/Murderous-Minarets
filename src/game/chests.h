@@ -17,6 +17,7 @@ void chest_struck(Game *game, const Rom *rom);
 /* What a chest of the dungeon he is in can hold: anything that a shop ever sells, each as likely.
  * Gear of the first tier is only in
  * the first half of the dungeons, of the second only in the other, and of the third in none.
+ * But the other half has the first too, and not the second, until armor_complete.
  * Nothing he has no use for. */
 int chest_item(const Game *game, const Rom *rom, uint32_t seed);
 
