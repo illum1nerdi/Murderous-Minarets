@@ -125,13 +125,17 @@ static void check_status(int w) {
 /* Where a sword is in the room. */
 static int flown_to(const Sword *s) { return g.screen * VIEW_W + g.scroll + s->x; }
 
-/* Each sword goes as far as the NES's picture is wide, or to the edge of this one. */
-static void check_flight(int w, int gloves, int shot, uint8_t way) {
+/* Each sword goes two thirds as far as the NES's picture is wide, with gloves worn or carried or with the
+ * switch off all of it, or to the edge of this one. */
+static void check_flight(int w, int gloves, int shot, uint8_t way, bool worn, bool on) {
+    const int range = on && !gloves ? 171 : VIEW_W;
     start(w);
+    change_set(&g, CHANGE_THROW, on);
     enter(HALL, 1);
     g.x = 120, g.y = 120;
     for (int i = 0; i < 100; i++) step(way);
-    g.inv.worn[WORN_GLOVES] = (uint8_t)gloves;
+    if (worn) g.inv.worn[WORN_GLOVES] = (uint8_t)gloves;
+    else if (gloves) item_take(&g, gloves);
     g.inv.worn[WORN_SHOT] = (uint8_t)shot;
     g.sword_button = g.second_button = 0;
     step(BTN_A);
@@ -151,10 +155,26 @@ static void check_flight(int w, int gloves, int shot, uint8_t way) {
     }
     check(!g.sword.active && !g.second.active, "every sword is gone in the end");
     for (int n = 0; n < (shot ? 2 : 1); n++) {
-        check(far[n] <= VIEW_W, "no farther than the NES's picture is wide");
-        check(far[n] >= VIEW_W - 12 || left[n] < 12, "nor less, unless it leaves the picture");
-        if (w > 700) check(far[n] >= VIEW_W - 12, "here it never comes to the edge");
+        if (on || w > VIEW_W) check(far[n] <= range, "no farther than it should");
+        check(far[n] >= range - 12 || left[n] < 12, "nor less, unless it leaves the picture");
+        if (w > 700) check(far[n] >= range - 12, "here it never comes to the edge");
     }
+}
+
+/* One already past the shorter way when he drops his only gloves is gone at once. */
+static void check_reach_lost(void) {
+    start(746);
+    enter(HALL, 1);
+    g.x = 120, g.y = 120;
+    for (int i = 0; i < 100; i++) step(BTN_RIGHT);
+    item_take(&g, ITEM_GLOVES);
+    g.sword_button = 0;
+    step(BTN_A);
+    for (int i = 0; i < 100; i++) step(0);
+    check(g.sword.active, "with gloves in his hands it still flies");
+    item_drop(&g, 0);
+    step(0);
+    check(!g.sword.active, "without them it is gone");
 }
 
 /* What enemies throw goes no farther either, straight or slanting. */
@@ -202,6 +222,7 @@ static void check_reach(int w) {
     g.x = 120, g.y = 120;
     for (int i = 0; i < 100; i++) step(BTN_RIGHT);
     const int y = g.y, edge = sight_right(&g) - 24, reach = g.x + VIEW_W - 24, at = edge < reach ? edge : reach;
+    g.inv.worn[WORN_GLOVES] = ITEM_GLOVES; /* bare hands do not throw that far */
     step(BTN_A);
     Enemy *e = &g.enemy[0];
     for (int i = 0; i < 260; i++) {
@@ -266,7 +287,8 @@ int main(int argc, char **argv) {
     check_status(746);
     static const int gloves[] = { 0, ITEM_GLOVES, ITEM_GLOVES + 1 }, shots[] = { 0, ITEM_DOUBLE_SHOT, ITEM_PARALLEL_SHOT };
     for (int i = 0; i < 9; i++)
-        for (int n = 0; n < 6; n++) check_flight(n < 2 ? W : n < 4 ? 490 : 746, gloves[i % 3], shots[i / 3], n & 1 ? BTN_LEFT : BTN_RIGHT);
+        for (int n = 0; n < 32; n++) check_flight((const int[]){ VIEW_W, W, 490, 746 }[n >> 3], gloves[i % 3], shots[i / 3], n & 1 ? BTN_LEFT : BTN_RIGHT, n & 2, n & 4);
+    check_reach_lost();
     for (int speed = 2; speed <= 6; speed += 2)
         for (int n = 0; n < 6; n++) check_shot(n < 3 ? 490 : 746, (const int[]){ 0, 1, 6 }[n % 3], speed);
     check_bosses();

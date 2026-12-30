@@ -302,13 +302,21 @@ static int sword_speed(const Game *g) {
     return g->inv.worn[WORN_GLOVES] ? 3 + g->inv.worn[WORN_GLOVES] - ITEM_GLOVES : 2;
 }
 
+/* How many steps a sword flies, however fast. The original's leave its picture before their time is up;
+ * on a wide one they go as far as the NES's is wide. */
+static int sword_life(const Game *g) {
+    enum { FULL = SCREEN_COLS * 8, SHORT = (FULL * 2 + 2) / 3 };
+    const bool throws_short = change_on(g, CHANGE_THROW);
+    if (!throws_short && !sight_extra(g)) return SWORD_LIFE;
+    const int speed = sword_speed(g), range = throws_short && !has_gloves(g) ? SHORT : FULL;
+    return (range + speed - 1) / speed;
+}
+
 static void fly(const Game *g, Sword *s, uint8_t *diagonal_step) {
     static const int8_t dx[8] = { 1, -1, 0, 0, 1, -1, 1, -1 }, dy[8] = { 0, 0, -1, 1, -1, -1, 1, 1 };
     if (!s->active) return;
-    /* On a wide picture it goes as far as the NES's is wide, however fast it flies. */
-    enum { RANGE = SCREEN_COLS * 8 };
-    const int speed = sword_speed(g), life = sight_extra(g) ? (RANGE + speed - 1) / speed : SWORD_LIFE;
-    if (s->y < 0x08 || s->y >= (change_on(g, CHANGE_BAR_WALL) ? STATUS_TOP : 0xE8) || s->x < sight_left(g) + 0x08 || s->x >= sight_right(g) - 0x10 || ++s->age == life) {
+    const int speed = sword_speed(g);
+    if (s->y < 0x08 || s->y >= (change_on(g, CHANGE_BAR_WALL) ? STATUS_TOP : 0xE8) || s->x < sight_left(g) + 0x08 || s->x >= sight_right(g) - 0x10 || ++s->age >= sword_life(g)) {
         *s = (Sword){ 0 };
     } else if (s->dir < 4 || carry(diagonal_step)) {
         s->x += dx[s->dir] * speed;

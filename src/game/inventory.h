@@ -41,6 +41,9 @@ Gear gear_compare(const struct Game *game, int item);
 
 int carried_count(const Inventory *inventory);
 
+/* Whether he wears or carries gloves of any kind, which let his swords fly farther. */
+bool has_gloves(const struct Game *game);
+
 /* False when his hands are full. */
 bool item_take(struct Game *game, int item);
 

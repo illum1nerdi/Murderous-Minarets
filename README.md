@@ -36,6 +36,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - You save from the pause screen, in one of three slots, instead of writing down a password. Dying costs what it does in the original: you are back in the first room without your Ludder, the game's money, and without the items in your hands. You keep what you wear, your bells and your most health.
 - A hidden heart that raises your most health, or an item found in a tower or on a ledge, stops the action for a fanfare and a sign.
 - Better gear is for good. You can't put on a helmet, shield, armor, sword or gloves weaker than what you wear, and merchants won't sell you any.
+- Your sword flies two thirds as far as the original's picture is wide. Once you own gloves of any kind, it flies the whole width.
 - You can raise your shield to stop shots from the front.
 - You can throw your sword while the Magic Mace circles you, and it stays for 20 seconds instead of 16.
 - A hit throws you back only half as far, and nothing can hurt you for a second and a half after it. You blink meanwhile.
