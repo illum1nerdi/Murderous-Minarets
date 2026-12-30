@@ -29,8 +29,8 @@ typedef struct {
 } Warp;
 
 /* Leaving a room: walk through the doorway or fade out, then arrive. Or plunge off
- * a deadly edge, after which he is
- * back in the first room. */
+ * a deadly edge: it hurts him and he is back on safe ground, or he dies and is back in
+ * the first room. */
 typedef enum { LEAVE_NO, LEAVE_START, LEAVE_WALK_UP, LEAVE_WALK_DOWN, LEAVE_FADE, LEAVE_ARRIVE, LEAVE_DEAD, LEAVE_PLUNGE } Leaving;
 
 /* The status bar covers the picture from this line down. */
@@ -43,6 +43,10 @@ enum { FADE_STEPS = 5 };
 /* A hit throws him back for so many steps, in the original and here, where that is half as
  * far; and here nothing hurts him for a second and a half from the hit. */
 enum { HURT_LENGTH = 0x20, HURT_LENGTH_HALF = 0x11, HIT_SAFE = 90 };
+
+/* What a fall off a deadly edge costs him, whatever he wears; and how many pixels from
+ * one the ground is safe to come back to, a multiple of 8. */
+enum { FALL_HARM = 15, FALL_CLEAR = 8 };
 
 typedef struct {
     bool active;
@@ -71,6 +75,8 @@ typedef struct Game {
     uint8_t diagonal_step, slow_step, sword_diagonal_step, second_diagonal_step;
     bool slowed;
     uint8_t pit_contacts;
+    struct { uint8_t x, y, screen, scroll; } footing; /* where he last stood clear of a deadly edge, and the view then */
+    uint8_t brink; /* his y as he went over one */
 
     Sword sword, second; /* second: only with a Double or a Parallel Shot */
     Sword mace; /* circles him beside them; with the switch mace off it is the first sword instead, see mace_is_sword */

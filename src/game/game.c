@@ -109,7 +109,10 @@ static bool corner_open(Game *g, const Rom *rom, int corner) {
         }
         if (t == 9) return g->room.id != 0x31 && g->room.id != 0x36 && g->room.id != 0x3D;
         if (t == TERRAIN_DEADLY) {
-            if (g->leaving == LEAVE_NO) g->leaving = LEAVE_PLUNGE;
+            if (g->leaving == LEAVE_NO) {
+                g->leaving = LEAVE_PLUNGE;
+                g->brink = g->y;
+            }
             return true;
         }
         if (t == TERRAIN_FLAME) bells_offer(g);
@@ -223,6 +226,75 @@ static bool unwedge(Game *g) {
     g->x += open >= UPPER_RIGHT ? 1 : -1;
     g->y += open & 1 ? 1 : -1;
     return true;
+}
+
+/* Whether he stands on plain floor with no deadly edge near. */
+static bool safe_ground(const Game *g) {
+    for (int corner = 0; corner < 4; corner++) {
+        const int t = terrain_at(g, corner);
+        if (t != TERRAIN_FLOOR && t != TERRAIN_SLOW) return false;
+    }
+    /* His corners are 8 apart, as wide as a tile, so this misses none. */
+    for (int y = g->y + 8 - FALL_CLEAR; y <= g->y + 16 + FALL_CLEAR; y += 8) {
+        for (int x = g->x + 4 - FALL_CLEAR; x <= g->x + 12 + FALL_CLEAR; x += 8) {
+            const Cell cell = game_cell(g, x, y);
+            if (cell.row >= 0 && cell.row < SCREEN_ROWS && g->room.terrain[g->room.tile[cell.row][cell.col]] == TERRAIN_DEADLY) return false;
+        }
+    }
+    return true;
+}
+
+/* Remembers where to put him after a fall. */
+static void note_footing(Game *g) {
+    g->footing.x = g->x;
+    g->footing.y = g->y;
+    g->footing.screen = g->screen;
+    g->footing.scroll = g->scroll;
+}
+
+/* The nearest spot straight in from where he fell that is clear of the edge. */
+static bool step_back(Game *g) {
+    enum { MOST = 24, OVERLAP = 8, LOWEST = 0xB8 }; /* he fell with a foot over the edge, and maybe one in a wall beside it: too little to cross either */
+    static const int8_t dx[8] = { 0, 0, -1, 1, -1, 1, -1, 1 }, dy[8] = { -1, 1, 0, 0, -1, -1, 1, 1 };
+    const uint8_t x = g->x, y = g->brink;
+    uint8_t shut = 0; /* a bit for each way with a wall or another edge in it */
+    for (int far = 1; far <= MOST; far++) {
+        for (int way = 0; way < 8; way++) {
+            const int to_x = x + dx[way] * far, to_y = y + dy[way] * far;
+            if (shut >> way & 1) continue;
+            g->x = (uint8_t)to_x;
+            g->y = (uint8_t)to_y;
+            bool open = to_x >= X_MIN && to_x < X_MAX && to_y >= TOP_MIN + 16 && to_y < LOWEST;
+            for (int corner = 0; open && corner < 4; corner++) {
+                const int t = terrain_at(g, corner);
+                open = far <= OVERLAP || t == TERRAIN_FLOOR || t == TERRAIN_SLOW;
+            }
+            if (!open) shut |= (uint8_t)(1 << way);
+            else if (safe_ground(g)) return true;
+        }
+    }
+    return false;
+}
+
+/* Back up from a fall: a few pixels in from the edge, or if there is no room for that,
+ * where he last stood clear of it, with the view as it was there. */
+static void regain_footing(Game *g, const Rom *rom) {
+    if (!step_back(g)) {
+        g->x = g->footing.x;
+        g->y = g->footing.y;
+        g->screen = g->footing.screen;
+        g->scroll = g->footing.scroll;
+    }
+    g->scroll_lag = g->last_h = g->last_v = 0;
+    camera_enter(g);
+    g->frame_bottom = 0x2C;
+    g->frame_top = 0x3C;
+    g->frame_between = false;
+    g->shown_dir = FACE_DOWN;
+    g->sword = g->second = g->mace = (Sword){ 0 };
+    g->hurt = 0;
+    g->leaving = LEAVE_NO;
+    enemies_settle(g, rom); /* they stay where they are in the room */
 }
 
 int hurt_length(const Game *g) {
@@ -447,8 +519,19 @@ static void step_leaving(Game *g, const Rom *rom) {
     case LEAVE_PLUNGE: { /* he drops out of the picture, turning */
         enum { TURNING = 0x26, HEAD = 0x10, OUT_OF_SIGHT = 0xF8 };
         if (g->y >= OUT_OF_SIGHT) {
-            if (necklace_saves(g)) game_enter(g, rom, g->entered);
-            else die(g);
+            const bool hurts = change_on(g, CHANGE_FALL);
+            if (hurts && g->hp > FALL_HARM) {
+                g->hp -= FALL_HARM;
+                g->hit_safe = change_on(g, CHANGE_SAFE_TIME) ? HIT_SAFE : 0;
+                g->effect = SOUND_HURT;
+                regain_footing(g, rom);
+            } else if (!necklace_saves(g)) {
+                die(g);
+            } else if (hurts) {
+                regain_footing(g, rom);
+            } else {
+                game_enter(g, rom, g->entered);
+            }
             return;
         }
         g->y++;
@@ -485,6 +568,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     g->screen = warp.screen;
     g->scroll = g->scroll_lag = 0;
     camera_enter(g);
+    note_footing(g);
     note_visit(g);
     if (warp.room != ROOM_MAZE || warp.face_out) { /* walking on into a maze he keeps his stride */
         g->frame_bottom = 0x2C;
@@ -566,6 +650,7 @@ static void play(Game *g, const Rom *rom, uint8_t buttons) {
     }
     move_prince(g, rom, buttons);
     if (change_on(g, CHANGE_LOOK_AHEAD)) camera_step(g);
+    if (g->leaving == LEAVE_NO && !g->hurt && safe_ground(g)) note_footing(g);
     finds_take(g);
     enemies_settle(g, rom);
     coins_move(g);

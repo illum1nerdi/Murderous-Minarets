@@ -491,8 +491,8 @@ he throws his swords while the Magic Mace circles him, which lasts 20 seconds in
 has a place of its own, `Game.mace`; with the switch off it is the first sword, as in the original. A spell's
 count is a byte, also in the save, so the mace leaves out every fifth turn to last longer. The Red
 Necklace, which does nothing in the original, saves him from death once while he carries
-it: it breaks, and he has half his health back, safe for 3 seconds. If he fell off an edge, he is back where he came
-into the room. While he carries one it shows at the end of a shorter health bar (`deathsave`). Spells that wear off take the bells' place
+it: it breaks, and he has half his health back, safe for 3 seconds. If he fell off an edge, he is back on safe
+ground, as below. While he carries one it shows at the end of a shorter health bar (`deathsave`). Spells that wear off take the bells' place
 in the status bar with the seconds they have left, three at most (`timers`).
 
 The Blue Scroll takes him to a random unbroken chest of the dungeon, just below it, and once all are broken to where
@@ -530,6 +530,15 @@ far, in half the time (`knockback`), and is safe for a second and a half counted
 can pick things up. The time runs on through a door, and stands still while the game waits, such as for a
 fanfare. `enemies_touch` in `src/game/enemies.c` counts both, and `build/hit_check` with the ROM's
 path tests them.
+
+## Falling
+
+The broken edges of the castle's floors kill him in the original. Here a fall costs 15 health, whatever he
+wears, and he is back a few pixels in from where he fell, with the same safe time as after a hit (`fall`).
+In the few tight corners where that spot is out of straight reach he is back where he last stood clear of an edge. With 15 health or less he dies,
+unless a Red Necklace saves him. `regain_footing` in `src/game/game.c` puts him back, `FALL_HARM` and
+`FALL_CLEAR` in `src/game/game.h` are the numbers, and `build/fall_check` with the ROM's path walks him off every
+edge he can reach. Falling off a tower's ledge is no such fall: it takes him to the ledge below, as in the original.
 
 ## The raised shield
 

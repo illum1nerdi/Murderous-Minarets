@@ -185,6 +185,7 @@ static void check_death_save(void) {
     for (int i = 0; i < 400 && g.hp == 0; i++) game_step(&g, &rom, 0);
     check(g.hp == 100 && g.room.id == ROOM_START && g.coins == 151, "dying sends him to the start with half his Ludder");
 
+    change_set(&g, CHANGE_FALL, false); /* fall_check tries ours */
     for (int with = 0; with < 2; with++) {
         game_start(&g, &rom);
         game_enter(&g, &rom, (Warp){ .mode = MODE_TALL, .room = 0x1C });
@@ -195,8 +196,9 @@ static void check_death_save(void) {
         g.leaving = LEAVE_PLUNGE;
         for (int i = 0; i < 300 && g.leaving == LEAVE_PLUNGE; i++) game_step(&g, &rom, 0);
         if (with) check(g.leaving == LEAVE_NO && g.room.id == 0x1C && g.x == x && g.y == y && g.hp == 50 && !carried_count(&g.inv), "saved from a fall, back where he came in");
-        else check(g.leaving == LEAVE_DEAD, "a fall is deadly without it");
+        else check(g.leaving == LEAVE_DEAD, "the original's fall is deadly without it");
     }
+    change_set(&g, CHANGE_FALL, true);
     change_set(&g, CHANGE_DEATH_SAVE, false);
     item_take(&g, ITEM_RED_NECKLACE);
     check(!necklace_saves(&g) && g.inv.carried[0] == ITEM_RED_NECKLACE, "no saving with the switch off");
