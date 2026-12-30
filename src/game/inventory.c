@@ -54,11 +54,13 @@ int worn_place(int item) {
     return -1;
 }
 
-bool has_gloves(const Game *g) {
-    if (g->inv.worn[WORN_GLOVES]) return true;
-    for (int i = 0; i < CARRY_MAX; i++)
-        if (worn_place(g->inv.carried[i]) == WORN_GLOVES) return true;
-    return false;
+int best_gloves(const Game *g) {
+    int best = g->inv.worn[WORN_GLOVES];
+    for (int i = 0; i < CARRY_MAX; i++) {
+        const int item = g->inv.carried[i];
+        if (worn_place(item) == WORN_GLOVES && item > best) best = item;
+    }
+    return best;
 }
 
 /* Within a place the items' numbers go from the weakest to the best, but the cursed shield counts as none. */

@@ -377,10 +377,11 @@ static int sword_speed(const Game *g) {
 /* How many steps a sword flies, however fast. The original's leave its picture before their time is up;
  * on a wide one they go as far as the NES's is wide. */
 static int sword_life(const Game *g) {
-    enum { FULL = SCREEN_COLS * 8, SHORT = (FULL * 2 + 2) / 3 };
+    enum { FULL = SCREEN_COLS * 8, SHORT = (FULL * 2 + 2) / 3, LONGER = FULL * 3 / 4 };
     const bool throws_short = change_on(g, CHANGE_THROW);
     if (!throws_short && !sight_extra(g)) return SWORD_LIFE;
-    const int speed = sword_speed(g), range = throws_short && !has_gloves(g) ? SHORT : FULL;
+    const int speed = sword_speed(g), gloves = best_gloves(g);
+    const int range = !throws_short || gloves > ITEM_GLOVES ? FULL : gloves ? LONGER : SHORT;
     return (range + speed - 1) / speed;
 }
 

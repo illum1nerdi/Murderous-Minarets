@@ -426,8 +426,8 @@ column of 30 tiles in a frame, which would allow 8.
 
 As in the original, enemies wake when they come into the picture, so those ahead wake
 sooner and those behind are left sooner. Swords vanish at the edge of the
-picture or after 171 dots, two thirds of the width of the NES's, and once he wears or carries
-gloves of any kind after 256, all of it (`throw`, `sword_life` in `src/game/game.c`). That is the same
+picture or after 171 dots, two thirds of the width of the NES's; once he wears or carries
+Gloves after 192, three quarters, and with Normal Gloves or Gauntlets after 256, all of it (`throw`, `sword_life` in `src/game/game.c`). That is the same
 at any speed, in any direction and with any width of the picture. With `throw` off they fly to the edge,
 but in a wide picture 256 dots at most, and so does what enemies throw (`move_shot` in `src/game/enemies.c`). With the switch `lookahead` off, he pushes the camera along as in the
 original. `build/camera_check` with the ROM's path checks all this, and

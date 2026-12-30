@@ -62,7 +62,7 @@ CHANGE(KNOCKBACK, "knockback", RULES, "A hit throws him back half as far as in t
 CHANGE(SAFE_TIME, "safetime", RULES, "Nothing can hurt him for a second and a half after a hit, and he blinks. In the original he can be hit again as soon as he stops flying back.")
 CHANGE(FALL, "fall", RULES, "Falling off a broken edge costs 15 health, and he is back where he last stood safely. It still kills him if he has no more than that. The original's always kills.")
 CHANGE(MACE, "mace", RULES, "He throws his swords while the Magic Mace circles him, for 20 seconds. In the original the mace takes the sword's place, for 16.")
-CHANGE(THROW, "throw", RULES, "A thrown sword flies two thirds of the original picture's width, and all of it once he has gloves of any kind. In the original it flies on to the edge of the picture.")
+CHANGE(THROW, "throw", RULES, "A thrown sword flies two thirds of the original picture's width, three quarters once he has Gloves, and all of it with Normal Gloves or Gauntlets. In the original it flies on to the edge of the picture.")
 CHANGE(DEATH_SAVE, "deathsave", RULES, "A Red Necklace he carries saves him from death once, with half his health, and shows beside his health. In the original it does nothing.")
 CHANGE(CAMERA, "camera", RULES, "The camera moves sooner on the way down a tower, clear of the status bar.")
 CHANGE(LOOK_AHEAD, "lookahead", RULES, "The camera shows more of what lies ahead of him, and glides over when he turns around. Without it he pushes the camera along.")
