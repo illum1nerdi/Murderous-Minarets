@@ -46,6 +46,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - A hit throws you back only half as far, and nothing can hurt you for a second and a half after it. You blink meanwhile.
 - Falling off a broken edge in the castle costs 15 health instead of your life, unless that is all you have left. You are back a little way in from the edge.
 - The camera shows more of what lies ahead of you.
+- Enemies in the first dungeons have less health: half in Dungeons 1 and 2, a third less in 3 and 4, and a quarter less in 5 and 6.
 - Every enemy you kill drops a coin or hearts, where you can reach it. The more health it had, the better the drop: coins of 1 to 50, and one, two or three hearts that heal 10, 20 or 30. A drop stays for 10 seconds and blinks before it goes.
 - You can carry 999 instead of 250, and shops charge twice as much. Beaten bosses burst into coins, and dungeon dead ends hold chests, with no enemies around them. Most chests hold coins, and one in three something that merchants sell. Dungeons 1 to 5 have the simpler gear and Dungeons 6 to 10 the better, once you have a helmet, a shield and armor, but the best is never in a chest.
 - The Blue Scroll takes you to a dungeon chest you haven't opened yet, or out of the dungeon if none is left.

@@ -77,10 +77,17 @@ static void ready_shot(Game *g) {
     shot->damage = SHOT_DAMAGE;
 }
 
+/* The first dungeons are easier: what is left of an enemy's health there, in twelfths. */
+static uint8_t maze_health(const Game *g, int health) {
+    enum { FULL = 12 };
+    static const uint8_t left[DUNGEON_COUNT] = { 6, 6, 8, 8, 9, 9, FULL, FULL, FULL, FULL };
+    return (uint8_t)(change_on(g, CHANGE_WEAKER) ? health * left[g->map.dungeon] / FULL : health);
+}
+
 static void enter_maze_enemy(Game *g, const Rom *rom, int i, int type, int kind, Spot at) {
     g->enemy[i] = (Enemy){ .type = (uint8_t)type, .built = is_built(kind), .x = at.x, .y = at.y, .view_x = at.x, .view_y = at.y,
                            .damage = rom_byte(rom, BANK_KINDS, KIND_DAMAGE + (unsigned)kind),
-                           .hp = rom_byte(rom, BANK_KINDS, KIND_HP + (unsigned)kind), .twin = -1, .body = kind == KIND_WORM ? 0 : -1 };
+                           .hp = maze_health(g, rom_byte(rom, BANK_KINDS, KIND_HP + (unsigned)kind)), .twin = -1, .body = kind == KIND_WORM ? 0 : -1 };
 }
 
 /* In the original the worm lies right by the doorways above and below, and throws the
@@ -1117,7 +1124,8 @@ static void bring_to_ground(Game *g, Enemy *e) {
     place(g, e);
 }
 
-/* What it had before he struck it. */
+/* What it had before he struck it. In the first dungeons that is more than it really had,
+ * so that the weaker enemies there leave no less. */
 static int full_health(const Game *g, const Rom *rom, const Enemy *e) {
     if (g->room.id == GUARDED_ROOM && e == g->enemy) return rom_byte(rom, BANK_KINDS, GUARD_HP + (unsigned)bells_taken(g));
     return rom_byte(rom, BANK_KINDS, KIND_HP + e->type);

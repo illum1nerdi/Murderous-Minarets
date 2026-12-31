@@ -451,6 +451,14 @@ original throws the prince back out as he comes in. Here it stays down, and can'
 him, until he is clear of the doorway or strikes it. `build/chain_check` with the ROM's
 path walks him in at every door of every reachable room that has one.
 
+## Weaker enemies in the first dungeons
+
+Enemies in Dungeons 1 and 2 have half the original's health, in 3 and 4 two thirds, and in 5
+and 6 three quarters, rounded down (switch `weaker`, `maze_health` in `src/game/enemies.c`). Their
+damage is the original's, and what they leave goes by their full health there. Dungeon 3 is
+only a shop, so it has none. `build/weaker_check` with the ROM's path tests it and prints
+how many blows each kind takes.
+
 ## Coins and hearts
 
 Every enemy he slays leaves one coin or one drop of hearts, however it dies; in the original half leave

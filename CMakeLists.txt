@@ -178,6 +178,10 @@ target_link_libraries(console_check PRIVATE console)
 add_executable(scenery_check tests/scenery_check.c)
 target_link_libraries(scenery_check PRIVATE game)
 
+# The health of the enemies in each dungeon.
+add_executable(weaker_check tests/weaker_check.c)
+target_link_libraries(weaker_check PRIVATE game)
+
 # The ball chain of the dungeons must not throw the prince back out of the door.
 add_executable(chain_check tests/chain_check.c)
 target_link_libraries(chain_check PRIVATE game)
