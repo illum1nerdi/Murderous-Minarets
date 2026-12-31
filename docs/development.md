@@ -353,7 +353,8 @@ The areas, the ways between rooms and the ten dungeons are in `src/game/world.h`
 every place name is in `src/game/names.c`. `build/world` with the ROM's path checks
 them against the original's data and lists them. The dungeons are not stored: each is
 worked out from a starting number, as in the original. So are the enemies in each
-of its rooms. What the shops sell is in `src/game/items.h`. Prices are twice the original's,
+of its rooms. What the shops sell is in `src/game/items.h`. In the dungeons every
+shop has two more things to the right of the original's three (switch `moregoods`, `shop_extra` in `src/game/items.c`). Prices are twice the original's,
 and he can hold 999 Ludder where the original stops at 250.
 
 Select opens the map of where he is: `src/game/areamap.c` draws the castle with its courtyard, or the

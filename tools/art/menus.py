@@ -256,8 +256,8 @@ def glow(s, x, y):
                     if far > 21: s.px[r*8+j][c*8+i] = min(s.px[r*8+j][c*8+i], 1)
 
 
-def counter():
-    """He stands in the opening at 120, 96, seen down to the counter at 128."""
+def counter(goods):
+    """He stands in the opening at 120, 96, seen down to the counter at 128. The goods lie at these x."""
     s = Picture()
     s.tiles(0, 31, 0, 15, STONE)
     bricks(s, 0, 0, 255, 127)
@@ -289,7 +289,7 @@ def counter():
         s.rect(x, 136, x, 172, 0)
         s.rect(x+1, 136, x+1, 172, 2)
     s.rect(0, 172, 255, 239, 0)
-    for x in (56, 120, 184):                               # the goods, with room for a price of three digits
+    for x in goods:                                        # with room for a price of three digits
         s.rect(x-12, 130, x+27, 171, 0)
         for y in (130, 171): s.rect(x-12, y, x+27, y, 2)
         for X in (x-12, x+27): s.rect(X, 130, X, 171, 2)
@@ -319,7 +319,7 @@ def glyph(ch, ramp):
 
 def main():
     number(((0,)*8,)*8)
-    screens = {'ledger': ledger(), 'counter': counter(), 'plain': plain()}
+    screens = {'ledger': ledger(), 'counter': counter((56, 120, 184)), 'long_counter': counter((24, 72, 120, 168, 216)), 'plain': plain()}
     names = {k: [number(s.tile(c, r)) for r in range(30) for c in range(32)] for k, s in screens.items()}
     for k, s in screens.items():
         used = {p for row in s.attr for p in row}

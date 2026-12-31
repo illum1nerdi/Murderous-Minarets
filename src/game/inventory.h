@@ -90,6 +90,8 @@ bool necklace_guards(const struct Game *game);
 
 /* The shop he is in, 0-7, or -1. */
 int shop_here(const struct Game *game);
+/* How many things it sells: SHOP_GOODS, or SHOP_MOST in a dungeon. */
+int shop_goods(const struct Game *game);
 ShopGood shop_offer(const struct Game *game, const Rom *rom, int place);
 
 typedef enum { BUY_DONE, BUY_NO_SHOP, BUY_ONE_ONLY, BUY_NO_BETTER, BUY_FULL, BUY_TOO_DEAR } Buy;

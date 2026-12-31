@@ -68,8 +68,9 @@ int sword_strength(const Rom *rom, int kind);
 
 /* The eight shops: the two at the castle's dungeon entrances are 0 (room 31) and
  * 1 (room 36), and a dungeon's rooms lead to the one MazeCell.shop gives. Each
- * sells three things, and new ones after three bells are taken and after five. */
-enum { SHOP_COUNT = 8, SHOP_STAGES = 3, SHOP_GOODS = 3 };
+ * sells three things, and new ones after three bells are taken and after five. In a dungeon
+ * each sells two more, which are ours. */
+enum { SHOP_COUNT = 8, SHOP_STAGES = 3, SHOP_GOODS = 3, SHOP_EXTRAS = 2, SHOP_MOST = SHOP_GOODS + SHOP_EXTRAS };
 
 typedef struct {
     uint8_t item;  /* ItemId */
@@ -78,3 +79,4 @@ typedef struct {
 
 int shop_stage(int bells_taken);
 ShopGood shop_good(const Rom *rom, int shop, int stage, int place); /* place 0 is on the left */
+ShopGood shop_extra(int shop, int stage, int place); /* 0 or 1 */

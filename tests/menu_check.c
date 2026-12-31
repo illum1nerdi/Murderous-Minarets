@@ -274,7 +274,17 @@ static void check_shop(void) {
     save("shop-maze-room");
     menu_open_shop(&m, &g);
     check(m.open == MENU_SHOP, "the dungeons' shop opens too");
+    menu_step(&m, &g, &rom, 0);
+    check_moves(MENU_SHOP, SHOP_MOST);
     save("shop-maze");
+    g.coins = 999;
+    for (int i = 0; i < SHOP_MOST - 1; i++) press(BTN_RIGHT);
+    check(m.place == SHOP_MOST - 1, "right goes along all five");
+    save("shop-maze-last");
+    const int last = menu_item(&m, &g, &rom);
+    press(BTN_A);
+    check(g.inv.carried[0] == last && m.say == SAY_SOLD, "he buys the fifth thing");
+    press(BTN_B);
     begin(0x31);
     approach();
     g.coins = 999;

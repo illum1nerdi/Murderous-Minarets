@@ -15,7 +15,7 @@ struct Menu;
 typedef struct { uint8_t x, y; } MenuSpot;
 typedef struct {
     /* Where the items are, 16x16 each. The highlight moves by these. */
-    MenuSpot status_spot[MENU_PLACES], shop_spot[SHOP_GOODS];
+    MenuSpot status_spot[MENU_PLACES], shop_spot[SHOP_GOODS], long_shop_spot[SHOP_MOST];
     void (*draw_status)(const struct Menu *menu, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
     void (*draw_shop)(const struct Menu *menu, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
     /* The merchant and his goods in the room, before the counter is opened. */
@@ -43,6 +43,9 @@ void menu_open_shop(Menu *menu, const Game *game);
 void menu_step(Menu *menu, Game *game, const Rom *rom, uint8_t buttons);
 
 /* ---- for the looks ---- */
+
+/* Where the shop he is in has its goods. */
+const MenuSpot *menu_shop_spots(const Menu *menu, const Game *game);
 
 /* The highlighted item, or ITEM_NONE, and what lies in any place. */
 int menu_item(const Menu *menu, const Game *game, const Rom *rom);

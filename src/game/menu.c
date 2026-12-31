@@ -41,13 +41,17 @@ int menu_item(const Menu *m, const Game *g, const Rom *rom) {
     return menu_item_at(m, g, rom, m->place);
 }
 
+const MenuSpot *menu_shop_spots(const Menu *m, const Game *g) {
+    return shop_goods(g) > SHOP_GOODS ? m->look->long_shop_spot : m->look->shop_spot;
+}
+
 /* To the nearest item that way: being off to the side counts more. Sideways it must be more
  * that way than up or down, so that a row stays a row. */
 static void move(Menu *m, Game *g, uint8_t way) {
     const bool shop = m->open == MENU_SHOP, across = way & (BTN_LEFT | BTN_RIGHT);
-    const MenuSpot *spot = shop ? m->look->shop_spot : m->look->status_spot, from = spot[m->place];
+    const MenuSpot *spot = shop ? menu_shop_spots(m, g) : m->look->status_spot, from = spot[m->place];
     int best = -1, best_cost = 0;
-    for (int i = 0; i < (shop ? SHOP_GOODS : MENU_PLACES); i++) {
+    for (int i = 0; i < (shop ? shop_goods(g) : MENU_PLACES); i++) {
         const int dx = spot[i].x - from.x, dy = spot[i].y - from.y;
         const int ahead = way & BTN_RIGHT ? dx : way & BTN_LEFT ? -dx : way & BTN_DOWN ? dy : -dy, aside = abs(across ? dy : dx);
         if (ahead <= 0 || aside > (across ? ahead : ahead * 2)) continue;

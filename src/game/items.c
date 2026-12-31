@@ -22,3 +22,20 @@ ShopGood shop_good(const Rom *rom, int shop, int stage, int place) {
     const unsigned at = (unsigned)((shop * SHOP_STAGES + stage) * SHOP_GOODS + place);
     return (ShopGood){ rom_byte(rom, BANK, ITEMS + at), rom_byte(rom, BANK, PRICES + at) };
 }
+
+/* What the dungeons' merchants sell beside the original's goods, at prices like the
+ * original's: nothing the shop has already, nor anything no shop ever sells, and gear of
+ * the same tier as the other shops' at that stage. */
+ShopGood shop_extra(int shop, int stage, int place) {
+    static const ShopGood extra[SHOP_COUNT][SHOP_STAGES][SHOP_EXTRAS] = {
+        { { { ITEM_LEATHER_ARMOR, 100 }, { ITEM_BLUE_SCROLL, 40 } }, { { ITEM_LION_SHIELD, 90 }, { ITEM_ORANGE_DRINK, 70 } }, { { ITEM_NORMAL_SWORD, 240 }, { ITEM_GREEN_DRINK, 99 } } },
+        { { { ITEM_GLOVES, 100 }, { ITEM_BLUE_CRYSTAL, 45 } }, { { ITEM_IRON_HELMET, 150 }, { ITEM_RED_CRYSTAL, 80 } }, { { ITEM_IRON_HELMET, 150 }, { ITEM_RED_NECKLACE, 240 } } },
+        { { { ITEM_SHIELD, 90 }, { ITEM_FIRE_MAGIC, 60 } }, { { ITEM_NORMAL_GLOVES, 180 }, { ITEM_BLUE_SCROLL, 40 } }, { { ITEM_NORMAL_GLOVES, 150 }, { ITEM_GREEN_CRYSTAL, 130 } } },
+        { { { ITEM_LEATHER_ARMOR, 100 }, { ITEM_ORANGE_DRINK, 70 } }, { { ITEM_PLATE_ARMOR, 155 }, { ITEM_RED_SCROLL, 73 } }, { { ITEM_PLATE_ARMOR, 150 }, { ITEM_BLUE_DRINK, 95 } } },
+        { { { ITEM_CHAIN_HELMET, 92 }, { ITEM_RED_CRYSTAL, 60 } }, { { ITEM_NORMAL_SWORD, 140 }, { ITEM_FIRE_MAGIC, 80 } }, { { ITEM_LION_SHIELD, 99 }, { ITEM_ORANGE_CRYSTAL, 90 } } },
+        { { { ITEM_AGATE_NECKLACE, 90 }, { ITEM_FIRE_MAGIC, 60 } }, { { ITEM_MAGIC_KEY, 120 }, { ITEM_GREEN_DRINK, 99 } }, { { ITEM_HYPER_BOOTS, 232 }, { ITEM_BLUE_DRINK, 95 } } },
+        { { { ITEM_LEATHER_ARMOR, 100 }, { ITEM_ORANGE_CRYSTAL, 90 } }, { { ITEM_PLATE_ARMOR, 155 }, { ITEM_GREEN_SCROLL, 123 } }, { { ITEM_IRON_HELMET, 150 }, { ITEM_RED_SCROLL, 73 } } },
+        { { { ITEM_GLOVES, 100 }, { ITEM_RED_SCROLL, 73 } }, { { ITEM_NORMAL_SWORD, 140 }, { ITEM_BLUE_CRYSTAL, 45 } }, { { ITEM_MAGIC_MACE, 150 }, { ITEM_BLUE_DRINK, 95 } } },
+    };
+    return extra[shop][stage][place];
+}

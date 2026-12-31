@@ -309,14 +309,19 @@ int shop_here(const Game *g) {
     }
 }
 
+int shop_goods(const Game *g) {
+    return g->room.id == ROOM_MAZE_SHOP && change_on(g, CHANGE_MORE_GOODS) ? SHOP_MOST : SHOP_GOODS;
+}
+
 ShopGood shop_offer(const Game *g, const Rom *rom, int place) {
-    ShopGood good = shop_good(rom, shop_here(g), shop_stage(bells_taken(g)), place);
+    const int shop = shop_here(g), stage = shop_stage(bells_taken(g));
+    ShopGood good = place < SHOP_GOODS ? shop_good(rom, shop, stage, place) : shop_extra(shop, stage, place - SHOP_GOODS);
     if (change_on(g, CHANGE_PRICES)) good.price *= PRICE_RISE; /* he can hold more coins too */
     return good;
 }
 
 Buy shop_check(const Game *g, const Rom *rom, int place) {
-    if (shop_here(g) < 0 || place < 0 || place >= SHOP_GOODS) return BUY_NO_SHOP;
+    if (shop_here(g) < 0 || place < 0 || place >= shop_goods(g)) return BUY_NO_SHOP;
     if (g->inv.bought) return BUY_ONE_ONLY;
     const ShopGood good = shop_offer(g, rom, place);
     if (gear_compare(g, good.item) != GEAR_BETTER) return BUY_NO_BETTER;

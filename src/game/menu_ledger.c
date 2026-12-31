@@ -131,18 +131,20 @@ static void draw_flames(unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
 
 static void draw_shop(const Menu *m, const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     enum { SELLER_X = 120, SELLER_Y = 97, COUNTER = 128, PRICE = 20, NAME = 23, HELP = 25, LINE = 28 };
-    menu_draw_screen(menu_counter_name, menu_counter_block, out);
+    const MenuSpot *spot = menu_shop_spots(m, g);
+    if (shop_goods(g) > SHOP_GOODS) menu_draw_screen(menu_long_counter_name, menu_long_counter_block, out);
+    else menu_draw_screen(menu_counter_name, menu_counter_block, out);
     draw_flames(m->clock, out);
     draw_merchant(g, rom, m->clock, SELLER_X, SELLER_Y, COUNTER, out);
     menu_draw_words("LUDDER", 2, 1, GOLD_TEXT, out);
     menu_draw_number(g->coins, 6, 2, out);
-    for (int i = 0; i < SHOP_GOODS; i++) {
-        const MenuSpot at = m->look->shop_spot[i];
+    for (int i = 0; i < shop_goods(g); i++) {
+        const MenuSpot at = spot[i];
         const ShopGood good = shop_offer(g, rom, i);
         draw_icon(rom, good.item, at, out); /* on the console some are sprites, for want of palettes */
         menu_draw_number(good.price, at.x / 8 + (good.price < 100 ? 2 : 3), PRICE, out);
     }
-    draw_highlight(m->look->shop_spot[m->place], m->clock, out);
+    draw_highlight(spot[m->place], m->clock, out);
 
     const int item = menu_item(m, g, rom);
     char change[MENU_CHANGE_MAX];
@@ -153,7 +155,7 @@ static void draw_shop(const Menu *m, const Game *g, const Rom *rom, uint8_t out[
     menu_draw_words(menu_line(m, g, rom), TEXT_COL, LINE, GOLD_TEXT, out);
 }
 
-/* The original's goods lie on a black cloth beside him. */
+/* The original's goods lie on a black cloth beside him. It has no room for ours. */
 static void draw_cloth(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
     enum { GOODS_X = 80, GOODS_Y = 0x92, APART = 32, PRICE = 21 };
     for (int i = 0; i < SHOP_GOODS; i++) {
@@ -183,5 +185,6 @@ const MenuLook menu_look_ledger = {
         [MENU_WORN + WORN_SWORD] = { 24, 120 }, [MENU_WORN + WORN_GLOVES] = { 56, 120 }, [MENU_WORN + WORN_SHOT] = { 88, 120 },
     },
     .shop_spot = { { 56, 136 }, { 120, 136 }, { 184, 136 } },
+    .long_shop_spot = { { 24, 136 }, { 72, 136 }, { 120, 136 }, { 168, 136 }, { 216, 136 } },
     .draw_status = draw_status, .draw_shop = draw_shop, .draw_shop_room = draw_shop_room,
 };

@@ -193,6 +193,52 @@ static void check_gear(void) {
     check(shop_buy(&g, &rom, place) == BUY_DONE, "but better gear is");
 }
 
+/* The dungeons' merchants: two things more, which no shop sells twice and which fit the others. */
+static void check_extras(void) {
+    game_start(&g, &rom);
+    bool sold[ITEM_COUNT] = { false }, met[SHOP_COUNT] = { false };
+    int dearest = 0;
+    for (int i = 0; i < SHOP_COUNT * SHOP_STAGES * SHOP_GOODS; i++) sold[shop_good(&rom, i / 9, i / 3 % 3, i % 3).item] = true;
+    for (int cell = 0; cell < MAZE_CELLS; cell++) {
+        game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = (uint8_t)cell });
+        enter_shop(ROOM_MAZE_SHOP); /* the cell decides which */
+        const int shop = shop_here(&g);
+        if (met[shop]) continue;
+        met[shop] = true;
+        for (int bells = 0; bells <= BELL_COUNT; bells++) {
+            g.bells_taken = (uint8_t)((1 << bells) - 1);
+            const int stage = shop_stage(bells);
+            change_set(&g, CHANGE_MORE_GOODS, false);
+            check(shop_goods(&g) == SHOP_GOODS && shop_check(&g, &rom, SHOP_GOODS) == BUY_NO_SHOP, "three things with the switch off");
+            change_set(&g, CHANGE_MORE_GOODS, true);
+            check(shop_goods(&g) == SHOP_MOST && shop_check(&g, &rom, SHOP_MOST) == BUY_NO_SHOP, "five things in a dungeon");
+            for (int place = 0; place < SHOP_MOST; place++) {
+                const ShopGood good = shop_offer(&g, &rom, place);
+                if (place < SHOP_GOODS) {
+                    const ShopGood old = shop_good(&rom, shop, stage, place);
+                    check(good.item == old.item && good.price == old.price * 2, "the original's goods are the same");
+                    continue;
+                }
+                for (int other = 0; other < place; other++) check(shop_offer(&g, &rom, other).item != good.item, "no shop sells a thing twice");
+                const int tier = gear_tier(good.item);
+                check(sold[good.item] && (!tier || tier == (stage ? 2 : 1)), "a thing that merchants sell by then");
+                if (good.price > dearest) dearest = good.price;
+                inventory_start(&g.inv);
+                g.coins = good.price - 1;
+                check(shop_buy(&g, &rom, place) == BUY_TOO_DEAR && !g.inv.carried[0], "too dear");
+                g.coins = good.price;
+                check(shop_buy(&g, &rom, place) == BUY_DONE && g.inv.carried[0] == good.item && !g.coins, "a sale of one more thing");
+                check(shop_buy(&g, &rom, 0) == BUY_ONE_ONLY, "still one thing a visit");
+            }
+        }
+    }
+    for (int shop = 0; shop < SHOP_COUNT; shop++) check(met[shop], "every shop is in a dungeon");
+    check(dearest > 0 && dearest <= 999, "prices he can pay");
+    g.bells_taken = 0;
+    enter_shop(0x31);
+    check(shop_goods(&g) == SHOP_GOODS, "three things at the castle's merchants");
+}
+
 static void check_crystal(void) {
     game_start(&g, &rom);
     item_take(&g, ITEM_BLUE_CRYSTAL);
@@ -738,6 +784,7 @@ int main(int argc, char **argv) {
     const char *error;
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     check_buying();
+    check_extras();
     check_using();
     check_gear();
     check_curse();

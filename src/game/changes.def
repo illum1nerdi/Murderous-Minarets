@@ -53,6 +53,7 @@ CHANGE(CHEST_PEACE, "chestpeace", RULES, "No enemies in the dungeon rooms that h
 CHANGE(CHEST_SCROLL, "chestscroll", RULES, "The Blue Scroll takes him to a chest he hasn't broken, or out of the dungeon when none is left. In the original, and without chests, it takes him to any room.")
 CHANGE(SHOP_FLOOR, "shopfloor", RULES, "No goods lie on a merchant's floor, and he trades when the prince comes close. From the next visit on.")
 CHANGE(PRICES, "prices", RULES, "Shops ask twice the original's prices.")
+CHANGE(MORE_GOODS, "moregoods", RULES, "Merchants in the dungeons sell five things, not three.")
 CHANGE(BETTER_GEAR, "bettergear", RULES, "He never trades a helmet, shield, armor, sword or gloves for weaker ones, and merchants won't sell him any. In the original the last he puts on counts.")
 CHANGE(BOTH_SHOTS, "bothshots", RULES, "He keeps both the Double Shot and the Parallel Shot, and switches between them where the one he uses is shown. In the original the last he puts on takes the other's place for good.")
 CHANGE(KEEP, "keep", RULES, "He keeps the items he has found when he dies. In the original, and unless this is on, he keeps only what its password holds, and hearts and treasures lie there again.")
