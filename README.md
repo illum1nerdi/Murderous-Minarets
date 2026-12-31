@@ -55,7 +55,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - The first seven dungeons are smaller, and every room of all ten can be reached. The original has 256 rooms in each, some of them walled off.
 - Every glowing ring in a dungeon leads to a shop or out. The original has many that lead nowhere.
 - The towers are hard without good gear: there the Short Sword does half its damage and the Normal Sword two thirds.
-- Merchants in the dungeons sell five things instead of three. All merchants sell the simplest helmet, shield and armor until you wear one of each, and then the next better ones, no matter how many bells you have.
+- Merchants in the dungeons sell five things instead of three. Only those in Dungeons 5 to 10 sell the better gear, no matter how many bells you have. Their better helmet, shield and armor are for sale once you wear a simple one of each.
 - Fire Magic, the Blue Crystal, the Orange Crystal and the Red Necklace have new or repaired uses, and shops and the status screen explain every item. The Agate Necklace shows beside your health once you have used it.
 
 **Updates**

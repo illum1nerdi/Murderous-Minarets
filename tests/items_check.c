@@ -32,7 +32,8 @@ static void enter_shop(int room) {
 
 static void check_buying(void) {
     game_start(&g, &rom);
-    change_set(&g, CHANGE_ARMOR_TIER, false); /* the original's goods */
+    change_set(&g, CHANGE_ARMOR_TIER, false);
+    change_set(&g, CHANGE_LATE_GEAR, false); /* the original's goods */
     check(shop_buy(&g, &rom, 0) == BUY_NO_SHOP, "nothing is sold in the hall");
     for (int room = 0x31; room <= 0x36; room += 5) {
         for (int bells = 0; bells <= BELL_COUNT; bells++) {
@@ -59,6 +60,7 @@ static void check_buying(void) {
     g.coins = 999;
     check(shop_buy(&g, &rom, 0) == BUY_FULL && g.coins == 999, "hands full");
     change_set(&g, CHANGE_ARMOR_TIER, true);
+    change_set(&g, CHANGE_LATE_GEAR, true);
 }
 
 static void check_using(void) {
@@ -200,6 +202,7 @@ static void check_gear(void) {
 static void check_extras(void) {
     game_start(&g, &rom);
     change_set(&g, CHANGE_ARMOR_TIER, false);
+    change_set(&g, CHANGE_LATE_GEAR, false);
     bool sold[ITEM_COUNT] = { false }, met[SHOP_COUNT] = { false };
     int dearest = 0;
     for (int item = 0; item < ITEM_COUNT; item++) check(item_price(item) <= 999, "a price he can pay");
@@ -253,32 +256,31 @@ static void check_extras(void) {
     enter_shop(0x31);
     check(shop_goods(&g) == SHOP_GOODS, "three things at the castle's merchants");
     change_set(&g, CHANGE_ARMOR_TIER, true);
+    change_set(&g, CHANGE_LATE_GEAR, true);
 }
 
-/* The armor on sale goes by what he wears: every mix of nothing and the three tiers, in every shop
- * and with any number of bells. */
-static void check_armor_tier(void) {
-    static const uint8_t first[3] = { ITEM_CHAIN_HELMET, ITEM_SHIELD, ITEM_LEATHER_ARMOR };
+/* The gear on sale goes by the dungeon, and the armor also by what he wears: every mix of nothing and the
+ * three tiers, in every shop he can walk to, with any number of bells and with lategear on and off. */
+static void check_gear_on_sale(void) {
+    static const uint8_t first[5] = { ITEM_CHAIN_HELMET, ITEM_SHIELD, ITEM_LEATHER_ARMOR, ITEM_SHORT_SWORD, ITEM_GLOVES };
     static const int part[3] = { WORN_HELMET, WORN_SHIELD, WORN_ARMOR };
-    int cells[SHOP_COUNT];
     game_start(&g, &rom);
-    change_set(&g, CHANGE_ARMOR_TIER, true);
-    for (int shop = 0; shop < SHOP_COUNT; shop++) cells[shop] = -1;
-    for (int cell = 0; cell < MAZE_CELLS; cell++) {
-        game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = (uint8_t)cell });
-        enter_shop(ROOM_MAZE_SHOP);
-        cells[shop_here(&g)] = cell;
-    }
-    for (int bells = 0; bells <= BELL_COUNT; bells++) {
-        bool kinds[3] = { false };
-        for (int at = -2; at < SHOP_COUNT; at++) { /* the castle's two and the dungeons' eight */
-            g.bells_taken = (uint8_t)((1 << bells) - 1);
+    for (int run = 0; run < 2 * (BELL_COUNT + 1); run++) {
+        const int bells = run / 2;
+        const bool late = run % 2;
+        bool low[5] = { false }, high[5] = { false }; /* sold in the first tier, and in the second */
+        change_set(&g, CHANGE_LATE_GEAR, late);
+        for (int at = -2; at < DUNGEON_COUNT * MAZE_CELLS; at++) { /* the castle's two, then the dungeons' */
+            const int dungeon = at < 0 ? -1 : at / MAZE_CELLS, cell = at < 0 ? 0 : at % MAZE_CELLS;
             if (at >= 0) {
-                if (cells[at] < 0) continue;
-                game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = (uint8_t)cells[at] });
+                game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)dungeon, .cell = (uint8_t)cell });
+                if (g.map.cell != cell || !(g.map.maze_reach[cell / 8] >> cell % 8 & 1) || maze_cell(g.map.maze, (uint8_t)cell).ring != RING_SHOP) continue;
             }
+            g.bells_taken = (uint8_t)((1 << bells) - 1);
             enter_shop(at < 0 ? (at == -2 ? 0x31 : 0x36) : ROOM_MAZE_SHOP);
             const int shop = shop_here(&g), stage = shop_stage(bells);
+            const bool second = !late || dungeon >= 4;
+            check(shop_sells_second(&g) == second, "the second tier only from Dungeon 5 on");
             for (int mix = 0; mix < 64; mix++) {
                 bool all = true;
                 inventory_start(&g.inv);
@@ -288,24 +290,27 @@ static void check_armor_tier(void) {
                     all = all && tier;
                     if (!tier) g.inv.carried[i] = first[i]; /* to own it is not enough */
                 }
-                const int want = all ? 2 : 1;
-                check(armor_on_sale(&g) == want, "the next tier once he wears one of each");
+                check(armor_on_sale(&g) == (all ? 2 : 1), "the next tier once he wears one of each");
                 for (int place = 0; place < shop_goods(&g); place++) {
                     const ShopGood good = shop_offer(&g, &rom, place);
                     const int old = (place < SHOP_GOODS ? shop_good(&rom, shop, stage, place) : shop_extra(shop, stage, place - SHOP_GOODS)).item;
-                    bool armor = false;
-                    for (int i = 0; i < 3; i++) {
-                        if (old < first[i] || old > first[i] + 1) continue;
-                        armor = kinds[i] = true;
-                        check(good.item == first[i] + want - 1, "a piece of the same kind, of that tier");
-                    }
-                    check(armor || good.item == old, "nothing else changes");
+                    int kind = 0;
+                    while (kind < 5 && (old < first[kind] || old > first[kind] + 1)) kind++;
+                    int want = old;
+                    if (kind < 3) want = first[kind] + (all && second);
+                    else if (kind < 5 && late) want = second ? first[kind] + 1 : old == ITEM_NORMAL_SWORD ? ITEM_ORANGE_DRINK : first[kind];
+                    check(good.item == want, "the gear of this dungeon, and nothing else changes");
                     check(good.price == item_price(good.item), "at its own price");
+                    if (kind < 5 && good.item == first[kind]) low[kind] = true;
+                    if (kind < 5 && good.item == first[kind] + 1) high[kind] = true;
                     for (int other = 0; other < place; other++) check(shop_offer(&g, &rom, other).item != good.item, "and still nothing twice");
                 }
             }
         }
-        check(kinds[0] && kinds[1] && kinds[2], "all three kinds are on sale, whatever the bells");
+        for (int kind = 0; kind < 5 && late; kind++) {
+            check(high[kind], "all of the second tier is within reach, whatever the bells");
+            check(low[kind] || kind == 3, "and all of the first but the sword he has");
+        }
     }
     /* The worn cursed Shield of an older save is no shield. */
     for (int i = 0; i < 3; i++) g.inv.worn[part[i]] = first[i];
@@ -924,7 +929,7 @@ int main(int argc, char **argv) {
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     check_buying();
     check_extras();
-    check_armor_tier();
+    check_gear_on_sale();
     check_using();
     check_gear();
     check_curse();

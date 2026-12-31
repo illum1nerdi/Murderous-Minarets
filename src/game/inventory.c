@@ -327,16 +327,31 @@ static bool is_armor(int item) {
     return item != ITEM_CURSED_SHIELD && (place == WORN_HELMET || place == WORN_SHIELD || place == WORN_ARMOR);
 }
 
+bool shop_sells_second(const Game *g) {
+    enum { FIRST_DUNGEON = 5 };
+    return !change_on(g, CHANGE_LATE_GEAR) || (g->room.id == ROOM_MAZE_SHOP && g->map.dungeon + 1 >= FIRST_DUNGEON);
+}
+
+/* What stands on the counter in place of a thing from the shops' lists: gear of the tier that is sold here now. */
+static int on_sale(const Game *g, int item) {
+    const int place = worn_place(item), had = gear_tier(item);
+    int tier = had;
+    if (is_armor(item)) {
+        if (change_on(g, CHANGE_ARMOR_TIER)) tier = armor_on_sale(g);
+    } else if (place != WORN_SWORD && place != WORN_GLOVES) return item;
+    else if (change_on(g, CHANGE_LATE_GEAR)) tier = 2;
+    if (!shop_sells_second(g)) tier = 1;
+    if (place == WORN_SWORD && tier < had) return ITEM_ORANGE_DRINK; /* he has set out with the Short Sword */
+    return item - had + tier; /* the tiers follow each other */
+}
+
 ShopGood shop_offer(const Game *g, const Rom *rom, int place) {
     const int shop = shop_here(g), stage = shop_stage(bells_taken(g));
     ShopGood good = place < SHOP_GOODS ? shop_good(rom, shop, stage, place) : shop_extra(shop, stage, place - SHOP_GOODS);
-    bool ours = change_on(g, CHANGE_ONE_PRICE);
-    if (change_on(g, CHANGE_ARMOR_TIER) && is_armor(good.item)) {
-        const int item = good.item - gear_tier(good.item) + armor_on_sale(g); /* the tiers follow each other */
-        if (item != good.item) ours = true; /* the price was for the other one */
-        good.item = (uint8_t)item;
-    }
-    const int price = ours ? item_price(good.item) : 0;
+    const int item = on_sale(g, good.item);
+    const bool ours = change_on(g, CHANGE_ONE_PRICE) || item != good.item; /* the price was for the other one */
+    good.item = (uint8_t)item;
+    const int price = ours ? item_price(item) : 0;
     const bool risen = change_on(g, CHANGE_PRICES); /* he can hold more coins too */
     if (price) good.price = (uint16_t)(risen ? price : price / PRICE_RISE);
     else if (risen) good.price *= PRICE_RISE;
