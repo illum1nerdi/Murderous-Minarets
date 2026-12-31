@@ -464,9 +464,9 @@ in `src/game/enemies.c`). The hits are with the USA release's Short Sword, Norma
 | Dungeons | Small | Hits | Tall | Hits |
 |---|---|---|---|---|
 | 1, 2 | 8 | 2, 1, 1 | 26 | 5, 3, 2 |
-| 4 | 23 | 4, 3, 2 | 53 | 9, 6, 4 |
-| 5, 6 | 29 | 5, 4, 2 | 59 | 10, 7, 4 |
-| 3, 7 to 10 | 35 | 6, 4, 3 | 71 | 12, 8, 5 |
+| 4 | 15 | 3, 2, 1 | 53 | 9, 6, 4 |
+| 5, 6 | 23 | 4, 3, 2 | 59 | 10, 7, 4 |
+| 3, 7 to 10 | 29 | 5, 4, 2 | 71 | 12, 8, 5 |
 
 Tall ones are two sprites high; the ball chain counts as one. In Dungeons 1 and 2 the numbers come from
 the hits, so with the Japanese release they are 7 and 19. Dungeons 3 and 8 are only a shop until the seven

@@ -81,7 +81,7 @@ static void ready_shot(Game *g) {
  * one to the next, so that each better sword is needed. 3 and 8 open last, after all bells. */
 static uint8_t maze_health(const Game *g, const Rom *rom, int kind) {
     enum { EASIEST = 2 };
-    static const uint8_t most[DUNGEON_COUNT][2] = { { 0 }, { 0 }, { 35, 71 }, { 23, 53 }, { 29, 59 }, { 29, 59 }, { 35, 71 }, { 35, 71 }, { 35, 71 }, { 35, 71 } };
+    static const uint8_t most[DUNGEON_COUNT][2] = { { 0 }, { 0 }, { 29, 71 }, { 15, 53 }, { 23, 59 }, { 23, 59 }, { 29, 71 }, { 29, 71 }, { 29, 71 }, { 29, 71 } };
     /* In the first two it goes by the blows of the Short and the Normal Sword. (A blow kills
      * only if it is stronger than the health that is left.) */
     static const uint8_t blows[2][2] = { { 2, 1 }, { 5, 3 } };
