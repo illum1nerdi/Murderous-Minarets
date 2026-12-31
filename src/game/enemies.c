@@ -77,20 +77,21 @@ static void ready_shot(Game *g) {
     shot->damage = SHOT_DAMAGE;
 }
 
-/* The first dungeons are easier. In the first two an enemy dies from two blows of the Short
- * Sword or one of the Normal Sword, a tall one or the worm from five or three. (A blow kills
- * only if it is stronger than the health that is left.) After them it has a part of its health. */
+/* The most health a small enemy has in each dungeon, and a tall one or the worm. It grows from
+ * one to the next, so that each better sword is needed. 3 and 8 open last, after all bells. */
 static uint8_t maze_health(const Game *g, const Rom *rom, int kind) {
-    enum { EASIEST = 2, FULL = 12 };
-    static const uint8_t left[DUNGEON_COUNT] = { FULL, FULL, 8, 8, 9, 9, FULL, FULL, FULL, FULL };
-    static const uint8_t blows[2][2] = { { 2, 1 }, { 5, 3 } }; /* small and tough ones, with each sword */
+    enum { EASIEST = 2 };
+    static const uint8_t most[DUNGEON_COUNT][2] = { { 0 }, { 0 }, { 35, 71 }, { 23, 53 }, { 29, 59 }, { 29, 59 }, { 35, 71 }, { 35, 71 }, { 35, 71 }, { 35, 71 } };
+    /* In the first two it goes by the blows of the Short and the Normal Sword. (A blow kills
+     * only if it is stronger than the health that is left.) */
+    static const uint8_t blows[2][2] = { { 2, 1 }, { 5, 3 } };
     int health = rom_byte(rom, BANK_KINDS, KIND_HP + (unsigned)kind);
     if (!change_on(g, CHANGE_WEAKER)) return (uint8_t)health;
-    health = health * left[g->map.dungeon] / FULL;
     const bool tough = is_twin(kind) || kind == KIND_WORM;
-    for (int sword = 0; sword < 2 && g->map.dungeon < EASIEST; sword++) {
-        const int most = blows[tough][sword] * sword_strength(rom, sword) - 1;
-        if (health > most) health = most;
+    if (g->map.dungeon >= EASIEST) return (uint8_t)(health < most[g->map.dungeon][tough] ? health : most[g->map.dungeon][tough]);
+    for (int sword = 0; sword < 2; sword++) {
+        const int limit = blows[tough][sword] * sword_strength(rom, sword) - 1;
+        if (health > limit) health = limit;
     }
     return (uint8_t)health;
 }
@@ -1135,8 +1136,8 @@ static void bring_to_ground(Game *g, Enemy *e) {
     place(g, e);
 }
 
-/* What it had before he struck it. In the first dungeons that is more than it really had,
- * so that the weaker enemies there leave no less. */
+/* What it had before he struck it. In the dungeons that can be more than it really had,
+ * so that weaker enemies leave no less. */
 static int full_health(const Game *g, const Rom *rom, const Enemy *e) {
     if (g->room.id == GUARDED_ROOM && e == g->enemy) return rom_byte(rom, BANK_KINDS, GUARD_HP + (unsigned)bells_taken(g));
     return rom_byte(rom, BANK_KINDS, KIND_HP + e->type);

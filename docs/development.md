@@ -451,15 +451,22 @@ original throws the prince back out as he comes in. Here it stays down, and can'
 him, until he is clear of the doorway or strikes it. `build/chain_check` with the ROM's
 path walks him in at every door of every reachable room that has one.
 
-## Weaker enemies in the first dungeons
+## The health of dungeon enemies
 
-Enemies in Dungeons 1 and 2 have the health that the Short Sword takes in two blows and the Normal
-Sword in one. For tall ones (two sprites high) and the ball chain it is five and three. In Dungeons 3
-and 4 they have two thirds of the original's health, and in 5 and 6 three quarters, rounded down
-(switch `weaker`, `maze_health` in `src/game/enemies.c`). Their
-damage is the original's, and what they leave goes by their full health there. Dungeon 3 is
-only a shop, so it has none. `build/weaker_check` with the ROM's path tests it and prints
-how many blows each kind takes.
+An enemy in a dungeon has the original's health, but at most this much (switch `weaker`, `maze_health`
+in `src/game/enemies.c`). The hits are with the USA release's Short Sword, Normal Sword and Dragon Slayer.
+
+| Dungeons | Small | Hits | Tall | Hits |
+|---|---|---|---|---|
+| 1, 2 | 8 | 2, 1, 1 | 26 | 5, 3, 2 |
+| 4 | 23 | 4, 3, 2 | 53 | 9, 6, 4 |
+| 5, 6 | 29 | 5, 4, 2 | 59 | 10, 7, 4 |
+| 3, 7 to 10 | 35 | 6, 4, 3 | 71 | 12, 8, 5 |
+
+Tall ones are two sprites high; the ball chain counts as one. In Dungeons 1 and 2 the numbers come from
+the hits, so with the Japanese release they are 7 and 19. Dungeons 3 and 8 are only a shop until the seven
+bells are burned. Their damage is the original's, and what they leave goes by their full health
+there. `build/weaker_check` with the ROM's path tests it and prints how many blows each kind takes.
 
 ## Coins and hearts
 

@@ -1,7 +1,8 @@
-/* Checks the health of the enemies in every cell the prince can walk to of every dungeon:
- * how much less than the original's it is, that in the first two the small ones die from two
- * blows of the first sword or one of the second, and the tall ones and the ball chain from five or three, that the swords do feel it, and that what they
- * leave and the harm they do are the same. Prints how many blows each kind takes.
+/* Checks the health of the enemies in every cell the prince can walk to of every dungeon: that it
+ * is the original's, up to the most for that dungeon; that in the first two the small ones die from
+ * two blows of the first sword or one of the second, and the tall ones and the ball chain from five
+ * or three; and that what they leave and the harm they do are the same. Prints how many blows each
+ * kind takes from three swords.
  *
  * usage: weaker_check ROM */
 #include "game/game.h"
@@ -29,7 +30,7 @@ static void enter(int dungeon, int cell, bool weaker) {
 
 /* Strikes the first enemy with a sword until it dies. */
 static int blows(int sword, int *drop) {
-    static const uint8_t swords[2] = { ITEM_SHORT_SWORD, ITEM_NORMAL_SWORD };
+    static const uint8_t swords[3] = { ITEM_SHORT_SWORD, ITEM_NORMAL_SWORD, ITEM_DRAGON_SLAYER };
     g.inv.worn[WORN_SWORD] = swords[sword];
     Enemy *e = &g.enemy[0];
     int count = 0;
@@ -47,7 +48,7 @@ static int blows(int sword, int *drop) {
 }
 
 int main(int argc, char **argv) {
-    static const int percent[DUNGEON_COUNT] = { 100, 100, 0, 0, 75, 75, 100, 100, 100, 100 }; /* 0: two thirds */
+    static const int most[DUNGEON_COUNT][2] = { { 0 }, { 0 }, { 35, 71 }, { 23, 53 }, { 29, 59 }, { 29, 59 }, { 35, 71 }, { 35, 71 }, { 35, 71 }, { 35, 71 } };
     FILE *f = argc == 2 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: weaker_check ROM\n"), 2;
     const size_t size = fread(image, 1, sizeof image, f);
@@ -59,10 +60,10 @@ int main(int argc, char **argv) {
         Dungeon dungeon;
         uint8_t reach[MAZE_CELLS / 8];
         bool seen[256] = { false };
-        int cells = 0, all = 0, all_before = 0;
+        int cells = 0, all = 0, all_before = 0, all_better = 0, all_best = 0;
         dungeon_load(&dungeon, &rom, d);
         maze_reach(dungeon.seed, dungeon.start, reach);
-        printf("dungeon %d, health and blows with the first sword/the second:", d + 1);
+        printf("dungeon %d, health and blows with the first sword/the second/the third:", d + 1);
         for (int cell = 0; cell < MAZE_CELLS; cell++) {
             if (!(reach[cell / 8] >> cell % 8 & 1)) continue;
             Enemy before[ENEMY_MAX];
@@ -74,26 +75,31 @@ int main(int argc, char **argv) {
             enter(d, cell, true);
             cells++;
             for (int i = 0; i < ENEMY_MAX; i++) {
-                const int part = percent[d] ? before[i].hp * percent[d] / 100 : before[i].hp * 2 / 3;
-                check(d < 2 ? g.enemy[i].hp <= part : g.enemy[i].hp == part, "the health", d, cell);
+                const int limit = most[d][before[0].twin >= 0 || before[0].type == 0x1C];
+                check(g.enemy[i].hp <= before[i].hp && (d < 2 || g.enemy[i].hp == (before[i].hp < limit ? before[i].hp : limit)), "the health", d, cell);
                 check(g.enemy[i].damage == before[i].damage && g.enemy[i].type == before[i].type, "the rest is as before", d, cell);
             }
             const int type = g.enemy[0].type, hp = g.enemy[0].hp, now = blows(0, &drop);
             check(now <= blows_before && blows_before < 100, "no more blows than before", d, cell);
-            check(hp <= 6 || percent[d] == 100 || now < blows_before, "fewer blows", d, cell); /* 8 less a quarter still takes two of 6 */
             const bool tough = g.enemy[0].twin >= 0 || type == 0x1C;
             check(d >= 2 || now == (tough ? 5 : 2), "blows of the Short Sword", d, cell);
             int other;
             enter(d, cell, true);
             const int better = blows(1, &other);
+            enter(d, cell, true);
+            const int best = blows(2, &other);
+            check(best <= better && better <= now, "a better sword is no worse", d, cell);
+            all_better += better;
+            all_best += best;
             check(d >= 2 || better == (tough ? 3 : 1), "blows of the Normal Sword", d, cell);
             check(drop && drop == drop_before, "it leaves the same", d, cell);
             all += now;
             all_before += blows_before;
-            if (!seen[type]) printf(" %02X %d>%d %d>%d/%d,", type, before[0].hp, hp, blows_before, now, better);
+            if (!seen[type]) printf(" %02X %d>%d %d>%d/%d/%d,", type, before[0].hp, hp, blows_before, now, better, best);
             seen[type] = true;
         }
-        printf("\n  %d rooms with enemies, %.2f blows on average, before %.2f\n", cells, cells ? (double)all / cells : 0, cells ? (double)all_before / cells : 0);
+        const double n = cells ? cells : 1;
+        printf("\n  %d rooms with enemies, blows on average %.2f/%.2f/%.2f, before %.2f\n", cells, all / n, all_better / n, all_best / n, all_before / n);
     }
     printf("%d problems\n", problems);
     return problems != 0;
