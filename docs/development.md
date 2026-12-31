@@ -534,7 +534,7 @@ has a place of its own, `Game.mace`; with the switch off it is the first sword, 
 count is a byte, also in the save, so the mace leaves out every fifth turn to last longer. The Red
 Necklace, which does nothing in the original, saves him from death once while he carries
 it: it breaks, and he has half his health back, safe for 3 seconds. If he fell off an edge, he is back on safe
-ground, as below. While he carries one it shows at the end of a shorter health bar (`deathsave`). Spells that wear off take the bells' place
+ground, as below. While he carries one it shows at the end of a shorter health bar (`deathsave`), and to its left the Agate Necklace once he has used it (`agateicon`). Spells that wear off take the bells' place
 in the status bar with the seconds they have left, three at most (`timers`).
 
 The cursed Shield, which a merchant sells and chests can hold, is never worn (`curse`). It acts as he takes it: for 99 seconds

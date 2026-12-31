@@ -16,6 +16,7 @@ CHANGE(CRT, "crt", LOOK, "The picture of a CRT television (F10).")
 CHANGE(WIDE, "wide", LOOK, "The picture is as wide as the screen and shows more of the castle and the courtyard. The original's is nearly square, with bars beside it.")
 CHANGE(BAR, "bar", LOOK, "The gold status bar. The original shows only health, at the top.")
 CHANGE(TIMERS, "timers", LOOK, "Spells that wear off take the bells' place in the status bar, with the seconds they have left.")
+CHANGE(AGATE_ICON, "agateicon", LOOK, "The Agate Necklace shows beside his health for as long as it works. The original doesn't tell.")
 CHANGE(ENDING, "ending", LOOK, "The ending's figures, fire and small pictures repainted, and its text in gold. Needs the new graphics.")
 CHANGE(TITLE, "title", LOOK, "The title's picture, its shaded logo and its music. Needs the new graphics.")
 

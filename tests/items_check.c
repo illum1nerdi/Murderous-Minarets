@@ -488,6 +488,44 @@ static void check_timers(void) {
     check(memcmp(last, bar[0], sizeof last) == 0, "three spells at most");
 }
 
+/* Beside his health: the Agate Necklace he has used and the Red one he carries, on their own and
+ * together, each taking a tile off the gauge, which is still full when he is. */
+static void check_necklaces_shown(void) {
+    enum { FIRST = 16, TILE = 8, TILES = 11, TOP = STATUS_TOP + 16, LIT = STATUS_TOP + 22, RED = 0x16 };
+    static uint8_t seen[4][VIEW_H][VIEW_W], off[VIEW_H][VIEW_W];
+    for (int have = 0; have < 4; have++) {
+        game_start(&g, &rom);
+        if (have & 1) {
+            item_take(&g, ITEM_AGATE_NECKLACE);
+            render_status(&g, off);
+            check(memcmp(off, seen[0], sizeof off) == 0, "not before he uses it");
+            check(item_use(&g, &rom, 0), "the Agate Necklace");
+        }
+        if (have & 2) item_take(&g, ITEM_RED_NECKLACE);
+        for (int hp = g.hp_max; hp; hp = hp > 1 ? hp / 2 : 0) {
+            g.hp = (uint16_t)hp;
+            render_status(&g, off);
+            const int tiles = TILES - (have & 1) - (have >> 1), whole = (tiles - 2) * TILE + 10;
+            int lit = 0;
+            for (int x = FIRST; x < FIRST + tiles * TILE; x++) lit += off[LIT][x] == RED;
+            check(lit == (hp * whole + g.hp_max - 1) / g.hp_max, "the gauge shows his part of the most");
+            if (hp == g.hp_max) memcpy(seen[have], off, sizeof off);
+        }
+        for (int other = 0; other < have; other++) check(memcmp(seen[have], seen[other], sizeof off) != 0, "each pair looks its own way");
+    }
+    const int last = FIRST + (TILES - 1) * TILE;
+    for (int y = TOP; y < TOP + 12; y++) {
+        check(memcmp(&seen[3][y][last], &seen[2][y][last], TILE) == 0, "the Red one stays in its place");
+        check(memcmp(&seen[3][y][last - TILE], &seen[1][y][last], TILE) == 0, "and the Agate one is left of it");
+    }
+    change_set(&g, CHANGE_AGATE_ICON, false);
+    render_status(&g, off);
+    g.hp = g.hp_max;
+    render_status(&g, off);
+    check(memcmp(off, seen[2], sizeof off) == 0, "only the Red one with the switch off");
+    change_set(&g, CHANGE_AGATE_ICON, true);
+}
+
 /* The necklaces and the defense against a hit of 20. */
 static int loss(int item) {
     game_start(&g, &rom);
@@ -811,6 +849,7 @@ int main(int argc, char **argv) {
     check_heart_rooms();
     check_heart();
     check_timers();
+    check_necklaces_shown();
     check_necklace_shown();
     check(loss(ITEM_NONE) == 20 && loss(ITEM_BLUE_NECKLACE) == 0 && loss(ITEM_GREEN_NECKLACE) == 12 && loss(ITEM_AGATE_NECKLACE) == 19, "the necklaces");
     check_cells();

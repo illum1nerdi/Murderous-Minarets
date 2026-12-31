@@ -22,14 +22,15 @@ static void put_number(Names names, int col, int value) {
     for (int div = 100; div; div /= 10) names[1][col++] = status_digit[value / div % 10];
 }
 
-/* Any health at all lights at least one pixel. With a Red Necklace to save him the gauge
- * is a tile shorter, and the necklace is at its end. */
-static void put_gauge(Names names, int hp, int hp_max, bool necklace) {
-    const int tiles = GAUGE_TILES - necklace, pixels = (tiles - 2) * 8 + GAUGE_END * 2;
+/* Any health at all lights at least one pixel. The gauge is a tile shorter for each necklace
+ * at its end: the Agate Necklace he has used, then the Red one that would save him. */
+static void put_gauge(Names names, Names palettes, int hp, int hp_max, bool agate, bool necklace) {
+    const int tiles = GAUGE_TILES - agate - necklace, pixels = (tiles - 2) * 8 + GAUGE_END * 2;
     int lit = hp_max ? (hp * pixels + hp_max - 1) / hp_max : 0;
-    if (necklace) {
-        names[3][GAUGE_COL + tiles - 1] = names[3][GAUGE_COL + tiles];
-        for (int row = 0; row < 2; row++) names[2 + row][GAUGE_COL + tiles] = status_necklace[row];
+    names[3][GAUGE_COL + tiles - 1] = names[3][GAUGE_COL + GAUGE_TILES - 1];
+    for (int row = 2; row < 4; row++) {
+        if (agate) names[row][GAUGE_COL + tiles] = status_agate[row - 2], palettes[row][GAUGE_COL + tiles] = 0;
+        if (necklace) names[row][GAUGE_COL + GAUGE_TILES - 1] = status_necklace[row - 2];
     }
     for (int i = 0; i < tiles; i++) {
         const bool first = i == 0, last = i == tiles - 1;
@@ -94,7 +95,7 @@ void render_status(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     put_number(names, HP_COL, g->hp);
     put_number(names, HP_MAX_COL, g->hp_max);
     put_number(names, LUDDER_COL, g->coins);
-    put_gauge(names, g->hp, g->hp_max, necklace_guards(g));
+    put_gauge(names, palettes, g->hp, g->hp_max, g->inv.agate && change_on(g, CHANGE_AGATE_ICON), necklace_guards(g));
     put_sword(names, sword_kind(g));
     put_bells(names, g);
     if (change_on(g, CHANGE_TIMERS)) put_spells(names, palettes, g);

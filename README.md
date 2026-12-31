@@ -54,7 +54,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - The first seven dungeons are smaller, and every room of all ten can be reached. The original has 256 rooms in each, some of them walled off.
 - Every glowing ring in a dungeon leads to a shop or out. The original has many that lead nowhere.
 - Merchants in the dungeons sell five things instead of three.
-- Fire Magic, the Blue Crystal, the Orange Crystal and the Red Necklace have new or repaired uses, and shops and the status screen explain every item.
+- Fire Magic, the Blue Crystal, the Orange Crystal and the Red Necklace have new or repaired uses, and shops and the status screen explain every item. The Agate Necklace shows beside your health once you have used it.
 
 **Updates**
 - The title screen shows the game's version and tells you when a newer one is out. If you say yes, the game [updates itself](#updates).

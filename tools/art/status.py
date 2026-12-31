@@ -91,6 +91,9 @@ def hits(v, m): return f"{v:03d}/{m:03d}"
 
 # A Red Necklace he carries, at the end of a shorter gauge and as high as it is.
 NECKLACE = [".222222.", "2......2", "2..11..2", ".213112.", "..1111..", "..1111..", "...11..."]
+# The Agate Necklace he has used, beside it: a round, banded stone in brown and gold. A dot
+# narrower, so that the two don't touch.
+AGATE = ["..333...", ".3...3..", "3.222.3.", ".23212..", ".22112..", ".21122..", "..222..."]
 
 # Half a shield and a red arrow down: 11 wide, so it begins 3 dots left of the others' icons.
 CURSE = ["3333.......", "3222..111..", "3222..111..", "3222..111..", "3222..111..", "3222..111..",
@@ -175,6 +178,9 @@ def main():
     b = draw(0, 100, 0, "", 0)
     b.art(22*8, 18, NECKLACE)
     necklace = [number(b.tile(22, r)) for r in (2, 3)]
+    b = draw(0, 100, 0, "", 0)
+    b.art(22*8, 18, AGATE)
+    agate = [number(b.tile(22, r)) for r in (2, 3)]
     curse = []  # first in the row it is beside the panel's frame, and after another spell it isn't
     for col in (19, 23):
         b = draw(0, 100, 0, "", 0)
@@ -200,6 +206,7 @@ def main():
         f.write("const uint8_t status_sword[4 * 4] = {\n" + listing(swords, 4) + "};\n\n")
         f.write("const uint8_t status_bell[3 * 6] = {\n" + listing(bells, 6) + "};\n\n")
         f.write("const uint8_t status_necklace[2] = { " + ", ".join(map(str, necklace)) + " };\n\n")
+        f.write("const uint8_t status_agate[2] = { " + ", ".join(map(str, agate)) + " };\n\n")
         f.write("const uint8_t status_empty[2] = { " + ", ".join(map(str, empty)) + " };\n\n")
         f.write("const uint8_t status_spell[6][2] = {\n" + "".join(f"    {{ {p}, {t} }},\n" for p, t in spells) + "};\n\n")
         f.write("const uint8_t status_curse[2 * 4] = {\n" + listing(curse, 4) + "};\n\n")
