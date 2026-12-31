@@ -51,6 +51,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - You can carry 999 instead of 250, and shops charge twice as much. Beaten bosses burst into coins, and dungeon dead ends hold chests, with no enemies around them. Most chests hold coins, and one in three something that merchants sell. Dungeons 1 to 5 have the simpler gear and Dungeons 6 to 10 the better, once you have a helmet, a shield and armor, but the best is never in a chest.
 - The Blue Scroll takes you to a dungeon chest you haven't opened yet, or out of the dungeon if none is left.
 - All ten dungeons are open from the start. In the original two of their entrances lead only to a shop until you have burned all seven bells. Those two merchants now have their own doors in the castle, under a SHOP board.
+- Every glowing ring in a dungeon leads to a shop or out. The original has many that lead nowhere.
 - Merchants in the dungeons sell five things instead of three.
 - Fire Magic, the Blue Crystal, the Orange Crystal and the Red Necklace have new or repaired uses, and shops and the status screen explain every item.
 
@@ -211,7 +212,7 @@ the bell and carry it into the Holy Flame in the courtyard, which burns it and h
 all seven have burned, a gate opens in the first room, and the last three bosses wait behind it.
 
 - **Save on the pause screen.** Its Save page has three slots, and starts on the one this game is in. Before it replaces another game, it asks. On the title screen, Continue goes on from the latest save and Load lets you pick one. Quit closes the game, on Android too. You start again where you came into the room you saved in.
-- **Watch the floor.** Ten dungeons lie under hidden spots in the floor, and each is a maze of 256 cells. The glowing rings on a dungeon's floor lead to a shop, back to the castle or nowhere. The broken edges of some castle floors are deadly.
+- **Watch the floor.** Ten dungeons lie under hidden spots in the floor, and each is a maze of 256 cells. The glowing rings on a dungeon's floor lead to a shop or back to the castle. The broken edges of some castle floors are deadly.
 - **Break the chests.** A sword opens them. Some hold an item or better gear, and the coins in the others pay for it. An item is gone once you leave the room, so make space for it if your hands are full.
 - **Expect it to get harder.** Worse creatures move in after the third bell and again after the fifth.
 

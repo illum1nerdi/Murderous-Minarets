@@ -122,7 +122,8 @@ static bool near_end(uint8_t cell) {
 void maze_enter(Game *g, const Rom *rom, Warp warp) {
     Dungeon dungeon;
     dungeon_load(&dungeon, rom, warp.dungeon);
-    const MazeCell cell = maze_cell(dungeon.seed, warp.cell);
+    MazeCell cell = maze_cell(dungeon.seed, warp.cell);
+    if (cell.ring == RING_BLIND && change_on(g, CHANGE_NO_DECOYS)) cell.ring = RING_NONE;
     room_load(&g->room, rom, ROOM_MAZE, MODE_SINGLE, FIRST_SCREEN + (cell.value[SIDE_LEFT] >> 4 & 7));
     draw_doorways(&g->room, rom, &cell);
     draw_inside(&g->room, &cell);

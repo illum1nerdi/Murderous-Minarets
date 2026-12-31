@@ -605,7 +605,8 @@ as without it. That is two with the original's graphics, and four while the shie
 The castle, its towers and the ledges outside are connected as in the original.
 The ten dungeons are mazes of 256 cells each, reached through spots in the floor that
 nothing marks. Once you have fallen through one, a black hole marks it from then on.
-Glowing rings on a dungeon's floor lead to a shop, back to the castle, or nowhere.
+Glowing rings on a dungeon's floor lead to a shop or back to the castle. The original has others that lead
+nowhere, which are left out (switch `nodecoys`); a dead end that had one still has no chest.
 The broken edges of some castle floors are deadly, as in the original.
 The right-hand door
 in room 1C leads out to the ledge; in the original a bug sends you back into the

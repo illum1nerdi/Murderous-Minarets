@@ -5,6 +5,7 @@
  *        world ROM --shops  the goods of every shop, for compare_shops.py */
 #include "game/items.h"
 #include "game/links.h"
+#include "game/maze.h"
 #include "game/world.h"
 
 #include <stdio.h>
@@ -205,6 +206,23 @@ static void check_items(void) {
         printf("FAIL the defense table\n"), failures++;
 }
 
+/* Every ring that lies on a floor leads somewhere, and all that lead somewhere are there. With
+ * the switch off, those that lead nowhere are too. */
+static void check_rings(int index, bool no_decoys) {
+    enum { RING_TILE = 0x30, RING_ROW = 19, RING_COL = 13 };
+    Dungeon d;
+    dungeon_load(&d, &rom, index);
+    change_set(&game, CHANGE_NO_DECOYS, no_decoys);
+    for (int cell = 0; cell < MAZE_CELLS; cell++) {
+        const int ring = maze_cell(d.seed, (uint8_t)cell).ring;
+        maze_enter(&game, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)index, .cell = (uint8_t)cell });
+        const bool there = game.room.tile[RING_ROW][RING_COL] == RING_TILE;
+        if (there == (ring != RING_NONE && !(no_decoys && ring == RING_BLIND))) continue;
+        printf("FAIL Dungeon %d cell %02X: its ring\n", index + 1, cell);
+        failures++;
+    }
+}
+
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: world ROM [--mazes | --shops]\n"), 2;
@@ -222,6 +240,8 @@ int main(int argc, char **argv) {
     for (int area = 0; area < AREA_COUNT; area++) {
         if (area >= AREA_DUNGEON_1 && area <= AREA_DUNGEON_10) {
             check_dungeon(area - AREA_DUNGEON_1);
+            check_rings(area - AREA_DUNGEON_1, true);
+            check_rings(area - AREA_DUNGEON_1, false);
             continue;
         }
         printf("%-14s rooms", area_name[area]);

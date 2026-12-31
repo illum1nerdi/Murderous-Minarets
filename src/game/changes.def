@@ -49,6 +49,7 @@ CHANGE(COIN_SOUND, "coinsound", RULES, "Every coin he picks up is heard, one aft
 CHANGE(SHOWER, "shower", RULES, "A beaten boss bursts into coins.")
 CHANGE(BOSS_HEARTS, "bosshearts", RULES, "The boss of each of the seven towers leaves a heart that raises his most health. It lies there, and the tower stays open, until he takes it.")
 CHANGE(HEARTS_ONCE, "heartsonce", RULES, "A heart that raises his most health is gone for good once taken, and there until then. In the original they come back when he dies, and many are missing once his most health is 200 or 256.")
+CHANGE(NO_DECOYS, "nodecoys", RULES, "Every glowing ring on a dungeon's floor leads to a shop or out. The original has others that lead nowhere. From the next room on.")
 CHANGE(CHESTS, "chests", RULES, "Dead ends in the dungeons hold chests of coins, which a sword breaks.")
 CHANGE(CHEST_ITEMS, "chestitems", RULES, "A third of the chests hold something that merchants sell in place of coins. Their first gear is in Dungeons 1 to 5 and their better gear in 6 to 10, once he has a helmet, a shield and armor, and only what is better than his.")
 CHANGE(CHEST_PEACE, "chestpeace", RULES, "No enemies in the dungeon rooms that hold a chest, nor once it is broken. Without chests, the original's are there.")
