@@ -115,11 +115,11 @@ static const Sign sign[BUTTONS_KEYBOARD][CAP_START] = {
 };
 static const Sign enter = { PALE, KEY_ENTER }, around = { DARK(0x30), AROUND };
 
-static void put(int x, int y, uint8_t color, uint8_t out[VIEW_H][VIEW_W]) {
+static void put(int x, int y, uint8_t color, Color out[VIEW_H][VIEW_W]) {
     if (x >= 0 && x < VIEW_W && y >= 0 && y < VIEW_H) out[y][x] = color;
 }
 
-static void draw_sign(const Sign *s, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_sign(const Sign *s, int x, int y, Color out[VIEW_H][VIEW_W]) {
     for (int row = 0; row < BUTTON_ART; row++)
         for (int col = 0; col < BUTTON_ART; col++)
             if (s->dot[row][col] != '.') put(x + col, y + row, s->color[s->dot[row][col] - '1'], out);
@@ -135,7 +135,7 @@ static const uint16_t SMALL[36] = {
 static int small_number(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'Z' ? c - 'A' + 10 : -1; }
 
 /* A square button with letters or an arrow. */
-static void draw_cap(const ButtonFace *face, const uint8_t color[3], int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_cap(const ButtonFace *face, const uint8_t color[3], int x, int y, Color out[VIEW_H][VIEW_W]) {
     enum { LAST = BUTTON_ART - 1 };
     static const char arrow[2][7][8] = {
         { "...#...", "..###..", ".#####.", "...#...", "...#...", "...#...", "......." }, { "...#...", "..##...", ".######", "..##...", "...#...", ".......", "......." },
@@ -168,7 +168,7 @@ static void draw_cap(const ButtonFace *face, const uint8_t color[3], int x, int 
 
 enum { LETTER = 8, OVER = 2 /* the letters fill the upper left 7x7 of their places */ };
 
-void button_draw_face(const ButtonFace *face, bool key, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+void button_draw_face(const ButtonFace *face, bool key, int x, int y, Color out[VIEW_H][VIEW_W]) {
     static const uint8_t dark[3] = DARK(0x30), pale[3] = PALE;
     x -= OVER, y -= OVER;
     if (face->kind == CAP_ENTER) draw_sign(&enter, x, y, out);
@@ -186,7 +186,7 @@ char buttons_letter(char c) {
     return shown == BUTTONS_TOUCH ? "ABAB   "[number] : ' ';
 }
 
-void buttons_draw(const char *text, int count, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+void buttons_draw(const char *text, int count, int x, int y, Color out[VIEW_H][VIEW_W]) {
     for (int i = 0; i < count && text[i]; i++) {
         const int number = sign_number(text[i]);
         if (shown == BUTTONS_TOUCH && text[i] == SIGN_CHECK[0]) draw_sign(&around, x + i * LETTER - OVER, y - OVER, out);

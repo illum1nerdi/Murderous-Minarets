@@ -14,7 +14,7 @@ static const struct { int8_t col, cols, rows; } SHEET[SHEET_DUNGEON_1] = {
     { 0, 9, 10 }, { 0, 2, 9 }, { -1, 2, 9 }, { 0, 2, 9 }, { 0, 2, 9 }, { -1, 2, 9 }, { -2, 3, 9 }, { -1, 3, 9 }, { 0, 1, 7 },
 };
 
-static void box(int x, int y, int w, int h, int color, uint8_t out[VIEW_H][VIEW_W]) {
+static void box(int x, int y, int w, int h, int color, Color out[VIEW_H][VIEW_W]) {
     for (int row = y; row < y + h; row++)
         for (int col = x; col < x + w; col++) out[row][col] = (uint8_t)color;
 }
@@ -27,7 +27,7 @@ bool areamap_there(const Game *g) {
 }
 
 /* A stretch of one side of a square, from a point along it. */
-static void side_line(int x, int y, int side, int from, int length, int color, uint8_t out[VIEW_H][VIEW_W]) {
+static void side_line(int x, int y, int side, int from, int length, int color, Color out[VIEW_H][VIEW_W]) {
     switch (side) {
     case SIDE_UP: box(x + from, y, length, 1, color, out); return;
     case SIDE_RIGHT: box(x + SIZE - 1, y + from, 1, length, color, out); return;
@@ -37,7 +37,7 @@ static void side_line(int x, int y, int side, int from, int length, int color, u
 }
 
 /* What lies on a square he has been to. */
-static Pin draw_square(const Game *g, MapPlace at, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+static Pin draw_square(const Game *g, MapPlace at, int x, int y, Color out[VIEW_H][VIEW_W]) {
     const MapSquare square = map_square(at);
     if (square.room < 0) return PIN_NONE;
     const int room = map_room_shown(&g->map, square.room), fill = room == square.room ? BLUE : RED;
@@ -56,14 +56,14 @@ static Pin draw_square(const Game *g, MapPlace at, int x, int y, uint8_t out[VIE
     return change_on(g, CHANGE_SHOP_ICONS) && map_only_shop(&g->map, entrance) ? PIN_SHOP : PIN_DUNGEON;
 }
 
-static void draw_key(Pin pin, const char *name, int line, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_key(Pin pin, const char *name, int line, Color out[VIEW_H][VIEW_W]) {
     const int y = KEY_Y + line * KEY_STEP;
     if (pin == PIN_DUNGEON) box(AREAMAP_PANEL_X - 1, y - 1, 10, 10, BLUE, out); /* it is black */
     draw_pin(pin, AREAMAP_PANEL_X, y, out);
     worldmap_text(name, AREAMAP_PANEL_X + 10, y, out);
 }
 
-void render_areamap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
+void render_areamap(const Game *g, unsigned clock, Color out[VIEW_H][VIEW_W]) {
     const MapPlace here = place(g);
     box(0, 0, VIEW_W, VIEW_H, BLACK, out);
     box(LEFT - 4, TOP - 4, WIDTH + 8, HEIGHT + 8, WHITE, out);

@@ -16,10 +16,10 @@ typedef struct { uint8_t x, y; } MenuSpot;
 typedef struct {
     /* Where the items are, 16x16 each. The highlight moves by these. */
     MenuSpot status_spot[MENU_PLACES], shop_spot[SHOP_GOODS], long_shop_spot[SHOP_MOST];
-    void (*draw_status)(const struct Menu *menu, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
-    void (*draw_shop)(const struct Menu *menu, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
+    void (*draw_status)(const struct Menu *menu, const Game *game, const Rom *rom, Color out[VIEW_H][VIEW_W]);
+    void (*draw_shop)(const struct Menu *menu, const Game *game, const Rom *rom, Color out[VIEW_H][VIEW_W]);
     /* The merchant and his goods in the room, before the counter is opened. */
-    void (*draw_shop_room)(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
+    void (*draw_shop_room)(const Game *game, const Rom *rom, Color out[VIEW_H][VIEW_W]);
 } MenuLook;
 
 typedef struct Menu {
@@ -60,4 +60,4 @@ enum { MENU_CHANGE_MAX = 12 };
 void menu_change(const Game *game, const Rom *rom, int item, char text[MENU_CHANGE_MAX]);
 
 /* Draws what belongs to the open screen, or to the shop he stands in. */
-void render_menu(const Menu *menu, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
+void render_menu(const Menu *menu, const Game *game, const Rom *rom, Color out[VIEW_H][VIEW_W]);

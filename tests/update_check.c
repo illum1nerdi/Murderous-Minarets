@@ -14,7 +14,7 @@
 
 enum { GUARD = 0xEE, EDGE = 256 };
 
-static struct { uint8_t before[EDGE], view[VIEW_H][VIEW_W], after[EDGE]; } p;
+static struct { uint8_t before[EDGE]; Color view[VIEW_H][VIEW_W]; uint8_t after[EDGE]; } p;
 static const char *folder;
 static int problems;
 
@@ -112,7 +112,7 @@ static void draw(const char *name) {
     static uint32_t pixels[VIEW_H][VIEW_W];
     char path[600];
     for (int y = 0; y < VIEW_H; y++)
-        for (int x = 0; x < VIEW_W; x++) pixels[y][x] = nes_color[p.view[y][x] & 63];
+        for (int x = 0; x < VIEW_W; x++) pixels[y][x] = color_rgb(p.view[y][x]);
     snprintf(path, sizeof path, "%s/%s.png", folder, name);
     SDL_Surface *s = SDL_CreateSurfaceFrom(VIEW_W, VIEW_H, SDL_PIXELFORMAT_XRGB8888, pixels, VIEW_W * 4);
     check(s && SDL_SavePNG(s, path), path);

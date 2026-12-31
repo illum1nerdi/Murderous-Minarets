@@ -1,7 +1,9 @@
 #include "ending_art.h"
 
 #include "ending.h"
+#include "art.h"
 #include "enemy_paint.h"
+#include "rich_art.h"
 #include "item_art.h"
 
 #include <math.h>
@@ -270,7 +272,7 @@ static void paint_prince_side(const Shape *s, Paint *to) {
 typedef struct { Shape shape; Paint paint; } Kept;
 
 static void draw_figure(const Game *g, const Rom *rom, int first, int last, int left, int top, int w, int h,
-                        void (*paint)(const Shape *, Paint *), Kept kept[8], uint8_t out[VIEW_H][VIEW_W]) {
+                        void (*paint)(const Shape *, Paint *), Kept kept[8], Color out[VIEW_H][VIEW_W]) {
     static Shape s;
     memset(&s, 0, sizeof s);
     s.w = w, s.h = h;
@@ -315,7 +317,7 @@ static void paint_drop(const Room *room, const Rom *rom, int frame, Picture *to)
     *to = kept[i];
 }
 
-static void draw_drop(const Room *room, const Rom *rom, int frame, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_drop(const Room *room, const Rom *rom, int frame, int left, int top, Color out[VIEW_H][VIEW_W]) {
     static const uint8_t colors[7] = { BLACK, 0x02, 0x12, 0x21, 0x16, 0x27, 0x37 };
     static Picture p;
     paint_drop(room, rom, frame, &p);
@@ -326,7 +328,7 @@ static void draw_drop(const Room *room, const Rom *rom, int frame, int left, int
 
 static bool repainted(const Game *g) { return g->new_art && change_on(g, CHANGE_ENDING); }
 
-bool render_ending_figures(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+bool render_ending_figures(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     enum { PRINCE_PARTS = 4, FIGURES = 10, KING_LEFT = 118, KING_TOP = 88, KING_W = 34, KING_H = 48, PRINCE_LEFT = 150, PRINCE_H = 32, MARGIN = 2 };
     static Kept king[8], front[8], side[8];
     if (g->ending < ENDING_FIRE || !repainted(g)) return false;
@@ -393,7 +395,7 @@ static int letter(int sign) {
     }
 }
 
-void render_sign(const Rom *rom, int sign, int left, int top, const uint8_t colors[SIGN_LINES], uint8_t out[VIEW_H][VIEW_W]) {
+void render_sign(const Rom *rom, int sign, int left, int top, const uint8_t colors[SIGN_LINES], Color out[VIEW_H][VIEW_W]) {
     const int n = letter(sign);
     if (n == NONE) return;
     for (int y = 0; y < SIGN; y++) {
@@ -516,7 +518,7 @@ static void paint_orb(const Small *s, uint8_t to[PICTURE][PICTURE]) {
     paint_ball(s, glass, to);
 }
 
-static void draw_small(const Game *g, const Rom *rom, int tile, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_small(const Game *g, const Rom *rom, int tile, int left, int top, Color out[VIEW_H][VIEW_W]) {
     static const struct { uint8_t tile, colors[3]; void (*paint)(const Small *, uint8_t[PICTURE][PICTURE]); } pictures[] = {
         { 0xB4, { 0x00, 0x30, 0x30 }, paint_sword }, { 0xC8, { 0x28, 0x30, 0x12 }, paint_flask }, { 0xF0, { 0x11, 0x30, 0x2A }, paint_book },
         { 0xE8, { 0x00, 0x30, 0x30 }, paint_mace }, { 0xE0, { 0x28, 0x30, 0x12 }, paint_orb }, { 0xBC, { 0x00, 0x30, 0x30 }, NULL },
@@ -544,7 +546,7 @@ static void draw_small(const Game *g, const Rom *rom, int tile, int left, int to
 }
 
 /* The story before the game shows items, in the original's colors or as they look in the game. */
-static void draw_item(const Rom *rom, int tile, bool fancy, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_item(const Game *g, const Rom *rom, int tile, bool fancy, int left, int top, Color out[VIEW_H][VIEW_W]) {
     static const struct { uint8_t tile, item, colors[3]; } items[] = {
         { 0xC0, ITEM_FIRE_MAGIC, { 0x00, 0x30, 0x16 } }, { 0x8C, ITEM_IRON_HELMET, { 0x00, 0x30, 0x30 } },
         { 0xE4, ITEM_LION_SHIELD, { 0x00, 0x30, 0x30 } }, { 0xC4, ITEM_HYPER_BOOTS, { 0x11, 0x30, 0x2A } },
@@ -567,10 +569,11 @@ static void draw_item(const Rom *rom, int tile, bool fancy, int left, int top, u
             if (picture && (*picture)[y][x] != ART_CLEAR) out[top + y][left + x] = (*picture)[y][x];
             else if (!picture && c) out[top + y][left + x] = (gold ? golden : items[i].colors)[c - 1];
         }
+        if (picture && art_rich(g)) rich_draw(rich_thing((*picture)[0], ITEM_ART, ITEM_ART, ITEM_ART, RICH_THING), 0, left, top, out);
     }
 }
 
-static void draw_scroll(const Game *g, const Rom *rom, unsigned text, bool items, bool fancy, int top, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_scroll(const Game *g, const Rom *rom, unsigned text, bool items, bool fancy, int top, Color out[VIEW_H][VIEW_W]) {
     static const uint8_t plain[SIGN] = { 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30 };
     int left = MARGIN, height = ROW;
     for (int sign; top < VIEW_H && (sign = rom_byte(rom, BANK_TEXT, text)) != END; text++) {
@@ -580,7 +583,7 @@ static void draw_scroll(const Game *g, const Rom *rom, unsigned text, bool items
             continue;
         }
         if (sign >= FIRST_PICTURE) {
-            if (items) draw_item(rom, sign, fancy, PICTURE_LEFT, top, out);
+            if (items) draw_item(g, rom, sign, fancy, PICTURE_LEFT, top, out);
             else draw_small(g, rom, sign, PICTURE_LEFT, top, out);
             height = ROW * 2;
         } else {
@@ -590,7 +593,7 @@ static void draw_scroll(const Game *g, const Rom *rom, unsigned text, bool items
     }
 }
 
-static void draw_caption(const Game *g, const Rom *rom, int number, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_caption(const Game *g, const Rom *rom, int number, Color out[VIEW_H][VIEW_W]) {
     /* Each begins with its place in the NES's video memory, a cell of 32 in a row. */
     static const uint8_t gray[SIGN] = { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10 };
     for (int i = number; i < (number == 2 ? CAPTION_ROWS : number + 1); i++) {
@@ -603,12 +606,12 @@ static void draw_caption(const Game *g, const Rom *rom, int number, uint8_t out[
     }
 }
 
-void render_ending_text(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+void render_ending_text(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     enum { STORY_TOP = 260, CREDITS_TOP_USA = 278, CREDITS_TOP_JAPAN = 282, FADE_CLOCK = 8, LAST_CAPTION = 2 };
     const int credits_top = rom->release == ROM_JAPAN ? CREDITS_TOP_JAPAN : CREDITS_TOP_USA;
     switch (g->ending) {
     case ENDING_STORY:
-        memset(out, BLACK, VIEW_H * VIEW_W);
+        color_fill(out[0], BLACK, VIEW_H * VIEW_W);
         draw_scroll(g, rom, release_texts[rom->release].story, false, repainted(g), STORY_TOP - risen(rom, g->ending_clock), out);
         break;
     case ENDING_TALK:
@@ -619,22 +622,22 @@ void render_ending_text(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_
             const int fade = 1 + g->ending_clock / FADE_CLOCK;
             draw_caption(g, rom, LAST_CAPTION, out);
             for (int y = 0; y < VIEW_H; y++)
-                for (int x = 0; x < VIEW_W; x++) out[y][x] = out[y][x] >= fade * 16 ? (uint8_t)(out[y][x] - fade * 16) : BLACK;
+                for (int x = 0; x < VIEW_W; x++) out[y][x] = color_faded(out[y][x], fade);
             break;
         }
-        memset(out, BLACK, VIEW_H * VIEW_W);
+        color_fill(out[0], BLACK, VIEW_H * VIEW_W);
         draw_scroll(g, rom, release_texts[rom->release].credits, false, repainted(g), credits_top - risen(rom, g->ending_clock), out);
         break;
     case ENDING_DONE:
-        memset(out, BLACK, VIEW_H * VIEW_W);
+        color_fill(out[0], BLACK, VIEW_H * VIEW_W);
         draw_scroll(g, rom, release_texts[rom->release].credits, false, repainted(g), credits_top - risen(rom, credits_length(rom)), out);
         break;
     default: break;
     }
 }
 
-void render_prologue(const Game *g, const Rom *rom, bool fancy, int clock, uint8_t out[VIEW_H][VIEW_W]) {
+void render_prologue(const Game *g, const Rom *rom, bool fancy, int clock, Color out[VIEW_H][VIEW_W]) {
     enum { PROLOGUE_TOP = 240 };
-    memset(out, BLACK, VIEW_H * VIEW_W);
+    color_fill(out[0], BLACK, VIEW_H * VIEW_W);
     draw_scroll(g, rom, release_texts[rom->release].prologue, true, fancy, PROLOGUE_TOP - risen(rom, clock), out);
 }

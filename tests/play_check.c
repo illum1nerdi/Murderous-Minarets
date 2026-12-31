@@ -9,6 +9,7 @@
 #include "game/links.h"
 #include "game/render.h"
 #include "game/world.h"
+#include "view.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -16,7 +17,7 @@
 static uint8_t image[16 + ROM_PRG_SIZE + 1];
 static Rom rom;
 static Game g;
-static uint8_t view[VIEW_H][VIEW_W];
+static Color view[VIEW_H][VIEW_W];
 static const char *folder;
 static int problems, steps;
 
@@ -33,7 +34,7 @@ static void shoot(const char *name) {
     FILE *f = fopen(path, "wb");
     if (!f) return;
     render_game(&g, &rom, view);
-    fwrite(view, 1, sizeof view, f);
+    write_view(view[0], VIEW_H * VIEW_W, f);
     fclose(f);
 }
 

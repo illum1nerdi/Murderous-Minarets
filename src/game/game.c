@@ -626,7 +626,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
 
 void game_start(Game *g, const Rom *rom) {
     const uint32_t seed = g->seed ? g->seed : 1; /* a new game after the first plays out differently */
-    const bool original = g->original, new_art = g->new_art;
+    const bool original = g->original, new_art = g->new_art, sixteen = g->sixteen;
     const uint16_t extra = g->extra;
     const ChangeBits undone = g->undone;
     memset(g, 0, sizeof *g);
@@ -637,6 +637,7 @@ void game_start(Game *g, const Rom *rom) {
     g->seed = seed;
     g->original = original;
     g->new_art = new_art;
+    g->sixteen = sixteen;
     g->extra = extra;
     g->undone = undone;
     change_refresh(g);

@@ -94,6 +94,7 @@ typedef struct Game {
     bool original;
     ChangeBits undone; /* each Change that is switched back to the original's way */
     bool new_art; /* the new graphics (art.h) instead of the original's; no rule may read it */
+    bool sixteen; /* with those, 16-bit colors (rich_art.h) instead of the NES's; nor this */
     uint8_t hurt; /* counts up after a hit: he is pushed back and can't be hit again */
     uint8_t hit_safe; /* counts down after a hit: he can move, and still nothing hurts him */
     uint8_t buttons, hurt_buttons;

@@ -3,6 +3,7 @@
 #include "bells.h"
 #include "coins.h"
 #include "item_art.h"
+#include "rich_art.h"
 #include "sprite_art.h"
 
 #include <string.h>
@@ -41,7 +42,7 @@ static uint8_t color(const Room *room, char letter, int blink) {
     return palette == PRINCE_PALETTE ? PRINCE_COLORS[c] : palette == GOLD_PALETTE ? GOLD_COLORS[c] : room->palette[16 + palette * 4 + c];
 }
 
-static void draw(const Room *room, const char *letters, int stride, int height, int blink, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw(const Room *room, const char *letters, int stride, int height, int blink, int left, int top, Color out[VIEW_H][VIEW_W]) {
     for (int y = 0; y < height; y++)
         for (int x = 0; x < 16; x++) {
             const char c = letters[y * stride + x];
@@ -223,7 +224,7 @@ static void raise_shield(const Game *g, int step, char letters[H][W]) {
         }
 }
 
-void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIEW_W]) {
+void art_prince(const Game *g, const Rom *rom, int reel, Color out[VIEW_H][VIEW_W]) {
     Pixels p;
     char letters[H][W];
     const int step = walking_picture(g, rom);
@@ -236,31 +237,53 @@ void art_prince(const Game *g, const Rom *rom, int reel, uint8_t out[VIEW_H][VIE
             for (int x = 0; x < W; x++) letters[y][x] = ".123"[p[y][x]];
     }
     if (g->shield) raise_shield(g, step, letters);
-    draw(&g->room, letters[0], W, H, reel, g->x, g->y - 16, out);
+    if (art_rich(g)) {
+        enum { FEET = 14 };
+        rich_shadow(g->x + W / 2, g->y + FEET, out);
+        rich_draw(rich_prince(letters[0]), reel, g->x, g->y - 16, out);
+    } else draw(&g->room, letters[0], W, H, reel, g->x, g->y - 16, out);
+}
+
+/* A picture of NES colors, as it is or in 16-bit colors. */
+static void draw_colors(const Game *g, const uint8_t *dots, int size, RichThing as, int left, int top, Color out[VIEW_H][VIEW_W]) {
+    if (art_rich(g)) {
+        rich_draw(rich_thing(dots, size, size, size, as), 0, left, top, out);
+        return;
+    }
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++) {
+            const uint8_t c = dots[y * size + x];
+            const int px = left + x, py = top + y;
+            if (c != ART_CLEAR && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = c;
+        }
 }
 
 /* One of the original's sprites, 16x16, with a new color for each of its three. */
-static void draw_recolored(const Game *g, const Rom *rom, int frame, const uint8_t colors[4], int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
-    for (int y = 0; y < 16; y++)
-        for (int x = 0; x < 16; x++) {
-            const int c = sprite_pixel(&g->room, rom, frame, x, y), px = left + x, py = top + y;
-            if (c && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = colors[c];
-        }
+static void draw_recolored(const Game *g, const Rom *rom, int frame, const uint8_t colors[4], int left, int top, Color out[VIEW_H][VIEW_W]) {
+    uint8_t dots[256];
+    for (int i = 0; i < 256; i++) {
+        const int c = sprite_pixel(&g->room, rom, frame, i % 16, i / 16);
+        dots[i] = c ? colors[c] : ART_CLEAR;
+    }
+    draw_colors(g, dots, 16, RICH_FLAME, left, top, out);
 }
 
 static const uint8_t FIERY[4] = { 0, 0x27, 0x37, 0x16 };
 
-void art_mace(const Game *g, const Rom *rom, const Sword *mace, int frame, uint8_t out[VIEW_H][VIEW_W]) {
+void art_mace(const Game *g, const Rom *rom, const Sword *mace, int frame, Color out[VIEW_H][VIEW_W]) {
     draw_recolored(g, rom, frame, FIERY, mace->x, mace->y, out);
 }
 
-void art_flame(const Game *g, const Rom *rom, int frame, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+void art_flame(const Game *g, const Rom *rom, int frame, int x, int y, Color out[VIEW_H][VIEW_W]) {
     draw_recolored(g, rom, frame, FIERY, x, y, out);
 }
 
 /* A picture with a dark edge all around, which may reach a dot beyond it. */
-static void draw_edged(const ItemPicture p, bool beyond, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_edged(const Game *g, const ItemPicture p, bool beyond, int left, int top, Color out[VIEW_H][VIEW_W]) {
+    enum { SIZE = ITEM_ART + 2 };
     const int more = beyond ? 1 : 0;
+    uint8_t dots[SIZE][SIZE];
+    memset(dots, ART_CLEAR, sizeof dots);
     for (int y = -more; y < ITEM_ART + more; y++)
         for (int x = -more; x < ITEM_ART + more; x++) {
             uint8_t c = ART_CLEAR;
@@ -270,13 +293,13 @@ static void draw_edged(const ItemPicture p, bool beyond, int left, int top, uint
                 c = i ? 0x0F : p[ny][nx];
                 break;
             }
-            const int px = left + x, py = top + y;
-            if (c != ART_CLEAR && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = c;
+            dots[y + 1][x + 1] = c;
         }
+    draw_colors(g, dots[0], SIZE, RICH_THING, left - 1, top - 1, out);
 }
 
 /* A sword in flight: the original's sprite, its blade lit along the upper or left edge. */
-void art_sword(const Game *g, const Rom *rom, const Sword *s, int frame, uint8_t out[VIEW_H][VIEW_W]) {
+void art_sword(const Game *g, const Rom *rom, const Sword *s, int frame, Color out[VIEW_H][VIEW_W]) {
     enum { WHITE = 2 /* in the original's palette */ };
     static const struct { uint8_t blade[3], hilt, pommel; } colors[4] = { /* by sword_kind */
         { { 0x37, 0x2C, 0x1C }, 0x2C, 0x1C }, { { 0x37, 0x37, 0x2C }, 0x27, 0x16 },
@@ -301,20 +324,20 @@ void art_sword(const Game *g, const Rom *rom, const Sword *s, int frame, uint8_t
             else if (c == WHITE) p[y][x] = colors[kind].blade[across < 0 ? 0 : across > 0 ? 2 : 1];
             else p[y][x] = along <= 1 ? colors[kind].pommel : colors[kind].hilt;
         }
-    draw_edged(p, false, s->x, s->y, out);
+    draw_edged(g, p, false, s->x, s->y, out);
 }
 
-void art_item(const Rom *rom, int item, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
+void art_item(const Game *g, const Rom *rom, int item, int left, int top, Color out[VIEW_H][VIEW_W]) {
     ItemPicture p;
     memcpy(p, *item_picture(rom, item), sizeof p);
     if (item >= ITEM_BLUE_NECKLACE && item <= ITEM_RED_NECKLACE) /* the floor shows through the loop */
         for (int y = 0; y < ITEM_ART; y++)
             for (int x = 0; x < ITEM_ART; x++) if (p[y][x] == 0x0F) p[y][x] = ART_CLEAR;
-    draw_edged(p, true, left, top, out);
+    draw_edged(g, p, true, left, top, out);
 }
 
 /* The heart that heals, and the hidden one in its ring. */
-static void draw_heart(const Game *g, const Rom *rom, const Enemy *e, bool hidden, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_heart(const Game *g, const Rom *rom, const Enemy *e, bool hidden, int left, int top, Color out[VIEW_H][VIEW_W]) {
     enum { RED = 0x16, GOLD = 0x27, CREAM = 0x37, WHITE = 2 /* in the original's palette */ };
     ItemPicture p;
     for (int y = 0; y < ITEM_ART; y++)
@@ -324,18 +347,18 @@ static void draw_heart(const Game *g, const Rom *rom, const Enemy *e, bool hidde
             else if (hidden) p[y][x] = c == WHITE ? CREAM : dx * dx + dy * dy > 144 ? GOLD : RED;
             else p[y][x] = (x == 10 && (y == 6 || y == 7)) || (x == 9 && y == 6) ? CREAM : RED;
         }
-    draw_edged(p, !hidden, left, top, out);
+    draw_edged(g, p, !hidden, left, top, out);
 }
 
 const struct HeartPlace heart_places[3][3] = { { { 0, 0 } }, { { -5, 0 }, { 5, 0 } }, { { 0, -4 }, { -5, 4 }, { 5, 4 } } };
 
-static void draw_either(const Game *g, const char *letters, int size, int left, int top, uint8_t out[VIEW_H][VIEW_W]) {
-    for (int y = 0; y < size; y++)
-        for (int x = 0; x < size; x++) {
-            const char c = letters[y * (size + 1) + x];
-            const int px = left + x, py = top + y;
-            if (c != '.' && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = g->new_art ? color(&g->room, c, 0) : plain_color(&g->room, c);
-        }
+static void draw_either(const Game *g, const char *letters, int size, int left, int top, Color out[VIEW_H][VIEW_W]) {
+    uint8_t dots[RICH_W * RICH_W];
+    for (int i = 0; i < size * size; i++) {
+        const char c = letters[i / size * (size + 1) + i % size];
+        dots[i] = c == '.' ? ART_CLEAR : g->new_art ? color(&g->room, c, 0) : plain_color(&g->room, c);
+    }
+    draw_colors(g, dots, size, RICH_THING, left, top, out);
 }
 
 /* Each metal's light, face, dark and sign, the same in both graphics. */
@@ -357,37 +380,40 @@ static uint8_t metal_color(const uint8_t metal[4], char letter) {
     }
 }
 
-void art_coin(const Game *g, int value, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+void art_coin(const Game *g, int value, int x, int y, Color out[VIEW_H][VIEW_W]) {
     const int kind = coin_index(value), turn = g->new_art ? g->clock >> 3 & 3 : 0;
     const bool big = kind == COIN_VALUES - 1;
     const int size = big ? BIG_ART : 16, left = x - (size - 16) / 2, top = y - (size - 16) / 2;
     const char *letters = big ? big_coin_art[turn][0] : coin_art[kind][turn][0];
-    for (int row = 0; row < size; row++)
-        for (int col = 0; col < size; col++) {
-            const char c = letters[row * (size + 1) + col];
-            const int px = left + col, py = top + row;
-            if (c != '.' && px >= 0 && px < VIEW_W && py >= 0 && py < VIEW_H) out[py][px] = metal_color(METAL[kind], c);
-        }
+    uint8_t dots[BIG_ART * BIG_ART];
+    for (int i = 0; i < size * size; i++) {
+        const char c = letters[i / size * (size + 1) + i % size];
+        dots[i] = c == '.' ? ART_CLEAR : metal_color(METAL[kind], c);
+    }
+    draw_colors(g, dots, size, RICH_THING, left, top, out);
 }
 
-void art_chest(const Game *g, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+void art_chest(const Game *g, int x, int y, Color out[VIEW_H][VIEW_W]) {
     draw_either(g, chest_art[0], CHEST_ART, x, y, out);
 }
 
 enum { SMOKE_FRAME = 0x9F }; /* the original's sprites, four of them */
 
-bool art_smoke(const Game *g, int frame, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+bool art_smoke(const Game *g, int frame, int x, int y, Color out[VIEW_H][VIEW_W]) {
     if (frame < SMOKE_FRAME || frame >= SMOKE_FRAME + 4) return false;
-    draw(&g->room, smoke_art[frame - SMOKE_FRAME][0], ART_ROW, 16, 0, x, y, out);
+    uint8_t dots[256];
+    const char *letters = smoke_art[frame - SMOKE_FRAME][0];
+    for (int i = 0; i < 256; i++) dots[i] = letters[i / 16 * ART_ROW + i % 16] == '.' ? ART_CLEAR : color(&g->room, letters[i / 16 * ART_ROW + i % 16], 0);
+    draw_colors(g, dots, 16, RICH_THING, x, y, out);
     return true;
 }
 
-bool art_enemy(const Game *g, const Rom *rom, const Enemy *e, uint8_t out[VIEW_H][VIEW_W]) {
+bool art_enemy(const Game *g, const Rom *rom, const Enemy *e, Color out[VIEW_H][VIEW_W]) {
     enum { BELL_FRAME = 0x8A }; /* the original's sprite */
     if (e->type == KIND_TREASURE) {
-        art_item(rom, e->timer, e->view_x, e->view_y, out);
+        art_item(g, rom, e->timer, e->view_x, e->view_y, out);
     } else if (e->type == KIND_BELL || (g->bell_scene == BELL_OFFERED && e->frame == BELL_FRAME)) {
-        draw_edged(*tower_bell_picture(rom), true, e->view_x, e->view_y, out);
+        draw_edged(g, *tower_bell_picture(rom), true, e->view_x, e->view_y, out);
     } else if (e->slain && drop_hearts(e->drop)) {
         const int count = drop_hearts(e->drop);
         for (int i = 0; i < count; i++) {

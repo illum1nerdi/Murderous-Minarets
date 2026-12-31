@@ -23,4 +23,4 @@ int chest_item(const Game *game, const Rom *rom, uint32_t seed);
 
 /* He may stand behind it: then he is drawn first. */
 bool chest_hides_prince(const Game *game);
-void render_chest(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
+void render_chest(const Game *game, const Rom *rom, Color out[VIEW_H][VIEW_W]);

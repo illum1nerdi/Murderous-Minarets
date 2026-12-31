@@ -123,7 +123,7 @@ TitleChoice title_step(Title *t, Game *g, uint8_t buttons) {
 /* ---- the picture ---- */
 
 enum { BLACK = 0x0F, TILE = 8, BANK_CODE = 0, BANK_TILES = 3, NEW_ROW = 0x2A };
-typedef uint8_t Picture[VIEW_H][VIEW_W];
+typedef Color Picture[VIEW_H][VIEW_W];
 
 /* The original's logo and the lines under it: rows of tiles, each with its place in the
  * NES's video memory. The Japanese release has a logo and lines of its own. */
@@ -213,7 +213,7 @@ static bool has_list(const Title *t, const Game *g) {
 
 static void paint_original(const Title *t, const Game *g, const Rom *rom, const Logo logo, Picture out) {
     static const uint8_t colors[] = { BLACK, 0x11, 0x27, 0x04 };
-    memset(out, BLACK, sizeof(Picture));
+    color_fill(out[0], BLACK, VIEW_H * VIEW_W);
     for (int y = 0; y < VIEW_H; y++)
         for (int x = 0; x < VIEW_W; x++) out[y][x] = colors[logo[y][x]];
     const Lines *lines = &release_lines[rom->release];
@@ -224,7 +224,7 @@ static void paint_original(const Title *t, const Game *g, const Rom *rom, const 
 
 static void paint_scene(int frame, Picture out) {
     static const uint8_t band_end[TITLE_BANDS] = { 12, TITLE_WATER_ROW, TITLE_ROWS };
-    memset(out, BLACK, sizeof(Picture));
+    color_fill(out[0], BLACK, VIEW_H * VIEW_W);
     for (int row = 0, band = 0; row < TITLE_ROWS; row++) {
         band += row == band_end[band];
         const int more = row >= TITLE_WATER_ROW && frame ? TITLE_ROWS - TITLE_WATER_ROW + (frame - 1) * (TITLE_ROWS - TITLE_WATER_ROW) : 0;
@@ -257,7 +257,7 @@ static void paint_logo(const Rom *rom, const Logo logo, Picture out) {
                 const int c = logo[y][x], top = y - up;
                 if (c == NOTHING || is_tm(rom, x, y) || top < CLEAR) continue;
                 if (pass == 0)
-                    for (int i = -CLEAR; i <= CLEAR; i++) memset(&out[top + i][x - CLEAR], BLACK, CLEAR * 2 + 1);
+                    for (int i = -CLEAR; i <= CLEAR; i++) color_fill(&out[top + i][x - CLEAR], BLACK, CLEAR * 2 + 1);
                 else if (c == RIM) out[top][x] = 0x27;
                 else if (c == face) out[top][x] = logo[y - 1][x] == face && logo[y][x - 1] == face ? 0x11 : 0x31;
             }
@@ -316,7 +316,7 @@ void render_title(const Title *t, const Game *g, const Rom *rom, Picture out) {
         render_prologue(g, rom, painted(g), clock, out);
         return;
     }
-    memset(out, BLACK, sizeof(Picture));
+    color_fill(out[0], BLACK, VIEW_H * VIEW_W);
     if (t->scene == TITLE_DARK) return;
     load_logo(rom, logo);
     if (painted(g)) paint_new(t, g, rom, logo, whole);
@@ -324,5 +324,5 @@ void render_title(const Title *t, const Game *g, const Rom *rom, Picture out) {
     if (shows_version(t, g)) paint_version(t->version, t->checks, whole);
     /* It comes down from above the screen. */
     const int up = t->scene == TITLE_SLIDE ? SLIDE_LENGTH - t->scene_clock : 0;
-    memcpy(out[0], whole[up], (size_t)(VIEW_H - up) * VIEW_W);
+    memcpy(out[0], whole[up], (size_t)(VIEW_H - up) * sizeof out[0]);
 }

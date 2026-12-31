@@ -31,4 +31,4 @@ BindAsk bindmenu_step(BindMenu *menu, Game *game, uint8_t buttons);
 /* What came of BIND_WAIT. Moved: another action got another button. */
 void bindmenu_answer(BindMenu *menu, Game *game, bool changed, bool moved);
 
-void render_bindmenu(const BindMenu *menu, uint8_t out[VIEW_H][VIEW_W]);
+void render_bindmenu(const BindMenu *menu, Color out[VIEW_H][VIEW_W]);

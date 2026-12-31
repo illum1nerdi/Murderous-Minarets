@@ -66,7 +66,7 @@ bool chest_hides_prince(const Game *g) {
     return g->y + 16 < CHEST_Y + CHEST_SIZE;
 }
 
-void render_chest(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+void render_chest(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     if (chest_here(g)) {
         art_chest(g, CHEST_X, CHEST_Y, out);
     } else if (g->chest_smoke) {

@@ -18,7 +18,7 @@ enum { HALL = 0x28, COURTYARD = 0x00, LINKS = 0x55, W = 372 };
 static uint8_t image[16 + ROM_PRG_SIZE + 1];
 static Rom rom;
 static Game g;
-static uint8_t view[VIEW_H][VIEW_W];
+static Color view[VIEW_H][VIEW_W];
 static WidePicture wide;
 static const char *folder;
 static int problems;
@@ -53,7 +53,7 @@ static void save(const char *name) {
     fprintf(f, "P6 %d %d 255\n", wide.w, VIEW_H);
     for (int y = 0; y < VIEW_H; y++)
         for (int x = 0; x < wide.w; x++)
-            for (int c = 16; c >= 0; c -= 8) fputc((int)(nes_color[wide.dot[y][x] & 63] >> c & 255), f);
+            for (int c = 16; c >= 0; c -= 8) fputc((int)(color_rgb(wide.dot[y][x]) >> c & 255), f);
     fclose(f);
 }
 
@@ -94,7 +94,7 @@ static void check_walk(int w, int room) {
 
 /* The middle must be what the NES shows, the prince and all, and the rest the room as it looks from there. */
 static void check_picture(int w) {
-    static uint8_t beside[VIEW_H][VIEW_W];
+    static Color beside[VIEW_H][VIEW_W];
     for (int link = 0; link < LINKS; link++) {
         start(w);
         const Warp warp = link_record(&rom, link);
@@ -112,13 +112,13 @@ static void check_picture(int w) {
 
 /* The status bar stays in one piece, in the middle. */
 static void check_status(int w) {
-    static uint8_t beside[VIEW_H][VIEW_W];
+    static Color beside[VIEW_H][VIEW_W];
     start(w);
     render_wide(&g, &rom, &wide);
     render_status_wide(&g, &wide);
     render_status(&g, view);
     wide_take(&wide, (w - VIEW_W) / 2, beside);
-    check(memcmp(view[STATUS_TOP], beside[STATUS_TOP], (VIEW_H - STATUS_TOP) * VIEW_W) == 0, "the status bar is whole, in the middle");
+    check(memcmp(view[STATUS_TOP], beside[STATUS_TOP], (VIEW_H - STATUS_TOP) * sizeof view[0]) == 0, "the status bar is whole, in the middle");
     check(wide.dot[STATUS_TOP + 8][0] == 0x0F && wide.dot[STATUS_TOP + 8][w - 1] == 0x0F, "and black beside it");
 }
 

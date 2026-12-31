@@ -5,8 +5,8 @@
 
 enum { LETTER = 8, LINE = 11, COLUMNS = 38, EDGE = 10, WIDTH = COLUMNS * LETTER + EDGE * 2, BUTTON_H = 24, GAP = 8 };
 
-typedef struct { Uint8 r, g, b; } Color;
-static const Color WHITE = { 235, 235, 235 }, GREY = { 165, 165, 180 }, GOLD = { 250, 190, 60 }, ORANGE = { 255, 140, 80 };
+typedef struct { Uint8 r, g, b; } Ink;
+static const Ink WHITE = { 235, 235, 235 }, GREY = { 165, 165, 180 }, GOLD = { 250, 190, 60 }, ORANGE = { 255, 140, 80 };
 
 /* The selector may answer from another thread, even after this screen is gone. */
 typedef enum { IDLE, OPEN, CHOSEN, CANCELED, FAILED } Answer;
@@ -31,7 +31,7 @@ static void open_selector(SDL_Window *window) {
 }
 
 /* Draws if there is a renderer. Returns the height, in letters' dots. */
-static float put_wrapped(SDL_Renderer *r, float x, float y, Color color, const char *text) {
+static float put_wrapped(SDL_Renderer *r, float x, float y, Ink color, const char *text) {
     const float top = y;
     while (*text) {
         size_t count = SDL_strlen(text);
@@ -116,7 +116,7 @@ static bool pressed(SDL_Renderer *r, const SDL_Event *event, const SDL_FRect *bu
 }
 
 bool askrom_run(SDL_Window *window, Screen *screen, Input *input, Rom *rom, const char *error) {
-    static uint8_t view[VIEW_H][VIEW_W];
+    static Color view[VIEW_H][VIEW_W];
     static WidePicture picture = { .w = VIEW_W };
     static char no_selector[1200];
     SDL_FRect button = { 0 };

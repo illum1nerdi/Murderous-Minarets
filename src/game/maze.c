@@ -157,7 +157,7 @@ bool maze_hole(const Game *g, int x, int y) {
     return false;
 }
 
-void render_entrances(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
+void render_entrances(const Game *g, Color out[VIEW_H][VIEW_W]) {
     if (!change_on(g, CHANGE_HOLES)) return;
     static const uint8_t inset[8] = { 5, 3, 2, 1, 1, 0, 0, 0 }; /* a circle as big as the spot that drops him */
     const unsigned shown = change_on(g, CHANGE_ALL_HOLES) ? ~0u : g->map.entrances;

@@ -18,7 +18,8 @@ enum { STRIDE = 10, SPOT = 4, DOWN = ROOM_SCREENS * SCREEN_ROWS * 8 / SPOT, ACRO
 enum { AFTER = offsetof(Game, room) + sizeof(Room), STATE = sizeof(Game) - AFTER };
 typedef struct { uint8_t bytes[STATE]; } State;
 
-static uint8_t image[16 + ROM_PRG_SIZE + 1], view[VIEW_H][VIEW_W];
+static uint8_t image[16 + ROM_PRG_SIZE + 1];
+static Color view[VIEW_H][VIEW_W];
 static Rom rom;
 static Game g;
 static bool stood[ROOM_COUNT][DOWN][ACROSS];

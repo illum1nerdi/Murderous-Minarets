@@ -9,7 +9,7 @@ static bool local(const Game *g) { return in_dungeon(g) ? change_on(g, CHANGE_DU
 
 bool secondmap_there(const Game *g) { return !ending_fills_view(g) && (local(g) || change_on(g, CHANGE_WORLD_MAP)); }
 
-void render_secondmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
+void render_secondmap(const Game *g, unsigned clock, Color out[VIEW_H][VIEW_W]) {
     if (!local(g)) {
         WorldmapView view;
         worldmap_open(&view, g);

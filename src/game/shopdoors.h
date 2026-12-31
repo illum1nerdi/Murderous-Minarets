@@ -21,4 +21,4 @@ void shop_door_build(Game *game, const Rom *rom);
 bool shop_door_exit(const Game *game, const Rom *rom, Warp *warp);
 
 /* The board, the curtain and the mat, over the room's picture. */
-void render_shop_door(const Game *game, uint8_t out[VIEW_H][VIEW_W]);
+void render_shop_door(const Game *game, Color out[VIEW_H][VIEW_W]);

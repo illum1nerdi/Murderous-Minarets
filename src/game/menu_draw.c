@@ -6,7 +6,7 @@
 
 enum { ROWS = 30 };
 
-void menu_draw_tile(int number, int palette, int x, int y, bool see_through, bool flip_x, bool flip_y, uint8_t out[VIEW_H][VIEW_W]) {
+void menu_draw_tile(int number, int palette, int x, int y, bool see_through, bool flip_x, bool flip_y, Color out[VIEW_H][VIEW_W]) {
     const uint8_t *tile = menu_tile[number];
     for (int row = 0; row < 8; row++)
         for (int col = 0; col < 8; col++) {
@@ -16,7 +16,7 @@ void menu_draw_tile(int number, int palette, int x, int y, bool see_through, boo
         }
 }
 
-void menu_draw_screen(const uint16_t name[], const uint8_t block[], uint8_t out[VIEW_H][VIEW_W]) {
+void menu_draw_screen(const uint16_t name[], const uint8_t block[], Color out[VIEW_H][VIEW_W]) {
     for (int i = 0; i < ROWS * COLS; i++) menu_draw_tile(name[i], block[i], i % COLS * 8, i / COLS * 8, false, false, false, out);
 }
 
@@ -26,17 +26,17 @@ int menu_text_length(const char *text) {
     return n;
 }
 
-void menu_draw_text(const char *text, int count, int col, int row, int font, uint8_t out[VIEW_H][VIEW_W]) {
+void menu_draw_text(const char *text, int count, int col, int row, int font, Color out[VIEW_H][VIEW_W]) {
     for (int i = 0; i < count; i++) menu_draw_tile(menu_font[font][buttons_letter(text[i]) - ' '], GOLD, (col + i) * 8, row * 8, false, false, false, out);
     buttons_draw(text, count, col * 8, row * 8, out);
 }
 
-void menu_draw_words(const char *text, int col, int row, int font, uint8_t out[VIEW_H][VIEW_W]) {
+void menu_draw_words(const char *text, int col, int row, int font, Color out[VIEW_H][VIEW_W]) {
     menu_draw_text(text, menu_text_length(text), col, row, font, out);
 }
 
 /* Ends just before the column. */
-void menu_draw_number(int value, int end, int row, uint8_t out[VIEW_H][VIEW_W]) {
+void menu_draw_number(int value, int end, int row, Color out[VIEW_H][VIEW_W]) {
     do {
         const char digit = (char)('0' + value % 10);
         menu_draw_text(&digit, 1, --end, row, WHITE_TEXT, out);
@@ -44,7 +44,7 @@ void menu_draw_number(int value, int end, int row, uint8_t out[VIEW_H][VIEW_W]) 
 }
 
 /* The explanation, broken between words. */
-void menu_draw_help(const char *text, int row, uint8_t out[VIEW_H][VIEW_W]) {
+void menu_draw_help(const char *text, int row, Color out[VIEW_H][VIEW_W]) {
     while (*text) {
         int count = menu_text_length(text);
         if (count > ITEM_HELP_WIDTH)
@@ -56,7 +56,7 @@ void menu_draw_help(const char *text, int row, uint8_t out[VIEW_H][VIEW_W]) {
     }
 }
 
-void menu_draw_frame(int left, int top, int right, int bottom, bool bright, uint8_t out[VIEW_H][VIEW_W]) {
+void menu_draw_frame(int left, int top, int right, int bottom, bool bright, Color out[VIEW_H][VIEW_W]) {
     enum { BLACK = 0x0F };
     const uint8_t light = menu_palette[GOLD][bright ? 3 : 1], body = menu_palette[GOLD][bright ? 2 : 1];
     for (int y = top; y <= bottom; y++)

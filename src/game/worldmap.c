@@ -82,7 +82,7 @@ WorldmapSpot worldmap_spot(const Map *map, int room, int screen) {
 }
 
 /* Draws a tile with its corner at x, y; lines above the given one are left alone. */
-static void draw_tile(int x, int y, int tile, int palette, int first, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_tile(int x, int y, int tile, int palette, int first, Color out[VIEW_H][VIEW_W]) {
     const uint8_t *colors = &worldmap_palette[palette * 4], *planes = worldmap_tile[tile];
     for (int j = 0; j < 8; j++) {
         if (y + j < first || y + j >= VIEW_H) continue;
@@ -91,7 +91,7 @@ static void draw_tile(int x, int y, int tile, int palette, int first, uint8_t ou
     }
 }
 
-static void draw_cell(int cell, int tile, int scroll, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_cell(int cell, int tile, int scroll, Color out[VIEW_H][VIEW_W]) {
     const int row = cell / 32, col = cell % 32;
     draw_tile(col * 8, row * 8 - scroll + PANEL_H, tile, worldmap_block[row / 2 * 16 + col / 2], PANEL_H, out);
 }
@@ -103,19 +103,19 @@ static int letter(char c) {
     return c == '\'' ? 1 : c == '-' ? 2 : 0;
 }
 
-void worldmap_text(const char *text, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+void worldmap_text(const char *text, int x, int y, Color out[VIEW_H][VIEW_W]) {
     int count = 0;
     for (; text[count]; count++) draw_tile(x + count * 8, y, letter(buttons_letter(text[count])), PANEL_PALETTE, 0, out);
     buttons_draw(text, count, x, y, out);
 }
 
-static void draw_name(const char *name, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_name(const char *name, Color out[VIEW_H][VIEW_W]) {
     int length = 0;
     while (name[length] && length < NAME_MAX) length++;
     for (int i = 0; i < length; i++) draw_tile((16 - length / 2 + i) * 8, TABS_H + NAME_ROW * 8, letter(name[i]), PANEL_PALETTE, 0, out);
 }
 
-static void draw_sprite(const char art[16][17], const uint8_t colors[4], WorldmapSpot at, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_sprite(const char art[16][17], const uint8_t colors[4], WorldmapSpot at, Color out[VIEW_H][VIEW_W]) {
     for (int y = 0; y < 16; y++) {
         for (int x = 0; x < 16; x++) {
             const char c = art[y][x];
@@ -170,7 +170,7 @@ const char *worldmap_area(const Game *g) {
     return area_name[area];
 }
 
-void render_worldmap(const Game *g, const WorldmapView *view, uint8_t out[VIEW_H][VIEW_W]) {
+void render_worldmap(const Game *g, const WorldmapView *view, Color out[VIEW_H][VIEW_W]) {
     for (int cell = 0; cell < WORLDMAP_ROWS * 32; cell++) draw_cell(cell, worldmap_name[cell], view->scroll, out);
     for (int i = 0; i < worldmap_patch_count; i++) {
         const WorldmapPatch *patch = &worldmap_patch[i];

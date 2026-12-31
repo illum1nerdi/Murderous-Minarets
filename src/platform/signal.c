@@ -47,6 +47,20 @@ static void prepare_flat(void) {
         }
 }
 
+/* The same for the other colors, whose parts add up: from red, green and blue. This undoes mix. */
+static float part[3][32][3];
+
+static void prepare_rich(void) {
+    static const float from[3][3] = { { 0.2990f, 0.5959f, 0.2115f }, { 0.5870f, -0.2746f, -0.5227f }, { 0.1140f, -0.3213f, 0.3112f } };
+    for (int k = 0; k < 3; k++)
+        for (int v = 0; v < 32; v++)
+            for (int i = 0; i < 3; i++) part[k][v][i] = from[k][i] * (float)(v << 3 | v >> 2) / 255;
+}
+
+static void rich_parts(Color c, float out[3]) {
+    for (int i = 0; i < 3; i++) out[i] = part[0][c >> 10 & 31][i] + part[1][c >> 5 & 31][i] + part[2][c & 31][i];
+}
+
 static uint32_t channel(float v) {
     return v <= 0 ? 0 : v >= 1 ? 255 : (uint32_t)(v * 255 + 0.5f);
 }
@@ -56,12 +70,15 @@ static uint32_t mix(float l, float i, float q) {
 }
 
 /* Red, green and blue each have a wire, so nothing is lost. */
-static void decode_rgb(const uint8_t *view, int stride, int w, uint32_t *out, int pitch) {
+static void decode_rgb(const Color *view, int stride, int w, uint32_t *out, int pitch) {
     uint32_t color[64];
     for (int i = 0; i < 64; i++) color[i] = mix(flat[i][0], flat[i][1], flat[i][2]);
     for (int y = 0; y < VIEW_H; y++) {
         uint32_t *row = (uint32_t *)((uint8_t *)out + y * pitch);
-        for (int x = 0; x < w * SIGNAL_DOTS; x++) row[x] = color[view[y * stride + x / SIGNAL_DOTS] & 63];
+        for (int x = 0; x < w * SIGNAL_DOTS; x++) {
+            const Color c = view[y * stride + x / SIGNAL_DOTS];
+            row[x] = c & COLOR_RICH ? 0xFF000000u | color_rgb(c) : color[c & 63];
+        }
     }
 }
 
@@ -72,10 +89,11 @@ static float noise(uint32_t *seed) { /* -1 to 1 */
     return (float)(int32_t)*seed / 2147483648.0f;
 }
 
-void signal_decode(const uint8_t *view, int stride, int w, SignalQuality quality, unsigned tick, uint32_t *out, int pitch) {
+void signal_decode(const Color *view, int stride, int w, SignalQuality quality, unsigned tick, uint32_t *out, int pitch) {
     if (carrier_i[0] == 0) {
         prepare();
         prepare_flat();
+        prepare_rich();
     }
     if (quality == SIGNAL_RGB) {
         decode_rgb(view, stride, w, out, pitch);
@@ -89,14 +107,23 @@ void signal_decode(const uint8_t *view, int stride, int w, SignalQuality quality
     for (int y = 0; y < VIEW_H; y++) {
         /* Running totals, so that any filter width costs two lookups. */
         static float sum_y[LINE_MOST + MARGIN * 2 + 1], sum_i[LINE_MOST + MARGIN * 2 + 1], sum_q[LINE_MOST + MARGIN * 2 + 1];
-        const uint8_t *line = view + y * stride;
+        const Color *line = view + y * stride;
         float total_y = 0, total_i = 0, total_q = 0;
         int phase = (int)((unsigned)y * 4 + (tick & 1) * 4) % PER_TURN;
         const int waver = antenna ? (int)(noise(&seed) * 3) : 0;
+        static float dot[WIDE_MOST][3], turn[WIDE_MOST][PER_TURN]; /* of this line */
+        for (int x = 0; x < w; x++) {
+            const Color c = line[x];
+            if (c & COLOR_RICH) rich_parts(c, dot[x]);
+            else SDL_memcpy(dot[x], flat[c & 63], sizeof dot[x]);
+            if (apart) continue;
+            if (!(c & COLOR_RICH)) SDL_memcpy(turn[x], wave[c & 63], sizeof turn[x]);
+            else for (int p = 0; p < PER_TURN; p++) turn[x][p] = dot[x][0] + dot[x][1] * carrier_i[p] + dot[x][2] * carrier_q[p];
+        }
         for (int s = 0; s < w * PER_PIXEL + MARGIN * 2; s++) {
             const int x = SDL_clamp((s + waver - MARGIN) >> 3, 0, w - 1);
             if (apart) {
-                const float *c = flat[line[x] & 63];
+                const float *c = dot[x];
                 sum_y[s] = total_y;
                 sum_i[s] = total_i;
                 sum_q[s] = total_q;
@@ -105,10 +132,10 @@ void signal_decode(const uint8_t *view, int stride, int w, SignalQuality quality
                 total_q += c[2] / 2;
                 continue;
             }
-            float v = wave[line[x] & 63][phase];
+            float v = turn[x][phase];
             if (antenna) {
                 const int late = SDL_clamp((s + waver - MARGIN - ECHO_LATE) >> 3, 0, w - 1);
-                v = v * (1 - ECHO) + wave[line[late] & 63][phase] * ECHO + noise(&seed) * SNOW;
+                v = v * (1 - ECHO) + turn[late][phase] * ECHO + noise(&seed) * SNOW;
             }
             sum_y[s] = total_y;
             sum_i[s] = total_i;

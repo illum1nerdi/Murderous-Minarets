@@ -2,10 +2,12 @@
 #include <SDL3/SDL_main.h>
 
 #include "debug/console.h"
+#include "game/art.h"
 #include "game/buttons.h"
 #include "game/ending.h"
 #include "game/minimap.h"
 #include "game/pause.h"
+#include "game/rich_art.h"
 #include "game/savemenu.h"
 #include "game/secondmap.h"
 #include "game/status.h"
@@ -42,7 +44,7 @@ static const double STEP_SECONDS = 1.0 / 60.0988;
 
 static Rom rom;
 static Game game;
-static uint8_t view[VIEW_H][VIEW_W];
+static Color view[VIEW_H][VIEW_W];
 static WidePicture picture; /* what the window shows */
 
 /* The pause screen, and the picture and window as they are now. */
@@ -418,10 +420,18 @@ static void option_changed(SDL_Window *window, Option option) {
     default: {
         const Modern modern = (Modern)(MODERN_GRAPHICS + option - OPTION_GRAPHICS);
         settings.modern[modern] = modern_state(&game, modern) == MODERN_ON;
+        if (option == OPTION_GRAPHICS) settings.sixteen = graphics_look(&game) == GRAPHICS_16BIT;
         break;
     }
     }
     settings_store(&settings);
+}
+
+/* F9: the drawings alone, from the original's to the 8-bit ones and on to the 16-bit ones. */
+static void step_graphics(void) {
+    const bool all = art_rich(&game);
+    change_set(&game, CHANGE_SIXTEEN, game.new_art && !all);
+    change_set(&game, CHANGE_GRAPHICS, !all);
 }
 
 /* Where in the picture a finger tapped. False beside it. */
@@ -443,7 +453,7 @@ static void tap_pause(const Screen *screen) {
  * for the taking, but on another, such as a television, he may be playing the game itself.
  * False if the map isn't there. */
 static bool show_second(unsigned clock) {
-    static uint8_t map[VIEW_H][VIEW_W];
+    static Color map[VIEW_H][VIEW_W];
     const SecondKind kind = second_there();
     display.second = kind != SECOND_NONE;
     display.second_map = settings.second == SECOND_MAP_USUAL ? kind == SECOND_BUILT_IN : settings.second == SECOND_MAP_ON;
@@ -453,7 +463,8 @@ static bool show_second(unsigned clock) {
     }
     const bool there = !title.open && secondmap_there(&game);
     if (there) render_secondmap(&game, clock, map);
-    else SDL_memset(map, 0x0F, sizeof map); /* dark, so that what lies behind it doesn't come and go */
+    else color_fill(map[0], COLOR_BLACK, VIEW_H * VIEW_W); /* dark, so that what lies behind it doesn't come and go */
+    if (art_rich(&game)) rich_rest(map[0], VIEW_H * VIEW_W);
     second_show(map, SECONDMAP_TOP);
     return there;
 }
@@ -798,6 +809,7 @@ int main(int argc, char **argv) {
     game.seed = (uint32_t)SDL_GetPerformanceCounter() | 1;
     change_defaults(&game);
     for (int i = 0; i < MODERN_COUNT; i++) modern_set(&game, (Modern)i, settings.modern[i]);
+    change_set(&game, CHANGE_SIXTEEN, settings.sixteen && settings.modern[MODERN_GRAPHICS]);
     if (old_art) change_set(&game, CHANGE_GRAPHICS, false);
     change_set(&game, CHANGE_CRT, settings.crt && !no_crt);
     change_set(&game, CHANGE_WIDE, settings.wide);
@@ -844,7 +856,7 @@ int main(int argc, char **argv) {
             if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
                 const bool alt_enter = event.key.scancode == SDL_SCANCODE_RETURN && (event.key.mod & SDL_KMOD_ALT);
                 if (event.key.scancode == SDL_SCANCODE_ESCAPE) running = false;
-                if (event.key.scancode == SDL_SCANCODE_F9) change_set(&game, CHANGE_GRAPHICS, !change_on(&game, CHANGE_GRAPHICS));
+                if (event.key.scancode == SDL_SCANCODE_F9) step_graphics();
                 if (event.key.scancode == SDL_SCANCODE_F10) {
                     option_change(&display, &game, OPTION_CRT, 1);
                     option_changed(window, OPTION_CRT);
@@ -957,7 +969,7 @@ int main(int argc, char **argv) {
         show_buttons(&input);
         const bool map_away = show_second(steps);
         if (title.open) {
-            if (load_open) render_savemenu(&load_menu, &rom, true, view);
+            if (load_open) render_savemenu(&load_menu, &rom, true, art_rich(&game), view);
             else render_title(&title, &game, &rom, view);
             if (update_box.open) render_updatebox(&update_box, view);
             wide_center(view, &picture);
@@ -967,6 +979,8 @@ int main(int argc, char **argv) {
         } else {
             draw_play(&screen, !map_away);
         }
+        if (art_rich(&game))
+            for (int y = 0; y < VIEW_H; y++) rich_rest(picture.dot[y], picture.w);
         screen_draw(&screen, &picture, steps, paused && !pause.open ? 0.44f : 1.0f);
         if (console.open) {
             SDL_Rect within = screen.within;

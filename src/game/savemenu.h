@@ -36,4 +36,4 @@ SaveMenuAsk savemenu_step(SaveMenu *menu, Game *game, uint8_t buttons);
 void savemenu_answer(SaveMenu *menu, Game *game, bool done, const SaveSlot slot[SAVE_SLOTS]);
 
 /* active: the highlight is here, not on the buttons above. */
-void render_savemenu(const SaveMenu *menu, const Rom *rom, bool active, uint8_t out[VIEW_H][VIEW_W]);
+void render_savemenu(const SaveMenu *menu, const Rom *rom, bool active, bool rich, Color out[VIEW_H][VIEW_W]);

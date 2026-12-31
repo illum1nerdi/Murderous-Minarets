@@ -27,6 +27,6 @@ void screen_close(Screen *screen);
 /* How wide a picture fills the room it has now, from VIEW_W to WIDE_MOST. */
 int screen_wide(const Screen *screen);
 
-/* Draws a picture of NES color numbers. The tick picks the color carrier's phase,
+/* Draws a picture. The tick picks the color carrier's phase,
  * which shifts from one picture to the next. Brightness runs from 0 to 1. */
 void screen_draw(Screen *screen, const WidePicture *picture, unsigned tick, float brightness);

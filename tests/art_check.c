@@ -11,16 +11,16 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { RUNS = 2, STEPS = 1200, LINKS = 0x55, TOPS_FROM = 0x0F, TOWERS = 7, DUNGEONS = 10, CELLS = 16, PLACES = LINKS + TOWERS + DUNGEONS * CELLS, NONE = 0xFF, PICTURES = 18, BOTTOMS = 0x9363, TOPS = 0x9375 };
+enum { RUNS = 2, STEPS = 1200, LINKS = 0x55, TOPS_FROM = 0x0F, TOWERS = 7, DUNGEONS = 10, CELLS = 16, PLACES = LINKS + TOWERS + DUNGEONS * CELLS, NONE = 0x7FFF, PICTURES = 18, BOTTOMS = 0x9363, TOPS = 0x9375 };
 
 static uint8_t image[16 + ROM_PRG_SIZE + 1];
 static Rom rom;
 static Game plain, fancy;
-static uint8_t view_plain[VIEW_H][VIEW_W], view_fancy[VIEW_H][VIEW_W], him[VIEW_H][VIEW_W];
+static Color view_plain[VIEW_H][VIEW_W], view_fancy[VIEW_H][VIEW_W], him[VIEW_H][VIEW_W];
 
 static int prince_differs(const Game *g) {
     int bad = 0;
-    memset(him, NONE, sizeof him);
+    color_fill(him[0], NONE, VIEW_H * VIEW_W);
     art_prince(g, &rom, 0, him);
     for (int y = 0; y < VIEW_H; y++)
         for (int x = 0; x < VIEW_W; x++) {
@@ -40,7 +40,7 @@ static int enemies_differ(const Game *g, long *painted) {
     for (int i = 0; i < ENEMY_MAX; i++) {
         const Enemy *e = &g->enemy[i];
         if (!e->built || e->hidden) continue;
-        memset(him, NONE, sizeof him);
+        color_fill(him[0], NONE, VIEW_H * VIEW_W);
         if (!art_creature(g, &rom, e, him)) {
             if (e->type < KIND_BELL) plain_kind[e->type]++;
             continue;
@@ -68,6 +68,7 @@ static Warp place(int i) {
 static void write_prince(const char *path) {
     FILE *f = fopen(path, "wb");
     if (!f) return;
+    fancy.sixteen = false;
     game_start(&fancy, &rom);
     for (int n = 0; n < PICTURES * 2; n++) {
         const int i = n / 2;
@@ -105,6 +106,7 @@ int main(int argc, char **argv) {
             plain.seed = (uint32_t)(from * RUNS + run + 1);
             fancy = plain;
             fancy.new_art = true;
+            fancy.sixteen = run & 1; /* also in 16-bit colors */
             game_start(&plain, &rom);
             game_start(&fancy, &rom);
             game_enter(&plain, &rom, warp);
@@ -124,9 +126,9 @@ int main(int argc, char **argv) {
                     differ += memcmp(view_plain, view_fancy, sizeof view_plain) != 0;
                 }
                 if (!fancy.new_art) rules++;
-                plain.new_art = true; /* the switch itself is the only thing that may differ */
+                plain.new_art = true, plain.sixteen = fancy.sixteen; /* the switch itself is the only thing that may differ */
                 rules += memcmp(&plain, &fancy, sizeof plain) != 0;
-                plain.new_art = false;
+                plain.new_art = plain.sixteen = false;
             }
         }
     }

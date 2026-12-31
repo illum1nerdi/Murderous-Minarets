@@ -35,7 +35,7 @@ enum { SIGNS = 7 };
 void buttons_show(ButtonStyle style, bool known, const ButtonFace face[SIGNS]);
 
 /* One as it is drawn for a controller or, with key, a keyboard, whichever he uses. */
-void button_draw_face(const ButtonFace *face, bool key, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+void button_draw_face(const ButtonFace *face, bool key, int x, int y, Color out[VIEW_H][VIEW_W]);
 
 /* Whether the style is no guess, so that Start can go by its sign. Never on glass, which has none. */
 bool buttons_known(void);
@@ -51,4 +51,4 @@ char buttons_letter(char c);
 /* The signs among the first count letters of a text, once those are drawn. Each is 11x11,
  * a little larger than its letter of 8x8, whose corner is at x, y for the first one. */
 enum { BUTTON_ART = 11 };
-void buttons_draw(const char *text, int count, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+void buttons_draw(const char *text, int count, int x, int y, Color out[VIEW_H][VIEW_W]);

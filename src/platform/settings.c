@@ -48,6 +48,7 @@ static void read_line(Settings *s, const char *name, const char *value) {
     if (SDL_strcasecmp(name, "crt") == 0) read_switch(value, &s->crt);
     if (SDL_strcasecmp(name, "picture") == 0) s->wide = SDL_strcasecmp(value, "original") != 0;
     if (SDL_strcasecmp(name, "fullscreen") == 0) read_switch(value, &s->fullscreen);
+    if (SDL_strcasecmp(name, "16-bit colors") == 0) read_switch(value, &s->sixteen);
     if (SDL_strcasecmp(name, "updates") == 0) read_switch(value, &s->updates);
     if (SDL_strcasecmp(name, "second screen") == 0) {
         if (SDL_strcasecmp(value, "on") == 0) s->second = SECOND_MAP_ON;
@@ -109,7 +110,7 @@ void settings_store(const Settings *s) {
                  s->second == SECOND_MAP_USUAL ? "" : s->second == SECOND_MAP_ON ? "second screen=on\n" : "second screen=off\n");
 #undef WORD
     const size_t at = SDL_strlen(text);
-    SDL_snprintf(text + at, sizeof text - at, "controller=%s\n", PADS[s->pad]);
+    SDL_snprintf(text + at, sizeof text - at, "16-bit colors=%s\ncontroller=%s\n", s->sixteen ? "on" : "off", PADS[s->pad]);
     write_controls(&s->controls, text, sizeof text);
     char *path = file_path();
     if (!path || !replace_file(path, text, SDL_strlen(text))) SDL_Log("The options could not be kept: %s", SDL_GetError());

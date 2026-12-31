@@ -177,7 +177,7 @@ bool bells_hold(Game *g, const Rom *rom) {
     }
 }
 
-void render_burning(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+void render_burning(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     enum { FLAMES = 4, APART = 8 };
     if (g->bell_scene != BELL_BURNS) return;
     const Enemy *top = &g->enemy[FLAME_TOP];

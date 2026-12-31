@@ -55,12 +55,12 @@ UpdateBoxAsk updatebox_tap(UpdateBox *b, int x, int y) {
 
 /* ---- the picture ---- */
 
-static void middle(const char *text, int row, int font, uint8_t out[VIEW_H][VIEW_W]) {
+static void middle(const char *text, int row, int font, Color out[VIEW_H][VIEW_W]) {
     menu_draw_words(text, (COLS - menu_text_length(text)) / 2, row, font, out);
 }
 
 /* Broken between words. */
-static void words(const char *text, int row, uint8_t out[VIEW_H][VIEW_W]) {
+static void words(const char *text, int row, Color out[VIEW_H][VIEW_W]) {
     while (*text) {
         int count = menu_text_length(text);
         if (count > WIDTH)
@@ -71,12 +71,12 @@ static void words(const char *text, int row, uint8_t out[VIEW_H][VIEW_W]) {
     }
 }
 
-static void answer(const char *text, int col, bool here, uint8_t out[VIEW_H][VIEW_W]) {
+static void answer(const char *text, int col, bool here, Color out[VIEW_H][VIEW_W]) {
     if (here) menu_draw_words(">", col - 2, ANSWER_ROW, GOLD_TEXT, out);
     menu_draw_words(text, col, ANSWER_ROW, here ? GOLD_TEXT : DIM_TEXT, out);
 }
 
-static void draw_bar(int percent, int row, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_bar(int percent, int row, Color out[VIEW_H][VIEW_W]) {
     enum { LEFT = TEXT * TILE_SIZE, W = WIDTH * TILE_SIZE };
     for (int y = 0; y < TILE_SIZE; y++)
         for (int x = 0; x < W; x++) {
@@ -85,7 +85,7 @@ static void draw_bar(int percent, int row, uint8_t out[VIEW_H][VIEW_W]) {
         }
 }
 
-void render_updatebox(const UpdateBox *b, uint8_t out[VIEW_H][VIEW_W]) {
+void render_updatebox(const UpdateBox *b, Color out[VIEW_H][VIEW_W]) {
     char text[40];
     menu_draw_frame(LEFT_COL * TILE_SIZE, TOP_ROW * TILE_SIZE - 4, RIGHT_COL * TILE_SIZE + 7, BOTTOM_ROW * TILE_SIZE + 3, true, out);
     switch (b->page) {

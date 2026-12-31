@@ -14,6 +14,7 @@
 #include "game/treasures.h"
 #include "game/status.h"
 #include "game/world.h"
+#include "view.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -32,7 +33,7 @@ static void check(bool ok, const char *what) {
 }
 
 static void shoot(const char *name, int number) {
-    static uint8_t view[VIEW_H][VIEW_W];
+    static Color view[VIEW_H][VIEW_W];
     char path[600];
     if (!folder) return;
     snprintf(path, sizeof path, "%s/%s%d.raw", folder, name, number);
@@ -40,7 +41,7 @@ static void shoot(const char *name, int number) {
     if (!f) return;
     render_game(&g, &rom, view);
     render_status(&g, view);
-    fwrite(view, 1, sizeof view, f);
+    write_view(view[0], VIEW_H * VIEW_W, f);
     fclose(f);
 }
 

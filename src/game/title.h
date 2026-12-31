@@ -36,7 +36,7 @@ bool title_tap(Title *title, const Game *game, int x, int y);
 bool title_checks(const Title *title, const Game *game);
 bool title_tap_version(const Title *title, const Game *game, int x, int y);
 
-void render_title(const Title *title, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
+void render_title(const Title *title, const Game *game, const Rom *rom, Color out[VIEW_H][VIEW_W]);
 
 /* Only the towers and the moving water, which need no ROM. */
-void render_title_scene(unsigned clock, uint8_t out[VIEW_H][VIEW_W]);
+void render_title_scene(unsigned clock, Color out[VIEW_H][VIEW_W]);

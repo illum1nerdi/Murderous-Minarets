@@ -17,4 +17,4 @@ void maze_enter(Game *game, const Rom *rom, Warp warp);
 /* Whether this place in the picture is on a hole that leads to a dungeon, shown or not. */
 bool maze_hole(const Game *game, int x, int y);
 
-void render_entrances(const Game *game, uint8_t out[VIEW_H][VIEW_W]);
+void render_entrances(const Game *game, Color out[VIEW_H][VIEW_W]);

@@ -8,6 +8,7 @@
 #include "game/scenery.h"
 #include "game/shopdoors.h"
 #include "game/world.h"
+#include "view.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -40,7 +41,7 @@ static int bad_tiles(int screens, int frame) {
     memset(palettes, FREE, sizeof palettes);
     for (int want = 3; want >= 0; want--)
         for (int s = 0; s < screens; s++) {
-            const SceneryScreen *view = scenery_screen(&room, s, (uint8_t)(frame * 8));
+            const SceneryScreen *view = scenery_screen(&room, s, (uint8_t)(frame * 8), false);
             for (int t = 0; t < TILES; t++) {
                 uint8_t colors[64];
                 int count = 0;
@@ -55,6 +56,16 @@ static int bad_tiles(int screens, int frame) {
     return bad;
 }
 
+/* How many dots of the 16-bit picture have no color of their own. */
+static int plain_dots(int screens, int frame) {
+    int bad = 0;
+    for (int s = 0; s < screens; s++) {
+        const SceneryScreen *view = scenery_screen(&room, s, (uint8_t)(frame * 8), true);
+        for (int i = 0; i < SCREEN_ROWS * 8 * VIEW_W; i++) bad += !((*view)[i / VIEW_W][i % VIEW_W] & COLOR_RICH);
+    }
+    return bad;
+}
+
 static FILE *out;
 
 /* Looks at every moment of the room that is loaded. */
@@ -62,12 +73,13 @@ static int check(Warp warp, int screens) {
     static const SceneryScreen none;
     int bad = 0;
     for (int frame = 0; frame < FRAMES; frame++) {
-        const int wrong = bad_tiles(screens, frame);
+        const int wrong = bad_tiles(screens, frame), plain = plain_dots(screens, frame);
+        if (plain) printf("\nRoom %02X, screen %02X, frame %d: %d dots have no 16-bit color\n", warp.room, warp.fixed_screen, frame, plain);
         if (wrong) printf("\nRoom %02X, screen %02X, frame %d: %d tiles have too many colors\n", warp.room, warp.fixed_screen, frame, wrong);
-        bad += wrong;
+        bad += wrong + plain;
         if (!out) continue;
         if (!frame) fputc(warp.room, out), fputc(warp.mode, out), fputc(warp.fixed_screen, out);
-        for (int s = 0; s < ROOM_SCREENS; s++) fwrite(s < screens ? scenery_screen(&room, s, (uint8_t)(frame * 8)) : &none, 1, sizeof none, out);
+        for (int s = 0; s < ROOM_SCREENS; s++) write_view((s < screens ? *scenery_screen(&room, s, (uint8_t)(frame * 8), false) : none)[0], SCREEN_ROWS * 8 * VIEW_W, out);
     }
     return bad;
 }
@@ -91,7 +103,7 @@ int main(int argc, char **argv) {
         if (warp.room >= ROOM_COUNT || seen[warp.room] || warp.room == ROOM_MAZE) continue;
         seen[warp.room] = true;
         room_load(&room, &rom, warp.room, warp.mode, warp.fixed_screen);
-        if (!scenery_screen(&room, 0, 0)) {
+        if (!scenery_screen(&room, 0, 0, false)) {
             printf(" %02X", warp.room);
             continue;
         }

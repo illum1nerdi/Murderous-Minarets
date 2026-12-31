@@ -42,4 +42,4 @@ UpdateBoxAsk updatebox_step(UpdateBox *box, Game *game, uint8_t buttons);
 UpdateBoxAsk updatebox_tap(UpdateBox *box, int x, int y);
 
 /* Over what is there. */
-void render_updatebox(const UpdateBox *box, uint8_t out[VIEW_H][VIEW_W]);
+void render_updatebox(const UpdateBox *box, Color out[VIEW_H][VIEW_W]);
