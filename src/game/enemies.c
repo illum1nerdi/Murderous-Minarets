@@ -77,17 +77,22 @@ static void ready_shot(Game *g) {
     shot->damage = SHOT_DAMAGE;
 }
 
-/* The first dungeons are easier: how much of its health an enemy has there, in 60ths. In the
- * first two it also dies from two blows of the first sword at the latest, or three if it is
- * tall or the worm. (A blow kills only if it is stronger than the health that is left.) */
+/* The first dungeons are easier. In the first two an enemy dies from two blows of the Short
+ * Sword or one of the Normal Sword, a tall one or the worm from five or three. (A blow kills
+ * only if it is stronger than the health that is left.) After them it has a part of its health. */
 static uint8_t maze_health(const Game *g, const Rom *rom, int kind) {
-    enum { FULL = 60, EASIEST = 2, BLOWS = 2, BLOWS_TOUGH = 3 };
-    static const uint8_t left[DUNGEON_COUNT] = { 21, 21, 40, 40, 45, 45, FULL, FULL, FULL, FULL };
-    const int full = rom_byte(rom, BANK_KINDS, KIND_HP + (unsigned)kind);
-    if (!change_on(g, CHANGE_WEAKER)) return (uint8_t)full;
-    const int health = full * left[g->map.dungeon] / FULL;
-    const int most = (is_twin(kind) || kind == KIND_WORM ? BLOWS_TOUGH : BLOWS) * sword_strength(rom, 0) - 1;
-    return (uint8_t)(g->map.dungeon < EASIEST && health > most ? most : health);
+    enum { EASIEST = 2, FULL = 12 };
+    static const uint8_t left[DUNGEON_COUNT] = { FULL, FULL, 8, 8, 9, 9, FULL, FULL, FULL, FULL };
+    static const uint8_t blows[2][2] = { { 2, 1 }, { 5, 3 } }; /* small and tough ones, with each sword */
+    int health = rom_byte(rom, BANK_KINDS, KIND_HP + (unsigned)kind);
+    if (!change_on(g, CHANGE_WEAKER)) return (uint8_t)health;
+    health = health * left[g->map.dungeon] / FULL;
+    const bool tough = is_twin(kind) || kind == KIND_WORM;
+    for (int sword = 0; sword < 2 && g->map.dungeon < EASIEST; sword++) {
+        const int most = blows[tough][sword] * sword_strength(rom, sword) - 1;
+        if (health > most) health = most;
+    }
+    return (uint8_t)health;
 }
 
 static void enter_maze_enemy(Game *g, const Rom *rom, int i, int type, int kind, Spot at) {
