@@ -1,8 +1,10 @@
 #include "secondmap.h"
 
 #include "areamap.h"
+#include "art.h"
 #include "dungeonmap.h"
 #include "ending.h"
+#include "rich_page.h"
 #include "worldmap.h"
 
 static bool local(const Game *g) { return in_dungeon(g) ? change_on(g, CHANGE_DUNGEON_MAP) : areamap_there(g); }
@@ -24,4 +26,5 @@ void render_secondmap(const Game *g, unsigned clock, Color out[VIEW_H][VIEW_W]) 
     } else {
         render_areamap(g, clock, out);
     }
+    if (art_rich(g)) rich_page(out[0], VIEW_W, VIEW_H, VIEW_W, RICH_WEAVE);
 }

@@ -353,10 +353,14 @@ The Graphics option's third value paints the new art once more with the 32768 co
   (`matter_of`). A new piece of furniture needs its line there, or it gets the colors of its palette.
 - `src/game/rich_art.c` paints the figures, items and windows, with 15 colors each at most, and keeps the pictures.
 - The rooms may use more colors at once than the real console could show.
-- What has no painter of its own, such as the title, the menus, the maps and the king, keeps its drawing and gets each color
-  replaced by a similar one at the very end (`rich_rest`, by the table in `color_enriched`).
-- Painting a large room takes about 45 ms on a PC, once when he comes in. After that only what moves is painted.
-- `build/art_check` also plays with these colors, and `build/scenery_check` looks for dots without one.
+- `src/game/rich_page.c` repaints whole pages after they are drawn in NES colors: black areas become panels with shaded blue, or what
+  lies behind the windows, and frames, letters and buttons get a shine and a shadow. A new page calls `rich_page` when it is done.
+- `src/game/rich_scene.c` paints the large pictures anew: the title with its lake, also at the sides of a wide screen, the merchant's
+  wall and counter, and the world map. They follow the shapes of `tools/art/title.py`, `menus.py` and `worldmap.py`, so a change there may need one here.
+- The king and the prince of the ending, its falling fires and the story's items go through `rich_thing`.
+- Whatever still has an NES color at the very end gets a similar one (`rich_rest`, by the table in `color_enriched`).
+- Painting a large room takes about 45 ms on a PC, once when he comes in, and the title about 60 ms, once. After that only what moves is painted.
+- `build/art_check` also plays with these colors, and `build/scenery_check` and `build/pause_check` look for dots without one.
 
 ## Map
 

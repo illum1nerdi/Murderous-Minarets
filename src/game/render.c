@@ -6,7 +6,9 @@
 #include "ending.h"
 #include "ending_art.h"
 #include "finds.h"
+#include "item_art.h"
 #include "maze.h"
+#include "rich_art.h"
 #include "scenery.h"
 #include "shopdoors.h"
 #include "world.h"
@@ -49,14 +51,28 @@ static void sprite_16x16(const Room *room, const Rom *rom, int number, int blink
     sprite_8x16(room, rom_byte(rom, 0, TILE_RIGHT + number), rom_byte(rom, 0, FLAGS_RIGHT + number) + (blink & 3), x + 8, y, out);
 }
 
-void render_sprite(const Room *room, const Rom *rom, int number, int x, int y, Color out[VIEW_H][VIEW_W]) {
-    sprite_16x16(room, rom, number, 0, x, y, out);
-}
 
 int sprite_color(const Room *room, const Rom *rom, int number, int x, int y) {
     const int flags = rom_byte(rom, 0, (unsigned)((x >= 8 ? FLAGS_RIGHT : FLAGS_LEFT) + number)), c = sprite_pixel(room, rom, number, x, y);
     return c ? room->palette[16 + (flags & 3) * 4 + c] : -1;
 }
+
+/* One without a new picture, shaded in the 16-bit graphics. */
+static void draw_sprite(const Game *g, const Rom *rom, int number, int blink, int left, int top, Color out[VIEW_H][VIEW_W]) {
+    enum { SIZE = 16 };
+    if (!art_rich(g)) {
+        sprite_16x16(&g->room, rom, number, blink, left, top, out);
+        return;
+    }
+    uint8_t dots[SIZE * SIZE];
+    for (int i = 0; i < SIZE * SIZE; i++) {
+        const int c = sprite_color(&g->room, rom, number, i % SIZE, i / SIZE);
+        dots[i] = c < 0 ? ART_CLEAR : (uint8_t)(c & 63);
+    }
+    rich_draw(rich_thing(dots, SIZE, SIZE, SIZE, RICH_THING), blink, left, top, out);
+}
+
+void render_sprite(const Game *g, const Rom *rom, int number, int x, int y, Color out[VIEW_H][VIEW_W]) { draw_sprite(g, rom, number, 0, x, y, out); }
 
 /* In the original the Fire Magic burns in the last row and the last column of a dungeon. */
 static void draw_fires(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
@@ -139,13 +155,13 @@ static void render_behind(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_
         if (g->new_art && change_on(g, CHANGE_ENEMIES) && art_enemy(g, rom, e, out)) continue;
         const int hearts = e->slain ? drop_hearts(e->drop) : 0;
         for (int k = 0; k < hearts; k++)
-            sprite_16x16(room, rom, e->frame, 0, e->view_x + heart_places[hearts - 1][k].x, e->view_y + heart_places[hearts - 1][k].y, out);
-        if (!hearts) sprite_16x16(room, rom, e->frame, e->stun, e->view_x, e->view_y, out);
+            draw_sprite(g, rom, e->frame, 0, e->view_x + heart_places[hearts - 1][k].x, e->view_y + heart_places[hearts - 1][k].y, out);
+        if (!hearts) draw_sprite(g, rom, e->frame, e->stun, e->view_x, e->view_y, out);
     }
     for (int i = 0; i < SHOWER_MOST; i++) {
         const Coin *c = &g->coin[i];
         if (!c->value) continue;
-        if (!g->new_art && c->value < FIRST_DEAR_COIN) render_sprite(room, rom, c->value == coin_value[0] ? 0x89 : 0x88, c->x, c->y, out);
+        if (!g->new_art && c->value < FIRST_DEAR_COIN) render_sprite(g, rom, c->value == coin_value[0] ? 0x89 : 0x88, c->x, c->y, out);
         else art_coin(g, c->value, c->x, c->y, out);
     }
     render_burning(g, rom, out);

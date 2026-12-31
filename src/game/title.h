@@ -36,6 +36,9 @@ bool title_tap(Title *title, const Game *game, int x, int y);
 bool title_checks(const Title *title, const Game *game);
 bool title_tap_version(const Title *title, const Game *game, int x, int y);
 
+/* What goes on beside it in a wide picture. */
+void render_title_beside(const Title *title, const Game *game, WidePicture *picture);
+
 void render_title(const Title *title, const Game *game, const Rom *rom, Color out[VIEW_H][VIEW_W]);
 
 /* Only the towers and the moving water, which need no ROM. */

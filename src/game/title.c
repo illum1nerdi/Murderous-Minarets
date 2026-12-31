@@ -5,6 +5,7 @@
 #include "ending_art.h"
 #include "menu_art.h"
 #include "menu_draw.h"
+#include "rich_page.h"
 #include "title_art.h"
 
 #include <string.h>
@@ -263,6 +264,17 @@ static void paint_logo(const Rom *rom, const Logo logo, Picture out) {
             }
 }
 
+static void paint_rich_logo(const Rom *rom, const Logo logo, Picture out) {
+    static Logo part;
+    const bool japan = rom->release == ROM_JAPAN;
+    const int up = japan ? 18 : 10, face = japan ? RING : FACE;
+    memset(part, NOTHING, sizeof part);
+    for (int y = up; y < VIEW_H; y++)
+        for (int x = 0; x < VIEW_W; x++)
+            if (!is_tm(rom, x, y)) part[y - up][x] = logo[y][x] == RIM ? RIM : logo[y][x] == face ? FACE : NOTHING;
+    rich_logo(part, out);
+}
+
 /* He stands on the near shore and looks across. */
 static void paint_prince(const Game *g, const Rom *rom, Picture out) {
     enum { LEFT = 36, FEET = 188, HEAD_AWAY = 0x3B, LEGS_AWAY = 0x2B };
@@ -291,8 +303,13 @@ static void push_start(const Rom *rom, Picture out) {
 
 static void paint_new(const Title *t, const Game *g, const Rom *rom, const Logo logo, Picture out) {
     enum { BLINK = 30 };
-    render_title_scene(t->clock, out);
-    paint_logo(rom, logo, out);
+    if (art_rich(g)) {
+        rich_title(t->clock, out);
+        paint_rich_logo(rom, logo, out);
+    } else {
+        render_title_scene(t->clock, out);
+        paint_logo(rom, logo, out);
+    }
     paint_prince(g, rom, out);
     if (has_list(t, g)) draw_choices(t, g, rom, true, out);
     else if (t->scene != TITLE_WAIT || t->scene_clock / BLINK % 3 != 2) push_start(rom, out);
@@ -308,12 +325,22 @@ static void paint_version(const char *version, bool checks, Picture out) {
     for (; *version; version++) menu_draw_tile(menu_font[font][*version - ' '], GOLD, x += TILE, TOP, true, false, false, out);
 }
 
+/* It comes down from above the screen. */
+static int lines_above(const Title *t) { return t->scene == TITLE_SLIDE ? SLIDE_LENGTH - t->scene_clock : 0; }
+
+void render_title_beside(const Title *t, const Game *g, WidePicture *picture) {
+    if (!painted(g) || !art_rich(g) || t->scene == TITLE_DARK) return;
+    if (t->scene == TITLE_STORY) rich_beside(RICH_NIGHT, picture);
+    else rich_title_beside(t->clock, lines_above(t), picture);
+}
+
 void render_title(const Title *t, const Game *g, const Rom *rom, Picture out) {
     static Logo logo;
     static Picture whole;
     if (t->scene == TITLE_STORY) {
         const int clock = t->scene_clock < t->rise ? t->scene_clock : t->rise;
         render_prologue(g, rom, painted(g), clock, out);
+        if (painted(g) && art_rich(g)) rich_page(out[0], VIEW_W, VIEW_H, VIEW_W, RICH_NIGHT);
         return;
     }
     color_fill(out[0], BLACK, VIEW_H * VIEW_W);
@@ -322,7 +349,7 @@ void render_title(const Title *t, const Game *g, const Rom *rom, Picture out) {
     if (painted(g)) paint_new(t, g, rom, logo, whole);
     else paint_original(t, g, rom, logo, whole);
     if (shows_version(t, g)) paint_version(t->version, t->checks, whole);
-    /* It comes down from above the screen. */
-    const int up = t->scene == TITLE_SLIDE ? SLIDE_LENGTH - t->scene_clock : 0;
+    if (painted(g) && art_rich(g)) rich_page(whole[0], VIEW_W, VIEW_H, VIEW_W, RICH_DARK);
+    const int up = lines_above(t);
     memcpy(out[0], whole[up], (size_t)(VIEW_H - up) * sizeof out[0]);
 }

@@ -2,6 +2,7 @@
 
 #include "art.h"
 #include "finds.h"
+#include "menu_draw.h"
 #include "world.h"
 #include "worldmap.h"
 
@@ -94,6 +95,7 @@ void render_dungeonmap(const Game *g, unsigned clock, Color out[VIEW_H][VIEW_W])
     const int left = LEFT + (MAZE_SIZE - cols) / 2 * SIZE;
     box(left - 4, TOP - 4, cols * SIZE + 8, rows * SIZE + 8, WHITE, out);
     box(left - 3, TOP - 3, cols * SIZE + 6, rows * SIZE + 6, BLACK, out);
+    if (art_rich(g)) menu_draw_frame(left - 5, TOP - 5, left + cols * SIZE + 4, TOP + rows * SIZE + 4, true, out);
 
     const char *name = area_name[AREA_DUNGEON_1 + map->dungeon];
     int length = 0;

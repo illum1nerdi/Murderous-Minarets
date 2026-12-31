@@ -7,7 +7,10 @@
 #include "menu_draw.h"
 #include "merchant.h"
 #include "rich_art.h"
+#include "rich_page.h"
 #include "world.h"
+
+#include <string.h>
 
 static void draw_icon(const Game *g, const Rom *rom, int item, MenuSpot at, Color out[VIEW_H][VIEW_W]) {
     const ItemPicture *picture = item_picture(rom, item);
@@ -139,12 +142,33 @@ static void draw_flames(unsigned clock, Color out[VIEW_H][VIEW_W]) {
             menu_draw_tile(menu_flame[(clock + offset[i]) >> 3 & 1][part], RED, torch_x[i] + part % 2 * 8, TORCH_Y + part / 2 * 8, false, false, false, out);
 }
 
+static void draw_rich_counter(const Menu *m, const Game *g, Color out[VIEW_H][VIEW_W]) {
+    enum { PURSE_RIGHT = 72, PURSE_BOTTOM = 32, SLOT_EDGE = 12, FLAMES = 4, FLAME_Y = 56 };
+    static const uint8_t flame_x[FLAMES] = { 24, 64, 176, 216 }, offset[FLAMES] = { 0, 5, 11, 3 };
+    static Color purse[PURSE_BOTTOM][PURSE_RIGHT];
+    uint8_t slots[SHOP_MOST];
+    for (int y = 0; y < PURSE_BOTTOM; y++) memcpy(purse[y], out[y], sizeof purse[y]);
+    for (int i = 0; i < shop_goods(g); i++) slots[i] = (uint8_t)(menu_shop_spots(m, g)[i].x - SLOT_EDGE);
+    rich_counter(slots, shop_goods(g), out);
+    for (int y = 0; y < PURSE_BOTTOM; y++) memcpy(out[y] + 8, purse[y] + 8, sizeof purse[y] - 8 * sizeof(Color));
+    for (int i = 0; i < FLAMES; i++) {
+        uint8_t dots[16][16];
+        for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++) {
+                const uint8_t *tile = menu_tile[menu_flame[(m->clock + offset[i]) >> 3 & 1][y / 8 * 2 + x / 8]];
+                dots[y][x] = (uint8_t)((tile[y % 8] >> (7 - x % 8) & 1) | (tile[y % 8 + 8] >> (7 - x % 8) & 1) << 1);
+            }
+        rich_flame(dots, flame_x[i], FLAME_Y, out);
+    }
+}
+
 static void draw_shop(const Menu *m, const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     enum { SELLER_X = 120, SELLER_Y = 97, COUNTER = 128, PRICE = 20, NAME = 23, HELP = 25, LINE = 28 };
     const MenuSpot *spot = menu_shop_spots(m, g);
     if (shop_goods(g) > SHOP_GOODS) menu_draw_screen(menu_long_counter_name, menu_long_counter_block, out);
     else menu_draw_screen(menu_counter_name, menu_counter_block, out);
-    draw_flames(m->clock, out);
+    if (art_rich(g)) draw_rich_counter(m, g, out);
+    else draw_flames(m->clock, out);
     draw_merchant(g, rom, m->clock, SELLER_X, SELLER_Y, COUNTER, out);
     menu_draw_words("LUDDER", 2, 1, GOLD_TEXT, out);
     menu_draw_number(g->coins, 6, 2, out);
@@ -163,6 +187,7 @@ static void draw_shop(const Menu *m, const Game *g, const Rom *rom, Color out[VI
     menu_draw_words(change, TEXT_COL + ITEM_HELP_WIDTH - menu_text_length(change), NAME, WHITE_TEXT, out);
     menu_draw_help(item_help(rom, item), HELP, out);
     menu_draw_words(menu_line(m, g, rom), TEXT_COL, LINE, GOLD_TEXT, out);
+    if (art_rich(g)) rich_page(out[0], VIEW_W, VIEW_H, VIEW_W, RICH_WEAVE);
 }
 
 /* The original's goods lie on a black cloth beside him. It has no room for ours. */
@@ -185,7 +210,9 @@ static void draw_shop_room(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW
     if (merchant_behind(g)) render_prince(g, rom, out);
     if (!merchant_near(g)) return;
     static const char hint[] = " Press " SIGN_OK " to trade ";
-    menu_draw_words(hint, (COLS - (int)sizeof hint + 1) / 2, HINT, WHITE_TEXT, out);
+    const int col = (COLS - (int)sizeof hint + 1) / 2;
+    menu_draw_words(hint, col, HINT, WHITE_TEXT, out);
+    if (art_rich(g)) rich_page(&out[HINT * 8][col * 8], ((int)sizeof hint - 1) * 8, 8, VIEW_W, RICH_DARK);
 }
 
 const MenuLook menu_look_ledger = {

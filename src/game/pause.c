@@ -7,6 +7,7 @@
 #include "ending.h"
 #include "menu_art.h"
 #include "menu_draw.h"
+#include "rich_page.h"
 
 #include <string.h>
 
@@ -249,4 +250,5 @@ void render_pause(const Pause *p, const Menu *m, const Display *d, const Game *g
     default: render_savemenu(&p->saves, rom, !p->on_row, art_rich(g), out); break;
     }
     render_tabs(p->tab, p->on_row || p->tab == TAB_MAP, g, out);
+    if (art_rich(g)) rich_page(out[0], VIEW_W, VIEW_H, VIEW_W, RICH_WEAVE);
 }

@@ -2,8 +2,11 @@
 
 #include "art.h"
 #include "item_art.h"
+#include "ramps.h"
 #include "rich_art.h"
 #include "world.h"
+
+#include <math.h>
 
 const ShopDoor shop_doors[SHOP_DOORS] = {
     { 0x29, 2,  4,  6, 0x31, 0x42 },
@@ -81,6 +84,17 @@ static int doorway_color(int x, int y) {
     return BLACK;
 }
 
+/* The same with folds in the curtain, for the 16-bit graphics. */
+static Color rich_doorway(int x, int y) {
+    const int nes = doorway_color(x, y);
+    if (nes == BLACK && x % 5 != 4) return color_rich(14, 12, 32);
+    const bool curtain = y < 30;
+    float c[3];
+    if (curtain) ramp_at(&ramps[RAMP_RED], (nes == 0x26 ? .74f : .5f) + .24f * sinf((float)x * 1.2566f) - .02f * (float)(23 - y), c);
+    else ramp_at(&ramps[RAMP_WOOD], nes == 0x17 ? .62f : (x + y) % 2 ? .42f : .34f, c);
+    return color_rich(c[0], c[1], c[2]);
+}
+
 void render_shop_door(const Game *g, Color out[VIEW_H][VIEW_W]) {
     enum { LEFT = 6, WIDTH = 20 };
     const ShopDoor *door = door_of(g);
@@ -89,7 +103,7 @@ void render_shop_door(const Game *g, Color out[VIEW_H][VIEW_W]) {
     for (int y = 0; y < SHOP_DOOR_ROWS * 8; y++)
         for (int x = 0; x < WIDTH; x++) {
             const int at = (left + LEFT + x) % ROOM_WIDTH;
-            if (at < VIEW_W && color_dark(out[top + y][at])) out[top + y][at] = (uint8_t)doorway_color(x, y);
+            if (at < VIEW_W && color_dark(out[top + y][at])) out[top + y][at] = art_rich(g) ? rich_doorway(x, y) : (Color)doorway_color(x, y);
         }
     uint8_t board[BOARD_H][BOARD_W];
     for (int i = 0; i < BOARD_H * BOARD_W; i++) board[i / BOARD_W][i % BOARD_W] = BOARD[i / BOARD_W][i % BOARD_W] == '.' ? ART_CLEAR : BOARD_COLORS[BOARD[i / BOARD_W][i % BOARD_W] - '0'];

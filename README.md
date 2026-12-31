@@ -17,7 +17,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 
 **Looks**
 - The prince, enemies, bosses, items and rooms are repainted in the style of the NES's last years.
-- Or play all of that in the colors of a 16-bit console: smooth shading, softer light and stones that differ. The Graphics option has the three looks, and F9 goes from one to the next at any time.
+- Or play all of that, from the title to the ending, in the colors of a 16-bit console: smooth shading, softer light and stones that differ. The Graphics option has the three looks, and F9 goes from one to the next at any time.
 - Enemies that would blend into the floor of a room wear other colors there.
 - On a wide screen you see more of wide rooms to the left and right. Towers, dungeon rooms and menus are no wider than before and stand in the middle. The Picture option brings back the original's shape.
 - A status bar shows health, sword, money, spells and the seven bells.

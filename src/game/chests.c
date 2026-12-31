@@ -73,7 +73,7 @@ void render_chest(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
         const int frame = rom_byte(rom, 0, SMOKE_FRAMES + (g->chest_smoke >> 2 & 3u));
         for (int i = 0; i < 4; i++) {
             const int x = CHEST_X + (i & 1) * 16, y = CHEST_Y + (i >> 1) * 16;
-            if (!g->new_art || !art_smoke(g, frame, x, y, out)) render_sprite(&g->room, rom, frame, x, y, out);
+            if (!g->new_art || !art_smoke(g, frame, x, y, out)) render_sprite(g, rom, frame, x, y, out);
         }
     }
 }

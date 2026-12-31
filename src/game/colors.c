@@ -151,6 +151,7 @@ const Ramp *ramp_of(int nes, float *level) {
         { 0x0A, RAMP_GREEN, .25f }, { 0x1A, RAMP_GREEN, .5f }, { 0x3A, RAMP_GREEN, .84f }, { 0x2A, RAMP_GREEN, .66f },
         { 0x0C, RAMP_TEAL, .16f }, { 0x1C, RAMP_TEAL, .38f }, { 0x2C, RAMP_TEAL, .62f }, { 0x3C, RAMP_TEAL, .84f },
         { 0x03, RAMP_VIOLET, .2f }, { 0x13, RAMP_VIOLET, .36f }, { 0x23, RAMP_VIOLET, .6f }, { 0x33, RAMP_VIOLET, .85f },
+        { 0x26, RAMP_SKIN, .58f }, { 0x36, RAMP_SKIN, .84f },
     };
     for (size_t i = 0; i < sizeof places / sizeof *places; i++)
         if (places[i].nes == nes) return *level = places[i].level, &ramps[places[i].ramp];

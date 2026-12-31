@@ -15,7 +15,7 @@ int sprite_palette(const Rom *rom, int number, int x);
 int sprite_color(const Room *room, const Rom *rom, int number, int x, int y);
 
 /* One of the original's 16x16 sprites. */
-void render_sprite(const Room *room, const Rom *rom, int number, int x, int y, Color out[VIEW_H][VIEW_W]);
+void render_sprite(const Game *game, const Rom *rom, int number, int x, int y, Color out[VIEW_H][VIEW_W]);
 
 /* The original's figures for his health, at the top, in place of the status bar. */
 void render_health(const Game *game, const Rom *rom, Color out[VIEW_H][VIEW_W]);

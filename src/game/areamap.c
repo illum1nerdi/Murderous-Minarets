@@ -1,13 +1,15 @@
 #include "areamap.h"
 
+#include "art.h"
 #include "dungeonmap.h"
+#include "menu_draw.h"
 #include "world.h"
 #include "worldmap.h"
 
 /* A square is two by two tiles. The marks are sprites. */
 enum { SIZE = 16, DOOR = 4, LEFT = 8, TOP = 40, WIDTH = 168, HEIGHT = 192, SHOWN = 24, HIDDEN = 12 };
 enum { TITLE_Y = 24, KEY_Y = 44, KEY_STEP = 16 };
-enum { BLACK = 0x0F, BLUE = 0x1C, RED = 0x17, WHITE = 0x30 }; /* as on the minimap */
+enum { BLACK = 0x0F, BLUE = 0x1C, BROWN = 0x17, WHITE = 0x30 }; /* as on the minimap */
 
 /* Where each sheet's squares are. */
 static const struct { int8_t col, cols, rows; } SHEET[SHEET_DUNGEON_1] = {
@@ -40,7 +42,7 @@ static void side_line(int x, int y, int side, int from, int length, int color, C
 static Pin draw_square(const Game *g, MapPlace at, int x, int y, Color out[VIEW_H][VIEW_W]) {
     const MapSquare square = map_square(at);
     if (square.room < 0) return PIN_NONE;
-    const int room = map_room_shown(&g->map, square.room), fill = room == square.room ? BLUE : RED;
+    const int room = map_room_shown(&g->map, square.room), fill = room == square.room ? BLUE : BROWN;
     if (map_seen(&g->map, room, square.screen) != SEEN_VISITED) return PIN_NONE;
     box(x, y, SIZE, SIZE, fill, out);
     for (int side = 0; side < SIDES; side++) {
@@ -68,6 +70,7 @@ void render_areamap(const Game *g, unsigned clock, Color out[VIEW_H][VIEW_W]) {
     box(0, 0, VIEW_W, VIEW_H, BLACK, out);
     box(LEFT - 4, TOP - 4, WIDTH + 8, HEIGHT + 8, WHITE, out);
     box(LEFT - 3, TOP - 3, WIDTH + 6, HEIGHT + 6, BLACK, out);
+    if (art_rich(g)) menu_draw_frame(LEFT - 5, TOP - 5, LEFT + WIDTH + 4, TOP + HEIGHT + 4, true, out);
     const char *name = worldmap_area(g);
     int length = 0;
     while (name[length]) length++;

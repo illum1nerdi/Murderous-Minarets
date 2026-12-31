@@ -12,6 +12,9 @@ int credits_length(const Rom *rom);
 /* What is behind the figures: the story, the captions and the credits. */
 void render_ending_text(const Game *game, const Rom *rom, Color out[VIEW_H][VIEW_W]);
 
+/* Whether the 16-bit graphics have their night sky behind a text that rises now. */
+bool ending_scrolls(const Game *game);
+
 /* The king, the prince and the falling fire, repainted. False if the original's sprites
  * are to be drawn. */
 bool render_ending_figures(const Game *game, const Rom *rom, Color out[VIEW_H][VIEW_W]);

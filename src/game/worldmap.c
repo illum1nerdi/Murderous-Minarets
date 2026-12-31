@@ -1,10 +1,15 @@
 #include "worldmap.h"
 
+#include "art.h"
 #include "buttons.h"
 #include "dungeonmap.h"
+#include "rich_art.h"
+#include "rich_page.h"
 #include "shopdoors.h"
 
 #include "worldmap_art.h"
+
+#include <string.h>
 
 /* The entrances are hidden in the original, so a dungeon appears here once he has
  * fallen into it. Set this to draw all ten from the start. */
@@ -170,9 +175,25 @@ const char *worldmap_area(const Game *g) {
     return area_name[area];
 }
 
+/* The same picture for rich_worldmap, all of it, as its light and its rocks go across the tiles. */
+static void draw_rich(const Game *g, int scroll, Color out[VIEW_H][VIEW_W]) {
+    static uint8_t cell[WORLDMAP_ROWS * 32], dots[RICH_MAP_H * VIEW_W];
+    memcpy(cell, worldmap_name, sizeof cell);
+    for (int i = 0; i < worldmap_patch_count; i++)
+        if (patch_shown(g, worldmap_patch[i].part)) cell[worldmap_patch[i].cell] = worldmap_patch[i].tile;
+    for (int i = 0; i < RICH_MAP_H * VIEW_W; i++) {
+        const int x = i % VIEW_W, y = i / VIEW_W, bit = 7 - x % 8;
+        const uint8_t *planes = worldmap_tile[cell[y / 8 * 32 + x / 8]] + y % 8;
+        dots[i] = (uint8_t)(worldmap_block[y / 16 * 16 + x / 16] * 4 + (planes[0] >> bit & 1) + (planes[8] >> bit & 1) * 2);
+    }
+    memcpy(out[PANEL_H], rich_worldmap(dots) + scroll * VIEW_W, WINDOW_H * sizeof out[0]);
+}
+
 void render_worldmap(const Game *g, const WorldmapView *view, Color out[VIEW_H][VIEW_W]) {
-    for (int cell = 0; cell < WORLDMAP_ROWS * 32; cell++) draw_cell(cell, worldmap_name[cell], view->scroll, out);
-    for (int i = 0; i < worldmap_patch_count; i++) {
+    const bool rich = art_rich(g);
+    if (rich) draw_rich(g, view->scroll, out);
+    for (int cell = 0; !rich && cell < WORLDMAP_ROWS * 32; cell++) draw_cell(cell, worldmap_name[cell], view->scroll, out);
+    for (int i = 0; !rich && i < worldmap_patch_count; i++) {
         const WorldmapPatch *patch = &worldmap_patch[i];
         if (patch_shown(g, patch->part)) draw_cell(patch->cell, patch->tile, view->scroll, out);
     }

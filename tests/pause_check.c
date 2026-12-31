@@ -67,6 +67,12 @@ static void begin(PauseTab tab) {
 
 static bool at(PauseTab tab, bool on_row) { return p.open && p.tab == tab && p.on_row == on_row && (m.open == MENU_STATUS) == (tab == TAB_INV); }
 
+/* All switches, with the 8-bit graphics, whose colors the checks know. */
+static void all_changes(void) {
+    change_set_all(&g, true);
+    graphics_set(&g, GRAPHICS_8BIT);
+}
+
 static void check_row(void) {
     begin(TAB_INV);
     check(at(TAB_INV, false) && m.place == 0, "Start is ready to choose an item, as before");
@@ -170,7 +176,7 @@ static void check_items(void) {
     check(at(TAB_OPTS, false), "a page that is switched off is passed over");
     turn(-1);
     check(at(TAB_INV, true), "both ways");
-    change_set_all(&g, true);
+    all_changes();
 }
 
 static void check_options(void) {
@@ -416,7 +422,7 @@ static void check_words(void) {
             option_change(&d, &g, (Option)i, 1);
         }
     d.windows = true, d.fullscreen = false, d.window = 4, d.second = false;
-    change_set_all(&g, true);
+    all_changes();
 }
 
 static void check_kept(void) {
@@ -548,9 +554,31 @@ static void check_areas(void) {
     check_second("second-world");
     change_set(&g, CHANGE_WORLD_MAP, false);
     check(!secondmap_there(&g), "without any map there is none for the second screen");
-    change_set_all(&g, true);
+    all_changes();
     check_second("second-area");
-    change_set_all(&g, true);
+    all_changes();
+}
+
+/* No page of the 16-bit graphics has a dot left in the NES's colors, and each has many colors. */
+static void check_rich(void) {
+    graphics_set(&g, GRAPHICS_16BIT);
+    for (int page = 0; page < TAB_COUNT * 2; page++) {
+        static bool used[1 << 16];
+        int left = 0, colors = 0;
+        begin((PauseTab)(page / 2));
+        if (page & 1) press(BTN_A); /* the other map, or into the page */
+        render_pause(&p, &m, &d, &g, &rom, view);
+        memset(used, 0, sizeof used);
+        for (int i = 0; i < VIEW_H * VIEW_W; i++) {
+            const Color c = view[i / VIEW_W][i % VIEW_W];
+            left += !(c & COLOR_RICH);
+            colors += !used[c];
+            used[c] = true;
+        }
+        check(left == 0, "a page of the 16-bit graphics has NES colors");
+        check(colors > 40, "a page of the 16-bit graphics has few colors");
+    }
+    graphics_set(&g, GRAPHICS_8BIT);
 }
 
 int main(int argc, char **argv) {
@@ -584,6 +612,7 @@ int main(int argc, char **argv) {
     press(BTN_A);
     check(p.local_map, "and back");
     check_areas();
+    check_rich();
     printf("%d problems\n", problems);
     return problems > 0;
 }

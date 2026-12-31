@@ -168,7 +168,7 @@ void render_find(const Game *g, Color out[VIEW_H][VIEW_W]) {
 void render_held_up(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     if (g->found == FIND_MAP || g->found == FIND_COMPASS) draw_find(g->found, art_rich(g), g->x, g->y - 33, out);
     if (g->found_item && g->new_art) art_item(g, rom, g->found_item, g->x, g->y - 33, out);
-    else if (g->found_item) render_sprite(&g->room, rom, TREASURE_FRAME, g->x, g->y - 33, out);
+    else if (g->found_item) render_sprite(g, rom, TREASURE_FRAME, g->x, g->y - 33, out);
 }
 
 void render_found(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {

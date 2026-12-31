@@ -1,5 +1,6 @@
 #include "maze.h"
 
+#include "art.h"
 #include "links.h"
 #include "world.h"
 
@@ -170,7 +171,10 @@ void render_entrances(const Game *g, Color out[VIEW_H][VIEW_W]) {
             const int in = inset[y < 8 ? y : 15 - y];
             for (int x = in; x < 16 - in; x++) {
                 const int at = (left + x) % ROOM_WIDTH;
-                if (at < VIEW_W) out[way->row * 8 + y][at] = 0x0F;
+                if (at >= VIEW_W) continue;
+                const int down = y - inset[x < 8 ? x : 15 - x];
+                const float wall = down < 6 ? 1 - (float)down / 6 : 0; /* the far side of the shaft, down into the dark */
+                out[way->row * 8 + y][at] = art_rich(g) ? color_rich(4 + 66 * wall, 4 + 54 * wall, 12 + 60 * wall) : COLOR_BLACK;
             }
         }
     }

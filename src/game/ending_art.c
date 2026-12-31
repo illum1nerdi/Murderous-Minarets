@@ -4,6 +4,7 @@
 #include "art.h"
 #include "enemy_paint.h"
 #include "rich_art.h"
+#include "rich_page.h"
 #include "item_art.h"
 
 #include <math.h>
@@ -268,6 +269,19 @@ static void paint_prince_side(const Shape *s, Paint *to) {
     EACH_DOT(s) if (cloak[y][x] && y - top >= 24 && !has(s, cloak, x, y + 1)) to->color[y][x] = 0x27;
 }
 
+/* A painted figure, in its NES colors or in those of its ramps. */
+static void draw_colors(const Game *g, const uint8_t *dots, int w, int h, int left, int top, Color out[VIEW_H][VIEW_W]) {
+    if (art_rich(g)) {
+        rich_draw(rich_thing(dots, w, h, w, RICH_THING), 0, left, top, out);
+        return;
+    }
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            const uint8_t c = dots[y * w + x];
+            if (c != ART_CLEAR && left + x < VIEW_W && top + y >= 0 && top + y < VIEW_H) out[top + y][left + x] = c;
+        }
+}
+
 /* Painting takes a while, so a figure is painted again only when it moves. */
 typedef struct { Shape shape; Paint paint; } Kept;
 
@@ -290,10 +304,16 @@ static void draw_figure(const Game *g, const Rom *rom, int first, int last, int 
         kept[found].shape = s;
         paint(&s, &kept[found].paint);
     }
-    EACH_DOT(&s) {
-        const int c = kept[found].paint.color[y][x];
-        if (c != NONE && left + x < VIEW_W && top + y < VIEW_H) out[top + y][left + x] = (uint8_t)c;
+    uint8_t dots[FIGURE_H * FIGURE_W];
+    EACH_DOT(&s) dots[y * w + x] = kept[found].paint.color[y][x] == NONE ? ART_CLEAR : (uint8_t)kept[found].paint.color[y][x];
+    if (art_rich(g)) { /* faces of their own color, where the NES has only its gold */
+        enum { CROWN = 6, CHIN = 14 };
+        int first = 0;
+        while (first < w * h && dots[first] == ART_CLEAR) first++;
+        for (int i = (first / w + CROWN) * w; i < (first / w + CHIN) * w; i++)
+            if (s.dot[i / w][i % w] == WHITE_DOT && (dots[i] == 0x37 || dots[i] == 0x27)) dots[i]--;
     }
+    draw_colors(g, dots, w, h, left, top, out);
 }
 
 /* The original draws a drop in two palettes. */
@@ -317,13 +337,13 @@ static void paint_drop(const Room *room, const Rom *rom, int frame, Picture *to)
     *to = kept[i];
 }
 
-static void draw_drop(const Room *room, const Rom *rom, int frame, int left, int top, Color out[VIEW_H][VIEW_W]) {
+static void draw_drop(const Game *g, const Rom *rom, int frame, int left, int top, Color out[VIEW_H][VIEW_W]) {
     static const uint8_t colors[7] = { BLACK, 0x02, 0x12, 0x21, 0x16, 0x27, 0x37 };
     static Picture p;
-    paint_drop(room, rom, frame, &p);
-    for (int y = 0; y < 16; y++)
-        for (int x = 0; x < 16; x++)
-            if (p.dot[y][x] && left + x < VIEW_W && top + y >= 0 && top + y < VIEW_H) out[top + y][left + x] = colors[p.dot[y][x]];
+    uint8_t dots[16 * 16];
+    paint_drop(&g->room, rom, frame, &p);
+    for (int i = 0; i < 16 * 16; i++) dots[i] = p.dot[i / 16][i % 16] ? colors[p.dot[i / 16][i % 16]] : ART_CLEAR;
+    draw_colors(g, dots, 16, 16, left, top, out);
 }
 
 static bool repainted(const Game *g) { return g->new_art && change_on(g, CHANGE_ENDING); }
@@ -334,7 +354,7 @@ bool render_ending_figures(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW
     if (g->ending < ENDING_FIRE || !repainted(g)) return false;
     if (!ending_fills_view(g)) {
         for (int i = ENEMY_MAX - 1; i >= 0; i--)
-            if (g->enemy[i].built) draw_drop(&g->room, rom, g->enemy[i].frame, g->enemy[i].view_x, g->enemy[i].view_y, out);
+            if (g->enemy[i].built) draw_drop(g, rom, g->enemy[i].frame, g->enemy[i].view_x, g->enemy[i].view_y, out);
         return true;
     }
     if (g->ending < ENDING_THRONE) return true;
@@ -368,6 +388,8 @@ static const Texts release_texts[] = {
     [ROM_USA] = { 0xE27D, 0xEA0F, 0xED9D, { 0xDFAB, 0xDFC8, 0xDFE5, 0xDFFE } },
     [ROM_JAPAN] = { 0xE423, 0xEBB3, 0xEF41, { 0xE146, 0xE163, 0xE180 } },
 };
+
+enum { FADE_CLOCK = 8 }; /* before the credits */
 
 int story_length(const Rom *rom) { return rom->release == ROM_JAPAN ? STORY_LENGTH_JAPAN : STORY_LENGTH; }
 int credits_length(const Rom *rom) { return rom->release == ROM_JAPAN ? CREDITS_LENGTH_JAPAN : CREDITS_LENGTH; }
@@ -526,7 +548,7 @@ static void draw_small(const Game *g, const Rom *rom, int tile, int left, int to
     enum { FALLING = 0xBC, FALLING_FRAME = 0xE4, FALLING_LEFT = 4 };
     if (top <= -PICTURE || top >= VIEW_H) return;
     if (tile == FALLING && repainted(g)) { /* the drop from the scene before */
-        draw_drop(&g->room, rom, FALLING_FRAME, left + FALLING_LEFT, top, out);
+        draw_drop(g, rom, FALLING_FRAME, left + FALLING_LEFT, top, out);
         return;
     }
     for (size_t i = 0; i < sizeof pictures / sizeof *pictures; i++) {
@@ -541,7 +563,8 @@ static void draw_small(const Game *g, const Rom *rom, int tile, int left, int to
             if (c) to[y][x] = pictures[i].colors[c - 1];
         }
         if (repainted(g)) pictures[i].paint(&s, to);
-        EACH_SMALL if (s.dot[y][x] && top + y >= 0 && top + y < VIEW_H) out[top + y][left + x] = to[y][x];
+        EACH_SMALL if (!s.dot[y][x]) to[y][x] = ART_CLEAR;
+        draw_colors(g, to[0], PICTURE, PICTURE, left, top, out);
     }
 }
 
@@ -606,8 +629,8 @@ static void draw_caption(const Game *g, const Rom *rom, int number, Color out[VI
     }
 }
 
-void render_ending_text(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
-    enum { STORY_TOP = 260, CREDITS_TOP_USA = 278, CREDITS_TOP_JAPAN = 282, FADE_CLOCK = 8, LAST_CAPTION = 2 };
+static void draw_text(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
+    enum { STORY_TOP = 260, CREDITS_TOP_USA = 278, CREDITS_TOP_JAPAN = 282, LAST_CAPTION = 2 };
     const int credits_top = rom->release == ROM_JAPAN ? CREDITS_TOP_JAPAN : CREDITS_TOP_USA;
     switch (g->ending) {
     case ENDING_STORY:
@@ -634,6 +657,16 @@ void render_ending_text(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]
         break;
     default: break;
     }
+}
+
+bool ending_scrolls(const Game *g) {
+    return art_rich(g) && repainted(g) && (g->ending == ENDING_STORY || g->ending == ENDING_DONE || (g->ending == ENDING_CREDITS && g->ending_clock >= FADE_CLOCK * FADE_STEPS));
+}
+
+void render_ending_text(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
+    draw_text(g, rom, out);
+    if (ending_scrolls(g)) rich_page(out[0], VIEW_W, VIEW_H, VIEW_W, RICH_NIGHT);
+    else if (art_rich(g) && repainted(g) && g->ending == ENDING_TALK) rich_page(out[0], VIEW_W, VIEW_H, VIEW_W, RICH_DARK);
 }
 
 void render_prologue(const Game *g, const Rom *rom, bool fancy, int clock, Color out[VIEW_H][VIEW_W]) {

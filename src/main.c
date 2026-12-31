@@ -5,9 +5,11 @@
 #include "game/art.h"
 #include "game/buttons.h"
 #include "game/ending.h"
+#include "game/ending_art.h"
 #include "game/minimap.h"
 #include "game/pause.h"
 #include "game/rich_art.h"
+#include "game/rich_page.h"
 #include "game/savemenu.h"
 #include "game/secondmap.h"
 #include "game/status.h"
@@ -489,6 +491,7 @@ static void draw_play(const Screen *screen, bool minimap) {
     const bool over = !menu.open && !ending_fills_view(&game), bar = change_on(&game, CHANGE_BAR);
     if (over && !bar) render_health(&game, &rom, view);
     wide_put(&picture, middle, view);
+    if (ending_scrolls(&game)) rich_beside(RICH_NIGHT, &picture);
     if (!over) return;
     if (minimap && change_on(&game, CHANGE_MINIMAP)) {
         int left = picture.w - VIEW_W;
@@ -972,10 +975,14 @@ int main(int argc, char **argv) {
             if (load_open) render_savemenu(&load_menu, &rom, true, art_rich(&game), view);
             else render_title(&title, &game, &rom, view);
             if (update_box.open) render_updatebox(&update_box, view);
+            if (art_rich(&game) && (load_open || update_box.open)) rich_page(view[0], VIEW_W, VIEW_H, VIEW_W, load_open ? RICH_WEAVE : RICH_DARK);
             wide_center(view, &picture);
+            if (!load_open) render_title_beside(&title, &game, &picture);
+            else if (art_rich(&game)) rich_beside(RICH_WEAVE, &picture);
         } else if (pause.open) {
             render_pause(&pause, &menu, &display, &game, &rom, view);
             wide_center(view, &picture);
+            if (art_rich(&game)) rich_beside(RICH_WEAVE, &picture);
         } else {
             draw_play(&screen, !map_away);
         }
