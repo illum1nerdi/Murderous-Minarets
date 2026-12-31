@@ -178,6 +178,10 @@ target_link_libraries(console_check PRIVATE console)
 add_executable(scenery_check tests/scenery_check.c)
 target_link_libraries(scenery_check PRIVATE game)
 
+# The holes at the dungeon entrances, and that nobody has to fall into one.
+add_executable(hole_check tests/hole_check.c)
+target_link_libraries(hole_check PRIVATE game)
+
 # The health of the enemies in each dungeon.
 add_executable(shopdoor_check tests/shopdoor_check.c)
 target_link_libraries(shopdoor_check PRIVATE game)

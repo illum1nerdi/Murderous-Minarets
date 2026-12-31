@@ -30,7 +30,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 **Finding your way**
 - A minimap fills in as you explore, and full-screen maps show the area you are in and the whole palace.
 - On a handheld with two screens, such as the AYN Thor, the second one shows the map of where you are, and the minimap goes away.
-- Dungeon entrances stay marked once you have found them.
+- Every dungeon entrance is a black hole you can see from the start, so you only go in if you want to. In the original they are hidden and you fall in. The maps mark an entrance once you have been in.
 - Each dungeon's enemies can drop its Map and its Compass. The Map shows the rooms you haven't been to; the Compass marks shops, chests, items and the exit.
 
 **Playing**

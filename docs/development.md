@@ -608,7 +608,10 @@ The castle, its towers and the ledges outside are connected as in the original.
 The ten dungeons are mazes of 32, 32, 64, 64, 128, 128, 128, 256, 256 and 256 cells (switch `newdungeons`; 256 each
 in the original). They are cut out of the original's mazes and keep its cell numbers, with a few doorways added so that every
 cell can be reached: `PLANS` in `src/game/world.c`, which `world` checks. They are reached through spots in the floor that
-nothing marks. Once you have fallen through one, a black hole marks it from then on.
+nothing marks in the original. Here a black hole marks each from the start (switch `allholes`; without it only once
+he has fallen through, and with `holes` off never). The maps mark an entrance only once he has. `build/hole_check` with
+the ROM's path checks the holes, that he can go everywhere without falling into one, and how close to one he arrives in
+a room; with a folder as well, it puts pictures there.
 Glowing rings on a dungeon's floor lead to a shop or back to the castle. The original has others that lead
 nowhere, which are left out (switch `nodecoys`); a dead end that had one still has no chest.
 The broken edges of some castle floors are deadly, as in the original.

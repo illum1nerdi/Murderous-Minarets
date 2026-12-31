@@ -150,9 +150,10 @@ void maze_enter(Game *g, const Rom *rom, Warp warp) {
 void render_entrances(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     if (!change_on(g, CHANGE_HOLES)) return;
     static const uint8_t inset[8] = { 5, 3, 2, 1, 1, 0, 0, 0 }; /* a circle as big as the spot that drops him */
+    const unsigned shown = change_on(g, CHANGE_ALL_HOLES) ? ~0u : g->map.entrances;
     for (int i = 0; i < DUNGEON_COUNT; i++) {
         const Way *way = dungeon_entrance(i);
-        if (way->room != g->room.id || !(g->map.entrances >> i & 1)) continue;
+        if (way->room != g->room.id || !(shown >> i & 1)) continue;
         /* Rooms wrap around, so a hole may show at either edge. */
         const int left = ((way->screen - g->screen) * VIEW_W + way->col * 8 - g->scroll + ROOM_WIDTH) % ROOM_WIDTH;
         for (int y = 0; y < 16; y++) {
