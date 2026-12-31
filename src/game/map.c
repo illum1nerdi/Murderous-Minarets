@@ -1,3 +1,4 @@
+#include "shopdoors.h"
 #include "world.h"
 
 typedef struct {
@@ -79,7 +80,7 @@ void map_visit(Map *map, int room, int screen) {
     map->room = (uint8_t)room;
     map->screen = (uint8_t)screen;
     for (int i = 0; i < 2; i++)
-        if (SHOPS[i].shop == room) map->entrances |= (uint16_t)(1 << SHOPS[i].dungeon);
+        if (SHOPS[i].shop == room && map->shops_first) map->entrances |= (uint16_t)(1 << SHOPS[i].dungeon);
     const RoomPlan *plan = plan_of(map_original(room), map->sheet);
     if (plan->width) map->sheet = plan->sheet;
 }
@@ -149,6 +150,12 @@ static uint8_t cell_at(MapPlace at) {
 MapPlace map_place(const Map *map, int room, int screen) {
     if (room == ROOM_MAZE) return cell_place(SHEET_DUNGEON_1 + map->dungeon, screen);
     if (room == ROOM_MAZE_SHOP) return cell_place(SHEET_DUNGEON_1 + map->dungeon, map->cell);
+    for (int i = 0; i < SHOP_DOORS && map->shop_doors; i++) {
+        if (shop_doors[i].shop == room) {
+            room = shop_doors[i].room;
+            screen = shop_doors[i].screen;
+        }
+    }
     for (int i = 0; i < 2; i++) {
         if (SHOPS[i].shop == room) {
             const Way *entrance = dungeon_entrance(SHOPS[i].dungeon);
@@ -231,5 +238,11 @@ int map_entrance(const Map *map, MapSquare square) {
 bool map_only_shop(const Map *map, int dungeon) {
     for (int i = 0; i < 2; i++)
         if (SHOPS[i].dungeon == dungeon) return map->shops_first && !map->gate_open;
+    return false;
+}
+
+bool map_shop_door(const Map *map, MapSquare square) {
+    for (int i = 0; i < SHOP_DOORS && map->shop_doors; i++)
+        if (shop_doors[i].room == square.room && shop_doors[i].screen == square.screen) return map_visited(map, shop_doors[i].shop, 0);
     return false;
 }

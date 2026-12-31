@@ -22,6 +22,7 @@ void change_refresh(Game *g) {
     g->map.no_fire = !change_on(g, CHANGE_FIRE_MAGIC);
     g->map.no_chests = !change_on(g, CHANGE_CHESTS);
     g->map.shops_first = !change_on(g, CHANGE_ALL_DUNGEONS);
+    g->map.shop_doors = !g->map.shops_first && change_on(g, CHANGE_SHOP_DOORS);
 }
 
 void change_set(Game *g, Change change, bool on) {

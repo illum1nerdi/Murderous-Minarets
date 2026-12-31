@@ -8,6 +8,7 @@
 #include "finds.h"
 #include "maze.h"
 #include "scenery.h"
+#include "shopdoors.h"
 #include "world.h"
 
 #include <string.h>
@@ -125,6 +126,7 @@ static void render_behind(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIE
         }
     }
     render_entrances(g, out);
+    render_shop_door(g, out);
     if (behind_chest(g)) render_prince(g, rom, out);
     render_chest(g, rom, out);
     render_find(g, out);

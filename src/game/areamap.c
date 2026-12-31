@@ -50,6 +50,7 @@ static Pin draw_square(const Game *g, MapPlace at, int x, int y, uint8_t out[VIE
     }
     for (int side = 0; side < SIDES; side++)
         if (map_door(&g->map, at, side)) side_line(x, y, side, (SIZE - DOOR) / 2, DOOR, fill, out);
+    if (change_on(g, CHANGE_SHOP_ICONS) && map_shop_door(&g->map, square)) return PIN_SHOP;
     const int entrance = map_entrance(&g->map, square);
     if (entrance < 0) return PIN_NONE;
     return change_on(g, CHANGE_SHOP_ICONS) && map_only_shop(&g->map, entrance) ? PIN_SHOP : PIN_DUNGEON;

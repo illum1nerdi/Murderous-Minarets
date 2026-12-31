@@ -29,7 +29,7 @@ endif()
 # The game rules: plain C with no platform code.
 add_library(game STATIC src/game/changes.c src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/camera.c src/game/enemies.c src/game/bosses.c src/game/bells.c src/game/coins.c src/game/chests.c src/game/ending.c src/game/ending_art.c src/game/render.c)
 target_include_directories(game PUBLIC src)
-target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/buttons.c src/game/maze.c src/game/items.c src/game/item_art.c src/game/inventory.c src/game/shield.c src/game/treasures.c src/game/menu.c src/game/menu_ledger.c src/game/menu_art.c src/game/merchant.c src/game/merchant_art.c src/game/menu_draw.c src/game/options.c src/game/controls.c src/game/bindmenu.c src/game/pause.c)
+target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/buttons.c src/game/maze.c src/game/shopdoors.c src/game/items.c src/game/item_art.c src/game/inventory.c src/game/shield.c src/game/treasures.c src/game/menu.c src/game/menu_ledger.c src/game/menu_art.c src/game/merchant.c src/game/merchant_art.c src/game/menu_draw.c src/game/options.c src/game/controls.c src/game/bindmenu.c src/game/pause.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/areamap.c src/game/worldmap_art.c)
 target_sources(game PRIVATE src/game/status.c src/game/status_art.c)
 target_sources(game PRIVATE src/game/art.c src/game/enemy_art.c src/game/enemy_paint.c src/game/enemy_swap.c src/game/sprite_art.c src/game/scenery.c src/game/scenery_art.c src/game/colors.c)
@@ -179,6 +179,8 @@ add_executable(scenery_check tests/scenery_check.c)
 target_link_libraries(scenery_check PRIVATE game)
 
 # The health of the enemies in each dungeon.
+add_executable(shopdoor_check tests/shopdoor_check.c)
+target_link_libraries(shopdoor_check PRIVATE game)
 add_executable(weaker_check tests/weaker_check.c)
 target_link_libraries(weaker_check PRIVATE game)
 

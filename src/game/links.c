@@ -1,5 +1,7 @@
 #include "links.h"
 
+#include "shopdoors.h"
+
 #include "bells.h"
 #include "world.h"
 
@@ -70,6 +72,7 @@ bool link_exit(const Game *g, const Rom *rom, int kind, Warp *warp) {
         *warp = (Warp){ .mode = MODE_WIDE, .room = 0x2F, .spawn = 0x6A };
         return true;
     }
+    if (shop_door_exit(g, rom, warp)) return true;
     const int link = exit_number(g, kind);
     if (link < 0 || link >= LINK_COUNT) return false;
     *warp = link_record(rom, link);

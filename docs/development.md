@@ -456,6 +456,14 @@ original throws the prince back out as he comes in. Here it stays down, and can'
 him, until he is clear of the doorway or strikes it. `build/chain_check` with the ROM's
 path walks him in at every door of every reachable room that has one.
 
+## The shops in the castle
+
+The two merchants who in the original stand behind the entrances of Dungeons 3 and 8 have doors of their own, a
+screen to the left of those entrances (switch `shopdoors`, `src/game/shopdoors.c`). The doorway is the castle's own,
+built into the room's tiles as he comes in, over a window in one of them. The board, the curtain and the mat are drawn over
+it and are sized as sprites: five of 8x16 and three more. Once he has been to a shop, a house marks its door on the maps.
+`build/shopdoor_check` with the ROM's path walks him in and out.
+
 ## The health of dungeon enemies
 
 An enemy in a dungeon has the original's health, but at most this much (switch `weaker`, `maze_health`

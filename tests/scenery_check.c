@@ -6,6 +6,7 @@
 #include "game/links.h"
 #include "game/maze.h"
 #include "game/scenery.h"
+#include "game/shopdoors.h"
 #include "game/world.h"
 
 #include <stdio.h>
@@ -105,6 +106,12 @@ int main(int argc, char **argv) {
     static Game game;
     int cells = 0;
     game_start(&game, &rom);
+    for (int i = 0; i < SHOP_DOORS; i++) { /* the castle's rooms again, with the shops' doorways */
+        const Warp warp = { .mode = MODE_WIDE, .room = shop_doors[i].room, .screen = shop_doors[i].screen };
+        game_enter(&game, &rom, warp);
+        room = game.room;
+        bad += check(warp, world_screens(warp.room));
+    }
     for (int i = 0; i < DUNGEONS * MAZE_CELLS; i += EVERY, cells++) {
         const Warp warp = { .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)(i / MAZE_CELLS), .cell = (uint8_t)(i % MAZE_CELLS) };
         maze_enter(&game, &rom, warp);

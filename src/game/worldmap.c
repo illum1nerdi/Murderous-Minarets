@@ -1,6 +1,8 @@
 #include "worldmap.h"
 
 #include "buttons.h"
+#include "dungeonmap.h"
+#include "shopdoors.h"
 
 #include "worldmap_art.h"
 
@@ -177,6 +179,12 @@ void render_worldmap(const Game *g, const WorldmapView *view, uint8_t out[VIEW_H
     for (int i = 0; i < DUNGEON_COUNT; i++)
         if (found(g, i) && is_shop(g, i))
             draw_sprite(HOUSE, HOUSE_COLORS, (WorldmapSpot){ worldmap_cave[i].x, worldmap_cave[i].y + PANEL_H - view->scroll }, out);
+    for (int i = 0; i < SHOP_DOORS; i++) { /* the small house here, as the castle's rooms are small */
+        if (!change_on(g, CHANGE_SHOP_ICONS) || !map_shop_door(&g->map, (MapSquare){ shop_doors[i].room, shop_doors[i].screen })) continue;
+        const WorldmapSpot door = worldmap_spot(&g->map, shop_doors[i].room, shop_doors[i].screen);
+        const int y = door.y - 4 + PANEL_H - view->scroll;
+        if (y >= PANEL_H && y <= VIEW_H - 8) draw_pin(PIN_SHOP, door.x - 4, y, out);
+    }
     WorldmapSpot at = here(g);
     at.y += PANEL_H - view->scroll;
     /* It blinks, so that the map under it can be seen. */

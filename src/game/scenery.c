@@ -310,7 +310,10 @@ static void paint_castle(Canvas *c) {
     EACH_PLACE(0xC0) hang_by_door(c, &torches, x, y);
     EACH_PLACE(0xB8) if (y == 0) hang(c, &torches, x - 40, 72), hang(c, &torches, x + 40, 72); /* a shop */
     if (!torches.count || c->w > VIEW_W) hang_along(c, &torches, 0);
-    light_stone(c, &torches, 0);
+    const Room *room = c->room;
+    Fires glow = { 0 }; /* light falls out of a shop's doorway */
+    if (room->shop_row && room->mode == MODE_WIDE) add_fire(&glow, room->shop_col * 8 + 16, room->shop_row * 8 + 20);
+    light_stone(c, &torches, &glow);
 
     /* a broken edge: loose floor stones over a black drop */
     static const uint8_t teeth[16] = { 5, 3, 1, 4, 6, 2, 1, 3, 5, 6, 3, 1, 2, 4, 1, 3 };

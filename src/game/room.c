@@ -131,6 +131,7 @@ void room_show_screen(Room *room, const Rom *rom, int s, int shown) {
 void room_load(Room *room, const Rom *rom, int id, RoomMode mode, int fixed_screen) {
     room->id = id;
     room->mode = mode;
+    room->shop_col = room->shop_row = 0;
     load_tiles(room, rom);
     load_palette(room, rom);
 

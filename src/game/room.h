@@ -37,6 +37,7 @@ typedef struct Room {
     uint8_t terrain[256];                               /* by tile number */
     uint8_t palette[32];                                /* NES color numbers */
     uint8_t chr[CHR_SIZE];                              /* sprites, then background */
+    uint8_t shop_col, shop_row; /* the upper left tile of a doorway from shopdoors.h; row 0 where there is none */
 } Room;
 
 /* fixed_screen is the screen to show in a MODE_SINGLE room. */

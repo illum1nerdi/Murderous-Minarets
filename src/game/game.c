@@ -8,6 +8,7 @@
 #include "maze.h"
 #include "merchant.h"
 #include "shield.h"
+#include "shopdoors.h"
 #include "treasures.h"
 #include "world.h"
 
@@ -568,8 +569,11 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     } else {
         room_load(&g->room, rom, warp.room, (RoomMode)warp.mode, warp.fixed_screen);
         bells_change_room(g, rom);
+        shop_door_build(g);
         merchant_clear_floor(g);
         link_arrival(rom, warp.spawn, &g->x, &g->y);
+        if (warp.x) g->x = warp.x;
+        if (warp.y) g->y = warp.y;
     }
     g->screen = warp.screen;
     g->scroll = g->scroll_lag = 0;

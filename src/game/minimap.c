@@ -66,7 +66,7 @@ static void draw_square(Pen pen, const Game *g, MapPlace at, int x, int y, bool 
     const int room = map_room_shown(&g->map, square.room);
     const bool doubled = room != square.room;
     const int entrance = map_entrance(&g->map, square);
-    const bool shop = entrance >= 0 && change_on(g, CHANGE_SHOP_ICONS) && map_only_shop(&g->map, entrance);
+    const bool shop = change_on(g, CHANGE_SHOP_ICONS) && (map_shop_door(&g->map, square) || (entrance >= 0 && map_only_shop(&g->map, entrance)));
     const MapMark mark = here ? MARK_NONE : shop ? MARK_SHOP : map_mark(&g->map, square);
     const MapSeen seen = map_seen(&g->map, room, square.screen);
     if (seen != SEEN_VISITED) {
