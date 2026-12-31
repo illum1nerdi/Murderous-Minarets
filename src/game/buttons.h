@@ -13,6 +13,7 @@
 #define SIGN_SHIELD "\4" /* BTN_B in play */
 #define SIGN_SELECT "\5"
 #define SIGN_START "\6"
+#define SIGN_CHECK "\7"  /* looks for updates on the title: the upper button, or an arrow to touch on glass */
 
 typedef enum { BUTTONS_XBOX, BUTTONS_PLAYSTATION, BUTTONS_SWITCH, BUTTONS_KEYBOARD, BUTTONS_TOUCH, BUTTON_STYLES } ButtonStyle;
 
@@ -27,7 +28,7 @@ typedef struct {
     char text[3]; /* capitals and digits; alone, any sign of the menus' letters */
 } ButtonFace;
 
-enum { SIGNS = 6 };
+enum { SIGNS = 7 };
 
 /* Set before drawing: the style, and what each sign stands for, in the order above. When
  * nobody knows what he plays with, the style is a guess. */

@@ -302,8 +302,12 @@ A download is used only if its size and sum are right. After that:
 So `--is-version` must stay in `src/main.c`, or older games refuse to update. The sum comes from GitHub
 too: on Windows and Linux, whoever can change the releases can change the game.
 
-It doesn't look if Find Updates is off, if RecompLauncher started the game (its rules leave updates to the
-launcher), if this copy has no version, or if it lies in a build folder on Windows or is no AppImage on Linux. The number on the title has the switch `version`.
+The button beside the version on the title (`SIGN_CHECK`; `controls_check` chooses another when the upper one or Y confirms
+or goes back) looks when he asks, whether Find Updates is on or not, and always says what came of it. A copy
+that can't replace itself, such as one in a build folder, tells him to get the new version from GitHub.
+
+By itself it doesn't look if Find Updates is off, if RecompLauncher started the game (its rules leave updates to the
+launcher), if this copy has no version, or if it lies in a build folder on Windows or is no AppImage on Linux. For RecompLauncher or without a version there is no button either. The number on the title has the switch `version`.
 
 `build/update_check` tries versions, sums, damaged answers and the box; given an empty folder, it puts
 pictures there. `tests/compare_update.py` updates real packages from a stand-in for GitHub on the same PC,

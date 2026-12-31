@@ -390,9 +390,11 @@ void update_restart(int argc, char **argv) {
 
 /* ---- the same everywhere ---- */
 
+bool update_may_look(void) { return *GAME_VERSION && !SDL_getenv("RECOMPLAUNCHER"); }
+
 bool update_possible(void) {
     static int known = -1;
-    if (known < 0) known = *GAME_VERSION && !SDL_getenv("RECOMPLAUNCHER") && may_replace();
+    if (known < 0) known = update_may_look() && may_replace();
     return known;
 }
 
@@ -406,7 +408,14 @@ static void begin_work(void) {
     while (!SDL_CompareAndSwapAtomicInt(&busy, 0, 1)) SDL_Delay(10);
 }
 
-static void look(void) {
+/* What he asked for himself. If he didn't, or no longer waits, nobody needs to know. */
+static void answer_him(UpdateState s) {
+    if (SDL_CompareAndSwapAtomicInt(&state, UPDATE_LOOKING, (int)s))
+        SDL_Log("The update check: %s", s == UPDATE_FOUND ? release.version : s == UPDATE_NEWEST ? "nothing newer" : "no answer");
+}
+
+/* By itself, or because he asked. If he asks while it looks by itself, this answers him too. */
+static void look(bool by_itself) {
     char *folder = data_folder(), *path = join(folder, "update.json");
     char *answer = path && fetch(SOURCE, path, LONGEST_ANSWER) ? SDL_LoadFile(path, NULL) : NULL;
     if (path && there(path)) SDL_RemovePath(path);
@@ -420,7 +429,9 @@ static void look(void) {
     static const char name_end[] = "-Linux-x64.AppImage";
 #endif
     int order = 0;
-    if (answer && release_read(answer, name_end, FILES, &release) && version_compare(release.version, GAME_VERSION, &order) && order > 0) set_state(UPDATE_FOUND);
+    const bool known = answer && release_read(answer, name_end, FILES, &release) && version_compare(release.version, GAME_VERSION, &order);
+    if (known && order > 0 && by_itself) set_state(UPDATE_FOUND);
+    else answer_him(!known ? UPDATE_NO_ANSWER : order > 0 ? UPDATE_FOUND : UPDATE_NEWEST);
     SDL_free(answer);
 }
 
@@ -434,9 +445,22 @@ static int SDLCALL tidy_thread(void *unused) {
 
 static int SDLCALL look_thread(void *unused) {
     begin_work();
-    look();
+    look(true);
     SDL_SetAtomicInt(&busy, 0);
     return tidy_thread(unused);
+}
+
+static int SDLCALL asked_thread(void *unused) {
+    (void)unused;
+    begin_work();
+    if (update_now() == UPDATE_LOOKING) look(false);
+    SDL_SetAtomicInt(&busy, 0);
+    return 0;
+}
+
+void update_look(void) {
+    if (!update_may_look() || !SDL_CompareAndSwapAtomicInt(&state, UPDATE_NOTHING, UPDATE_LOOKING)) return;
+    if (!start_thread(asked_thread, "update")) set_state(UPDATE_NO_ANSWER);
 }
 
 void update_begin(bool look_too) {

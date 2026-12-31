@@ -61,6 +61,9 @@ static bool load_open;
 /* The offer of a new version, over the title. */
 static UpdateBox update_box;
 
+/* A test: nothing is asked of the internet. */
+static bool offline;
+
 /* He chose Quit on the title: the program ends. */
 static bool quitting;
 
@@ -120,7 +123,7 @@ static int selftest_step(SelfTest *t) {
     }
     if (quitting) {
         SDL_Log("selftest: Quit ends the program");
-        return t->step > 640 ? 0 : 1;
+        return t->step > 720 ? 0 : 1;
     }
     const int walked = game.screen * 256 + game.scroll + game.x;
     switch (t->step++) {
@@ -312,7 +315,7 @@ static int selftest_step(SelfTest *t) {
         if (pause.bind.open || !pause.open) return 1;
         break;
     case 580: pause.option = OPTION_QUIT; break;
-    case 585: case 600: case 620: case 640: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, true); break;
+    case 585: case 600: case 620: case 720: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, true); break;
     case 590: case 605: case 625: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, false); break;
     case 595:
         SDL_Log("selftest: Quit to Title %s", pause.open && pause.sure ? "asks" : "does not ask");
@@ -325,7 +328,15 @@ static int selftest_step(SelfTest *t) {
     case 630: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true); break;
     case 633: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false); break;
     case 635: title.choice = TITLE_QUIT; break;
-    case 660: SDL_Log("selftest: Quit fails"); return 1;
+    case 640: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_NORTH, true); break;
+    case 645: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_NORTH, false); break;
+    case 655: case 715: { /* a test asks nobody, so it closes by itself */
+        const bool open = t->step == 656, ok = update_box.open == open && title.open && (!open || update_box.page == BOX_CHECK);
+        SDL_Log("selftest: the check for updates %s", ok ? open ? "opens" : "closes" : "fails");
+        if (!ok) return 1;
+        break;
+    }
+    case 745: SDL_Log("selftest: Quit fails"); return 1;
     default: break;
     }
     return -1;
@@ -508,19 +519,38 @@ static void answer_update(UpdateBoxAsk ask) {
     update_load();
 }
 
+/* He asks for it on the title. */
+static void check_updates(void) {
+    if (!title_checks(&title, &game)) return;
+    game.effect = SOUND_MOVE;
+    title.scene_clock = 0;
+    updatebox_open(&update_box, GAME_VERSION, NULL, PHONE);
+    if (!offline) update_look();
+}
+
 /* Offers the new version once the title's picture stands still, and never in a game. Says
  * whether to leave, so that the new version can start. */
 static bool follow_update(void) {
     const UpdateState now = update_now();
     if (now == UPDATE_FOUND && !update_box.open && title.open && title.scene == TITLE_WAIT && !load_open && !console.open && !paused)
         updatebox_open(&update_box, GAME_VERSION, update_version(), PHONE);
-    if (!update_box.open) return false;
 #ifdef UPDATE_SOURCE /* only in the builds for tests/compare_update.py, which has no fingers */
+    static bool checked;
+    if (!checked && !update_box.open && title_checks(&title, &game) && SDL_getenv("UPDATE_CHECK")) check_updates(), checked = true;
+#endif
+    if (!update_box.open || updatebox_hurries(&update_box)) return false;
+#ifdef UPDATE_SOURCE
     const char *answer = SDL_getenv("UPDATE_ANSWER");
     if (answer && update_box.page == BOX_ASK && update_box.clock > 60) answer_update(SDL_strcmp(answer, "yes") == 0 ? BOX_UPDATE : BOX_CLOSED);
 #endif
     switch (now) {
     case UPDATE_NOTHING: update_box.open = false; break;
+    case UPDATE_FOUND:
+        if (update_box.page == BOX_CHECK) updatebox_open(&update_box, GAME_VERSION, update_version(), PHONE);
+        if (update_box.page == BOX_ASK && !update_possible()) updatebox_show(&update_box, BOX_ELSEWHERE);
+        break;
+    case UPDATE_NEWEST: if (update_box.page != BOX_NEWEST) updatebox_show(&update_box, BOX_NEWEST); break;
+    case UPDATE_NO_ANSWER: if (update_box.page != BOX_NO_ANSWER) updatebox_show(&update_box, BOX_NO_ANSWER); break;
     case UPDATE_LOADING: update_box.percent = update_percent(); break;
     case UPDATE_READY: update_install(); break;
     case UPDATE_CONFIRM: if (update_box.page != BOX_CONFIRM) updatebox_show(&update_box, BOX_CONFIRM); break;
@@ -681,6 +711,7 @@ int main(int argc, char **argv) {
         else rom_path = argv[i];
     }
     SDL_SetAppMetadata(TITLE, GAME_VERSION, "MurderousMinarets");
+    offline = test.on;
     if (test.on) { /* never the player's own saves and options, and never a sound */
         console.mute = true;
         savefile_at(SELFTEST_SAVE);
@@ -723,6 +754,7 @@ int main(int argc, char **argv) {
     display.updates = settings.updates;
     display.launcher = SDL_getenv("RECOMPLAUNCHER") != NULL;
     title.version = GAME_VERSION;
+    title.checks = update_may_look();
     display.window = SDL_min(settings.window, largest_window(NULL, settings.wide));
     if (!SDL_CreateWindowAndRenderer(TITLE, window_width(display.window, settings.wide), window_height(display.window),
                                      SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (test.on ? SDL_WINDOW_HIDDEN : fullscreen ? SDL_WINDOW_FULLSCREEN : 0),
@@ -843,7 +875,8 @@ int main(int argc, char **argv) {
             }
             else if (title.open && !load_open) {
                 if (!tap_place(&screen, &x, &y)) x = y = -1;
-                if (title_tap(&title, &game, x, y)) asked |= BTN_START;
+                if (title_tap_version(&title, &game, x, y)) check_updates();
+                else if (title_tap(&title, &game, x, y)) asked |= BTN_START;
             }
             else if (!title.open && pause.open && input.waiting) input.refused = true;
             else if (!title.open && pause.open) tap_pause(&screen);
@@ -861,8 +894,10 @@ int main(int argc, char **argv) {
             input_use(&input, on_screen());
             const uint8_t buttons = input_take(&input) | touch_take(&touch) | asked;
             const int turned = input.turned;
+            const bool checks = input.checks;
             asked = 0;
             input.turned = 0;
+            input.checks = false;
             const uint8_t fresh = buttons & (uint8_t)~before;
             before = buttons;
             const bool waited = pause.open || menu.open, console_was_open = console.open, title_was_open = title.open;
@@ -872,6 +907,7 @@ int main(int argc, char **argv) {
             } else if (title.open && !paused) {
                 if (load_open) step_load_menu(buttons);
                 else if (update_box.open) answer_update(updatebox_step(&update_box, &game, buttons)); /* the title waits */
+                else if (checks && title_checks(&title, &game)) check_updates();
                 else leave_title(title_step(&title, &game, buttons));
                 title.before = buttons; /* what closed the list does nothing on the title */
                 if (!title.open) chose_with = buttons;

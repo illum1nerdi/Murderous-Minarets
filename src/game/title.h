@@ -18,6 +18,7 @@ typedef struct {
     uint8_t before;
     bool plays; /* its music */
     const char *version; /* shown in the corner, if there is one; stays when the title is opened again */
+    bool checks; /* and beside it, the button that looks for a newer one; stays too */
 } Title;
 
 void title_open(Title *title, Game *game, const Rom *rom, bool has_save);
@@ -30,6 +31,10 @@ TitleChoice title_step(Title *title, Game *game, uint8_t buttons);
 /* A finger at this place in the picture, beside it at -1. True if it counts as Start: anywhere,
  * but Quit takes a finger on it. */
 bool title_tap(Title *title, const Game *game, int x, int y);
+
+/* Whether he can ask for a newer version now, and whether this finger does. */
+bool title_checks(const Title *title, const Game *game);
+bool title_tap_version(const Title *title, const Game *game, int x, int y);
 
 void render_title(const Title *title, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
 

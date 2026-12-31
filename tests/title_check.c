@@ -3,6 +3,7 @@
  * showing it, a picture for each step, which compare_title.py checks.
  *
  * usage: title_check ROM [FILE STEPS] */
+#include "game/buttons.h"
 #include "game/title.h"
 
 #include <stdio.h>
@@ -148,6 +149,41 @@ int main(int argc, char **argv) {
     press(BTN_SELECT);
     press(BTN_SELECT);
     check(press(BTN_A) == TITLE_NEW_GAME, "Select moves too, and A chooses");
+
+    /* The button beside the version. */
+    t.version = "0.123";
+    t.checks = true;
+    title_open(&t, &g, &rom, true);
+    title_step(&t, &g, 0);
+    check(!title_checks(&t, &g), "it can't be used before the picture stands still");
+    press(BTN_START);
+    for (int way = 0; way < 2; way++) {
+        change_set(&g, CHANGE_TITLE, !way);
+        for (int style = BUTTONS_XBOX; style < BUTTON_STYLES; style++) {
+            static const ButtonFace faces[SIGNS] = { [SIGNS - 1] = { CAP_UPPER, "" } }, keys[SIGNS] = { [SIGNS - 1] = { CAP_TEXT, "Y" } };
+            static uint8_t with[VIEW_H][VIEW_W];
+            buttons_show((ButtonStyle)style, true, style == BUTTONS_KEYBOARD ? keys : faces);
+            draw();
+            memcpy(with, p.view, sizeof with);
+            t.checks = false;
+            draw();
+            t.checks = true;
+            int outside = 0, dots = 0;
+            for (int y = 0; y < VIEW_H; y++)
+                for (int x = 0; x < VIEW_W; x++) {
+                    if (with[y][x] == p.view[y][x]) continue;
+                    dots++;
+                    outside += !title_tap_version(&t, &g, x, y) || (y >= 212 && x < 178);
+                }
+            check(dots > 40 && !outside, "its sign is there, where a finger finds it, and clear of Quit");
+        }
+        check(title_checks(&t, &g) && !title_tap_version(&t, &g, 150, 225) && !title_tap_version(&t, &g, 128, 100), "a finger elsewhere is not for it");
+    }
+    change_set(&g, CHANGE_VERSION, false);
+    check(!title_checks(&t, &g) && !title_tap_version(&t, &g, 230, 228), "without the version there is none");
+    change_set(&g, CHANGE_VERSION, true);
+    t.checks = false;
+    check(!title_checks(&t, &g) && !title_tap_version(&t, &g, 230, 228), "nor for a copy that may not look");
     printf("%d problems\n", problems);
     return problems != 0;
 }

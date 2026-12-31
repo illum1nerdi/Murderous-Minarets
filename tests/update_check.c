@@ -168,6 +168,28 @@ static void check_box(void) {
     wait();
     draw("failed");
     check(press(BTN_A) == BOX_CLOSED, "what failed goes away");
+    updatebox_open(&b, "0.100", NULL, false);
+    check(b.page == BOX_CHECK && updatebox_hurries(&b), "asked for, it looks first, long enough to be read");
+    draw("check-first");
+    wait();
+    draw("check");
+    check(press(BTN_A | BTN_START) == BOX_NOTHING && b.open && updatebox_hurries(&b), "and has nothing to confirm");
+    wait();
+    check(!updatebox_hurries(&b), "but not for ever");
+    check(press(BTN_B) == BOX_CLOSED && !b.open, "B stops looking");
+    static const struct { UpdateBoxPage page; const char *name; } said[] = { { BOX_NEWEST, "newest" }, { BOX_NO_ANSWER, "no-answer" }, { BOX_ELSEWHERE, "elsewhere" } };
+    for (size_t i = 0; i < SDL_arraysize(said); i++) {
+        updatebox_open(&b, "0.100", "0.101", false);
+        updatebox_show(&b, said[i].page);
+        check(press(BTN_A) == BOX_NOTHING, "not before he can read it");
+        wait();
+        draw(said[i].name);
+        check(press(i == 1 ? BTN_B : BTN_A) == BOX_CLOSED && !b.open, "read, it goes away");
+        updatebox_open(&b, "0.100", "0.101", false);
+        updatebox_show(&b, said[i].page);
+        wait();
+        check(updatebox_tap(&b, 128, 154) == BOX_CLOSED, "by finger too");
+    }
 }
 
 int main(int argc, char **argv) {

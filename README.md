@@ -108,6 +108,9 @@ this once.
 When the title screen opens, the game looks on GitHub for a newer release. If there is one, a box asks
 whether you want it. Choose Not now to go on playing; it asks again the next time you start.
 
+To look yourself at any time, press the button shown beside the version in the corner of the title
+screen, or tap it on a phone. The game then tells you what it found, also with Find Updates off.
+
 - **Windows and Linux:** the game downloads the new version, checks it, puts it in place and starts again.
 - **Android:** the game downloads it and Android asks you to confirm. The first time, you also have to allow the game to install apps. Open the game again afterwards.
 
@@ -180,6 +183,7 @@ of a page goes to them, Left and Right switch, and Down goes back in. On a phone
 | Map: next page or the one before | Left and right | Left and right | Left and right | Left and right |
 | Options: choose | Up and down | Up and down | Up and down | Up and down |
 | Options: change | Left and right | Left and right | Left and right | Left and right |
+| Title screen: check for updates | Y | Triangle | X | Y |
 | Status: wear or use an item | A | Cross | B | Z |
 | Status: drop it for good (press twice) | B | Circle | A | X |
 | Shop: buy, leave | A, B | Cross, Circle | B, A | Z, X |

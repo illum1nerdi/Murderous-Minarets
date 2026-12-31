@@ -15,6 +15,10 @@ void controls_usual(Controls *controls, ControlSide side);
 /* controls_set, with spares. */
 bool controls_bind(Controls *controls, ControlSide side, Action action, uint16_t code);
 
+/* What looks for updates on the title: the upper face button or Y, or if a screen needs that one,
+ * the next that is free. */
+uint16_t controls_check(const Controls *controls, ControlSide side);
+
 /* Some keys do the same everywhere, such as Escape, and can't be chosen. */
 bool key_may_bind(SDL_Scancode key);
 

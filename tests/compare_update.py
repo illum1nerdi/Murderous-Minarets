@@ -4,7 +4,7 @@ wrong, and compares what is left with the packages. Nothing is asked of GitHub.
 usage: compare_update.py OLD NEW ROM [NAME]
 OLD and NEW are packages, both .zip for Windows or both .AppImage for Linux, configured with
   -DGAME_VERSION=0.90 (0.91 for NEW) -DUPDATE_SOURCE=http://127.0.0.1:8777/latest.json
-With NAME, only that test runs. The game's window opens for a few seconds in each."""
+With NAME, only that test runs. On Windows no window opens; on Linux run it with xvfb-run."""
 import hashlib, io, json, os, shutil, subprocess, sys, tempfile, threading, time, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -105,6 +105,7 @@ class Place:
     def start(self, says="yes", **env):
         if WINDOWS:  # no library of a compiler's by accident
             env["PATH"] = os.environ["SystemRoot"] + "\\System32"
+            env["SDL_VIDEODRIVER"] = "dummy"  # behind other windows it gets too few pictures a second
         env = {**os.environ, "RECOMPLAUNCHER_DATA": self.data, "UPDATE_ANSWER": says, **env}
         self.log = open(os.path.join(self.top, "log.txt"), "wb")
         return subprocess.Popen([self.program, "--mute", "--windowed", "--no-crt", self.rom], env=env, stdout=self.log, stderr=self.log, cwd=self.top)
@@ -190,24 +191,27 @@ def main():
             setattr(server, k, v)
         return Place(old_path, rom)
 
-    def good(name, **server_as):
+    def good(name, options=None, env={}, **server_as):
         p = begin(name, **server_as)
         if not p:
             return
+        if options:
+            with open(os.path.join(p.data, "options.txt"), "wb") as f:
+                f.write(options)
         before = p.files()
-        p.start()
+        p.start(**env)
         check(until(lambda: server.asked == 2), "the new version starts and looks for updates itself")
-        check(until(lambda: not os.path.exists(os.path.join(p.folder, WORK)) and not os.path.exists(p.program + ".new"), 15), "nothing is left lying about")
+        check(until(lambda: not os.path.exists(os.path.join(p.folder, WORK)) and not os.path.exists(p.program + ".new") and not os.path.exists(os.path.join(p.data, "update.json")), 15), "nothing is left lying about")
         after, folder = p.files(), os.path.basename(p.folder)
         for n, h in wanted().items():
             check(after.get(os.path.join(folder, n)) == h, f"{n} is the new one")
             before.pop(os.path.join(folder, n), None), after.pop(os.path.join(folder, n), None)
-        check(before == after, "the player's files are as they were")
+        check(before == after, f"the player's files are as they were: {set(before.items()) ^ set(after.items())}")
         alive = p.running()
         check(len(alive) == 1 and "--windowed" in alive[0][1] and os.path.basename(rom) in alive[0][1], f"one game runs, with the same options: {alive}")
         p.close()
 
-    def nothing(name, seconds=9, env={}, says="yes", asked=1, hold=None, options=None, **server_as):
+    def nothing(name, seconds=9, env={}, says="yes", asked=1, hold=None, options=None, tells="", **server_as):
         p = begin(name, **server_as)
         if not p:
             return
@@ -225,6 +229,7 @@ def main():
         with open(os.path.join(p.top, "log.txt"), "rb") as f:
             text = f.read().decode(errors="replace")
         print("   ", " | ".join(l for l in text.splitlines() if "update" in l.lower()) or "(says nothing)")
+        check(tells in text, f"it says {tells!r}")
         after = p.files()
         check(before == after, f"nothing changed: {set(before.items()) ^ set(after.items())}")
         p.close()
@@ -234,15 +239,23 @@ def main():
     nothing("no", says="no")
     nothing("same version", answer=answer(new, "v0.90"))
     nothing("older version", answer=answer(new, "v0.1.1"))
-    nothing("another sum", answer=answer(new, digest="sha256:" + "0" * 64))
-    nothing("another size", answer=answer(new, size=len(new) - 1))
+    nothing("another sum", tells="damaged", answer=answer(new, digest="sha256:" + "0" * 64))
+    nothing("another size", tells="broke off", answer=answer(new, size=len(new) - 1))
     nothing("no sum", answer=answer(new, digest=None))
-    nothing("cut off", cut=len(new) // 2)
-    nothing("no such file", answer=answer(new, browser_download_url=f"http://127.0.0.1:{PORT}/none"))
+    nothing("cut off", tells="The update failed", cut=len(new) // 2)
+    nothing("no such file", tells="broke off", answer=answer(new, browser_download_url=f"http://127.0.0.1:{PORT}/none"))
     nothing("nonsense", answer=b"<html>Sign in</html>")
     nothing("no answer", answer="hang")
     nothing("switched off", asked=0, options=b"crt=off\nupdates=off\n")
     nothing("RecompLauncher", asked=0, env={"RECOMPLAUNCHER": "1"})
+    # With the button on the title.
+    off, press = b"crt=off\nupdates=off\n", {"UPDATE_CHECK": "1"}
+    good("he asks", options=off, env=press)
+    nothing("he asks, nothing newer", env=press, options=off, tells="update check: nothing newer", answer=answer(new, "v0.90"))
+    nothing("he asks, then says no", says="no", env=press, options=off, tells="update check: 0.91")
+    nothing("he asks, nonsense", env=press, options=off, tells="update check: no answer", answer=b"<html>Sign in</html>")
+    nothing("he asks as it looks by itself", env=press, asked=2, tells="update check: nothing newer", answer=answer(new, "v0.90"))
+    nothing("he asks, RecompLauncher", asked=0, env={**press, "RECOMPLAUNCHER": "1"}, options=off)
     if WINDOWS:
         bad = {
             "a program that can't run": lambda f: {**f, "MurderousMinarets.exe": b"MZ" + bytes(5000)},
@@ -253,16 +266,16 @@ def main():
         }
         for name, change in bad.items():
             data = repack(new, change)
-            nothing(name, data=data, answer=answer(data))
-        nothing("another version inside", answer=answer(new, "v0.92"))
+            nothing(name, tells="The update failed", data=data, answer=answer(data))
+        nothing("another version inside", tells="doesn't run here", answer=answer(new, "v0.92"))
 
         def lock(p):  # open, and not shared for moving
             return open(os.path.join(p.folder, "recomplauncher.json"), "rb")
-        nothing("a file in use", hold=lock)
+        nothing("a file in use", tells="can't be replaced", hold=lock)
     else:
         for name, data in {"a program that can't run": new[:1000] + bytes(5000), "not a program": b"hello\n" * 1000}.items():
-            nothing(name, data=data, answer=answer(data))
-        nothing("another version inside", answer=answer(new, "v0.92"))
+            nothing(name, tells="The update failed", data=data, answer=answer(data))
+        nothing("another version inside", tells="doesn't run here", answer=answer(new, "v0.92"))
 
         class Lock:
             def __init__(self, p):
@@ -271,9 +284,10 @@ def main():
 
             def close(self):
                 os.chmod(self.folder, 0o755)
-        nothing("a folder he can't write in", hold=Lock)
+        nothing("a folder he can't write in", tells="The update failed", hold=Lock)
     server.shutdown(), server.server_close()
     nothing("no internet", asked=0)
+    nothing("he asks, no internet", asked=0, env=press, options=off, tells="update check: no answer")
     print(problems, "problems")
     return problems > 0
 

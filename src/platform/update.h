@@ -14,15 +14,24 @@ typedef enum {
     UPDATE_READY,     /* downloaded and tried: update_install */
     UPDATE_CONFIRM,   /* Android asks the player */
     UPDATE_INSTALLED, /* leave, and call update_restart at the very end */
-    UPDATE_FAILED     /* update_problem says why */
+    UPDATE_FAILED,    /* update_problem says why */
+    UPDATE_LOOKING,   /* he asked: update_look */
+    UPDATE_NEWEST,    /* there is nothing newer */
+    UPDATE_NO_ANSWER  /* or nobody could tell */
 } UpdateState;
 
 /* Whether this copy may replace itself: not one that RecompLauncher keeps up to date, that
  * lies in a build folder, or that has no version number. */
 bool update_possible(void);
 
+/* Whether it may look at least. That is not for a copy of RecompLauncher's or without a number. */
+bool update_may_look(void);
+
 /* Tidies up after an update, and looks for a new one if asked to. */
 void update_begin(bool look);
+
+/* He asks for it himself, so this one says what came of it. */
+void update_look(void);
 
 UpdateState update_now(void);
 const char *update_version(void); /* the new one's, once it is found */
@@ -30,7 +39,7 @@ const char *update_problem(void);
 int update_percent(void);
 
 void update_load(void);    /* he wants it */
-void update_cancel(void);  /* he doesn't, or not any longer; or he has read the problem */
+void update_cancel(void);  /* he doesn't, or not any longer; or he has read what came of it */
 void update_install(void); /* takes a moment */
 
 /* Before the program ends. Ends a download that still runs. */
