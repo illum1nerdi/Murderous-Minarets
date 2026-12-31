@@ -74,6 +74,13 @@ static uint8_t tap(Pad pad, SDL_GamepadButton button) {
     return got;
 }
 
+/* Looking for updates: only once for each press. */
+static bool checks(void) {
+    const bool was = input.checks;
+    input.checks = false;
+    return was;
+}
+
 static void check_buttons(Pad pad, const char *name) {
     char what[100];
     input_use(&input, false);
@@ -82,6 +89,9 @@ static void check_buttons(Pad pad, const char *name) {
     SDL_snprintf(what, sizeof what, "%s: on a screen lower confirms, right goes back", name);
     input_use(&input, true);
     check(tap(pad, SDL_GAMEPAD_BUTTON_SOUTH) == BTN_A && tap(pad, SDL_GAMEPAD_BUTTON_EAST) == BTN_B && !tap(pad, SDL_GAMEPAD_BUTTON_WEST), what);
+    SDL_snprintf(what, sizeof what, "%s: upper looks for updates, and nothing else", name);
+    checks();
+    check(!hold(pad, SDL_GAMEPAD_BUTTON_NORTH, true) && checks() && !step() && !checks() && !hold(pad, SDL_GAMEPAD_BUTTON_NORTH, false) && !checks(), what);
     SDL_snprintf(what, sizeof what, "%s: Start and Back", name);
     check(tap(pad, SDL_GAMEPAD_BUTTON_START) == BTN_START && tap(pad, SDL_GAMEPAD_BUTTON_BACK) == BTN_SELECT, what);
     input_use(&input, false);
@@ -118,7 +128,9 @@ static void check_forced(void) {
     input.choice = PAD_NINTENDO;
     check(tap(retro, left) == BTN_A && tap(retro, lower) == BTN_B && !tap(retro, upper) && !tap(retro, right), "chosen as Switch/SNES, Y at the left attacks and B raises the shield");
     input_use(&input, true);
-    check(tap(retro, lower) == BTN_A && tap(retro, right) == BTN_B, "B confirms and A goes back");
+    checks();
+    check(tap(retro, lower) == BTN_A && tap(retro, right) == BTN_B && !checks(), "B confirms and A goes back");
+    check(!tap(retro, upper) && checks(), "and X at the top looks for updates");
     input_use(&input, false);
     check(hold(retro, left, true) == BTN_A, "he attacks");
     input.choice = PAD_XBOX;
@@ -166,6 +178,20 @@ static void check_own(void) {
     check(tap(pad, SDL_GAMEPAD_BUTTON_EAST) == BTN_A && tap(pad, SDL_GAMEPAD_BUTTON_SOUTH) == BTN_B, "and they work so");
     input_use(&input, false);
 
+    checks();
+    press_key(SDL_SCANCODE_Y);
+    check(!checks(), "in play Y does nothing");
+    tap(pad, SDL_GAMEPAD_BUTTON_NORTH);
+    check(!checks(), "nor does the upper button");
+    input_use(&input, true);
+    press_key(SDL_SCANCODE_Y);
+    check(checks() && !step() && shows(BUTTONS_KEYBOARD, true), "on a screen Y looks for updates");
+    Controls own = input.controls;
+    controls_bind(&own, ON_PAD, ACT_CONFIRM, PAD_CODE(SDL_GAMEPAD_BUTTON_NORTH));
+    controls_bind(&own, ON_KEYS, ACT_CONFIRM, SDL_SCANCODE_Y);
+    check(controls_check(&own, ON_PAD) == PAD_CODE(SDL_GAMEPAD_BUTTON_WEST) && controls_check(&own, ON_KEYS) == SDL_SCANCODE_U, "if he confirms with those, the next ones do");
+    input_use(&input, false);
+
     input_wait(&input, ON_KEYS);
     press_key(SDL_SCANCODE_F11);
     check(!input.chosen, "a key with a meaning of its own can't be chosen");
@@ -189,11 +215,11 @@ static void check_own(void) {
         const Action action = (Action)SDL_rand_r(&seed, ACTION_COUNT);
         const uint16_t code = (uint16_t)(1 + SDL_rand_r(&seed, PAD_CODES - 1));
         controls_bind(&input.controls, ON_PAD, action, code);
-        fit &= controls_fit(&input.controls, ON_PAD) && first(ON_PAD, action) == code;
+        fit &= controls_fit(&input.controls, ON_PAD) && first(ON_PAD, action) == code && controls_check(&input.controls, ON_PAD);
         const SDL_Scancode key = (SDL_Scancode)(4 + SDL_rand_r(&seed, 80));
         if (!key_may_bind(key)) continue;
         controls_bind(&input.controls, ON_KEYS, action, (uint16_t)key);
-        fit &= controls_fit(&input.controls, ON_KEYS) && first(ON_KEYS, action) == key;
+        fit &= controls_fit(&input.controls, ON_KEYS) && first(ON_KEYS, action) == key && controls_check(&input.controls, ON_KEYS);
     }
     check(fit, "whatever he chooses, every action has a button of its own");
     Settings kept = SETTINGS_USUAL;

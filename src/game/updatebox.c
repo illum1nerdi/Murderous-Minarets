@@ -11,11 +11,16 @@
 enum { LEFT_COL = 2, RIGHT_COL = 29, TOP_ROW = 9, BOTTOM_ROW = 21, TEXT = 4, WIDTH = 24, ANSWER_ROW = 19, YES_COL = 7, NO_COL = 18, TILE_SIZE = 8 };
 
 /* A button he was about to press on the title must not answer. */
-enum { DEAF = 30 };
+enum { DEAF = 30, LOOKS_AT_LEAST = 45 };
 
 void updatebox_open(UpdateBox *b, const char *now, const char *fresh, bool confirms) {
-    *b = (UpdateBox){ .open = true, .now = now, .fresh = fresh, .confirms = confirms, .before = 0xFF };
+    *b = (UpdateBox){ .open = true, .now = now, .fresh = fresh, .confirms = confirms, .before = 0xFF, .page = fresh ? BOX_ASK : BOX_CHECK };
 }
+
+bool updatebox_hurries(const UpdateBox *b) { return b->page == BOX_CHECK && b->clock < LOOKS_AT_LEAST; }
+
+/* It only tells him something, so any button will do. */
+static bool only_tells(UpdateBoxPage page) { return page == BOX_FAILED || page >= BOX_NEWEST; }
 
 void updatebox_show(UpdateBox *b, UpdateBoxPage page) {
     b->page = page;
@@ -31,7 +36,7 @@ UpdateBoxAsk updatebox_step(UpdateBox *b, Game *g, uint8_t buttons) {
     const uint8_t fresh = buttons & (uint8_t)~b->before;
     b->before = buttons;
     if (++b->clock <= DEAF) return BOX_NOTHING;
-    if (b->page != BOX_ASK) return fresh & BTN_B || (b->page == BOX_FAILED && fresh & (BTN_A | BTN_START)) ? close(b) : BOX_NOTHING;
+    if (b->page != BOX_ASK) return fresh & BTN_B || (only_tells(b->page) && fresh & (BTN_A | BTN_START)) ? close(b) : BOX_NOTHING;
     if (fresh & BTN_B) return close(b);
     if (fresh & (BTN_A | BTN_START)) return b->no ? close(b) : BOX_UPDATE;
     if (fresh & (BTN_LEFT | BTN_RIGHT | BTN_UP | BTN_DOWN | BTN_SELECT)) {
@@ -104,6 +109,34 @@ void render_updatebox(const UpdateBox *b, uint8_t out[VIEW_H][VIEW_W]) {
         middle("One more step", TOP_ROW + 1, GOLD_TEXT, out);
         words("Android asks whether to update the game. Say yes there, then open the game again.", TOP_ROW + 3, out);
         middle(SIGN_BACK " Back", ANSWER_ROW, GOLD_TEXT, out);
+        break;
+    case BOX_CHECK: {
+        enum { DOTS = 3, DOT_CLOCK = 15 };
+        middle("Checking for updates", TOP_ROW + 1, GOLD_TEXT, out);
+        words("Asking GitHub", TOP_ROW + 4, out);
+        menu_draw_text("...", (int)(b->clock / DOT_CLOCK % (DOTS + 1)), TEXT + 13, TOP_ROW + 4, WHITE_TEXT, out);
+        snprintf(text, sizeof text, "You have v%.10s", b->now);
+        words(text, TOP_ROW + 6, out);
+        middle(SIGN_BACK " Stop", ANSWER_ROW, GOLD_TEXT, out);
+        break;
+    }
+    case BOX_NEWEST:
+        middle("You are up to date", TOP_ROW + 1, GOLD_TEXT, out);
+        snprintf(text, sizeof text, "v%.10s is the newest version.", b->now);
+        words(text, TOP_ROW + 4, out);
+        middle(SIGN_OK " Go on", ANSWER_ROW, GOLD_TEXT, out);
+        break;
+    case BOX_NO_ANSWER:
+        middle("Couldn't check", TOP_ROW + 1, GOLD_TEXT, out);
+        words("GitHub gave no answer. Are you connected to the internet? If so, try again later.", TOP_ROW + 4, out);
+        middle(SIGN_OK " Go on", ANSWER_ROW, GOLD_TEXT, out);
+        break;
+    case BOX_ELSEWHERE:
+        middle("A new version is out", TOP_ROW + 1, GOLD_TEXT, out);
+        snprintf(text, sizeof text, "v%.10s, you have v%.10s", b->fresh, b->now);
+        middle(text, TOP_ROW + 3, WHITE_TEXT, out);
+        words("This copy can't update itself. Get the new one from the game's GitHub page.", TOP_ROW + 5, out);
+        middle(SIGN_OK " Go on", ANSWER_ROW, GOLD_TEXT, out);
         break;
     default:
         middle("The update failed", TOP_ROW + 1, GOLD_TEXT, out);

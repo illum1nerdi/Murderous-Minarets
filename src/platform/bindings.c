@@ -31,6 +31,19 @@ bool controls_bind(Controls *c, ControlSide side, Action action, uint16_t code) 
     return controls_set(c, side, action, code, side == ON_PAD ? pads : keys);
 }
 
+uint16_t controls_check(const Controls *c, ControlSide side) {
+    /* One more than a screen's actions can take. */
+    static const uint16_t pads[] = { PAD(NORTH), PAD(WEST), PAD(EAST), PAD(SOUTH), PAD(BACK), PAD(START), PAD(LEFT_STICK), PAD(RIGHT_STICK), PAD_TRIGGERS, 0 };
+    static const uint16_t keys[] = { KEY(Y), KEY(U), KEY(I), KEY(O), KEY(P), KEY(H), KEY(J), KEY(K), KEY(L), KEY(C), KEY(V), KEY(B), KEY(N), KEY(F), KEY(G), KEY(T), KEY(R), 0 };
+    for (const uint16_t *code = side == ON_PAD ? pads : keys; *code; code++) {
+        bool taken = false;
+        for (int action = 0; action <= ACT_MAP; action++)
+            for (int i = 0; i < CODES; i++) taken |= action != ACT_ATTACK && action != ACT_SHIELD && c->code[side][action][i] == *code;
+        if (!taken) return *code;
+    }
+    return 0;
+}
+
 bool key_may_bind(SDL_Scancode key) {
     switch (key) {
     case SDL_SCANCODE_UNKNOWN: case SDL_SCANCODE_ESCAPE: case SDL_SCANCODE_GRAVE: case SDL_SCANCODE_F9: case SDL_SCANCODE_F10: case SDL_SCANCODE_F11:

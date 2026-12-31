@@ -105,7 +105,10 @@ static void pad_pressed(Input *input, SDL_JoystickID id, uint16_t code) {
         return;
     }
     SDL_Gamepad *pad = SDL_GetGamepadFromID(id);
-    if (pad) input->pressed |= buttons_of(input, controls_for(input, pad), ON_PAD, code, &input->turned);
+    if (!pad) return;
+    const Controls *controls = controls_for(input, pad);
+    input->pressed |= buttons_of(input, controls, ON_PAD, code, &input->turned);
+    if (input->on_screen && code == controls_check(controls, ON_PAD)) input->checks = true;
 }
 
 /* ---- changes ---- */
@@ -135,6 +138,7 @@ void input_use(Input *input, bool on_screen) {
 void input_changed(Input *input) {
     input->pressed = 0;
     input->turned = 0;
+    input->checks = false;
     spend(input);
 }
 
@@ -167,11 +171,12 @@ bool input_style(const Input *input, ButtonStyle *style) {
 }
 
 void input_faces(const Input *input, ButtonStyle style, ButtonFace face[SIGNS]) {
-    static const Action action[SIGNS] = { ACT_CONFIRM, ACT_BACK, ACT_ATTACK, ACT_SHIELD, ACT_MAP, ACT_PAUSE }; /* as in buttons.h */
+    static const Action action[] = { ACT_CONFIRM, ACT_BACK, ACT_ATTACK, ACT_SHIELD, ACT_MAP, ACT_PAUSE }; /* as in buttons.h */
     SDL_Gamepad *pad = input->used ? SDL_GetGamepadFromID(input->used) : NULL;
     const Controls *controls = pad ? controls_for(input, pad) : &input->controls;
-    for (int i = 0; i < SIGNS; i++)
+    for (int i = 0; i < (int)SDL_arraysize(action); i++)
         face[i] = style == BUTTONS_KEYBOARD ? key_face(input->controls.code[ON_KEYS][action[i]][0]) : pad_face(controls->code[ON_PAD][action[i]][0], style);
+    face[SDL_arraysize(action)] = style == BUTTONS_KEYBOARD ? key_face(controls_check(&input->controls, ON_KEYS)) : pad_face(controls_check(controls, ON_PAD), style);
 }
 
 static uint8_t stick(SDL_Gamepad *pad) {
@@ -214,7 +219,9 @@ void input_event(Input *input, const SDL_Event *event) {
         const uint8_t buttons = buttons_of(input, &input->controls, ON_KEYS, (uint16_t)key, &turned);
         input->pressed |= buttons;
         if (turned) input->turned = turned;
-        if (buttons || turned) input->keys_used = true;
+        const bool checks = input->on_screen && key == controls_check(&input->controls, ON_KEYS);
+        if (checks) input->checks = true;
+        if (buttons || turned || checks) input->keys_used = true;
     } else if (event->type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
         const int trigger = event->gaxis.axis - SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
         if (trigger < 0) {

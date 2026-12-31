@@ -4,7 +4,7 @@
 
 static ButtonStyle shown = BUTTONS_XBOX, pad_style = BUTTONS_XBOX;
 static bool is_known;
-static ButtonFace faces[SIGNS] = { { CAP_LOWER, "" }, { CAP_RIGHT, "" }, { CAP_LEFT, "" }, { CAP_LOWER, "" }, { CAP_SELECT, "" }, { CAP_START, "" } };
+static ButtonFace faces[SIGNS] = { { CAP_LOWER, "" }, { CAP_RIGHT, "" }, { CAP_LEFT, "" }, { CAP_LOWER, "" }, { CAP_SELECT, "" }, { CAP_START, "" }, { CAP_UPPER, "" } };
 
 void buttons_show(ButtonStyle style, bool known, const ButtonFace face[SIGNS]) {
     shown = style;
@@ -102,13 +102,18 @@ typedef struct {
     "11113131112", "11113131112", "11131113112", "11133333112", \
     ".111111122.", "..1111122..", "...22222..." }
 
+#define AROUND { \
+    "...11111...", "..1111111..", ".111333131.", "11131113312", \
+    "11311133312", "11311111112", "11311111312", "11131113112", \
+    ".111333122.", "..1111122..", "...22222..." }
+
 /* By style and kind of face, from CAP_LOWER on. */
 static const Sign sign[BUTTONS_KEYBOARD][CAP_START] = {
     [BUTTONS_XBOX] = { { GREEN, LETTER_A }, { RED, LETTER_B }, { BLUE, LETTER_X }, { YELLOW, LETTER_Y }, { DARK(0x30), VIEW }, { DARK(0x30), MENU } },
     [BUTTONS_PLAYSTATION] = { { DARK(0x31), CROSS }, { DARK(0x26), CIRCLE }, { DARK(0x35), SQUARE }, { DARK(0x2A), TRIANGLE }, { DARK(0x30), SHARE }, { DARK(0x30), OPTIONS } },
     [BUTTONS_SWITCH] = { { PALE, LETTER_B }, { PALE, LETTER_A }, { PALE, LETTER_Y }, { PALE, LETTER_X }, { PALE, MINUS }, { PALE, PLUS } },
 };
-static const Sign enter = { PALE, KEY_ENTER };
+static const Sign enter = { PALE, KEY_ENTER }, around = { DARK(0x30), AROUND };
 
 static void put(int x, int y, uint8_t color, uint8_t out[VIEW_H][VIEW_W]) {
     if (x >= 0 && x < VIEW_W && y >= 0 && y < VIEW_H) out[y][x] = color;
@@ -172,18 +177,19 @@ void button_draw_face(const ButtonFace *face, bool key, int x, int y, uint8_t ou
 }
 
 /* Which one a letter stands for, or -1. */
-static int sign_number(char c) { return c >= SIGN_OK[0] && c <= SIGN_START[0] ? c - SIGN_OK[0] : -1; }
+static int sign_number(char c) { return c >= SIGN_OK[0] && c <= SIGN_CHECK[0] ? c - SIGN_OK[0] : -1; }
 
 /* The glass has plain letters. Its other buttons have words, which nothing here can write. */
 char buttons_letter(char c) {
     const int number = sign_number(c);
     if (number < 0) return c;
-    return shown == BUTTONS_TOUCH ? "ABAB  "[number] : ' ';
+    return shown == BUTTONS_TOUCH ? "ABAB   "[number] : ' ';
 }
 
 void buttons_draw(const char *text, int count, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
     for (int i = 0; i < count && text[i]; i++) {
         const int number = sign_number(text[i]);
+        if (shown == BUTTONS_TOUCH && text[i] == SIGN_CHECK[0]) draw_sign(&around, x + i * LETTER - OVER, y - OVER, out);
         if (number >= 0 && shown != BUTTONS_TOUCH) button_draw_face(&faces[number], shown == BUTTONS_KEYBOARD, x + i * LETTER, y, out);
     }
 }

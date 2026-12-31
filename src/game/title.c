@@ -27,7 +27,7 @@ static void play_music(Title *t, Game *g) {
 }
 
 void title_open(Title *t, Game *g, const Rom *rom, bool has_save) {
-    *t = (Title){ .open = true, .has_save = has_save, .choice = has_save ? TITLE_CONTINUE : TITLE_NEW_GAME, .before = 0xFF, .version = t->version, .rise = STORY_RISE, .rest = STORY_LAST };
+    *t = (Title){ .open = true, .has_save = has_save, .choice = has_save ? TITLE_CONTINUE : TITLE_NEW_GAME, .before = 0xFF, .version = t->version, .checks = t->checks, .rise = STORY_RISE, .rest = STORY_LAST };
     if (rom->release == ROM_JAPAN) t->rise = STORY_RISE_JAPAN, t->rest = STORY_LAST_JAPAN;
     g->jingle = g->effect = SOUND_NONE;
     g->coins_heard = 0;
@@ -60,6 +60,18 @@ static NamePlace name_place(const Game *g, int count, int i) {
     const int top = painted(g) ? TOP : TOP_ORIGINAL;
     if (count < CHOICES) return (NamePlace){ MIDDLE, (count > ROWS && painted(g) ? top - 2 : top) + i * LINES_APART };
     return (NamePlace){ i < ROWS ? LEFT : RIGHT, top + i % ROWS * LINES_APART };
+}
+
+/* In the lower right corner. */
+enum { VERSION_RIGHT = 246, VERSION_TOP = 226, LETTER_W = 8, SIGN_APART = 2 * LETTER_W };
+static int version_left(const char *version) { return VERSION_RIGHT - (menu_text_length(version) + 1) * LETTER_W; }
+static bool shows_version(const Title *t, const Game *g) { return t->version && *t->version && change_on(g, CHANGE_VERSION); }
+
+bool title_checks(const Title *t, const Game *g) { return t->checks && t->scene == TITLE_WAIT && shows_version(t, g); }
+
+bool title_tap_version(const Title *t, const Game *g, int x, int y) {
+    enum { FINGER = 6 }; /* that much room around it */
+    return title_checks(t, g) && x >= version_left(t->version) - SIGN_APART - FINGER && y >= VERSION_TOP - FINGER;
 }
 
 bool title_tap(Title *t, const Game *g, int x, int y) {
@@ -286,11 +298,12 @@ static void paint_new(const Title *t, const Game *g, const Rom *rom, const Logo 
     else if (t->scene != TITLE_WAIT || t->scene_clock / BLINK % 3 != 2) push_start(rom, out);
 }
 
-/* In the lower right corner, in our own letters, on whatever is there. */
-static void paint_version(const char *version, Picture out) {
-    enum { RIGHT = 246, TOP = 226 };
+/* In our own letters, on whatever is there. */
+static void paint_version(const char *version, bool checks, Picture out) {
+    enum { TOP = VERSION_TOP };
     const int font = DIM_TEXT;
-    int x = RIGHT - (menu_text_length(version) + 1) * TILE;
+    int x = version_left(version);
+    if (checks) buttons_draw(SIGN_CHECK, 1, x - SIGN_APART + 2, TOP, out);
     menu_draw_tile(menu_font[font]['v' - ' '], GOLD, x, TOP, true, false, false, out);
     for (; *version; version++) menu_draw_tile(menu_font[font][*version - ' '], GOLD, x += TILE, TOP, true, false, false, out);
 }
@@ -308,7 +321,7 @@ void render_title(const Title *t, const Game *g, const Rom *rom, Picture out) {
     load_logo(rom, logo);
     if (painted(g)) paint_new(t, g, rom, logo, whole);
     else paint_original(t, g, rom, logo, whole);
-    if (t->version && *t->version && change_on(g, CHANGE_VERSION)) paint_version(t->version, whole);
+    if (shows_version(t, g)) paint_version(t->version, t->checks, whole);
     /* It comes down from above the screen. */
     const int up = t->scene == TITLE_SLIDE ? SLIDE_LENGTH - t->scene_clock : 0;
     memcpy(out[0], whole[up], (size_t)(VIEW_H - up) * VIEW_W);
