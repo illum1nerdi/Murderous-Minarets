@@ -317,6 +317,8 @@ int shop_goods(const Game *g) {
 ShopGood shop_offer(const Game *g, const Rom *rom, int place) {
     const int shop = shop_here(g), stage = shop_stage(bells_taken(g));
     ShopGood good = place < SHOP_GOODS ? shop_good(rom, shop, stage, place) : shop_extra(shop, stage, place - SHOP_GOODS);
+    const int price = change_on(g, CHANGE_ONE_PRICE) ? item_price(good.item) : 0;
+    if (price) good.price = (uint16_t)(price / PRICE_RISE);
     if (change_on(g, CHANGE_PRICES)) good.price *= PRICE_RISE; /* he can hold more coins too */
     return good;
 }

@@ -37,7 +37,7 @@ static void check_buying(void) {
             g.bells_taken = (uint8_t)((1 << bells) - 1);
             for (int place = 0; place < SHOP_GOODS; place++) {
                 const ShopGood good = shop_good(&rom, room == 0x31 ? 0 : 1, shop_stage(bells), place);
-                const uint16_t price = good.price * 2; /* twice the original's */
+                const uint16_t price = (uint16_t)item_price(good.item);
                 enter_shop(room);
                 inventory_start(&g.inv);
                 g.coins = price - 1;
@@ -198,7 +198,9 @@ static void check_extras(void) {
     game_start(&g, &rom);
     bool sold[ITEM_COUNT] = { false }, met[SHOP_COUNT] = { false };
     int dearest = 0;
+    for (int item = 0; item < ITEM_COUNT; item++) check(item_price(item) % 2 == 0 && item_price(item) <= 999, "a price he can pay, and that can be halved");
     for (int i = 0; i < SHOP_COUNT * SHOP_STAGES * SHOP_GOODS; i++) sold[shop_good(&rom, i / 9, i / 3 % 3, i % 3).item] = true;
+    for (int item = 1; item < ITEM_COUNT; item++) check(sold[item] == (item_price(item) > 0), "a price for all that is sold, and for nothing else");
     for (int cell = 0; cell < MAZE_CELLS; cell++) {
         game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = (uint8_t)cell });
         enter_shop(ROOM_MAZE_SHOP); /* the cell decides which */
@@ -216,10 +218,19 @@ static void check_extras(void) {
                 const ShopGood good = shop_offer(&g, &rom, place);
                 if (place < SHOP_GOODS) {
                     const ShopGood old = shop_good(&rom, shop, stage, place);
-                    check(good.item == old.item && good.price == old.price * 2, "the original's goods are the same");
+                    check(good.item == old.item, "the original's goods are the same");
+                    change_set(&g, CHANGE_ONE_PRICE, false);
+                    check(shop_offer(&g, &rom, place).price == old.price * 2, "at twice the original's prices with the switch off");
+                    change_set(&g, CHANGE_PRICES, false);
+                    check(shop_offer(&g, &rom, place).price == old.price, "or the original's");
+                    change_set(&g, CHANGE_ONE_PRICE, true);
+                    check(shop_offer(&g, &rom, place).price == item_price(good.item) / 2, "or half of ours");
+                    change_set(&g, CHANGE_PRICES, true);
+                    check(good.price == item_price(good.item), "one price in every shop, whatever the bells");
                     continue;
                 }
                 for (int other = 0; other < place; other++) check(shop_offer(&g, &rom, other).item != good.item, "no shop sells a thing twice");
+                check(good.price == item_price(good.item), "for the two things more as well");
                 const int tier = gear_tier(good.item);
                 check(sold[good.item] && (!tier || tier == (stage ? 2 : 1)), "a thing that merchants sell by then");
                 if (good.price > dearest) dearest = good.price;
