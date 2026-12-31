@@ -569,7 +569,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     } else {
         room_load(&g->room, rom, warp.room, (RoomMode)warp.mode, warp.fixed_screen);
         bells_change_room(g, rom);
-        shop_door_build(g);
+        shop_door_build(g, rom);
         merchant_clear_floor(g);
         link_arrival(rom, warp.spawn, &g->x, &g->y);
         if (warp.x) g->x = warp.x;

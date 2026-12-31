@@ -37,12 +37,8 @@ static const ShopDoor *door_of(const Game *g) {
     return 0;
 }
 
-void shop_door_build(Game *g) {
-    /* The castle's own doorway, by the tiles that all these rooms have. 24 is the way out. */
-    static const uint8_t tiles[SHOP_DOOR_ROWS][SHOP_DOOR_COLS] = {
-        { 0xC0, 0xC2, 0xC4, 0xC6 }, { 0xC1, 0x24, 0x24, 0xC7 }, { 0xE0, 0x24, 0x24, 0xE6 },
-        { 0xE0, 0x24, 0x24, 0xE6 }, { 0xE0, 0x24, 0x24, 0xE6 }, { 0xE1, 0xE3, 0xE5, 0xE7 },
-    };
+void shop_door_build(Game *g, const Rom *rom) {
+    enum { BANK_ROOMS = 1, DOORWAY = 0x9EC5 }; /* the castle's own doorway, whose tiles all these rooms have */
     const ShopDoor *door = door_of(g);
     if (!door) return;
     g->room.shop_col = (uint8_t)(door->screen * SCREEN_COLS + door->col);
@@ -51,7 +47,7 @@ void shop_door_build(Game *g) {
     for (int y = door->row - 2; y < door->row; y++)
         for (int x = 0; x < SHOP_DOOR_COLS; x++) g->room.tile[y][g->room.shop_col + x] = g->room.tile[y + 4][g->room.shop_col + x];
     for (int y = 0; y < SHOP_DOOR_ROWS; y++)
-        for (int x = 0; x < SHOP_DOOR_COLS; x++) g->room.tile[door->row + y][g->room.shop_col + x] = tiles[y][x];
+        for (int x = 0; x < SHOP_DOOR_COLS; x++) g->room.tile[door->row + y][g->room.shop_col + x] = rom_byte(rom, BANK_ROOMS, DOORWAY + (unsigned)(y * SHOP_DOOR_COLS + x));
 }
 
 bool shop_door_exit(const Game *g, const Rom *rom, Warp *warp) {

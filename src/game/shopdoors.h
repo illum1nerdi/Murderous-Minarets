@@ -15,7 +15,7 @@ enum { SHOP_DOORS = 2, SHOP_DOOR_COLS = 4, SHOP_DOOR_ROWS = 6 };
 extern const ShopDoor shop_doors[SHOP_DOORS];
 
 /* Builds the doorway into the room just loaded, if it has one. */
-void shop_door_build(Game *game);
+void shop_door_build(Game *game, const Rom *rom);
 
 /* Where he goes from the doorway he stands in, or from the shop behind one. False if neither. */
 bool shop_door_exit(const Game *game, const Rom *rom, Warp *warp);
