@@ -173,21 +173,23 @@ static void check_commands(void) {
     /* Dying, both ways, and what it costs: half and all above 200, or in the original all,
      * with 50 to start again on before the first bell. */
     static const int purse[][2] = { { 0, 0 }, { 1, 1 }, { 50, 25 }, { 301, 151 }, { 399, 200 }, { 400, 200 }, { 402, 200 }, { 999, 200 } }; /* held, left */
-    for (int way = 0; way < 8 * (int)(sizeof purse / sizeof purse[0]); way++) {
-        const bool keep = way & 1, half = way & 2, bell = way & 4;
+    const uint64_t taken = 1 << 0x01 | 1 << 0x0F | 1 << 0x18; /* a hidden heart, a boss's and a treasure */
+    for (int way = 0; way < 16 * (int)(sizeof purse / sizeof purse[0]); way++) {
+        const bool keep = way & 1, half = way & 2, bell = way & 4, once = way / 8 & 1;
         run(keep ? "keep new" : "keep original");
         run(half ? "halfludder new" : "halfludder original");
+        run(once ? "heartsonce new" : "heartsonce original");
         g.bells_taken = g.bells_burned = bell;
-        g.coins = purse[way / 8][0];
-        g.hearts_taken = 6;
+        g.coins = purse[way / 16][0];
+        g.hearts_taken = taken;
         g.inv.carried[0] = ITEM_FIGURE;
         g.inv.worn[WORN_SWORD] = ITEM_SPLENDOR;
         g.hp = 0;
         c.safe = false;
         for (int i = 0; i < 400 && g.hp == 0; i++) game_step(&g, &rom, 0);
         check(g.hp == 100 && g.room.id == ROOM_START && g.inv.worn[WORN_SWORD] == ITEM_SPLENDOR && g.hp_max == 150, "back after dying");
-        check(g.coins == (half ? purse[way / 8][1] : bell ? 0 : 50), "the Ludder he keeps");
-        check(keep ? g.hearts_taken == 6 && g.inv.carried[0] : !g.hearts_taken && !g.inv.carried[0], "what he keeps");
+        check(g.coins == (half ? purse[way / 16][1] : bell ? 0 : 50), "the Ludder he keeps");
+        check(g.hearts_taken == (keep ? taken : once ? taken & 0xFFFF : 0) && (g.inv.carried[0] != 0) == keep, "what he keeps");
     }
     /* What a player starts with. */
     change_defaults(&g);

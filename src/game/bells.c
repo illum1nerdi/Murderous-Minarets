@@ -42,13 +42,38 @@ int bell_tower(int room) {
     return -1;
 }
 
+/* The boss of this tower left a heart, or will, and it was not taken. */
+static bool heart_waits(const Game *g, int tower) {
+    return change_on(g, CHANGE_BOSS_HEARTS) && !(g->hearts_taken >> world_bells[tower].room & 1);
+}
+
+static uint8_t bell_x(const Game *g, const Rom *rom) { return rom_byte(rom, 0, BELL_X + (unsigned)g->room.id - 0x0F); }
+
+/* On the ground he can walk to, nearest to this place but clear of the bell. No enemy is left
+ * to use the shot's slot, where no sword strikes it. */
+static void leave_heart(Game *g, const Rom *rom, int x, int y) {
+    enum { HIGHEST = BELL_Y + 0x28 };
+    if (y < HIGHEST) y = HIGHEST;
+    coins_ground(g, &x, &y);
+    room_load_heart(&g->room, rom);
+    g->shot.straight = false;
+    g->shot.lobbed = 0;
+    g->enemy[SHOT_SLOT] = (Enemy){ .type = KIND_HEART, .built = true, .x = (uint8_t)x, .y = (uint8_t)y, .view_y = 0xF0, .hidden = true, .twin = -1, .body = -1 };
+}
+
+void bells_place_heart(Game *g, const Rom *rom) {
+    if (!is_bell_room(g->room.id) || g->enemy[0].built) return;
+    const int tower = bell_tower(g->room.id);
+    if (g->bells_taken >> tower & 1 && heart_waits(g, tower)) leave_heart(g, rom, bell_x(g, rom), 0);
+}
+
 void bells_change_room(Game *g, const Rom *rom) {
     if (g->room.id == ROOM_START && bells_burned(g) == BELL_COUNT) {
         for (int s = 0; s < 4; s++) room_show_screen(&g->room, rom, s, rom_byte(rom, 1, GATE_SCREENS + (unsigned)s));
     } else if (g->room.id == 0) {
         for (int i = 0; i < BELL_COUNT; i++)
             for (int s = 0; s < ROOM_SCREENS; s++)
-                if (g->bells_taken >> i & 1 && world_bells[i].original >> s & 1)
+                if (g->bells_taken >> i & 1 && !heart_waits(g, i) && world_bells[i].original >> s & 1)
                     room_show_screen(&g->room, rom, s, rom_byte(rom, 1, CLOSED_SCREENS + (unsigned)s));
     }
 }
@@ -71,10 +96,12 @@ void bells_offer(Game *g) {
 /* The boss is gone, and its bell hangs in the room. */
 static void show_bell(Game *g, const Rom *rom) {
     static const uint8_t colors[3] = { 0x10, 0x30, 0x00 };
-    if (!change_on(g, CHANGE_SHOWER)) enemies_clear(g);
-    else coins_from_boss(g);
-    g->enemy[0].built = false;
-    g->enemy[HEART_SLOT] = (Enemy){ .type = KIND_BELL, .built = true, .x = rom_byte(rom, 0, BELL_X + (unsigned)g->room.id - 0x0F),
+    int x = g->x, y = g->y;
+    coins_boss_place(g, &x, &y);
+    enemies_clear(g);
+    if (heart_waits(g, bell_tower(g->room.id))) leave_heart(g, rom, x, y);
+    if (change_on(g, CHANGE_SHOWER)) coins_shower(g, x, y, &boss_shower);
+    g->enemy[HEART_SLOT] = (Enemy){ .type = KIND_BELL, .built = true, .x = bell_x(g, rom),
                                     .y = BELL_Y, .view_y = 0xF0, .hidden = true, .frame = BELL_FRAME, .twin = -1, .body = -1 };
     for (int i = 0; i < 3; i++) g->room.palette[16 + 5 + i] = colors[i];
     g->bell_scene = BELL_HANGS;

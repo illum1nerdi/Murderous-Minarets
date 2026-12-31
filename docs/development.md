@@ -589,7 +589,10 @@ raise your most health are there too. When one does, everything waits while the 
 plays under a sign, "HP MAX INCREASED"; then the room's music starts again (`src/game/finds.c`, switch `fanfare`). As you take the bells, worse creatures move
 into the castle and the towers, at the third bell and again at the fifth. After dying
 you are back in the first room with 100 health, as in the original. You keep what you wear, your bells and
-your most health, but lose the items in your hands. Hearts, treasures and chests are there again. Of your
+your most health, but lose the items in your hands. Treasures and chests are there again, but a heart
+that raised your most health never comes back (switch `heartsonce`). In the original those come back too, and to keep you from
+taking them forever, the castle's are missing once your most health is 200, and those of the towers' lower halves at 256.
+There are 13 you can reach and seven more from the bosses, so 100 becomes the most there is, 299. Of your
 Ludder half is left, but no more than 200 (`start_over` in `src/game/game.c`); with the switch `halfludder` at `original`
 you lose all of it, and with no bell yet you get 50. The switch `keep`, off by default (`change_defaults`), leaves you your items. The Red Necklace saves you before any of that.
 
@@ -597,7 +600,8 @@ you lose all of it, and with no bell yet you get 50. The switch `keep`, off by d
 
 At the top of each of the seven towers a boss guards a bell. Beat it, take the bell,
 and step into the Holy Flame in the courtyard to burn it, which also heals you. A tower
-closes once you have its bell. After the seventh burns, a gate opens in the first room,
+closes once you have its bell and the heart its boss left (switch `bosshearts`; `leave_heart` in `src/game/bells.c`). That heart raises your
+most health, and lies there until you take it, however often you leave or die. After the seventh burns, a gate opens in the first room,
 and behind it wait the last three bosses and the ending, with the original's story and
 credits from the ROM. Hold A to hurry those along; at the end A starts a new game.
 A beaten boss stays away; in the original it comes back, and its bell counts again only in the Japanese release.

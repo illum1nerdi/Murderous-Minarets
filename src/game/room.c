@@ -56,6 +56,11 @@ void room_load_item(Room *room, const Rom *rom, int item) {
     room_menu_picture(rom, rom_byte(rom, BANK_CODE, ITEM_PICTURES + (unsigned)item * 2), room->chr + ITEM_PLACE);
 }
 
+void room_load_heart(Room *room, const Rom *rom) {
+    enum { SHOT_AND_HEART = 13 };
+    rom_unpack_tiles(rom, BANK_TILES, rom_word(rom, BANK_TILES, TILE_LISTS + SHOT_AND_HEART * 2), room->chr);
+}
+
 /* The original leaves the mace in video memory from an earlier room; ours start clean. */
 static void load_mace(Room *room, const Rom *rom) {
     uint8_t all[CHR_SIZE] = { 0 };

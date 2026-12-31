@@ -470,7 +470,8 @@ static void forget(Game *g, const Rom *rom) {
     memset(inv->carried, 0, sizeof inv->carried);
     inv->agate = inv->blue_crystal = false;
     defense_settle(g, rom);
-    g->hearts_taken = 0;
+    for (int room = 0; room < ROOM_COUNT; room++)
+        if (!is_heart_room(room) || !change_on(g, CHANGE_HEARTS_ONCE)) g->hearts_taken &= ~((uint64_t)1 << room);
     g->bells_again = g->again_burned; /* it has a bit for each tower */
     g->maze_treasures_taken = 0;
     memset(g->map.chests_broken, 0, sizeof g->map.chests_broken);
@@ -598,6 +599,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     g->chest_smoke = 0;
     g->hands_full = false;
     treasure_place(g, rom, treasure_here(g, rom));
+    bells_place_heart(g, rom);
     game_music(g, rom);
 }
 

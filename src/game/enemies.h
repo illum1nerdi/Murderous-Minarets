@@ -11,6 +11,9 @@ enum { ENEMY_MAX = 20 };
  * and a beaten boss's bell (bells.h) in others. The shot is whatever an enemy last threw. */
 enum { KIND_HEART = 0xFF, KIND_SHOT = 0xFE, KIND_TREASURE = 0xFD, KIND_BELL = 0xFC, KIND_NONE = 0x19, HEART_SLOT = 18, SHOT_SLOT = 19 };
 
+/* Whether a room's bit in Game.hearts_taken is for a heart: a hidden one, or a tower boss's. */
+static inline bool is_heart_room(int room) { return (room >= 0x01 && room <= 0x15) || (room >= 0x27 && room <= 0x2F); }
+
 /* What a slain enemy leaves behind. */
 enum { DROP_NONE = 0, DROP_HEART = 3, DROP_TWO_HEARTS = 6, DROP_THREE_HEARTS = 9 /* other values are coins */ };
 

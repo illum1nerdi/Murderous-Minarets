@@ -17,6 +17,7 @@
 
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static uint8_t image[16 + ROM_PRG_SIZE + 1];
@@ -337,6 +338,13 @@ static void check_boss(int room) {
         int steps = 0;
         while (!coins_lie_about(&g) && steps++ < 1000) hold(x, y);
         check(steps < 1000, "a shower of coins");
+        Enemy *heart = &g.enemy[SHOT_SLOT];
+        if (room < ROOM_LAST_BOSSES) {
+            const Coin at = { .x = heart->x, .y = heart->y };
+            check(heart->built && heart->type == KIND_HEART && can_take(&at), "a heart he can reach");
+            for (int i = 0; i < SHOWER_MOST; i++) check(!g.coin[i].value || abs(g.coin[i].to_x - at.x) >= 16 || abs(g.coin[i].to_y - at.y) >= 16, "no coin lies on it");
+        }
+        heart->built = false; /* its tune would hold up the rest */
         int count = 0, sum = 0;
         for (int i = 0; i < SHOWER_MOST; i++) {
             if (!g.coin[i].value) continue;

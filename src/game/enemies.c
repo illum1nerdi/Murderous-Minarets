@@ -58,6 +58,7 @@ static bool is_twin(int type) {
 static bool has_heart(const Game *g) {
     const int room = g->room.id;
     if (g->hearts_taken >> room & 1) return false;
+    if (change_on(g, CHANGE_HEARTS_ONCE)) return is_heart_room(room);
     if (room >= 0x27 && room <= 0x2F) return g->hp_max < 200;
     if (room >= 0x01 && room <= 0x07) return g->hp_max < 256;
     return room >= 0x08 && room <= 0x0E;

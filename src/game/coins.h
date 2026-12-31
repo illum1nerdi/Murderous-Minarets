@@ -44,6 +44,7 @@ extern const Shower boss_shower, chest_shower;
 void coins_shower(struct Game *game, int x, int y, const Shower *shower);
 
 /* The same, from the middle of the boss, which is gone then with all it has thrown. */
+bool coins_boss_place(const struct Game *game, int *x, int *y);
 void coins_from_boss(struct Game *game);
 
 /* Moves a place on the screen to the nearest one where the prince can walk to. */

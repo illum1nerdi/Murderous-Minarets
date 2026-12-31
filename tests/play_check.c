@@ -135,6 +135,39 @@ static void burn(int tower) {
     check(g.hp == g.hp_max && g.bell_scene == BELL_NONE && !g.flash, "and he is well again");
 }
 
+static void start_over_at_home(void) {
+    g.found = g.found_item = g.found_clock = 0;
+    g.hp = 0;
+    for (int n = 0; n < 1000 && !(g.hp && g.room.id == ROOM_START && g.leaving == LEAVE_NO); n++) game_step(&g, &rom, 0);
+    check(g.hp == 100 && g.room.id == ROOM_START, "he dies and starts again");
+}
+
+static const Enemy *boss_heart(void) {
+    const Enemy *e = &g.enemy[SHOT_SLOT];
+    return e->built && !e->gone && e->type == KIND_HEART ? e : NULL;
+}
+
+/* The heart a boss left lies there however often he leaves or dies, and the tower stays open for it. */
+static void take_heart(int i, Warp warp) {
+    enter(0);
+    check(take_way(i + 1), "a tower is open while its boss's heart waits");
+    start_over_at_home();
+    game_enter(&g, &rom, warp);
+    for (int n = 0; n < 1000; n++) step(0);
+    check(boss_heart() && !boss_heart()->hidden && !g.enemy[0].built, "the heart still lies there, without the boss");
+    if (!boss_heart()) return;
+    g.hp_max = 210;
+    g.x = boss_heart()->x, g.y = boss_heart()->y;
+    step(0);
+    check(g.hp_max == 220 && g.found == FOUND_HEART && !boss_heart(), "it raises his most health");
+    while (g.found_clock) step(0);
+    start_over_at_home();
+    game_enter(&g, &rom, warp);
+    for (int n = 0; n < 60; n++) step(0);
+    check(!boss_heart() && g.hp_max == 220, "and is gone for good, also after dying");
+    g.hp_max = 299;
+}
+
 static void tower(int i) {
     char name[20];
     const int ledge = 8 + i, room = world_bells[i].room;
@@ -159,13 +192,15 @@ static void tower(int i) {
         if (g.bell_scene == BELL_HELD && g.bell_clock == 0x10) snprintf(name, sizeof name, "held%d", i), shoot(name);
     }
     check(g.bells_taken == (2 << i) - 1, "he takes the bell");
+    check(boss_heart(), "the boss left a heart");
     check(take_way(ledge), "he can leave again");
     game_enter(&g, &rom, warp);
     for (int n = 0; n < 60; n++) step(0);
     check(!g.enemy[0].built && g.bell_scene == BELL_NONE, "a beaten boss stays away");
+    take_heart(i, warp);
     burn(i);
     enter(0);
-    check(!take_way(i + 1), "a tower is closed once its bell is taken");
+    check(!take_way(i + 1), "a tower is closed once its bell and heart are taken");
 }
 
 /* With the original's bosses, which come back: the Japanese release counts a bell taken again. */
@@ -214,6 +249,7 @@ int main(int argc, char **argv) {
         check(!g.map.gate_open, "nor do the maps show it open");
         tower(i);
     }
+    check(g.hearts_taken == (uint64_t)0x7F << world_bells[0].room, "seven hearts from seven bosses");
     enter(ROOM_START);
     for (int s = 0; s < 4; s++) {
         char name[20];

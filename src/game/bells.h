@@ -26,6 +26,9 @@ int bell_tower(int room);
 /* Closes the towers without a bell, and opens the gate once all are burned. */
 void bells_change_room(Game *game, const Rom *rom);
 
+/* The heart that a beaten boss left and he has not taken yet, when he comes back for it. */
+void bells_place_heart(Game *game, const Rom *rom);
+
 /* Starts a scene if it is time for one, and says whether it did. */
 bool bells_watch(Game *game);
 

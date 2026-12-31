@@ -62,4 +62,5 @@ void room_load_kinds(Room *room, const Rom *rom, unsigned kinds);
 void room_item_tiles(const Rom *rom, int item, uint8_t tile[4][16]);
 
 /* The picture of an ItemId lying in the room; one at a time. */
+void room_load_heart(Room *room, const Rom *rom); /* the hidden heart's, for a room that has none */
 void room_load_item(Room *room, const Rom *rom, int item);

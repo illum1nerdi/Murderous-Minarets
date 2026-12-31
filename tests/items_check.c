@@ -645,6 +645,27 @@ static void heart_sound(Sound *s) {
     sound_step(s, &rom);
 }
 
+/* Which rooms have their hidden heart, by his most health: all until taken, or as in the original. */
+static void check_heart_rooms(void) {
+    static const uint8_t rooms[] = { 0x02, 0x03, 0x04, 0x06, 0x07, 0x08, 0x0B, 0x0C, 0x0D, 0x28, 0x2A, 0x2B, 0x2D };
+    static const struct { uint16_t most; int once, original; } want[] = { { 100, 13, 13 }, { 199, 13, 13 }, { 200, 13, 9 }, { 256, 13, 4 }, { 299, 13, 4 } };
+    game_start(&g, &rom);
+    for (int once = 0; once < 2; once++) {
+        change_set(&g, CHANGE_HEARTS_ONCE, once);
+        for (size_t i = 0; i < sizeof want / sizeof want[0]; i++)
+            for (int taken = 0; taken < 2; taken++) {
+                int count = 0;
+                g.hp_max = want[i].most;
+                g.hearts_taken = taken ? ~(uint64_t)0 : 0;
+                for (size_t r = 0; r < sizeof rooms; r++) {
+                    game_enter(&g, &rom, (Warp){ .mode = (uint8_t)world_mode(rooms[r]), .room = rooms[r] });
+                    count += g.enemy[HEART_SLOT].type == KIND_HEART && g.enemy[HEART_SLOT].built;
+                }
+                check(count == (taken ? 0 : once ? want[i].once : want[i].original), "which hidden hearts are there");
+            }
+    }
+}
+
 static void check_heart(void) {
     static Sound s;
     for (int way = 0; way < 8; way++) {
@@ -724,6 +745,7 @@ int main(int argc, char **argv) {
     check_mace();
     check_pictures();
     check_death_save();
+    check_heart_rooms();
     check_heart();
     check_timers();
     check_necklace_shown();

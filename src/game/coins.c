@@ -5,6 +5,8 @@
 #include "game.h"
 #include "render.h"
 
+#include <stdlib.h>
+
 const uint8_t coin_value[COIN_VALUES] = { 1, 5, 10, 25, 50 };
 /* By an enemy's full health: how likely each coin is, and a heart, two and three, both in
  * percent. The first coin that isn't 0 is the least it can leave. */
@@ -82,6 +84,8 @@ static void find_ground(const Game *g, Ground *ground) {
 static int height(int left) { return left * (FLIGHT - left) / 9; }
 
 static bool is_taken(const Game *g, int count, int x, int y) {
+    const Enemy *heart = &g->enemy[SHOT_SLOT]; /* a boss's */
+    if (heart->built && heart->type == KIND_HEART && abs(heart->x - x) < 16 && abs(heart->y - y) < 16) return true;
     for (int i = 0; i < count; i++) {
         const int dx = g->coin[i].to_x - x, dy = g->coin[i].to_y - y;
         if (dx > -16 && dx < 16 && dy > -16 && dy < 16) return true;
@@ -172,18 +176,26 @@ void coins_shower(Game *g, int x, int y, const Shower *shower) {
     }
 }
 
-void coins_from_boss(Game *g) {
-    int x = 0, y = 0, count = 0;
+bool coins_boss_place(const Game *g, int *x, int *y) {
+    int count = 0, sum_x = 0, sum_y = 0;
     for (int i = 0; i < BOSS_PARTS; i++) {
         const Enemy *e = &g->enemy[i];
         if (!e->built || e->hidden || is_boss_shot(e->type)) continue;
-        x += e->view_x;
-        y += e->view_y;
+        sum_x += e->view_x;
+        sum_y += e->view_y;
         count++;
     }
+    if (!count) return false;
+    *x = sum_x / count;
+    *y = sum_y / count;
+    return true;
+}
+
+void coins_from_boss(Game *g) {
+    int x = g->x, y = g->y;
+    coins_boss_place(g, &x, &y);
     for (int i = 1; i < ENEMY_MAX; i++) g->enemy[i].built = false;
-    if (count) coins_shower(g, x / count, y / count, &boss_shower);
-    else coins_shower(g, g->x, g->y, &boss_shower);
+    coins_shower(g, x, y, &boss_shower);
 }
 
 void coins_gain(Game *g, int value) {
