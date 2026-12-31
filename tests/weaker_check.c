@@ -1,5 +1,6 @@
 /* Checks the health of the enemies in every cell the prince can walk to of every dungeon:
- * how much less than the original's it is, that the swords do feel it, and that what they
+ * how much less than the original's it is, that in the first two the small ones die from one or
+ * two blows and the tall ones and the ball chain from three, that the swords do feel it, and that what they
  * leave and the harm they do are the same. Prints how many blows each kind takes.
  *
  * usage: weaker_check ROM */
@@ -44,7 +45,7 @@ static int blows(int *drop) {
 }
 
 int main(int argc, char **argv) {
-    static const int over[DUNGEON_COUNT] = { 2, 2, 3, 3, 4, 4, 1, 1, 1, 1 }, under[DUNGEON_COUNT] = { 1, 1, 2, 2, 3, 3, 1, 1, 1, 1 };
+    static const int percent[DUNGEON_COUNT] = { 35, 35, 0, 0, 75, 75, 100, 100, 100, 100 }; /* 0: two thirds */
     FILE *f = argc == 2 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: weaker_check ROM\n"), 2;
     const size_t size = fread(image, 1, sizeof image, f);
@@ -71,12 +72,15 @@ int main(int argc, char **argv) {
             enter(d, cell, true);
             cells++;
             for (int i = 0; i < ENEMY_MAX; i++) {
-                check(g.enemy[i].hp == before[i].hp * under[d] / over[d], "the health", d, cell);
+                const int part = percent[d] ? before[i].hp * percent[d] / 100 : before[i].hp * 2 / 3;
+                check(d < 2 ? g.enemy[i].hp <= part : g.enemy[i].hp == part, "the health", d, cell);
                 check(g.enemy[i].damage == before[i].damage && g.enemy[i].type == before[i].type, "the rest is as before", d, cell);
             }
             const int type = g.enemy[0].type, hp = g.enemy[0].hp, now = blows(&drop);
             check(now <= blows_before && blows_before < 100, "no more blows than before", d, cell);
-            check(hp <= 6 || under[d] == over[d] || now < blows_before, "fewer blows", d, cell); /* 8 less a quarter still takes two of 6 */
+            check(hp <= 6 || percent[d] == 100 || now < blows_before, "fewer blows", d, cell); /* 8 less a quarter still takes two of 6 */
+            const bool tough = g.enemy[0].twin >= 0 || type == 0x1C;
+            check(d >= 2 || (tough ? now == 3 : now <= 2), "one or two blows, or three", d, cell);
             check(drop && drop == drop_before, "it leaves the same", d, cell);
             all += now;
             all_before += blows_before;

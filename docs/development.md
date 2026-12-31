@@ -453,8 +453,10 @@ path walks him in at every door of every reachable room that has one.
 
 ## Weaker enemies in the first dungeons
 
-Enemies in Dungeons 1 and 2 have half the original's health, in 3 and 4 two thirds, and in 5
-and 6 three quarters, rounded down (switch `weaker`, `maze_health` in `src/game/enemies.c`). Their
+Enemies in Dungeons 1 and 2 have 35 percent of the original's health, in 3 and 4 two thirds, and in 5
+and 6 three quarters, rounded down (switch `weaker`, `maze_health` in `src/game/enemies.c`). In
+Dungeons 1 and 2 they never have more than the Short Sword takes in two blows, or in three for tall ones
+(two sprites high) and the ball chain, so some have less than 35 percent. Their
 damage is the original's, and what they leave goes by their full health there. Dungeon 3 is
 only a shop, so it has none. `build/weaker_check` with the ROM's path tests it and prints
 how many blows each kind takes.

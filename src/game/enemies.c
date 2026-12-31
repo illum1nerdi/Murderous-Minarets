@@ -77,17 +77,23 @@ static void ready_shot(Game *g) {
     shot->damage = SHOT_DAMAGE;
 }
 
-/* The first dungeons are easier: what is left of an enemy's health there, in twelfths. */
-static uint8_t maze_health(const Game *g, int health) {
-    enum { FULL = 12 };
-    static const uint8_t left[DUNGEON_COUNT] = { 6, 6, 8, 8, 9, 9, FULL, FULL, FULL, FULL };
-    return (uint8_t)(change_on(g, CHANGE_WEAKER) ? health * left[g->map.dungeon] / FULL : health);
+/* The first dungeons are easier: how much of its health an enemy has there, in 60ths. In the
+ * first two it also dies from two blows of the first sword at the latest, or three if it is
+ * tall or the worm. (A blow kills only if it is stronger than the health that is left.) */
+static uint8_t maze_health(const Game *g, const Rom *rom, int kind) {
+    enum { FULL = 60, EASIEST = 2, BLOWS = 2, BLOWS_TOUGH = 3 };
+    static const uint8_t left[DUNGEON_COUNT] = { 21, 21, 40, 40, 45, 45, FULL, FULL, FULL, FULL };
+    const int full = rom_byte(rom, BANK_KINDS, KIND_HP + (unsigned)kind);
+    if (!change_on(g, CHANGE_WEAKER)) return (uint8_t)full;
+    const int health = full * left[g->map.dungeon] / FULL;
+    const int most = (is_twin(kind) || kind == KIND_WORM ? BLOWS_TOUGH : BLOWS) * sword_strength(rom, 0) - 1;
+    return (uint8_t)(g->map.dungeon < EASIEST && health > most ? most : health);
 }
 
 static void enter_maze_enemy(Game *g, const Rom *rom, int i, int type, int kind, Spot at) {
     g->enemy[i] = (Enemy){ .type = (uint8_t)type, .built = is_built(kind), .x = at.x, .y = at.y, .view_x = at.x, .view_y = at.y,
                            .damage = rom_byte(rom, BANK_KINDS, KIND_DAMAGE + (unsigned)kind),
-                           .hp = maze_health(g, rom_byte(rom, BANK_KINDS, KIND_HP + (unsigned)kind)), .twin = -1, .body = kind == KIND_WORM ? 0 : -1 };
+                           .hp = maze_health(g, rom, kind), .twin = -1, .body = kind == KIND_WORM ? 0 : -1 };
 }
 
 /* In the original the worm lies right by the doorways above and below, and throws the

@@ -73,7 +73,7 @@ CHANGE(CAMERA, "camera", RULES, "The camera moves sooner on the way down a tower
 CHANGE(LOOK_AHEAD, "lookahead", RULES, "The camera shows more of what lies ahead of him, and glides over when he turns around. Without it he pushes the camera along.")
 CHANGE(BAR_WALL, "barwall", RULES, "Walking enemies and swords stop at the status bar.")
 CHANGE(HURRY, "hurry", RULES, "Holding the button that confirms hurries the ending's story and credits along.")
-CHANGE(WEAKER, "weaker", RULES, "Enemies in Dungeons 1 and 2 have half their health, in 3 and 4 a third less, and in 5 and 6 a quarter less. What they leave is as good as before. From the next room on.")
+CHANGE(WEAKER, "weaker", RULES, "Enemies in Dungeons 1 and 2 have about a third of their health or less, and die from two blows, tall ones from three. In 3 and 4 they have a third less, and in 5 and 6 a quarter less. What they leave is as good as before. From the next room on.")
 CHANGE(BALL_CHAIN, "ballchain", RULES, "The ball chain waits to rise until he clears the doorway or attacks it.")
 
 CHANGE(DOOR, "door", FIXES, "The right-hand door of room 1C leads on, not back into the same room.")
