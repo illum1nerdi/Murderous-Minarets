@@ -7,7 +7,6 @@
 enum {
     COLOR_0 = 1, WHITE_0, TAN_0, COLOR_1 = 5, WHITE_1, TAN_1, COLOR_2 = 9, WHITE_2, TAN_2, ORANGE_3 = 13, WHITE_3, TAN_3, AREAS = 16
 };
-typedef enum { T_NONE, T_FOLD, T_PLEAT, T_FUR, T_HAIR, T_SCALE, T_BAND } Texture;
 
 /* How to paint what had one color: the new colors from dark to light, how much light to
  * add, and a texture. */
@@ -159,6 +158,12 @@ bool enemy_has_paint(int kind) { return recipe(kind) != NULL; }
 
 const uint8_t (*enemy_paint_colors(int kind))[3] { return recipe(kind)->palette; }
 
+PaintArea enemy_area(int kind, int color) {
+    const Recipe *r = recipe(kind);
+    const Area *a = r->area[color].colors ? &r->area[color] : &others[color];
+    return (PaintArea){ a->colors, a->light, r->whole, a->texture };
+}
+
 static int dot(const Picture *p, int x, int y) { return x >= 0 && x < p->w && y >= 0 && y < p->h ? p->dot[y][x] : 0; }
 
 void paint_light(const Picture *p, int color, Light out) {
@@ -183,7 +188,7 @@ void paint_light(const Picture *p, int color, Light out) {
         }
 }
 
-static double texture(Texture kind, int x, int y, int w) {
+double paint_texture(Texture kind, int x, int y, int w) {
     switch (kind) {
     case T_FOLD: {
         const double s = sin(x * 1.35 + sin(y * .21) * 1.4 + (x - (w - 1) / 2.0) * y * .006);
@@ -269,7 +274,7 @@ static void paint_area(const Picture *p, const Recipe *r, int color, const Area 
             total++;
             const int above = dot(p, x, y - 1), left = dot(p, x - 1, y);
             const bool shaded = (above && above != color) || (left && left != color);
-            const double light = r->whole * all[y][x] + (1 - r->whole) * own[y][x] + a->light + texture(a->texture, x, y, p->w) - (shaded ? .13 : 0);
+            const double light = r->whole * all[y][x] + (1 - r->whole) * own[y][x] + a->light + paint_texture(a->texture, x, y, p->w) - (shaded ? .13 : 0);
             const int s = (int)(light * 1.15 * shades);
             shade[y][x] = (uint8_t)(s < 0 ? 0 : s >= shades ? shades - 1 : s);
         }

@@ -14,6 +14,7 @@ typedef struct {
     int window;
     SecondMap second;
     bool modern[MODERN_COUNT];
+    bool sixteen; /* the modern graphics have 16-bit colors */
     PadChoice pad;
     Controls controls;
 } Settings;

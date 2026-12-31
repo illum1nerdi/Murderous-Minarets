@@ -5,6 +5,7 @@
  * usage: title_check ROM [FILE STEPS] */
 #include "game/buttons.h"
 #include "game/title.h"
+#include "view.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,7 +14,7 @@
 enum { GUARD = 0xEE, EDGE = 64 };
 
 static uint8_t image[16 + ROM_PRG_SIZE + 1];
-static struct { uint8_t before[EDGE], view[VIEW_H][VIEW_W], after[EDGE]; } p;
+static struct { uint8_t before[EDGE]; Color view[VIEW_H][VIEW_W]; uint8_t after[EDGE]; } p;
 static Rom rom;
 static Game g;
 static Title t;
@@ -67,7 +68,7 @@ int main(int argc, char **argv) {
         if (!f) return puts("can't write"), 2;
         for (int n = atoi(argv[3]); n > 0; n--) {
             draw();
-            fwrite(p.view, 1, sizeof p.view, f);
+            write_view(p.view[0], VIEW_H * VIEW_W, f);
             title_step(&t, &g, 0);
         }
         return fclose(f) != 0;
@@ -161,7 +162,7 @@ int main(int argc, char **argv) {
         change_set(&g, CHANGE_TITLE, !way);
         for (int style = BUTTONS_XBOX; style < BUTTON_STYLES; style++) {
             static const ButtonFace faces[SIGNS] = { [SIGNS - 1] = { CAP_UPPER, "" } }, keys[SIGNS] = { [SIGNS - 1] = { CAP_TEXT, "Y" } };
-            static uint8_t with[VIEW_H][VIEW_W];
+            static Color with[VIEW_H][VIEW_W];
             buttons_show((ButtonStyle)style, true, style == BUTTONS_KEYBOARD ? keys : faces);
             draw();
             memcpy(with, p.view, sizeof with);

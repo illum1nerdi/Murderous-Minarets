@@ -38,4 +38,4 @@ void bells_offer(Game *game);
 /* Whether a scene is on, which this then carries on. */
 bool bells_hold(Game *game, const Rom *rom);
 
-void render_burning(const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
+void render_burning(const Game *game, const Rom *rom, Color out[VIEW_H][VIEW_W]);

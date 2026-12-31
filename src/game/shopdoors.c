@@ -1,5 +1,8 @@
 #include "shopdoors.h"
 
+#include "art.h"
+#include "item_art.h"
+#include "rich_art.h"
 #include "world.h"
 
 const ShopDoor shop_doors[SHOP_DOORS] = {
@@ -78,7 +81,7 @@ static int doorway_color(int x, int y) {
     return BLACK;
 }
 
-void render_shop_door(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
+void render_shop_door(const Game *g, Color out[VIEW_H][VIEW_W]) {
     enum { LEFT = 6, WIDTH = 20 };
     const ShopDoor *door = door_of(g);
     if (!door || !g->room.shop_row) return;
@@ -86,11 +89,14 @@ void render_shop_door(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     for (int y = 0; y < SHOP_DOOR_ROWS * 8; y++)
         for (int x = 0; x < WIDTH; x++) {
             const int at = (left + LEFT + x) % ROOM_WIDTH;
-            if (at < VIEW_W && out[top + y][at] == BLACK) out[top + y][at] = (uint8_t)doorway_color(x, y);
+            if (at < VIEW_W && color_dark(out[top + y][at])) out[top + y][at] = (uint8_t)doorway_color(x, y);
         }
+    uint8_t board[BOARD_H][BOARD_W];
+    for (int i = 0; i < BOARD_H * BOARD_W; i++) board[i / BOARD_W][i % BOARD_W] = BOARD[i / BOARD_W][i % BOARD_W] == '.' ? ART_CLEAR : BOARD_COLORS[BOARD[i / BOARD_W][i % BOARD_W] - '0'];
+    const RichPicture *rich = art_rich(g) ? rich_thing(board[0], BOARD_W, BOARD_H, BOARD_W, RICH_THING) : 0;
     for (int y = 0; y < BOARD_H; y++)
         for (int x = 0; x < BOARD_W; x++) {
             const int at = (left + SHOP_DOOR_COLS * 4 - BOARD_W / 2 + x) % ROOM_WIDTH;
-            if (BOARD[y][x] != '.' && at < VIEW_W) out[top - BOARD_ABOVE + y][at] = BOARD_COLORS[BOARD[y][x] - '0'];
+            if (board[y][x] != ART_CLEAR && at < VIEW_W) out[top - BOARD_ABOVE + y][at] = rich ? rich->dot[y][x] : board[y][x];
         }
 }

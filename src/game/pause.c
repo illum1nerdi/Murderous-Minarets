@@ -1,6 +1,7 @@
 #include "pause.h"
 
 #include "areamap.h"
+#include "art.h"
 #include "buttons.h"
 #include "dungeonmap.h"
 #include "ending.h"
@@ -196,7 +197,7 @@ PauseAsk pause_step(Pause *p, Menu *m, Display *d, Game *g, const Rom *rom, uint
 
 /* ---- the picture ---- */
 
-void render_tabs(PauseTab tab, bool on_row, const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
+void render_tabs(PauseTab tab, bool on_row, const Game *g, Color out[VIEW_H][VIEW_W]) {
     for (int i = 0; i < TABS_H / 8 * COLS; i++)
         menu_draw_tile(menu_tabs[tab][on_row][i], GOLD, i % COLS * 8, i / COLS * 8, false, false, false, out);
     for (int i = 0; i < TAB_COUNT; i++) { /* no button for a page that isn't there */
@@ -220,7 +221,7 @@ void pause_tap(Pause *p, Menu *m, Game *g, int x, int y) {
     if (p->local_map ? x >= AREAMAP_PANEL_X && y >= WORLD_Y - 8 : x < LOCAL_X + LOCAL_W && y >= TABS_H && y < LOCAL_Y + 24) switch_map(p, g);
 }
 
-static void render_map(const Pause *p, const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
+static void render_map(const Pause *p, const Game *g, Color out[VIEW_H][VIEW_W]) {
     if (p->local_map && in_dungeon(g)) render_dungeonmap(g, p->map.clock, out);
     else if (p->local_map) render_areamap(g, p->map.clock, out);
     else render_worldmap(g, &p->map, out);
@@ -237,7 +238,7 @@ static void render_map(const Pause *p, const Game *g, uint8_t out[VIEW_H][VIEW_W
     worldmap_text("LOCAL", LOCAL_X, LOCAL_Y + 12, out);
 }
 
-void render_pause(const Pause *p, const Menu *m, const Display *d, const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+void render_pause(const Pause *p, const Menu *m, const Display *d, const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     switch (p->tab) {
     case TAB_INV: render_menu(m, g, rom, out); break;
     case TAB_MAP: render_map(p, g, out); break;
@@ -245,7 +246,7 @@ void render_pause(const Pause *p, const Menu *m, const Display *d, const Game *g
         if (p->bind.open) render_bindmenu(&p->bind, out);
         else render_options(d, g, p->option, p->on_row, p->sure, out);
         break;
-    default: render_savemenu(&p->saves, rom, !p->on_row, out); break;
+    default: render_savemenu(&p->saves, rom, !p->on_row, art_rich(g), out); break;
     }
     render_tabs(p->tab, p->on_row || p->tab == TAB_MAP, g, out);
 }

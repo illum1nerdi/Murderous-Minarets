@@ -22,6 +22,7 @@
 #include "game/render.h"
 #include "game/treasures.h"
 #include "game/world.h"
+#include "view.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +31,7 @@
 static uint8_t image[16 + ROM_PRG_SIZE + 1];
 static Rom rom;
 static Game game;
-static uint8_t view[VIEW_H][VIEW_W];
+static Color view[VIEW_H][VIEW_W];
 
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
@@ -205,7 +206,7 @@ int main(int argc, char **argv) {
             render_health(&game, &rom, view);
             FILE *out = fopen(path, "wb");
             if (!out) return 1;
-            fwrite(view, 1, sizeof view, out);
+            write_view(view[0], VIEW_H * VIEW_W, out);
             fclose(out);
         }
     }

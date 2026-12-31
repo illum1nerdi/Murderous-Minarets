@@ -5,12 +5,14 @@
 #include "game/bosses.h"
 #include "game/game.h"
 #include "game/render.h"
+#include "view.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-static uint8_t image[16 + ROM_PRG_SIZE + 1], view[VIEW_H][VIEW_W];
+static uint8_t image[16 + ROM_PRG_SIZE + 1];
+static Color view[VIEW_H][VIEW_W];
 static Rom rom;
 static Game g;
 static int problems;
@@ -142,8 +144,8 @@ int main(int argc, char **argv) {
         for (int y = 0; y < VIEW_H; y++)
             for (int x = 0; x < VIEW_W; x++) {
                 const bool within = x >= g.x && x < g.x + 16 && y >= g.y - 16 && y < g.y + 16;
-                outside += !within && view[y][x] != 0xFF;
-                if (within && f && g.new_art) fputc(view[y][x], f);
+                outside += !within && view[y][x] != 0xFFFF;
+                if (within && f && g.new_art) fputc(view[y][x] & 0xFF, f);
             }
         check(!outside, "the shield is within his own sprite");
     }
@@ -155,7 +157,7 @@ int main(int argc, char **argv) {
             if (n / 8 == 3) put(KIND_SHOT, DX[n % 8] * 7, DY[n % 8] * 7, 50);
             game_step(&g, &rom, BTN_B);
             render_game(&g, &rom, view);
-            for (int y = 0; y < 48; y++) fwrite(&view[g.y - 24 + y][g.x - 16], 1, 48, f);
+            for (int y = 0; y < 48; y++) write_view(&view[g.y - 24 + y][g.x - 16], 48, f);
         }
         fclose(f);
     }

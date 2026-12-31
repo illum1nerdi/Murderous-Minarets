@@ -126,7 +126,7 @@ int enemy_floors(const Game *g, uint8_t out[FLOOR_COLORS]) {
     const int most_colors = room->id == ROOM_MAZE ? 1 : FLOOR_COLORS;
     int count[64] = { 0 }, all = 0, found = 0;
     for (int s = 0; s < screens; s++) {
-        const SceneryScreen *picture = drawn ? scenery_screen(room, s, 0) : NULL;
+        const SceneryScreen *picture = drawn ? scenery_screen(room, s, 0, false) : NULL;
         for (int i = 0; i < SCREEN_ROWS * SCREEN_COLS; i++) {
             const int row = i / SCREEN_COLS, col = i % SCREEN_COLS;
             if (room->terrain[room->tile[row][s * SCREEN_COLS + col]] != TERRAIN_FLOOR) continue;

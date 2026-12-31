@@ -2,4 +2,4 @@
 #pragma once
 #include "render.h"
 
-void render_minimap(const Game *game, uint8_t out[VIEW_H][VIEW_W]);
+void render_minimap(const Game *game, Color out[VIEW_H][VIEW_W]);

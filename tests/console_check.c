@@ -10,7 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-static uint8_t image[16 + ROM_PRG_SIZE + 1], view[VIEW_H][VIEW_W];
+static uint8_t image[16 + ROM_PRG_SIZE + 1];
+static Color view[VIEW_H][VIEW_W];
 static Rom rom;
 static Game g;
 static Console c;
@@ -195,7 +196,7 @@ static void check_commands(void) {
     }
     /* What a player starts with. */
     change_defaults(&g);
-    for (int i = 0; i < CHANGE_COUNT; i++) check(change_on(&g, (Change)i) == (i != CHANGE_KEEP), "the defaults");
+    for (int i = 0; i < CHANGE_COUNT; i++) check(change_on(&g, (Change)i) == (i != CHANGE_KEEP && i != CHANGE_SIXTEEN), "the defaults");
     check(modern_state(&g, MODERN_GAMEPLAY) == MODERN_ON, "which count as modern gameplay");
     modern_set(&g, MODERN_GAMEPLAY, false);
     check(!change_on(&g, CHANGE_HALF_LUDDER), "the option brings back what dying costs in the original");
@@ -230,7 +231,7 @@ int main(int argc, char **argv) {
     fclose(f);
     const char *error;
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
-    g.new_art = true;
+    g.new_art = g.sixteen = true;
     game_start(&g, &rom);
     check_switches();
     check_mute();

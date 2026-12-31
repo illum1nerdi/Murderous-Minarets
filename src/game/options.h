@@ -45,4 +45,4 @@ enum { OPTION_TEXT_MAX = 12 };
 void option_text(const Display *display, const Game *game, Option option, char text[OPTION_TEXT_MAX]);
 
 /* With away the highlight is on the row of buttons above; with sure it asks whether to leave. */
-void render_options(const Display *display, const Game *game, Option chosen, bool away, bool sure, uint8_t out[VIEW_H][VIEW_W]);
+void render_options(const Display *display, const Game *game, Option chosen, bool away, bool sure, Color out[VIEW_H][VIEW_W]);

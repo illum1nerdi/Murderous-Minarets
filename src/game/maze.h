@@ -14,4 +14,4 @@ bool maze_ring(const Game *game, const Rom *rom, Warp *warp);
 void maze_enter(Game *game, const Rom *rom, Warp warp);
 
 /* A black hole over each entrance in view that he has fallen into before. */
-void render_entrances(const Game *game, uint8_t out[VIEW_H][VIEW_W]);
+void render_entrances(const Game *game, Color out[VIEW_H][VIEW_W]);

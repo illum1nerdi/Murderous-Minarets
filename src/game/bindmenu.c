@@ -51,11 +51,11 @@ BindAsk bindmenu_step(BindMenu *m, Game *g, uint8_t buttons) {
     return BIND_NOTHING;
 }
 
-static void draw_words(const char *text, int x, int y, int font, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_words(const char *text, int x, int y, int font, Color out[VIEW_H][VIEW_W]) {
     for (; *text; text++, x += 8) menu_draw_tile(menu_font[font][*text - ' '], GOLD, x, y, false, false, false, out);
 }
 
-void render_bindmenu(const BindMenu *m, uint8_t out[VIEW_H][VIEW_W]) {
+void render_bindmenu(const BindMenu *m, Color out[VIEW_H][VIEW_W]) {
     enum { FIRST = 32, APART = 12, NAME_X = 24, PAD_X = 128, KEY_X = 168, KEY_NAME_X = 184, HELP = 25, LINE = 28 };
     enum { LEFT = 8, RIGHT = 247, TOP = 26, MIDDLE = 191, BOTTOM = 237 }; /* the Options page's frames */
     static const char *const name[PLACES] = {

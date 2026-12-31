@@ -10,7 +10,7 @@ SecondKind second_there(void);
 
 /* Shows the picture there without its first lines. For each picture of the game: it only
  * does something when this one is new. */
-void second_show(uint8_t view[VIEW_H][VIEW_W], int first_line);
+void second_show(Color view[VIEW_H][VIEW_W], int first_line);
 
 /* Leaves that screen to whatever else is on it. */
 void second_hide(void);

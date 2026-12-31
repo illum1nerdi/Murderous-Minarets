@@ -5,6 +5,7 @@
 #include "item_art.h"
 #include "menu_art.h"
 #include "menu_draw.h"
+#include "rich_art.h"
 #include "world.h"
 
 #include <stdio.h>
@@ -62,11 +63,11 @@ void savemenu_answer(SaveMenu *m, Game *g, bool done, const SaveSlot slot[SAVE_S
 
 /* ---- the picture ---- */
 
-typedef uint8_t Picture[VIEW_H][VIEW_W];
+typedef Color Page[VIEW_H][VIEW_W];
 
 enum { BLACK = 0x0F, TILE = 8, SLOT_ROWS = 7, FIRST_ROW = SAVEMENU_TOP / TILE, LINE_ROW = 26, SLOT_COL = 5, LEFT = 8, RIGHT = 247 };
 
-static void draw_tile(int number, int palette, bool dim, int x, int y, Picture out) {
+static void draw_tile(int number, int palette, bool dim, int x, int y, Page out) {
     const uint8_t *tile = menu_tile[number];
     for (int row = 0; row < TILE; row++)
         for (int col = 0; col < TILE; col++) {
@@ -75,27 +76,28 @@ static void draw_tile(int number, int palette, bool dim, int x, int y, Picture o
         }
 }
 
-static void draw_words(const char *text, int col, int row, int font, bool dim, Picture out) {
+static void draw_words(const char *text, int col, int row, int font, bool dim, Page out) {
     int count = 0;
     for (; text[count]; count++) draw_tile(menu_font[font][buttons_letter(text[count]) - ' '], GOLD, dim, (col + count) * TILE, row * TILE, out);
     buttons_draw(text, count, col * TILE, row * TILE, out);
 }
 
-static void draw_icon(const Rom *rom, int item, int x, int y, Picture out) {
+static void draw_icon(const Rom *rom, int item, bool rich, int x, int y, Page out) {
     const ItemPicture *picture = item_picture(rom, item);
     for (int row = 0; row < ITEM_ART; row++)
         for (int col = 0; col < ITEM_ART; col++) out[y + row][x + col] = (*picture)[row][col] == ART_CLEAR ? BLACK : (*picture)[row][col];
+    if (rich) rich_draw(rich_thing((*picture)[0], ITEM_ART, ITEM_ART, ITEM_ART, RICH_THING), 0, x, y, out);
 }
 
 /* First tower first: still up there, carried, or burned. Two bells take three tiles. */
-static void draw_bells(const SaveSlot *slot, int col, int row, Picture out) {
+static void draw_bells(const SaveSlot *slot, int col, int row, Page out) {
     for (int i = 0; i < BELL_COUNT; i++) {
         const uint16_t *bell = menu_bell[slot->bells_burned >> i & 1 ? 2 : slot->bells_taken >> i & 1 ? 1 : 0];
         for (int part = i & 1; part <= (i & 1) * 2; part++) draw_tile(bell[part], RED, false, (col + i / 2 * 3 + part) * TILE, row * TILE, out);
     }
 }
 
-static void draw_slot(const SaveMenu *m, const Rom *rom, int place, bool here, Picture out) {
+static void draw_slot(const SaveMenu *m, const Rom *rom, int place, bool here, bool rich, Page out) {
     enum { ICONS_X = 144, ICONS_APART = 24, TIME_END = 30 };
     static const uint8_t shown[4] = { WORN_SWORD, WORN_HELMET, WORN_SHIELD, WORN_ARMOR };
     const SaveSlot *slot = &m->slot[place];
@@ -117,7 +119,7 @@ static void draw_slot(const SaveMenu *m, const Rom *rom, int place, bool here, P
     draw_words(text, SLOT_COL, row + 3, WHITE_TEXT, !here, out);
     draw_bells(slot, SLOT_COL, row + 5, out);
     for (int i = 0; i < 4; i++)
-        if (slot->worn[shown[i]]) draw_icon(rom, slot->worn[shown[i]], ICONS_X + i * ICONS_APART, (row + 3) * TILE + 4, out);
+        if (slot->worn[shown[i]]) draw_icon(rom, slot->worn[shown[i]], rich, ICONS_X + i * ICONS_APART, (row + 3) * TILE + 4, out);
 }
 
 static const char *line(const SaveMenu *m, bool active) {
@@ -134,10 +136,11 @@ static const char *line(const SaveMenu *m, bool active) {
     return m->slot[m->place].state == SLOT_GOOD ? SIGN_OK " Load    " SIGN_BACK " Back" : SIGN_BACK " Back";
 }
 
-void render_savemenu(const SaveMenu *m, const Rom *rom, bool active, Picture out) {
-    memset(out[m->use == SAVEMENU_SAVE ? SAVEMENU_TOP : 0], BLACK, (size_t)(VIEW_H - (m->use == SAVEMENU_SAVE ? SAVEMENU_TOP : 0)) * VIEW_W);
+void render_savemenu(const SaveMenu *m, const Rom *rom, bool active, bool rich, Page out) {
+    const int top = m->use == SAVEMENU_SAVE ? SAVEMENU_TOP : 0;
+    color_fill(out[top], BLACK, (VIEW_H - top) * VIEW_W);
     if (m->use == SAVEMENU_LOAD) draw_words("LOAD GAME", 12, 1, GOLD_TEXT, false, out);
-    for (int i = 0; i < SAVE_SLOTS; i++) draw_slot(m, rom, i, active && i == m->place, out);
+    for (int i = 0; i < SAVE_SLOTS; i++) draw_slot(m, rom, i, active && i == m->place, rich, out);
     menu_draw_frame(LEFT, LINE_ROW * TILE - 12, RIGHT, LINE_ROW * TILE + 19, true, out);
     draw_words(line(m, active), 2, LINE_ROW, GOLD_TEXT, false, out);
 }

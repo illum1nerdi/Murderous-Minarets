@@ -267,7 +267,7 @@ edge. Ask those two, not 0 and 255, whenever something depends on being in sight
 - `screen_wide` in `src/platform/screen.c` picks the width: with the CRT it fills the window, about 372 dots at 16:9, and with plain pixels as many square dots as fit at a whole size. It is never below 256 or above 896, which `WIDE_MOST` sets: enough for 32:9, and less than the shortest of the wide rooms. Upright phones keep 256.
 - `render_wide` in `src/game/render.c` draws the room in strips of 256 dots. Towers, single rooms, the title and the menus are drawn as before and stand in the middle.
 - More is awake at once, so a wide picture is somewhat harder. `build/wide_check` with the ROM's path measures how often blind play is hit at each width and checks the rest; with a folder as well, it puts pictures there.
-- The switch is `wide`, and Picture on the Options page sets it. Like the CRT filter, it isn't part of Modern Graphics.
+- The switch is `wide`, and Picture on the Options page sets it. Like the CRT filter, it isn't part of the Graphics option.
 
 ## The pause screen and its options
 
@@ -316,8 +316,8 @@ which a release must never have.
 
 ## Graphics
 
-New graphics are being drawn to the standard of the NES's last years. F9 flips between
-them and the original's at any time, and `--old-art` starts with the original's. So far
+New graphics are being drawn to the standard of the NES's last years. F9 goes from the
+original's to them, on to the same in [16-bit colors](#16-bit-colors), and back, at any time, and `--old-art` starts with the original's. So far
 they cover the prince, the enemies and bosses, the merchants, the swords, coins, hearts
 and items lying about, the smoke of slain enemies, the Magic Mace, the towers' bells and
 all flames, and every room, all in torchlight; what is left looks as it did. The switch is `CHANGE_GRAPHICS`,
@@ -340,6 +340,23 @@ has of each color. `SWAP_BELOW` in `enemy_swap.h` says how close is too close. B
 Flame are never swapped, and only floors count, not walls. `build/swap_check` with the ROM's
 path visits every room and dungeon cell and fails if an enemy still blends in or has other colors than the table says; add `list`
 to see each swap. After repainting an enemy, `shares` prints a new table.
+
+### 16-bit colors
+
+The Graphics option's third value paints the new art once more with the 32768 colors of a 16-bit console. The switch is
+`16bit` (`Game.sixteen`), which needs the new graphics; `art_rich` in `src/game/art.h` asks for both. It is off by default.
+
+- A picture's dots are a `Color` (`src/game/colors.h`): a number below 64 is one of the NES's, and with `COLOR_RICH` set it is
+  5 bits each of red, green and blue. So both kinds can be in one picture, and the other two looks stay dot for dot as they were.
+- `src/game/colors.c` has the ramps, from dark to light, one for each material (`ramps.h`).
+- `src/game/rich_room.c` paints the rooms from what `scenery.c` knows about each dot: which stone, which shade, how much shadow, what it is made of
+  (`matter_of`). A new piece of furniture needs its line there, or it gets the colors of its palette.
+- `src/game/rich_art.c` paints the figures, items and windows, with 15 colors each at most, and keeps the pictures.
+- The rooms may use more colors at once than the real console could show.
+- What has no painter of its own, such as the title, the menus, the maps and the king, keeps its drawing and gets each color
+  replaced by a similar one at the very end (`rich_rest`, by the table in `color_enriched`).
+- Painting a large room takes about 45 ms on a PC, once when he comes in. After that only what moves is painted.
+- `build/art_check` also plays with these colors, and `build/scenery_check` looks for dots without one.
 
 ## Map
 

@@ -9,6 +9,7 @@
 #include "game/menu.h"
 #include "game/merchant.h"
 #include "game/world.h"
+#include "view.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -17,7 +18,7 @@ static uint8_t image[16 + ROM_PRG_SIZE + 1];
 static Rom rom;
 static Game g;
 static Menu m;
-static uint8_t view[VIEW_H][VIEW_W];
+static Color view[VIEW_H][VIEW_W];
 static const char *folder;
 static int problems;
 static bool old_floor; /* the next shop is as in the original */
@@ -36,7 +37,7 @@ static void save(const char *name) {
     snprintf(path, sizeof path, "%s/%s.raw", folder, name);
     FILE *out = fopen(path, "wb");
     if (!out) return;
-    fwrite(view, 1, sizeof view, out);
+    write_view(view[0], VIEW_H * VIEW_W, out);
     fclose(out);
 }
 

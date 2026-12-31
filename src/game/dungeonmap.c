@@ -1,5 +1,6 @@
 #include "dungeonmap.h"
 
+#include "art.h"
 #include "finds.h"
 #include "world.h"
 #include "worldmap.h"
@@ -30,13 +31,13 @@ static const struct {
         "..1111..", ".111111.", "11111111", "11111111", "11111111", "11111111", ".111111.", "..1111.." } },
 };
 
-static void box(int x, int y, int w, int h, int color, uint8_t out[VIEW_H][VIEW_W]) {
+static void box(int x, int y, int w, int h, int color, Color out[VIEW_H][VIEW_W]) {
     for (int row = y; row < y + h; row++)
         for (int col = x; col < x + w; col++) out[row][col] = (uint8_t)color;
 }
 
 /* Visited cells have white walls; those known from the Map are grey, with dark ones. */
-static void draw_cell(const MazeCell *cell, bool visited, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_cell(const MazeCell *cell, bool visited, int x, int y, Color out[VIEW_H][VIEW_W]) {
     enum { GAP = (SIZE - DOOR) / 2 };
     const int fill = visited ? BLUE : GREY;
     box(x, y, SIZE, SIZE, visited ? WHITE : BLACK, out);
@@ -47,24 +48,24 @@ static void draw_cell(const MazeCell *cell, bool visited, int x, int y, uint8_t 
     if (cell->open[SIDE_RIGHT]) box(x + SIZE - 1, y + GAP, 1, DOOR, fill, out);
 }
 
-static void draw_mark(int mark, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_mark(int mark, int x, int y, Color out[VIEW_H][VIEW_W]) {
     for (int row = 0; row < 8; row++)
         for (int col = 0; col < 8; col++)
             if (MARKS[mark].art[row][col] != '.') out[y + row][x + col] = MARKS[mark].colors[MARKS[mark].art[row][col] - '0'];
 }
 
-void draw_pin(Pin pin, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+void draw_pin(Pin pin, int x, int y, Color out[VIEW_H][VIEW_W]) {
     static const uint8_t mark[PIN_COUNT] = { [PIN_YOU] = MARK_YOU, [PIN_SHOP] = MARK_SHOP, [PIN_DUNGEON] = MARK_HOLE };
     if (pin != PIN_NONE) draw_mark(mark[pin], x, y, out);
 }
 
-static void draw_key(int mark, int line, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_key(int mark, int line, Color out[VIEW_H][VIEW_W]) {
     draw_mark(mark, PANEL_X, KEY_Y + line * KEY_STEP, out);
     worldmap_text(MARKS[mark].name, PANEL_X + 9, KEY_Y + line * KEY_STEP, out);
 }
 
 /* Two dots wide around a cell, over the edges of the ones beside it: two sprites of 8x16. */
-static void draw_ring(int x, int y, int color, uint8_t out[VIEW_H][VIEW_W]) {
+static void draw_ring(int x, int y, int color, Color out[VIEW_H][VIEW_W]) {
     enum { WIDE = SIZE + 4 };
     box(x - 2, y - 2, WIDE, 2, color, out);
     box(x - 2, y + SIZE, WIDE, 2, color, out);
@@ -85,7 +86,7 @@ static void cell_spot(const Map *map, int cell, int *x, int *y) {
     *y = TOP + (rows - 1 - row) * SIZE;
 }
 
-void render_dungeonmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
+void render_dungeonmap(const Game *g, unsigned clock, Color out[VIEW_H][VIEW_W]) {
     const Map *map = &g->map;
     box(0, 0, VIEW_W, VIEW_H, BLACK, out);
     int cols, rows;
@@ -123,17 +124,17 @@ void render_dungeonmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W
     cell_spot(map, maze_out(map->maze), &out_x, &out_y);
     if (glow) draw_ring(out_x, out_y, glow, out);
 
-    if (map->dungeon_maps >> map->dungeon & 1) draw_find(FIND_MAP, PANEL_X, ITEMS_Y, out);
+    if (map->dungeon_maps >> map->dungeon & 1) draw_find(FIND_MAP, art_rich(g), PANEL_X, ITEMS_Y, out);
     draw_key(MARK_YOU, 0, out);
     if (map->compasses >> map->dungeon & 1) {
-        draw_find(FIND_COMPASS, PANEL_X + 20, ITEMS_Y, out);
+        draw_find(FIND_COMPASS, art_rich(g), PANEL_X + 20, ITEMS_Y, out);
         for (int mark = MARK_SHOP; mark <= MARK_EXIT; mark++) draw_key(mark, mark, out);
     } else if (map_exit_shown(map)) {
         draw_key(MARK_EXIT, 1, out);
     }
 }
 
-void draw_dungeon_way(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
+void draw_dungeon_way(const Game *g, unsigned clock, Color out[VIEW_H][VIEW_W]) {
     enum { LENGTH = 7, PAST = 2 }; /* its point reaches into the next cell */
     static const uint8_t half[LENGTH] = { 1, 1, 1, 4, 3, 2, 1 };
     const int side = way_shown(g);

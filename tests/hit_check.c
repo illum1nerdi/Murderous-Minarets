@@ -9,7 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-static uint8_t image[16 + ROM_PRG_SIZE + 1], with[VIEW_H][VIEW_W], without[VIEW_H][VIEW_W];
+static uint8_t image[16 + ROM_PRG_SIZE + 1];
+static Color with[VIEW_H][VIEW_W], without[VIEW_H][VIEW_W];
 static Rom rom;
 static Game g;
 static int problems;

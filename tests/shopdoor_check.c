@@ -6,11 +6,13 @@
 #include "game/shopdoors.h"
 #include "game/world.h"
 #include "game/worldmap.h"
+#include "view.h"
 
 #include <stdio.h>
 #include <string.h>
 
-static uint8_t image[16 + ROM_PRG_SIZE + 1], view[VIEW_H][VIEW_W];
+static uint8_t image[16 + ROM_PRG_SIZE + 1];
+static Color view[VIEW_H][VIEW_W];
 static Rom rom;
 static Game g;
 static int problems;
@@ -66,7 +68,7 @@ int main(int argc, char **argv) {
             const uint16_t entrances = g.map.entrances;
             if (variant < 4) {
                 render_game(&g, &rom, view);
-                if (out) fwrite(view, 1, sizeof view, out);
+                if (out) write_view(view[0], VIEW_H * VIEW_W, out);
                 check(count(0x37) > 40, "no board", i, variant);
             }
             for (int k = 0; k < 120 && g.leaving == LEAVE_NO; k++) step(BTN_UP);
@@ -99,7 +101,7 @@ int main(int argc, char **argv) {
         for (int on = 0; on < 2; on++) {
             change_set(&g, CHANGE_SHOP_ICONS, on);
             map_visit(&g.map, door->room, door->screen - 1);
-            memset(view, 0x0F, sizeof view);
+            color_fill(view[0], COLOR_BLACK, VIEW_H * VIEW_W);
             render_minimap(&g, view);
             check((count(0x16) > 0) == on, "its house on the minimap", i, on);
             WorldmapView map;

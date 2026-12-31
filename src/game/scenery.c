@@ -1,6 +1,6 @@
 #include "scenery.h"
 
-#include "colors.h"
+#include "rich_room.h"
 #include "scenery_art.h"
 #include "world.h"
 
@@ -13,15 +13,13 @@
  * keeps the one palette that changes it least, or the one that was asked for. */
 enum { SCREEN_H = SCREEN_ROWS * 8, DOTS = ROOM_SCREENS * VIEW_W * SCREEN_H, FRAMES = 4, ANY = -1, NEVER = 0xFF };
 
-typedef enum { FLOOR, WALL, LEFT, RIGHT, FRONT, FRONT_LEFT, FRONT_RIGHT, BROKEN, LOW_WALL, WATER, STAIRS, STAIRS_EDGE, ROUGH, BUTTRESS, VOID, RING_DARK, RING_LIGHT,
-    MIXED /* each dot shows which it is; only while the room is being read */
-} Kind;
 #define BIT(kind) (1u << (kind))
 
 typedef struct {
     const Room *room;
     int w, h, frame;
     uint8_t dot[DOTS], tile[DOTS / 64], kind[DOTS], palette[DOTS], level[DOTS], depth[DOTS];
+    uint8_t art[DOTS], dims[DOTS], matter[DOTS]; /* for the 16-bit graphics, see RichRoom */
     uint8_t plain[2][2]; /* from and to which tile a wall is bare */
     int8_t use[DOTS / 64]; /* the palette a tile must take, or ANY */
     uint8_t colors[4][4];
@@ -36,9 +34,36 @@ static int tile_at(const Canvas *c, int x, int y) { return c->tile[y / 8 * (c->w
 static void put(Canvas *c, int x, int y, int palette, int level) {
     AT(palette, x, y) = (uint8_t)palette;
     AT(level, x, y) = (uint8_t)level;
+    AT(art, x, y) = (uint8_t)level;
+    AT(dims, x, y) = 0;
+    AT(matter, x, y) = MATTER_STONE;
 }
 
+/* What a picture shows is made of. */
+static Matter matter_of(const Picture *art) {
+    static const struct { const Picture *art; Matter matter; } all[] = {
+        { &courses_art, MATTER_STONE }, { &side_wall_art, MATTER_STONE }, { &big_side_wall_art, MATTER_STONE }, { &foundation_art, MATTER_STONE }, { &tower_wall_art, MATTER_STONE },
+        { &tower_side_art, MATTER_STONE }, { &yard_wall_art, MATTER_STONE }, { &small_rubble_art, MATTER_STONE }, { &slabs_art, MATTER_STONE }, { &flagstones_art, MATTER_STONE },
+        { &panel_art, MATTER_STONE }, { &cliff_art, MATTER_CLIFF }, { &grass_art, MATTER_GRASS }, { &water_art, MATTER_WATER },
+        { &door_art, MATTER_DOOR }, { &low_door_art, MATTER_DOOR }, { &left_arch_art, MATTER_DOOR }, { &right_arch_art, MATTER_DOOR },
+        { &window_art, MATTER_GLASS }, { &low_window_art, MATTER_GLASS }, { &slit_art, MATTER_GLASS }, { &left_window_art, MATTER_GLASS }, { &right_window_art, MATTER_GLASS },
+        { &angel_art, MATTER_MARBLE }, { &hall_column_art, MATTER_MARBLE },
+        { &ladder_art, MATTER_WOOD }, { &wooden_door_art, MATTER_WOOD }, { &stump_art, MATTER_WOOD }, { &roots_art, MATTER_WOOD }, { &cross_art, MATTER_WOOD },
+        { &barred_gateway_art, MATTER_IRON }, { &bars_art, MATTER_IRON }, { &grate_art, MATTER_IRON }, { &chain_art, MATTER_IRON }, { &iron_ring_art, MATTER_IRON }, { &armor_art, MATTER_IRON },
+        { &skull_art, MATTER_BONE }, { &bush_art, MATTER_BUSH }, { &boulder_art, MATTER_BOULDER }, { &demon_art, MATTER_MASONRY }, { &well_art, MATTER_MASONRY }, { &hole_art, MATTER_HOLE },
+    };
+    if (art >= torch_art && art < torch_art + FRAMES) return MATTER_FIRE;
+    if (art >= wall_fire_art && art < wall_fire_art + FRAMES) return MATTER_FIRE;
+    if (art >= holy_fire_art && art < holy_fire_art + FRAMES) return MATTER_HOLY_FIRE;
+    for (size_t i = 0; i < sizeof all / sizeof *all; i++) if (all[i].art == art) return all[i].matter;
+    return MATTER_PLAIN;
+}
+
+/* Not a shadow but black by itself. */
+static void blacken(Canvas *c, int x, int y) { AT(art, x, y) = AT(level, x, y) = 0; }
+
 static void dim(Canvas *c, int x, int y, int lowest) {
+    AT(dims, x, y)++;
     if (AT(level, x, y) > lowest) AT(level, x, y)--;
 }
 
@@ -68,9 +93,11 @@ static void own_kinds(Canvas *c, unsigned kinds, unsigned also, int palette) {
 /* Lays a repeating picture over these kinds. shear 1 or -1 makes its courses climb at
  * 45 degrees; slant leans its upright joints instead. */
 static void lay(Canvas *c, unsigned kinds, int palette, const Picture *art, int shear, int slant) {
+    const Matter matter = matter_of(art);
     EACH_DOT if (is(c, x, y, kinds)) {
         const int px = x + slant * y + c->h * 8, py = y + shear * x + c->w * 8;
         put(c, x, y, palette, art->dots[py % art->h * art->w + px % art->w] - '0');
+        AT(matter, x, y) = (uint8_t)matter;
     }
 }
 
@@ -129,12 +156,14 @@ static void edge_floor(Canvas *c, unsigned fronts, int palette) {
 /* ---- furniture ---- */
 
 static void draw(Canvas *c, int x0, int y0, int palette, const Picture *art) {
+    const Matter matter = matter_of(art);
     for (int j = 0; j < art->h; j++)
         for (int i = 0; i < art->w; i++) {
             const char dot = art->dots[j * art->w + i];
             const int x = x0 + i, y = y0 + j;
             if (dot == '.' || x < 0 || y < 0 || x >= c->w || y >= c->h) continue;
             put(c, x, y, palette, dot != 'd' ? dot - '0' : AT(level, x, y) > 1 ? 1 : AT(level, x, y));
+            AT(matter, x, y) = (uint8_t)matter;
         }
 }
 
@@ -157,8 +186,6 @@ static void furnish_all(Canvas *c, int tile, int palette, const Picture *art) {
 }
 
 /* ---- firelight ---- */
-enum { MOST_FIRES = 32 };
-typedef struct { int count; int16_t x[MOST_FIRES], y[MOST_FIRES], top[MOST_FIRES], bottom[MOST_FIRES]; } Fires;
 
 static void add_fire(Fires *f, int x, int y) {
     if (f->count == MOST_FIRES) return;
@@ -188,7 +215,9 @@ static bool all_kind(const Canvas *c, int x0, int y0, int w, int h, unsigned kin
 }
 
 /* Cold walls get darker away from the fires, and take on the fire's color near them. */
+static Fires walls_lit; /* by these, for the 16-bit graphics */
 static void light_walls(Canvas *c, const Fires *f, unsigned walls, int warm, int reach) {
+    walls_lit = *f;
     EACH_DOT if (is(c, x, y, walls)) {
         const int d = fire_distance(f, x, y);
         if (beyond(d, 100, reach)) dim(c, x, y, 0);
@@ -326,7 +355,7 @@ static void paint_castle(Canvas *c) {
     }
     own_kinds(c, BIT(BROKEN), 0, GROUND);
     own_kinds(c, BIT(FLOOR), BIT(FRONT_LEFT) | BIT(FRONT_RIGHT), GROUND);
-    EACH_DOT if ((tile_at(c, x, y) & 0xFC) == 0xEC && !is(c, x, y, BIT(FLOOR))) AT(level, x, y) = 0; /* a path's shadow */
+    EACH_DOT if ((tile_at(c, x, y) & 0xFC) == 0xEC && !is(c, x, y, BIT(FLOOR))) blacken(c, x, y); /* a path's shadow */
 
     EACH_PLACE(0x82) post(c, x, y, COLD, "01123210");
     EACH_PLACE(0x80) post(c, x, y, COLD, "01232210");
@@ -459,7 +488,7 @@ static void paint_trunk(Canvas *c, int x0, int y0, int lines, bool foot) {
         for (int i = 0; i < 32; i++) {
             const int off = 2 * i - 31, far = off < 0 ? -off : off; /* twice the distance from the middle */
             if (far > half * 2 + 3) continue;
-            if (far > half * 2) { AT(level, x0 + i, y) = 0; continue; }
+            if (far > half * 2) { blacken(c, x0 + i, y); continue; }
             int k = (off + half * 2) * 20 / (half * 4);
             if (k > 2 && k < 17) k += bend;
             int v = bark[k > 19 ? 19 : k] - '0';
@@ -481,7 +510,7 @@ static void paint_ivy(Canvas *c, int x0) {
         for (int j = 0; j < length[i]; j++)
             for (int a = 0; a < 8; a++) {
                 const int x = x0 + i * 8 + a, off = a < 4 ? 7 - 2 * a : 2 * a - 7;
-                if (j > length[i] - 9 && off > length[i] - j) AT(level, x, j) = 0;
+                if (j > length[i] - 9 && off > length[i] - j) blacken(c, x, j);
                 else put(c, x, j, GRASS, (x * 37 + j * 91 + x * j * 7) % 11 ? leaf[j % 4][(a + j / 4 % 2 * 2) % 4] - '0' : 0);
             }
         own(c, x0 + i * 8, 0, 8, length[i], GRASS);
@@ -520,7 +549,7 @@ static void paint_yard(Canvas *c) {
     EACH_DOT {
         const int d = AT(depth, x, y), hang = blade[x % 16];
         if (d <= hang) put(c, x, y, GRASS, d == 1 ? 3 : d >= hang - 1 ? 1 : 2);
-        else if (d <= 8) AT(level, x, y) = 0;
+        else if (d <= 8) blacken(c, x, y);
         else if (d <= 13) dim_half(c, x, y, 0);
         if (d <= 6) own(c, x, y, 1, 1, GRASS);
     }
@@ -762,7 +791,7 @@ static const Part throne_parts[] = { { 0x00, 0xFF, ALL(VOID) } }; /* its places 
 
 /* Blue glass, with the dark behind it. */
 static void shine(Canvas *c, int x, int y, const Picture *art) {
-    for (int i = 0; i < art->w * art->h; i++) AT(level, x + i % art->w, y + i / art->w) = 0;
+    for (int i = 0; i < art->w * art->h; i++) blacken(c, x + i % art->w, y + i / art->w);
     furnish(c, x, y, GLASS, art);
 }
 
@@ -993,22 +1022,35 @@ static void choose_palettes(const Canvas *c, SceneryScreen *out) {
         }
 }
 
-const SceneryScreen *scenery_screen(const Room *room, int screen, uint8_t clock) {
-    static Room kept;
-    static SceneryScreen picture[FRAMES][ROOM_SCREENS];
-    static bool done[FRAMES];
+static RoomLook look_of(const Style *style) { return style == &yard ? LOOK_YARD : style == &hall ? LOOK_HALL : style == &ledge ? LOOK_LEDGE : LOOK_STONE; }
+
+/* Cuts the room into its screens. */
+static void paint_rich(const Canvas *c, const Style *style, int screens, bool again, SceneryScreen *out) {
+    static Color whole[DOTS];
+    const RichRoom room = { .w = c->w, .h = c->h, .look = look_of(style), .kind = c->kind, .palette = c->palette, .art = c->art, .dims = c->dims, .matter = c->matter, .colors = c->colors, .fires = &walls_lit };
+    rich_room(&room, again, whole);
+    for (int s = 0; s < screens; s++)
+        for (int y = 0; y < SCREEN_H; y++) memcpy(out[s][y], whole + (screen_top(c, s) + y) * c->w + screen_left(c, s), sizeof out[s][y]);
+}
+
+/* For one look, the pictures of the room that was asked for last. */
+typedef struct { Room room; SceneryScreen picture[FRAMES][ROOM_SCREENS]; bool done[FRAMES]; } Kept;
+
+const SceneryScreen *scenery_screen(const Room *room, int screen, uint8_t clock, bool rich) {
+    static Kept looks[2];
     static Canvas canvas;
+    Kept *kept = &looks[rich];
     const Style *style = style_of(room->id);
     const int screens = room->mode == MODE_SINGLE ? 1 : world_screens(room->id);
     if (!style) return 0;
-    if (kept.id != room->id || kept.mode != room->mode || memcmp(kept.tile, room->tile, sizeof kept.tile) ||
-        memcmp(kept.palette, room->palette, 16) || memcmp(kept.chr + 0x1000, room->chr + 0x1000, 0x1000)) {
-        kept = *room;
-        memset(done, 0, sizeof done);
+    if (kept->room.id != room->id || kept->room.mode != room->mode || memcmp(kept->room.tile, room->tile, sizeof room->tile) ||
+        memcmp(kept->room.palette, room->palette, 16) || memcmp(kept->room.chr + 0x1000, room->chr + 0x1000, 0x1000)) {
+        kept->room = *room;
+        memset(kept->done, 0, sizeof kept->done);
     }
     only_grass_flashes = style == &yard;
     const int frame = clock >> 3 & (FRAMES - 1);
-    if (!done[frame]) {
+    if (!kept->done[frame]) {
         canvas.room = room;
         canvas.frame = frame;
         canvas.w = room->mode == MODE_WIDE ? screens * VIEW_W : VIEW_W;
@@ -1017,9 +1059,11 @@ const SceneryScreen *scenery_screen(const Room *room, int screen, uint8_t clock)
         memcpy(canvas.plain, style->plain, sizeof canvas.plain);
         choose_colors(&canvas, style);
         read_room(&canvas, style);
+        walls_lit.count = 0;
         style->paint(&canvas);
-        choose_palettes(&canvas, picture[frame]);
-        done[frame] = true;
+        choose_palettes(&canvas, kept->picture[frame]); /* also says which tiles are grass */
+        if (rich) paint_rich(&canvas, style, screens, kept->done[0] || kept->done[1] || kept->done[2] || kept->done[3], kept->picture[frame]);
+        kept->done[frame] = true;
     }
-    return screen < screens ? &picture[frame][screen] : 0;
+    return screen < screens ? &kept->picture[frame][screen] : 0;
 }

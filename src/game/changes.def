@@ -8,6 +8,7 @@
  * says which of the three Modern options on the pause screen turns it on and off. */
 
 CHANGE(GRAPHICS, "graphics", LOOK, "All the new drawings: the prince, items, enemies, rooms (F9).")
+CHANGE(SIXTEEN, "16bit", LOOK, "The new drawings in 16-bit colors, not the NES's. Needs the new graphics.")
 CHANGE(WALK, "walk", LOOK, "Four pictures to the prince's walk, not two. Needs the new graphics.")
 CHANGE(ENEMIES, "enemies", LOOK, "Repainted enemies, bosses and Holy Flame. Needs the new graphics.")
 CHANGE(SWAP, "swap", LOOK, "Enemies that are close to the color of a room's floor wear other colors there. Needs the repainted enemies.")

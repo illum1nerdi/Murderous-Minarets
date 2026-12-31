@@ -163,7 +163,7 @@ static void draw_plain(Screen *s, const WidePicture *picture, float brightness) 
     if (SDL_LockTexture(s->plain, NULL, &data, &pitch)) {
         for (int y = 0; y < VIEW_H; y++) {
             uint32_t *row = (uint32_t *)((uint8_t *)data + y * pitch);
-            for (int x = 0; x < s->w; x++) row[x] = 0xFF000000u | nes_color[picture->dot[y][x] & 63];
+            for (int x = 0; x < s->w; x++) row[x] = 0xFF000000u | color_rgb(picture->dot[y][x]);
         }
         SDL_UnlockTexture(s->plain);
     }

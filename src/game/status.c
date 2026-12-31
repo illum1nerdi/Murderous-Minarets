@@ -1,6 +1,8 @@
 #include "status.h"
 
+#include "art.h"
 #include "bells.h"
+#include "rich_art.h"
 #include "status_art.h"
 #include "world.h"
 
@@ -86,7 +88,7 @@ static void put_spells(Names names, Names palettes, const Game *g) {
     }
 }
 
-void render_status(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
+void render_status(const Game *g, Color out[VIEW_H][VIEW_W]) {
     Names names, palettes;
     for (int i = 0; i < ROWS * COLS; i++) {
         names[i / COLS][i % COLS] = status_name[i];
@@ -106,16 +108,19 @@ void render_status(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
             const int palette = palettes[y / 8][x / 8];
             const int c = (tile[y & 7] >> (7 - (x & 7)) & 1) | (tile[(y & 7) + 8] >> (7 - (x & 7)) & 1) << 1;
             const int color = palette == 2 && c == 1 ? status_steel[sword_kind(g)] : status_palette[palette][c];
-            out[STATUS_TOP + y][x] = (uint8_t)(color >= g->fade * 16 ? color - g->fade * 16 : 0x0F);
+            out[STATUS_TOP + y][x] = (Color)color;
         }
     }
+    if (art_rich(g)) rich_window(out[STATUS_TOP], VIEW_W, ROWS * 8, VIEW_W);
+    for (int y = STATUS_TOP; g->fade && y < STATUS_TOP + ROWS * 8; y++)
+        for (int x = 0; x < VIEW_W; x++) out[y][x] = color_faded(out[y][x], g->fade);
 }
 
 void render_status_wide(const Game *g, WidePicture *out) {
-    static uint8_t bar[VIEW_H][VIEW_W];
+    static Color bar[VIEW_H][VIEW_W];
     render_status(g, bar);
     for (int y = STATUS_TOP; y < VIEW_H; y++) {
-        memset(out->dot[y], 0x0F, (size_t)out->w);
-        memcpy(out->dot[y] + (out->w - VIEW_W) / 2, bar[y], VIEW_W);
+        color_fill(out->dot[y], COLOR_BLACK, out->w);
+        memcpy(out->dot[y] + (out->w - VIEW_W) / 2, bar[y], sizeof bar[y]);
     }
 }

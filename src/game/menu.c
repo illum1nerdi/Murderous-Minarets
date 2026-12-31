@@ -191,7 +191,7 @@ void menu_change(const Game *g, const Rom *rom, int item, char text[MENU_CHANGE_
     *put_number(put(at, ">"), after) = 0;
 }
 
-void render_menu(const Menu *m, const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+void render_menu(const Menu *m, const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     if (m->open == MENU_STATUS) m->look->draw_status(m, g, rom, out);
     else if (m->open == MENU_SHOP) m->look->draw_shop(m, g, rom, out);
     else if (shop_here(g) >= 0) m->look->draw_shop_room(g, rom, out);

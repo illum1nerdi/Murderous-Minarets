@@ -17,7 +17,8 @@
 
 enum { LINKS = 0x55, STEPS = 240 };
 
-static uint8_t image[16 + ROM_PRG_SIZE + 1], view[VIEW_H][VIEW_W], other_view[VIEW_H][VIEW_W];
+static uint8_t image[16 + ROM_PRG_SIZE + 1];
+static Color view[VIEW_H][VIEW_W], other_view[VIEW_H][VIEW_W];
 static Rom rom;
 static Game game, again, before;
 static int problems, saves;
@@ -114,7 +115,7 @@ static void try_here(void) {
     memset(&again, 0xA5, sizeof again);
     again.seed = 77;
     again.original = false;
-    again.new_art = true;
+    again.new_art = true, again.sixteen = false;
     again.extra = game.extra;
     again.undone = game.undone;
     if (!check(save_load(&again, &rom, data, sizeof data), "a save can be loaded")) return;
@@ -278,14 +279,14 @@ static SaveMenuAsk press(uint8_t buttons) {
 }
 
 static void draw_menu(const char *name, const char *folder) {
-    static struct { uint8_t before[64], view[VIEW_H][VIEW_W], after[64]; } p;
+    static struct { uint8_t before[64]; Color view[VIEW_H][VIEW_W]; uint8_t after[64]; } p;
     memset(&p, 0xEE, sizeof p);
-    render_savemenu(&menu, &rom, true, p.view);
+    render_savemenu(&menu, &rom, true, false, p.view);
     for (int i = 0; i < 64; i++) check(p.before[i] == 0xEE && p.after[i] == 0xEE, "the list stays inside the picture");
     const int top = menu.use == SAVEMENU_SAVE ? SAVEMENU_TOP : 0;
     for (int y = 0; y < VIEW_H; y++)
         for (int x = 0; x < VIEW_W; x++)
-            if (y < top ? p.view[y][x] != 0xEE : p.view[y][x] >= 64) { check(false, "the list draws all of its lines and no other"); return; }
+            if (y < top ? p.view[y][x] != 0xEEEE : p.view[y][x] >= 64) { check(false, "the list draws all of its lines and no other"); return; }
     memcpy(view, p.view, sizeof view);
     picture(folder, name);
 }

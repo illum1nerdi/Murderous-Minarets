@@ -10,4 +10,4 @@ enum { AREAMAP_PANEL_X = 184 };
 bool areamap_there(const Game *game);
 
 /* clock makes the marker for the prince blink. */
-void render_areamap(const Game *game, unsigned clock, uint8_t out[VIEW_H][VIEW_W]);
+void render_areamap(const Game *game, unsigned clock, Color out[VIEW_H][VIEW_W]);

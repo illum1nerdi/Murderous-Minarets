@@ -1,6 +1,8 @@
 #include "finds.h"
 
 #include "art.h"
+#include "item_art.h"
+#include "rich_art.h"
 #include "treasures.h"
 #include "world.h"
 #include "worldmap.h"
@@ -146,27 +148,30 @@ bool finds_hold(Game *g, const Rom *rom) {
     return true;
 }
 
-void draw_find(int item, int x, int y, uint8_t out[VIEW_H][VIEW_W]) {
+void draw_find(int item, bool rich, int x, int y, Color out[VIEW_H][VIEW_W]) {
+    uint8_t dots[16][16];
     for (int row = 0; row < 16; row++)
         for (int col = 0; col < 16; col++) {
             const char c = PICTURES[item - 1].art[row][col];
-            if (c != '.') out[y + row][x + col] = PICTURES[item - 1].colors[c - '0'];
+            dots[row][col] = c == '.' ? ART_CLEAR : PICTURES[item - 1].colors[c - '0'];
+            if (c != '.' && !rich) out[y + row][x + col] = dots[row][col];
         }
+    if (rich) rich_draw(rich_thing(dots[0], 16, 16, 16, RICH_THING), 0, x, y, out);
 }
 
-void render_find(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
+void render_find(const Game *g, Color out[VIEW_H][VIEW_W]) {
     const int item = item_here(g);
     if (item == FIND_NONE || (dropped(g, item)->age > FIND_STAYS - DROP_BLINK && (g->clock >> 2 & 1))) return;
-    draw_find(item, dropped(g, item)->x, dropped(g, item)->y, out);
+    draw_find(item, art_rich(g), dropped(g, item)->x, dropped(g, item)->y, out);
 }
 
-void render_held_up(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
-    if (g->found == FIND_MAP || g->found == FIND_COMPASS) draw_find(g->found, g->x, g->y - 33, out);
-    if (g->found_item && g->new_art) art_item(rom, g->found_item, g->x, g->y - 33, out);
+void render_held_up(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
+    if (g->found == FIND_MAP || g->found == FIND_COMPASS) draw_find(g->found, art_rich(g), g->x, g->y - 33, out);
+    if (g->found_item && g->new_art) art_item(g, rom, g->found_item, g->x, g->y - 33, out);
     else if (g->found_item) render_sprite(&g->room, rom, TREASURE_FRAME, g->x, g->y - 33, out);
 }
 
-void render_found(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
+void render_found(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     if (!g->found && !g->found_item && !g->hands_full) return;
     enum { TOP = 52, HEIGHT = 24 }; /* clear of the minimap, for the long ones */
     char text[VIEW_W / 8 - 1];

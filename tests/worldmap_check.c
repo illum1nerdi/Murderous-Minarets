@@ -18,7 +18,7 @@ static bool patched(int part, WorldmapSpot at) {
 }
 
 /* The colors are only for looking at. */
-static int save(const char *path, uint8_t view[VIEW_H][VIEW_W]) {
+static int save(const char *path, Color view[VIEW_H][VIEW_W]) {
     static const struct { uint8_t color, rgb[3]; } COLORS[] = {
         { 0x01, { 0, 31, 178 } }, { 0x00, { 98, 98, 98 } }, { 0x10, { 171, 171, 171 } }, { 0x06, { 115, 11, 0 } },
         { 0x16, { 199, 46, 0 } }, { 0x27, { 250, 158, 0 } }, { 0x07, { 82, 40, 0 } }, { 0x17, { 157, 84, 0 } },
@@ -38,7 +38,7 @@ static int save(const char *path, uint8_t view[VIEW_H][VIEW_W]) {
 int main(int argc, char **argv) {
     if (argc > 3) {
         static Game g;
-        static uint8_t view[VIEW_H][VIEW_W];
+        static Color view[VIEW_H][VIEW_W];
         g.room.id = (int)strtol(argv[1], NULL, 16);
         g.room.mode = world_mode(g.room.id);
         g.screen = (uint8_t)atoi(argv[2]);
@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
     int shops = 0;
     for (int i = 0; i < DUNGEON_COUNT; i++) { /* a house instead of the cave, as long as only a shop is there */
         static Game g;
-        static uint8_t view[VIEW_H][VIEW_W];
+        static Color view[VIEW_H][VIEW_W];
         const Way *way = dungeon_entrance(i);
         for (int state = 0; state < 5; state++) { /* not found, found, bells burned, switched off, always a dungeon */
             g = (Game){ .room.id = 0x26, .y = 0x80 };

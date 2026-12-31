@@ -13,7 +13,7 @@ enum { TABS_H = 24 };
 WorldmapSpot worldmap_spot(const Map *map, int room, int screen);
 
 /* Letters, digits, ', - and the signs of buttons.h in the map's white lettering, 8x8 each, on black. */
-void worldmap_text(const char *text, int x, int y, uint8_t out[VIEW_H][VIEW_W]);
+void worldmap_text(const char *text, int x, int y, Color out[VIEW_H][VIEW_W]);
 
 /* The map while it is open. */
 typedef struct {
@@ -30,4 +30,4 @@ void worldmap_step(WorldmapView *view, uint8_t buttons);
 /* What the place he is in is called. */
 const char *worldmap_area(const Game *game);
 
-void render_worldmap(const Game *game, const WorldmapView *view, uint8_t out[VIEW_H][VIEW_W]);
+void render_worldmap(const Game *game, const WorldmapView *view, Color out[VIEW_H][VIEW_W]);

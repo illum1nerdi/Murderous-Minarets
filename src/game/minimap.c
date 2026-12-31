@@ -1,6 +1,8 @@
 #include "minimap.h"
 
+#include "art.h"
 #include "finds.h"
+#include "rich_art.h"
 #include "world.h"
 
 enum { COLS = 5, ROWS = 3, SIZE = 8, EDGE = 4, WIDTH = COLS * SIZE + EDGE * 2, HEIGHT = ROWS * SIZE + EDGE * 2, LEFT = 248 - WIDTH, TOP = 16 };
@@ -11,14 +13,12 @@ enum { BLACK = 0x0F, BLUE = 0x1C, RED = 0x17, WHITE = 0x30, ORANGE = 0x27 };
 enum { GREY = 0x00, SHOP_RED = 0x16, GREEN = 0x2A };
 
 typedef struct {
-    uint8_t (*out)[VIEW_W];
-    int fade;
+    Color (*out)[VIEW_W];
 } Pen;
 
 static void box(Pen pen, int x, int y, int w, int h, int color) {
-    color = color >= pen.fade * 16 ? color - pen.fade * 16 : BLACK;
     for (int row = y; row < y + h; row++)
-        for (int col = x; col < x + w; col++) pen.out[TOP + row][LEFT + col] = (uint8_t)color;
+        for (int col = x; col < x + w; col++) pen.out[TOP + row][LEFT + col] = (Color)color;
 }
 
 /* A stretch of one side of a square, from a point along it. */
@@ -131,8 +131,8 @@ static bool at_edge(const Game *g, MapPlace at, int side) {
     return at.sheet >= SHEET_DUNGEON_1 && maze_edge(g->map.maze, (uint8_t)map_square(at).screen, side);
 }
 
-void render_minimap(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
-    const Pen pen = { out, g->fade };
+static void draw_map(const Game *g, Color out[VIEW_H][VIEW_W]) {
+    const Pen pen = { out };
     const MapPlace here = map_place(&g->map, g->map.room, g->map.screen);
     draw_frame(pen);
     if (here.sheet < 0) return;
@@ -156,4 +156,15 @@ void render_minimap(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     enum { BLINK = 32, SHOWN = 24 };
     if (way_shown(g) >= 0 && g->clock % BLINK < SHOWN)
         draw_arrow(pen, EDGE + COLS / 2 * SIZE, EDGE + ROWS / 2 * SIZE, way_shown(g));
+}
+
+void render_minimap(const Game *g, Color out[VIEW_H][VIEW_W]) {
+    static Color map[VIEW_H][VIEW_W];
+    draw_map(g, map);
+    Color corner[4]; /* outside the round frame */
+    for (int i = 0; i < 4; i++) corner[i] = out[TOP + i / 2 * (HEIGHT - 1)][LEFT + i % 2 * (WIDTH - 1)], map[TOP + i / 2 * (HEIGHT - 1)][LEFT + i % 2 * (WIDTH - 1)] = COLOR_BLACK;
+    if (art_rich(g)) rich_window(map[TOP] + LEFT, WIDTH, HEIGHT, VIEW_W);
+    for (int y = 0; y < HEIGHT; y++)
+        for (int x = 0; x < WIDTH; x++) out[TOP + y][LEFT + x] = color_faded(map[TOP + y][LEFT + x], g->fade);
+    for (int i = 0; i < 4; i++) out[TOP + i / 2 * (HEIGHT - 1)][LEFT + i % 2 * (WIDTH - 1)] = corner[i];
 }

@@ -47,10 +47,10 @@ PauseAsk pause_step(Pause *pause, Menu *menu, Display *display, Game *game, cons
 /* What came of PAUSE_SAVE, and what is in the slots now. */
 void pause_saved(Pause *pause, Game *game, bool done, const SaveSlot slot[SAVE_SLOTS]);
 
-void render_pause(const Pause *pause, const Menu *menu, const Display *display, const Game *game, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]);
+void render_pause(const Pause *pause, const Menu *menu, const Display *display, const Game *game, const Rom *rom, Color out[VIEW_H][VIEW_W]);
 
 /* The row alone, on the top TABS_H lines. */
-void render_tabs(PauseTab tab, bool on_row, const Game *game, uint8_t out[VIEW_H][VIEW_W]);
+void render_tabs(PauseTab tab, bool on_row, const Game *game, Color out[VIEW_H][VIEW_W]);
 
 /* The button at a place in the picture, or -1. */
 int tab_at(int x, int y);

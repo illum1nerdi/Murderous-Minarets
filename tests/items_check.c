@@ -9,6 +9,7 @@
 #include "game/status.h"
 #include "game/treasures.h"
 #include "game/world.h"
+#include "view.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,7 +84,7 @@ static void check_using(void) {
 
 /* It is never worn: his own shield does nothing for 99 seconds, and is as before after that. */
 static void check_curse(void) {
-    static uint8_t before[VIEW_H][VIEW_W], during[VIEW_H][VIEW_W], after[VIEW_H][VIEW_W];
+    static Color before[VIEW_H][VIEW_W], during[VIEW_H][VIEW_W], after[VIEW_H][VIEW_W];
     static Game copy;
     for (int shield = ITEM_NONE; shield <= ITEM_KINGS_SHIELD; shield = shield ? shield + 1 : ITEM_SHIELD)
         for (int old = 0; old < 2; old++) {
@@ -410,7 +411,7 @@ static void check_death_save(void) {
 
 /* The Red Necklace beside the health bar: there while it can save him, and at any health. */
 static void check_necklace_shown(void) {
-    static uint8_t without[VIEW_H][VIEW_W], with[VIEW_H][VIEW_W];
+    static Color without[VIEW_H][VIEW_W], with[VIEW_H][VIEW_W];
     game_start(&g, &rom);
     game_step(&g, &rom, 0);
     render_status(&g, without);
@@ -456,7 +457,7 @@ static Enemy target(int dx) {
 /* The Magic Mace: swords fly beside it, both strike, and with its switch off it is the
  * original's again, which takes the sword's place for 16 seconds. */
 static void check_mace(void) {
-    static uint8_t view[VIEW_H][VIEW_W], other[VIEW_H][VIEW_W];
+    static Color view[VIEW_H][VIEW_W], other[VIEW_H][VIEW_W];
     for (int shot = 0; shot < 3; shot++)
         for (int on = 0; on < 2; on++) {
             game_start(&g, &rom);
@@ -541,7 +542,7 @@ static void check_timers(void) {
         { ITEM_GREEN_NECKLACE, SPELL_GREEN_NECKLACE, 9 }, { ITEM_FIGURE, SPELL_FIGURE, 16 },
     };
     enum { TIMED = sizeof timed / sizeof *timed };
-    static uint8_t bells[VIEW_H][VIEW_W], bar[TIMED][VIEW_H][VIEW_W], last[VIEW_H][VIEW_W];
+    static Color bells[VIEW_H][VIEW_W], bar[TIMED][VIEW_H][VIEW_W], last[VIEW_H][VIEW_W];
     for (int i = 0; i < TIMED; i++) {
         game_start(&g, &rom);
         game_step(&g, &rom, 0);
@@ -576,7 +577,7 @@ static void check_timers(void) {
  * together, each taking a tile off the gauge, which is still full when he is. */
 static void check_necklaces_shown(void) {
     enum { FIRST = 16, TILE = 8, TILES = 11, TOP = STATUS_TOP + 16, LIT = STATUS_TOP + 22, RED = 0x16 };
-    static uint8_t seen[4][VIEW_H][VIEW_W], off[VIEW_H][VIEW_W];
+    static Color seen[4][VIEW_H][VIEW_W], off[VIEW_H][VIEW_W];
     for (int have = 0; have < 4; have++) {
         game_start(&g, &rom);
         if (have & 1) {
@@ -599,8 +600,8 @@ static void check_necklaces_shown(void) {
     }
     const int last = FIRST + (TILES - 1) * TILE;
     for (int y = TOP; y < TOP + 12; y++) {
-        check(memcmp(&seen[3][y][last], &seen[2][y][last], TILE) == 0, "the Red one stays in its place");
-        check(memcmp(&seen[3][y][last - TILE], &seen[1][y][last], TILE) == 0, "and the Agate one is left of it");
+        check(memcmp(&seen[3][y][last], &seen[2][y][last], TILE * sizeof(Color)) == 0, "the Red one stays in its place");
+        check(memcmp(&seen[3][y][last - TILE], &seen[1][y][last], TILE * sizeof(Color)) == 0, "and the Agate one is left of it");
     }
     change_set(&g, CHANGE_AGATE_ICON, false);
     render_status(&g, off);
@@ -767,7 +768,7 @@ static void check_treasures(void) {
         check(!g.hands_full && !e->built && g.found_item == t.item && g.inv.carried[CARRY_MAX - 1] == t.item, "he takes a treasure");
         check(g.found == FOUND_TREASURE && g.jingle == SOUND_START, "with the tune");
         if (getenv("PICTURES")) {
-            static uint8_t view[VIEW_H][VIEW_W];
+            static Color view[VIEW_H][VIEW_W];
             char path[300];
             for (int i = 0; i < 2; i++) {
                 if (i) game_enter(&g, &rom, in), g.found_item = 0, g.hearts_taken = 0;
@@ -775,7 +776,7 @@ static void check_treasures(void) {
                 render_game(&g, &rom, view);
                 snprintf(path, sizeof path, "%s/treasure%02X-%d.raw", getenv("PICTURES"), (unsigned)room, i);
                 FILE *out = fopen(path, "wb");
-                if (out) fwrite(view, 1, sizeof view, out), fclose(out);
+                if (out) write_view(view[0], VIEW_H * VIEW_W, out), fclose(out);
             }
             continue;
         }
@@ -800,7 +801,7 @@ static void check_treasures(void) {
 
 /* The status bar shows the sword he has put on. */
 static void check_bar(void) {
-    static uint8_t bar[4][VIEW_H][VIEW_W];
+    static Color bar[4][VIEW_H][VIEW_W];
     for (int i = 0; i < 4; i++) {
         game_start(&g, &rom);
         item_take(&g, ITEM_SHORT_SWORD + i);

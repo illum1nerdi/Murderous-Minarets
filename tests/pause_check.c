@@ -20,7 +20,7 @@ static Game g;
 static Menu m = { .look = &menu_look_ledger };
 static Pause p;
 static Display d = { .signal = SIGNAL_RCA, .window = 4, .window_w = 1170, .window_h = 960, .windows = true, .window_most = 5, .updates = true };
-static uint8_t view[VIEW_H][VIEW_W];
+static Color view[VIEW_H][VIEW_W];
 static const char *folder;
 enum { DECODED_W = VIEW_W * SIGNAL_DOTS };
 static int problems;
@@ -45,7 +45,7 @@ static void save(const char *name) {
     render_game(&g, &rom, view);
     if (p.open) render_pause(&p, &m, &d, &g, &rom, view);
     for (int y = 0; y < VIEW_H; y++)
-        for (int x = 0; x < VIEW_W; x++) pixels[y][x] = nes_color[view[y][x] & 63];
+        for (int x = 0; x < VIEW_W; x++) pixels[y][x] = color_rgb(view[y][x]);
     write_picture(name, pixels[0], VIEW_W);
 }
 
@@ -228,14 +228,23 @@ static void check_options(void) {
     press(BTN_LEFT);
     check(modern_state(&g, MODERN_MUSIC) == MODERN_OFF && !change_on(&g, CHANGE_NEW_MUSIC) && !change_on(&g, CHANGE_TUNES), "modern music off");
     press(BTN_UP);
+    graphics_set(&g, GRAPHICS_8BIT);
+    check(p.option == OPTION_GRAPHICS && graphics_look(&g) == GRAPHICS_8BIT, "the graphics have 8 bits");
     press(BTN_RIGHT);
+    check(graphics_look(&g) == GRAPHICS_16BIT && modern_state(&g, MODERN_GRAPHICS) == MODERN_ON && g.new_art && g.sixteen, "then 16");
+    save("options-16-bit");
+    press(BTN_RIGHT);
+    check(graphics_look(&g) == GRAPHICS_ORIGINAL && !g.sixteen, "then the original's");
+    press(BTN_LEFT);
+    check(graphics_look(&g) == GRAPHICS_16BIT, "and back");
+    press(BTN_A);
     check(modern_state(&g, MODERN_GRAPHICS) == MODERN_OFF && !g.new_art && !change_on(&g, CHANGE_BAR) && change_on(&g, CHANGE_CRT), "modern graphics off, and the CRT is its own");
     save("options-off");
     change_set(&g, CHANGE_WALK, true);
     check(modern_state(&g, MODERN_GRAPHICS) == MODERN_PARTLY, "a switch of the console makes it partly");
     save("options-partly");
     press(BTN_A);
-    check(modern_state(&g, MODERN_GRAPHICS) == MODERN_ON, "and then it goes on");
+    check(modern_state(&g, MODERN_GRAPHICS) == MODERN_ON && graphics_look(&g) == GRAPHICS_8BIT, "and then it goes on");
     press(BTN_UP);
     check(p.option == OPTION_SECOND && press(BTN_A) == PAUSE_OPTION && d.second_map, "the map on the second screen");
     save("options-second");
@@ -245,7 +254,7 @@ static void check_options(void) {
     while (p.option != OPTION_GRAPHICS) press(BTN_UP);
     modern_set(&g, MODERN_MUSIC, true);
     modern_set(&g, MODERN_GAMEPLAY, true);
-    for (int i = 0; i < CHANGE_COUNT; i++) check(change_on(&g, (Change)i), "the three together are all switches");
+    for (int i = 0; i < CHANGE_COUNT; i++) check(change_on(&g, (Change)i) == (i != CHANGE_SIXTEEN), "the three together are all switches");
 
     press(BTN_UP);
     check(p.option == OPTION_WINDOW, "the window's size");
@@ -392,7 +401,7 @@ static void check_bind(void) {
 }
 
 static void check_words(void) {
-    static uint8_t second[VIEW_H][VIEW_W];
+    static Color second[VIEW_H][VIEW_W];
     d.second = true;
     for (int i = 0; i < OPTION_COUNT; i++)
         for (int value = 0; value < 4; value++) {
@@ -423,11 +432,11 @@ static void check_kept(void) {
         memset(&out, 0, sizeof out);
         for (int side = 0; side < CONTROL_SIDES; side++) controls_usual(&out.controls, (ControlSide)side);
         out.pad = (PadChoice)(n % PAD_CHOICES);
-        out.crt = n & 1, out.wide = n >> 5 & 1, out.fullscreen = n & 2, out.updates = n % 3 == 0, out.signal = (SignalQuality)(n / 4 % SIGNAL_COUNT), out.window = WINDOW_LEAST + n % (WINDOW_MOST - 1), out.second = (SecondMap)(n % 3);
+        out.crt = n & 1, out.wide = n >> 5 & 1, out.sixteen = n >> 4 & 1, out.fullscreen = n & 2, out.updates = n % 3 == 0, out.signal = (SignalQuality)(n / 4 % SIGNAL_COUNT), out.window = WINDOW_LEAST + n % (WINDOW_MOST - 1), out.second = (SecondMap)(n % 3);
         for (int i = 0; i < MODERN_COUNT; i++) out.modern[i] = n >> (3 + i) & 1;
         settings_store(&out);
         s = settings_load();
-        bool same = s.pad == out.pad && memcmp(&s.controls, &out.controls, sizeof s.controls) == 0 && s.crt == out.crt && s.wide == out.wide && s.fullscreen == out.fullscreen && s.updates == out.updates && s.signal == out.signal && s.window == out.window && s.second == out.second;
+        bool same = s.pad == out.pad && memcmp(&s.controls, &out.controls, sizeof s.controls) == 0 && s.crt == out.crt && s.wide == out.wide && s.sixteen == out.sixteen && s.fullscreen == out.fullscreen && s.updates == out.updates && s.signal == out.signal && s.window == out.window && s.second == out.second;
         for (int i = 0; i < MODERN_COUNT; i++) same &= s.modern[i] == out.modern[i];
         check(same, "they come back as they were");
     }
@@ -464,7 +473,7 @@ static void draw_signals(void) {
 /* Outside the dungeons: every square of an area fits on its map, with only what he has seen. */
 /* The second screen's map is the Map page's, but for the buttons and what they do. */
 static void check_second(const char *name) {
-    static uint8_t page[VIEW_H][VIEW_W];
+    static Color page[VIEW_H][VIEW_W];
     begin(TAB_MAP);
     check(secondmap_there(&g), "there is a map for the second screen");
     p.map.clock = 0;
@@ -482,7 +491,7 @@ static void check_second(const char *name) {
     check(!words, "and no words about buttons");
     static uint32_t pixels[VIEW_H][VIEW_W];
     for (int y = 0; y < VIEW_H; y++)
-        for (int x = 0; x < VIEW_W; x++) pixels[y][x] = nes_color[view[y][x] & 63];
+        for (int x = 0; x < VIEW_W; x++) pixels[y][x] = color_rgb(view[y][x]);
     write_picture(name, pixels[0], VIEW_W);
 }
 
@@ -516,7 +525,7 @@ static void check_areas(void) {
         render_pause(&p, &m, &d, &g, &rom, view);
         static uint32_t pixels[VIEW_H][VIEW_W];
         for (int y = 0; y < VIEW_H; y++)
-            for (int x = 0; x < VIEW_W; x++) pixels[y][x] = nes_color[view[y][x] & 63];
+            for (int x = 0; x < VIEW_W; x++) pixels[y][x] = color_rgb(view[y][x]);
         write_picture(PLACE[i].name, pixels[0], VIEW_W);
     }
     pause_tap(&p, &m, &g, 190, 200);

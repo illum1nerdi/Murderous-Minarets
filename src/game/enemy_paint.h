@@ -22,5 +22,16 @@ void paint_light(const Picture *p, int color, Light out);
 /* A dungeon gives the creature a color, which its black parts take on. */
 void enemy_paint(int kind, bool dungeon, const Picture *from, Picture *to);
 
+/* How one of the original's colors is painted in a creature, for other painters: with which
+ * numbers from dark to light, how much light to add, how far that follows the whole
+ * creature, and with what texture. */
+typedef enum { T_NONE, T_FOLD, T_PLEAT, T_FUR, T_HAIR, T_SCALE, T_BAND } Texture;
+typedef struct { const char *colors; double light, whole; Texture texture; } PaintArea;
+PaintArea enemy_area(int kind, int color);
+
+/* What a texture adds to the light there, in a picture so wide. */
+double paint_texture(Texture kind, int x, int y, int w);
+static inline double paint_folds(int x, int y, int w) { return paint_texture(T_FOLD, x, y, w); }
+
 /* The two enemy palettes, three colors each. */
 const uint8_t (*enemy_paint_colors(int kind))[3];

@@ -8,6 +8,7 @@
 #include "game/secondmap.h"
 #include "game/status.h"
 #include "game/world.h"
+#include "view.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,7 +17,7 @@
 static uint8_t image[16 + ROM_PRG_SIZE + 1];
 static Rom rom;
 static Game game;
-static uint8_t view[VIEW_H][VIEW_W];
+static Color view[VIEW_H][VIEW_W];
 static const char *folder;
 static int bad;
 
@@ -36,7 +37,7 @@ static void write(const char *name, int dungeon) {
     snprintf(path, sizeof path, "%s/d%d-%s.raw", folder, dungeon + 1, name);
     FILE *f = fopen(path, "wb");
     if (!f) return;
-    fwrite(view, 1, sizeof view, f);
+    write_view(view[0], VIEW_H * VIEW_W, f);
     fclose(f);
 }
 
@@ -269,7 +270,7 @@ int main(int argc, char **argv) {
     check(game.map.dungeon_maps == 0x3FF && game.map.compasses == 0x3FF, 0, "not every item is kept");
 
     /* The Fire Magic shows the way out, and nothing else, with neither Map nor Compass. */
-    static uint8_t before[VIEW_H][VIEW_W];
+    static Color before[VIEW_H][VIEW_W];
     game_start(&game, &rom);
     game_step(&game, &rom, 0);
     item_take(&game, ITEM_FIRE_MAGIC);
