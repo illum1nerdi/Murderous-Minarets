@@ -23,6 +23,23 @@ ShopGood shop_good(const Rom *rom, int shop, int stage, int place) {
     return (ShopGood){ rom_byte(rom, BANK, ITEMS + at), rom_byte(rom, BANK, PRICES + at) };
 }
 
+int item_price(int item) {
+    static const uint16_t price[ITEM_COUNT] = {
+        [ITEM_CHAIN_HELMET] = 100, [ITEM_IRON_HELMET] = 200,
+        [ITEM_SHIELD] = 100, [ITEM_LION_SHIELD] = 250, [ITEM_CURSED_SHIELD] = 10,
+        [ITEM_LEATHER_ARMOR] = 400, [ITEM_PLATE_ARMOR] = 600,
+        [ITEM_SHORT_SWORD] = 200, [ITEM_NORMAL_SWORD] = 300,
+        [ITEM_GLOVES] = 200, [ITEM_NORMAL_GLOVES] = 350,
+        [ITEM_MAGIC_KEY] = 375, [ITEM_FIRE_MAGIC] = 100, [ITEM_HYPER_BOOTS] = 400, [ITEM_FIGURE] = 200,
+        [ITEM_BLUE_CRYSTAL] = 75, [ITEM_GREEN_CRYSTAL] = 150, [ITEM_ORANGE_CRYSTAL] = 150, [ITEM_RED_CRYSTAL] = 250,
+        [ITEM_BLUE_SCROLL] = 50, [ITEM_GREEN_SCROLL] = 300, [ITEM_ORANGE_SCROLL] = 350, [ITEM_RED_SCROLL] = 125,
+        [ITEM_GREEN_NECKLACE] = 150, [ITEM_AGATE_NECKLACE] = 300, [ITEM_RED_NECKLACE] = 500,
+        [ITEM_RED_DRINK] = 100, [ITEM_ORANGE_DRINK] = 200, [ITEM_GREEN_DRINK] = 300, [ITEM_BLUE_DRINK] = 400,
+        [ITEM_MAGIC_MACE] = 200, [ITEM_EMPTY_CUP] = 10,
+    };
+    return item > ITEM_NONE && item < ITEM_COUNT ? price[item] : 0;
+}
+
 /* What the dungeons' merchants sell beside the original's goods, at prices like the
  * original's: nothing the shop has already, nor anything no shop ever sells, and gear of
  * the same tier as the other shops' at that stage. */

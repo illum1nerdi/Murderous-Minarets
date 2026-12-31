@@ -78,5 +78,9 @@ typedef struct {
 } ShopGood;
 
 int shop_stage(int bells_taken);
+
+/* What every shop asks for it, whatever the bells (switch oneprice); 0 if none sells it. */
+int item_price(int item);
+
 ShopGood shop_good(const Rom *rom, int shop, int stage, int place); /* place 0 is on the left */
 ShopGood shop_extra(int shop, int stage, int place); /* 0 or 1 */
