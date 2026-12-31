@@ -5,14 +5,19 @@
 #include "ending_art.h"
 #include "menu_art.h"
 #include "menu_draw.h"
+#include "rich_art.h"
 #include "rich_page.h"
 #include "title_art.h"
 
 #include <string.h>
 
 /* As long as in the original. The picture comes down a line a step, and the story rises until
- * its last picture is on the screen, which stays a while. */
-enum { SLIDE_LENGTH = 222, WAIT_LENGTH = 385, DARK_LENGTH = 5, STORY_RISE = 5590, STORY_LAST = 116, STORY_RISE_JAPAN = 4830, STORY_LAST_JAPAN = 208 };
+ * its last picture is on the screen, which stays a while. Our own text is shorter. */
+enum { SLIDE_LENGTH = 222, WAIT_LENGTH = 385, DARK_LENGTH = 5 };
+static const struct { uint16_t rise, rise_new, rest; } story[] = { [ROM_USA] = { 5590, 5356, 116 }, [ROM_JAPAN] = { 4830, 4667, 208 } };
+
+static int story_rise(const Title *t, const Game *g) { return change_on(g, CHANGE_STORY_TEXT) ? story[t->release].rise_new : story[t->release].rise; }
+static bool tells(const Title *t) { return t->scene == TITLE_STORY || t->scene == TITLE_OPENING; }
 
 static void next(Title *t, TitleScene scene) {
     t->scene = scene;
@@ -28,8 +33,7 @@ static void play_music(Title *t, Game *g) {
 }
 
 void title_open(Title *t, Game *g, const Rom *rom, bool has_save) {
-    *t = (Title){ .open = true, .has_save = has_save, .choice = has_save ? TITLE_CONTINUE : TITLE_NEW_GAME, .before = 0xFF, .version = t->version, .checks = t->checks, .rise = STORY_RISE, .rest = STORY_LAST };
-    if (rom->release == ROM_JAPAN) t->rise = STORY_RISE_JAPAN, t->rest = STORY_LAST_JAPAN;
+    *t = (Title){ .open = true, .has_save = has_save, .choice = has_save ? TITLE_CONTINUE : TITLE_NEW_GAME, .before = 0xFF, .version = t->version, .checks = t->checks, .release = rom->release };
     g->jingle = g->effect = SOUND_NONE;
     g->coins_heard = 0;
     play_music(t, g);
@@ -89,13 +93,18 @@ bool title_tap(Title *t, const Game *g, int x, int y) {
 }
 
 TitleChoice title_step(Title *t, Game *g, uint8_t buttons) {
-    const uint16_t length[] = {
-        [TITLE_SLIDE] = SLIDE_LENGTH, [TITLE_WAIT] = WAIT_LENGTH, [TITLE_DARK] = DARK_LENGTH, [TITLE_STORY] = t->rise + t->rest,
+    const int told = story_rise(t, g) + story[t->release].rest;
+    const int length[] = {
+        [TITLE_SLIDE] = SLIDE_LENGTH, [TITLE_WAIT] = WAIT_LENGTH, [TITLE_DARK] = DARK_LENGTH, [TITLE_STORY] = told, [TITLE_OPENING] = told,
     };
     const uint8_t fresh = buttons & (uint8_t)~t->before;
     t->before = buttons;
     t->clock++;
     if (t->plays != painted(g)) play_music(t, g); /* a switch was flipped */
+    if (t->scene == TITLE_OPENING) {
+        t->open = !(fresh & (BTN_START | BTN_A)) && ++t->scene_clock < length[TITLE_OPENING];
+        return t->open ? TITLE_STAY : TITLE_NEW_GAME;
+    }
     if (t->scene != TITLE_WAIT && fresh & (BTN_START | BTN_A | BTN_B | BTN_SELECT)) { /* straight to the choice */
         next(t, TITLE_WAIT);
         return TITLE_STAY;
@@ -105,6 +114,10 @@ TitleChoice title_step(Title *t, Game *g, uint8_t buttons) {
         const int count = choices(t, g, list), here = chosen(t, list, count);
         t->choice = list[here]; /* Quit can be switched off */
         if (fresh & (BTN_START | BTN_A)) {
+            if (t->choice == TITLE_NEW_GAME && change_on(g, CHANGE_OPENING)) {
+                next(t, TITLE_OPENING);
+                return TITLE_STAY;
+            }
             t->open = t->choice == TITLE_LOAD || t->choice == TITLE_QUIT;
             t->scene_clock = 0;
             return t->choice;
@@ -124,7 +137,7 @@ TitleChoice title_step(Title *t, Game *g, uint8_t buttons) {
 /* ---- the picture ---- */
 
 enum { BLACK = 0x0F, TILE = 8, BANK_CODE = 0, BANK_TILES = 3, NEW_ROW = 0x2A };
-typedef Color Picture[VIEW_H][VIEW_W];
+typedef Color View[VIEW_H][VIEW_W];
 
 /* The original's logo and the lines under it: rows of tiles, each with its place in the
  * NES's video memory. The Japanese release has a logo and lines of its own. */
@@ -173,7 +186,7 @@ static void load_logo(const Rom *rom, Logo logo) {
 }
 
 /* One line of what the original says under it. */
-static void draw_line(const Rom *rom, int line, int down, const uint8_t colors[SIGN_LINES], Picture out) {
+static void draw_line(const Rom *rom, int line, int down, const uint8_t colors[SIGN_LINES], View out) {
     unsigned at = line_at(rom, line);
     const int cell = (rom_byte(rom, BANK_CODE, at) << 8 | rom_byte(rom, BANK_CODE, at + 1)) & 0x3FF;
     int left = cell % 32 * TILE;
@@ -181,7 +194,7 @@ static void draw_line(const Rom *rom, int line, int down, const uint8_t colors[S
         render_sign(rom, rom_byte(rom, BANK_CODE, at), left, cell / 32 * TILE + down, colors, out);
 }
 
-static void draw_text(const Rom *rom, const char *text, int left, int top, const uint8_t colors[SIGN_LINES], Picture out) {
+static void draw_text(const Rom *rom, const char *text, int left, int top, const uint8_t colors[SIGN_LINES], View out) {
     for (; *text; text++, left += TILE) render_sign(rom, *text, left, top, colors, out);
 }
 
@@ -190,7 +203,7 @@ static const uint8_t dim[SIGN_LINES] = { 0x17, 0x17, 0x17, 0x17, 0x17, 0x17, 0x1
 static const uint8_t plain[SIGN_LINES] = { 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27, 0x27 };
 
 /* The choices, with a bell beside the one he is on. */
-static void draw_choices(const Title *t, const Game *g, const Rom *rom, bool fancy, Picture out) {
+static void draw_choices(const Title *t, const Game *g, const Rom *rom, bool fancy, View out) {
     enum { BELL_W = 8, BELL_H = 7 };
     static const char bell[BELL_H][BELL_W + 1] = { "...3....", "..322...", "..322...", "..322...", ".32222..", "3222222.", "...1...." };
     static const char *const name[] = { [TITLE_NEW_GAME] = "NEW GAME", [TITLE_CONTINUE] = "CONTINUE", [TITLE_LOAD] = "LOAD", [TITLE_QUIT] = "QUIT" };
@@ -212,7 +225,7 @@ static bool has_list(const Title *t, const Game *g) {
     return choices(t, g, list) > 1;
 }
 
-static void paint_original(const Title *t, const Game *g, const Rom *rom, const Logo logo, Picture out) {
+static void paint_original(const Title *t, const Game *g, const Rom *rom, const Logo logo, View out) {
     static const uint8_t colors[] = { BLACK, 0x11, 0x27, 0x04 };
     color_fill(out[0], BLACK, VIEW_H * VIEW_W);
     for (int y = 0; y < VIEW_H; y++)
@@ -223,7 +236,7 @@ static void paint_original(const Title *t, const Game *g, const Rom *rom, const 
     if (has_list(t, g)) draw_choices(t, g, rom, false, out);
 }
 
-static void paint_scene(int frame, Picture out) {
+static void paint_scene(int frame, View out) {
     static const uint8_t band_end[TITLE_BANDS] = { 12, TITLE_WATER_ROW, TITLE_ROWS };
     color_fill(out[0], BLACK, VIEW_H * VIEW_W);
     for (int row = 0, band = 0; row < TITLE_ROWS; row++) {
@@ -241,14 +254,14 @@ static void paint_scene(int frame, Picture out) {
     }
 }
 
-void render_title_scene(unsigned clock, Picture out) {
+void render_title_scene(unsigned clock, View out) {
     enum { WATER_CLOCK = 11 };
     paint_scene((int)(clock / WATER_CLOCK % TITLE_FRAMES), out);
 }
 
 /* The logo's own shapes: the letters blue and lit from the upper left, a dark ring where the
  * original's is purple, and the golden rim. No star shines close to it. */
-static void paint_logo(const Rom *rom, const Logo logo, Picture out) {
+static void paint_logo(const Rom *rom, const Logo logo, View out) {
     enum { CLEAR = 3 };
     const bool japan = rom->release == ROM_JAPAN;
     const int up = japan ? 18 : 10, face = japan ? RING : FACE;
@@ -264,7 +277,7 @@ static void paint_logo(const Rom *rom, const Logo logo, Picture out) {
             }
 }
 
-static void paint_rich_logo(const Rom *rom, const Logo logo, Picture out) {
+static void paint_rich_logo(const Rom *rom, const Logo logo, View out) {
     static Logo part;
     const bool japan = rom->release == ROM_JAPAN;
     const int up = japan ? 18 : 10, face = japan ? RING : FACE;
@@ -276,7 +289,7 @@ static void paint_rich_logo(const Rom *rom, const Logo logo, Picture out) {
 }
 
 /* He stands on the near shore and looks across. */
-static void paint_prince(const Game *g, const Rom *rom, Picture out) {
+static void paint_prince(const Game *g, const Rom *rom, View out) {
     enum { LEFT = 36, FEET = 188, HEAD_AWAY = 0x3B, LEGS_AWAY = 0x2B };
     static Game him;
     him = *g;
@@ -288,7 +301,7 @@ static void paint_prince(const Game *g, const Rom *rom, Picture out) {
 }
 
 /* What the original says, but with the button he has for it. */
-static void push_start(const Rom *rom, Picture out) {
+static void push_start(const Rom *rom, View out) {
     enum { LEFT = 102, ROW = 0x3E0, COLS = 32 };
     const int line = release_lines[rom->release].push_start, down = release_lines[rom->release].push_down;
     if (!buttons_known()) {
@@ -301,7 +314,7 @@ static void push_start(const Rom *rom, Picture out) {
     buttons_draw(SIGN_START, 1, LEFT + 5 * TILE, top, out);
 }
 
-static void paint_new(const Title *t, const Game *g, const Rom *rom, const Logo logo, Picture out) {
+static void paint_new(const Title *t, const Game *g, const Rom *rom, const Logo logo, View out) {
     enum { BLINK = 30 };
     if (art_rich(g)) {
         rich_title(t->clock, out);
@@ -316,7 +329,7 @@ static void paint_new(const Title *t, const Game *g, const Rom *rom, const Logo 
 }
 
 /* In our own letters, on whatever is there. */
-static void paint_version(const char *version, bool checks, Picture out) {
+static void paint_version(const char *version, bool checks, View out) {
     enum { TOP = VERSION_TOP };
     const int font = DIM_TEXT;
     int x = version_left(version);
@@ -325,26 +338,85 @@ static void paint_version(const char *version, bool checks, Picture out) {
     for (; *version; version++) menu_draw_tile(menu_font[font][*version - ' '], GOLD, x += TILE, TOP, true, false, false, out);
 }
 
+/* ---- the story over the picture ---- */
+
+/* How much of the picture's light is left, in 16ths. It fades as the story begins. */
+static int story_light(const Title *t) {
+    enum { FULL = 16, LEAST = 7, FADE_CLOCK = 4 };
+    const int light = FULL - (tells(t) ? t->scene_clock / FADE_CLOCK * 2 : 0);
+    return light > LEAST ? light : LEAST;
+}
+
+static Color dimmed(Color c, int light) {
+    enum { FULL = 16, HALFWAY = 12, ROW = 16 };
+    if (light >= FULL) return c;
+    if (!(c & COLOR_RICH)) { /* an NES color goes to a darker row, and only the darkest to black: else the towers would go as well */
+        if (c < ROW || (c & 15) > 12) return BLACK;
+        const int rows = light >= HALFWAY ? 1 : 2, row = c / ROW - rows;
+        return (Color)((row > 0 ? row : 0) * ROW + c % ROW);
+    }
+    return (Color)(COLOR_RICH | (c >> 10 & 31) * light / FULL << 10 | (c >> 5 & 31) * light / FULL << 5 | (c & 31) * light / FULL);
+}
+
+static void paint_story(const Title *t, const Game *g, const Rom *rom, int clock, View out) {
+    enum { CLEAR = 0x7F }; /* no color */
+    static View page;
+    const bool rich = art_rich(g);
+    const int light = story_light(t);
+    if (rich) rich_title(t->clock, out);
+    else render_title_scene(t->clock, out);
+    paint_prince(g, rom, out);
+    if (rich) rich_rest(out[0], VIEW_H * VIEW_W);
+    for (int y = 0; y < VIEW_H; y++)
+        for (int x = 0; x < VIEW_W; x++) out[y][x] = dimmed(out[y][x], light);
+    if (!tells(t)) return;
+    if (rich) { /* the letters get their shine and a shadow */
+        render_prologue(g, rom, true, clock, out);
+        rich_page(out[0], VIEW_W, VIEW_H, VIEW_W, RICH_DARK);
+        return;
+    }
+    color_fill(page[0], CLEAR, VIEW_H * VIEW_W);
+    render_prologue(g, rom, true, clock, page);
+    for (int y = 0; y < VIEW_H; y++) /* first black around them */
+        for (int x = 0; x < VIEW_W; x++)
+            if (page[y][x] != CLEAR)
+                for (int i = y ? y - 1 : 0; i <= y + 1 && i < VIEW_H; i++)
+                    for (int j = x ? x - 1 : 0; j <= x + 1 && j < VIEW_W; j++) out[i][j] = BLACK;
+    for (int y = 0; y < VIEW_H; y++)
+        for (int x = 0; x < VIEW_W; x++)
+            if (page[y][x] != CLEAR) out[y][x] = page[y][x];
+}
+
 /* It comes down from above the screen. */
 static int lines_above(const Title *t) { return t->scene == TITLE_SLIDE ? SLIDE_LENGTH - t->scene_clock : 0; }
 
 void render_title_beside(const Title *t, const Game *g, WidePicture *picture) {
-    if (!painted(g) || !art_rich(g) || t->scene == TITLE_DARK) return;
-    if (t->scene == TITLE_STORY) rich_beside(RICH_NIGHT, picture);
-    else rich_title_beside(t->clock, lines_above(t), picture);
+    if (!painted(g) || !art_rich(g)) return;
+    rich_title_beside(t->clock, lines_above(t), picture);
+    if (!tells(t)) return;
+    const int left = (picture->w - VIEW_W) / 2, light = story_light(t);
+    for (int y = 0; y < VIEW_H; y++)
+        for (int x = 0; x < left; x++) {
+            Color *row = picture->dot[y];
+            row[x] = dimmed(row[x], light);
+            row[left + VIEW_W + x] = dimmed(row[left + VIEW_W + x], light);
+        }
 }
 
-void render_title(const Title *t, const Game *g, const Rom *rom, Picture out) {
+void render_title(const Title *t, const Game *g, const Rom *rom, View out) {
     static Logo logo;
-    static Picture whole;
-    if (t->scene == TITLE_STORY) {
-        const int clock = t->scene_clock < t->rise ? t->scene_clock : t->rise;
-        render_prologue(g, rom, painted(g), clock, out);
-        if (painted(g) && art_rich(g)) rich_page(out[0], VIEW_W, VIEW_H, VIEW_W, RICH_NIGHT);
+    static View whole;
+    if (tells(t) || t->scene == TITLE_DARK) {
+        const int rise = story_rise(t, g), clock = t->scene_clock < rise ? t->scene_clock : rise;
+        if (painted(g)) {
+            paint_story(t, g, rom, clock, out);
+            return;
+        }
+        color_fill(out[0], BLACK, VIEW_H * VIEW_W);
+        if (tells(t)) render_prologue(g, rom, false, clock, out);
         return;
     }
     color_fill(out[0], BLACK, VIEW_H * VIEW_W);
-    if (t->scene == TITLE_DARK) return;
     load_logo(rom, logo);
     if (painted(g)) paint_new(t, g, rom, logo, whole);
     else paint_original(t, g, rom, logo, whole);

@@ -596,10 +596,121 @@ static void draw_item(const Game *g, const Rom *rom, int tile, bool fancy, int l
     }
 }
 
-static void draw_scroll(const Game *g, const Rom *rom, unsigned text, bool items, bool fancy, int top, Color out[VIEW_H][VIEW_W]) {
+/* The story before the game in our own words, after the Japanese manual's. A line has room for
+ * 30 letters, and a number from FIRST_PICTURE on is an item. */
+static const char new_prologue[] =
+    "\n\n"
+    "\xC0" "\n"
+    "\n"
+    "  LONG AGO, IN THE AGES OF\n"
+    "STONE AND COPPER, A TIME NOW\n"
+    "KNOWN ONLY IN LEGEND, MEN AND\n"
+    "MONSTERS SHARED THE WORLD.\n"
+    "\n\n"
+    "\x8C" "\n"
+    "\n"
+    "  PRINCE MYER WAS RESTLESS.\n"
+    "HIS COMING-OF-AGE CEREMONY WAS\n"
+    "NEAR, AND ON THAT DAY HE WOULD\n"
+    "INHERIT THE THRONE OF WILLNER.\n"
+    "TROUBLED BY THOUGHTS OF THE\n"
+    "KINGDOM'S FUTURE, HE WENT\n"
+    "ALONE TO THE LAKE NEAR THE\n"
+    "CASTLE TO THINK.  BEFORE HE\n"
+    "KNEW IT, NIGHT HAD FALLEN.\n"
+    "SUDDENLY, A SHADOW FELL ACROSS\n"
+    "THE MOONLIT WATER.  SLOWLY IT\n"
+    "TOOK THE SHAPE OF A MAN, WHO\n"
+    "STOOD UPON THE LAKE AND SPOKE.\n"
+    "\n\n"
+    "\xE4" "\n"
+    "\n"
+    "  \"PRINCE MYER!  LIGHT OF THE\n"
+    "HOLY ROYAL HOUSE!  THE TIME\n"
+    "HAS COME TO LIGHT UP THE\n"
+    "DARKNESS.  THE DEMON KING\n"
+    "RUBAS IS REACHING OUT FOR YOUR\n"
+    "KINGDOM.  HE PLANS TO BUILD A\n"
+    "CASTLE ON THE NORTHERN\n"
+    "MOUNTAIN, RING MAGIC BELLS TO\n"
+    "GATHER HIS MONSTERS, AND\n"
+    "INVADE WILLNER IN A SINGLE\n"
+    "STROKE.\n"
+    "\n\n"
+    "\xC4" "\n"
+    "\n"
+    "  \"IF YOU WANT LASTING PEACE\n"
+    "FOR YOUR KINGDOM, YOU MUST GO\n"
+    "TO THE DEMON KING'S PALACE,\n"
+    "CLIMB ITS SEVEN TOWERS, AND\n"
+    "BURN THEIR EVIL BELLS IN THE\n"
+    "SACRED FLAME.  ONLY YOU CAN DO\n"
+    "THIS, PRINCE MYER.  GO TO THE\n"
+    "MOUNTAIN!  BURN THE SEVEN\n"
+    "BELLS!  DEFEND YOUR KINGDOM!\"\n"
+    "\n\n"
+    "\xCC" "\n"
+    "\n"
+    "  WITH THOSE WORDS, THE SHADOW\n"
+    "FADED INTO MIST AND WAS GONE,\n"
+    "LEAVING THE BEAUTIFUL LAKE AS\n"
+    "STILL AS BEFORE.\n"
+    "\n\n"
+    "\xA4" "\n"
+    "\n"
+    "  THE PRINCE STOOD DAZED.\n"
+    "\"WAS THAT A MESSAGE FROM GOD?\"\n"
+    "HE MURMURED.  THEN HE\n"
+    "REMEMBERED THE LEGEND OF KHAN.\n"
+    "\n\n"
+    "\x9C" "\n"
+    "\n"
+    "  THE LEGEND SAID THAT WHEN\n"
+    "THE IMAGE OF GOD APPEARED FROM\n"
+    "THE LAKE, A YOUNG MAN WOULD BE\n"
+    "GIVEN A GREAT POWER TO DEFEAT\n"
+    "THE DEMON KING AND RESTORE\n"
+    "PEACE TO THE KINGDOM.  THE\n"
+    "PRINCE HURRIED BACK TO THE\n"
+    "CASTLE AND TOLD THE KING WHAT\n"
+    "HE HAD SEEN.\n"
+    "\n\n"
+    "\xDC" "\n"
+    "\n"
+    "  THE KING BELIEVED EVERY\n"
+    "WORD.  FILLED WITH EXCITEMENT,\n"
+    "HE ORDERED PRINCE MYER TO\n"
+    "DESTROY RUBAS.  AND THE\n"
+    "PRINCE, WHO LONGED FOR PEACE,\n"
+    "MADE UP HIS MIND TO FIGHT.\n"
+    "\n\n\n\n\n\n"
+    "\xBC" "\n"
+    "\n\n\n\n\n\n\n\n\n";
+
+/* The next letter of a text of ours, or else of the ROM's, as the ROM has them. */
+static int sign_at(const Rom *rom, const char *own, unsigned text) {
+    if (!own) return rom_byte(rom, BANK_TEXT, text);
+    const uint8_t sign = (uint8_t)own[text];
+    switch (sign) {
+    case 0: return END;
+    case '\n': return NEW_ROW;
+    case ' ': return SPACE;
+    case '\'': return '_';
+    case '!': return '`';
+    case '?': return '9';
+    case '"': return ':';
+    case ',': return ';';
+    case '-': return '<';
+    case '.': return '=';
+    default: return sign;
+    }
+}
+
+/* Text is an address in the ROM, or a place in own if there is one. */
+static void draw_scroll(const Game *g, const Rom *rom, const char *own, unsigned text, bool items, bool fancy, int top, Color out[VIEW_H][VIEW_W]) {
     static const uint8_t plain[SIGN] = { 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30 };
     int left = MARGIN, height = ROW;
-    for (int sign; top < VIEW_H && (sign = rom_byte(rom, BANK_TEXT, text)) != END; text++) {
+    for (int sign; top < VIEW_H && (sign = sign_at(rom, own, text)) != END; text++) {
         if (sign == NEW_ROW) {
             top += height;
             left = MARGIN, height = ROW;
@@ -635,7 +746,7 @@ static void draw_text(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) 
     switch (g->ending) {
     case ENDING_STORY:
         color_fill(out[0], BLACK, VIEW_H * VIEW_W);
-        draw_scroll(g, rom, release_texts[rom->release].story, false, repainted(g), STORY_TOP - risen(rom, g->ending_clock), out);
+        draw_scroll(g, rom, NULL, release_texts[rom->release].story, false, repainted(g), STORY_TOP - risen(rom, g->ending_clock), out);
         break;
     case ENDING_TALK:
         draw_caption(g, rom, g->ending_clock / CAPTION_LENGTH > LAST_CAPTION ? LAST_CAPTION : g->ending_clock / CAPTION_LENGTH, out);
@@ -649,11 +760,11 @@ static void draw_text(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) 
             break;
         }
         color_fill(out[0], BLACK, VIEW_H * VIEW_W);
-        draw_scroll(g, rom, release_texts[rom->release].credits, false, repainted(g), credits_top - risen(rom, g->ending_clock), out);
+        draw_scroll(g, rom, NULL, release_texts[rom->release].credits, false, repainted(g), credits_top - risen(rom, g->ending_clock), out);
         break;
     case ENDING_DONE:
         color_fill(out[0], BLACK, VIEW_H * VIEW_W);
-        draw_scroll(g, rom, release_texts[rom->release].credits, false, repainted(g), credits_top - risen(rom, credits_length(rom)), out);
+        draw_scroll(g, rom, NULL, release_texts[rom->release].credits, false, repainted(g), credits_top - risen(rom, credits_length(rom)), out);
         break;
     default: break;
     }
@@ -671,6 +782,6 @@ void render_ending_text(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]
 
 void render_prologue(const Game *g, const Rom *rom, bool fancy, int clock, Color out[VIEW_H][VIEW_W]) {
     enum { PROLOGUE_TOP = 240 };
-    color_fill(out[0], BLACK, VIEW_H * VIEW_W);
-    draw_scroll(g, rom, release_texts[rom->release].prologue, true, fancy, PROLOGUE_TOP - risen(rom, clock), out);
+    const bool ours = change_on(g, CHANGE_STORY_TEXT);
+    draw_scroll(g, rom, ours ? new_prologue : NULL, ours ? 0 : release_texts[rom->release].prologue, true, fancy, PROLOGUE_TOP - risen(rom, clock), out);
 }

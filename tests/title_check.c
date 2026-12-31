@@ -31,6 +31,16 @@ static TitleChoice press(uint8_t buttons) {
     return choice ? choice : title_step(&t, &g, 0);
 }
 
+/* A new game: the story, and then the game. */
+static bool begins(uint8_t chosen_with, uint8_t skipped_with) {
+    if (press(chosen_with) != TITLE_STAY || !t.open || t.scene != TITLE_OPENING) return false;
+    for (int i = 0; i < 60; i++) title_step(&t, &g, 0);
+    static const uint8_t others[] = { BTN_B, BTN_SELECT, BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT };
+    for (size_t i = 0; i < sizeof others; i++)
+        if (press(others[i]) != TITLE_STAY || !t.open || t.scene != TITLE_OPENING) return false;
+    return title_step(&t, &g, skipped_with) == TITLE_NEW_GAME && !t.open;
+}
+
 static void draw(void) {
     memset(&p, GUARD, sizeof p);
     render_title(&t, &g, &rom, p.view);
@@ -63,6 +73,7 @@ int main(int argc, char **argv) {
     if (argc > 3) {
         change_set(&g, CHANGE_TITLE, false);
         change_set(&g, CHANGE_QUIT, false);
+        change_set(&g, CHANGE_STORY_TEXT, false);
         title_open(&t, &g, &rom, false);
         f = fopen(argv[2], "wb");
         if (!f) return puts("can't write"), 2;
@@ -74,14 +85,17 @@ int main(int argc, char **argv) {
         return fclose(f) != 0;
     }
 
-    for (int way = 0; way < 4; way++) { /* new and original, without and with a save */
-        change_set(&g, CHANGE_TITLE, way < 2);
+    const bool japan = rom.release == ROM_JAPAN;
+    for (int way = 0; way < 8; way++) { /* new and original, without and with a save, and with either text */
+        change_set(&g, CHANGE_TITLE, way % 4 < 2);
+        change_set(&g, CHANGE_STORY_TEXT, way < 4);
         title_open(&t, &g, &rom, way & 1);
-        check(g.music == (way < 2 ? SOUND_TITLE : SOUND_STOP) && !g.jingle, "its music");
+        check(g.music == (way % 4 < 2 ? SOUND_TITLE : SOUND_STOP) && !g.jingle, "its music");
         draw();
         const int slide = steps_until(TITLE_WAIT, true), wait = steps_until(TITLE_STORY, true), story = steps_until(TITLE_SLIDE, true);
-        check(slide == 222 && wait == 390 && story == (rom.release == ROM_JAPAN ? 5038 : 5706), "how long its scenes take");
+        check(slide == 222 && wait == 390 && story == (way < 4 ? japan ? 4875 : 5472 : japan ? 5038 : 5706), "how long its scenes take");
     }
+    change_set(&g, CHANGE_STORY_TEXT, true);
     change_set(&g, CHANGE_TITLE, true);
     g.music = SOUND_NONE;
     press(0);
@@ -125,7 +139,25 @@ int main(int argc, char **argv) {
     check(press(BTN_START) == TITLE_STAY && t.scene == TITLE_WAIT, "Start brings the picture down at once");
     press(BTN_DOWN);
     check(t.choice == TITLE_NEW_GAME, "without a save there is nothing to choose");
-    check(press(BTN_START) == TITLE_NEW_GAME && !t.open, "Start begins a new game");
+    check(begins(BTN_START, BTN_START), "Start begins a new game with the story, and skips that");
+
+    for (int way = 0; way < 3; way++) { /* the story of a new game: to its end, in each look, then without it */
+        title_open(&t, &g, &rom, false);
+        title_step(&t, &g, 0);
+        press(BTN_START);
+        change_set(&g, CHANGE_TITLE, !way);
+        change_set(&g, CHANGE_OPENING, way < 2);
+        TitleChoice choice = title_step(&t, &g, BTN_A);
+        check((choice == TITLE_NEW_GAME) == (way == 2), "the switch takes the story away");
+        int steps = 0;
+        for (; steps < 10000 && choice == TITLE_STAY; steps++) {
+            if (steps % 7 == 0) draw();
+            choice = title_step(&t, &g, steps < 100 ? BTN_A : 0); /* the button that chose it, still held, does not skip it */
+        }
+        check(choice == TITLE_NEW_GAME && !t.open && steps == (way == 2 ? 0 : japan ? 4875 : 5472), "the game begins when the story is over");
+    }
+    change_set(&g, CHANGE_TITLE, true);
+    change_set(&g, CHANGE_OPENING, true);
 
     change_set(&g, CHANGE_QUIT, true);
     title_open(&t, &g, &rom, true);
@@ -149,7 +181,7 @@ int main(int argc, char **argv) {
     press(BTN_SELECT);
     press(BTN_SELECT);
     press(BTN_SELECT);
-    check(press(BTN_A) == TITLE_NEW_GAME, "Select moves too, and A chooses");
+    check(begins(BTN_A, BTN_A), "Select moves too, and A chooses, and skips the story");
 
     /* The button beside the version. */
     t.version = "0.123";

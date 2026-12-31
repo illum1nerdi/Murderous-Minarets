@@ -170,9 +170,15 @@ says how to build the original of the Japanese one to compare with.
 The picture slides in, and Start or A begins. Up and Down
 choose between New Game and Quit, and Continue and Load when there is a saved game. A finger
 chooses what it is on. If nobody presses a button, the story scrolls by
-and the picture comes back; any button cuts it short. After the credits the title returns.
+and the picture comes back; any button cuts it short. A new game begins with the same story
+(`TITLE_OPENING`), which only Start or the confirm button skips; a finger counts as Start. After the credits the title returns.
 
-`src/game/title.c` runs and draws it. The logo, its letters and the story come from your
+The story rises over the title's picture without its words, dimmed (`paint_story`). Its text is our own, `new_prologue`
+in `src/game/ending_art.c`, after the one in the Japanese manual, since the original's English is a rough translation. A line has room for 30 letters.
+When its number of lines changes, so must `rise_new` in `title.c`. The switches are `opening` and `storytext`; without the second
+the text is the ROM's.
+
+`src/game/title.c` runs and draws it. The logo and the letters come from your
 ROM; the towers, the moon and the lake are our own, made by `tools/art/title.py`. With the
 switch `title` off, or the original's graphics, it looks as the original does and is silent
 as well: the music here is the original's password screen's. `build/title_check` with the

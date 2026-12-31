@@ -24,5 +24,5 @@ bool render_ending_figures(const Game *game, const Rom *rom, Color out[VIEW_H][V
 enum { SIGN_LINES = 8 };
 void render_sign(const Rom *rom, int sign, int left, int top, const uint8_t colors[SIGN_LINES], Color out[VIEW_H][VIEW_W]);
 
-/* The story before the game, after so many steps of rising. */
+/* The story before the game, after so many steps of rising, over what is there. */
 void render_prologue(const Game *game, const Rom *rom, bool fancy, int clock, Color out[VIEW_H][VIEW_W]);

@@ -1,9 +1,9 @@
 /* The title screen: the picture slides in and waits for a button. If none comes, the
- * story scrolls by and it all starts over. */
+ * story scrolls by and it all starts over. A new game begins with the story too. */
 #pragma once
 #include "render.h"
 
-typedef enum { TITLE_SLIDE, TITLE_WAIT, TITLE_DARK, TITLE_STORY } TitleScene;
+typedef enum { TITLE_SLIDE, TITLE_WAIT, TITLE_DARK, TITLE_STORY, TITLE_OPENING /* the story once a new game is chosen */ } TitleScene;
 
 typedef enum { TITLE_STAY, TITLE_NEW_GAME, TITLE_CONTINUE, TITLE_LOAD, TITLE_QUIT } TitleChoice;
 
@@ -12,7 +12,7 @@ typedef struct {
     bool has_save; /* offer to continue or load; else there is only a new game */
     TitleScene scene;
     uint16_t scene_clock;
-    uint16_t rise, rest; /* how long the story rises, and stays then */
+    uint8_t release; /* RomRelease */
     uint8_t clock; /* for what moves */
     TitleChoice choice; /* highlighted */
     uint8_t before;

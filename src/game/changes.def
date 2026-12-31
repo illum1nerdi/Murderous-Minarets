@@ -19,7 +19,7 @@ CHANGE(BAR, "bar", LOOK, "The gold status bar. The original shows only health, a
 CHANGE(TIMERS, "timers", LOOK, "Spells that wear off take the bells' place in the status bar, with the seconds they have left.")
 CHANGE(AGATE_ICON, "agateicon", LOOK, "The Agate Necklace shows beside his health for as long as it works. The original doesn't tell.")
 CHANGE(ENDING, "ending", LOOK, "The ending's figures, fire and small pictures repainted, and its text in gold. Needs the new graphics.")
-CHANGE(TITLE, "title", LOOK, "The title's picture, its shaded logo and its music. Needs the new graphics.")
+CHANGE(TITLE, "title", LOOK, "The title's picture, its shaded logo and its music, and the same picture, dimmed, behind the story. Needs the new graphics.")
 
 CHANGE(VERSION, "version", LOOK, "The game's version in the corner of the title screen.")
 
@@ -84,6 +84,8 @@ CHANGE(DEATH_SAVE, "deathsave", RULES, "A Red Necklace he carries saves him from
 CHANGE(CAMERA, "camera", RULES, "The camera moves sooner on the way down a tower, clear of the status bar.")
 CHANGE(LOOK_AHEAD, "lookahead", RULES, "The camera shows more of what lies ahead of him, and glides over when he turns around. Without it he pushes the camera along.")
 CHANGE(BAR_WALL, "barwall", RULES, "Walking enemies and swords stop at the status bar.")
+CHANGE(OPENING, "opening", RULES, "A new game begins with the story. Start or the confirm button skips it. In the original it only shows when the title is left alone.")
+CHANGE(STORY_TEXT, "storytext", RULES, "The story before the game in new words, after the Japanese manual's. The original's English is a rough translation.")
 CHANGE(HURRY, "hurry", RULES, "Holding the button that confirms hurries the ending's story and credits along.")
 CHANGE(HARD_TOWERS, "hardtowers", RULES, "In the towers the Short Sword does half its damage and the Normal Sword two thirds, against bosses too.")
 CHANGE(WEAKER, "weaker", RULES, "Dungeon enemies have at most so much health, more in each later dungeon. In 1 and 2 small ones die from two blows of the Short Sword or one of the Normal Sword, tall ones from five or three. What they leave is as good as before. From the next room on.")

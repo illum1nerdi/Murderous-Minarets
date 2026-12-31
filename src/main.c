@@ -133,7 +133,14 @@ static int selftest_step(SelfTest *t) {
     switch (t->step++) {
     case 2: case 6: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, true); break; /* the title, then a new game */
     case 4: case 8: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_START, false); break;
-    case 10:
+    case 10: case 12:
+        if (t->step == 11 && (!title.open || title.scene != TITLE_OPENING)) {
+            SDL_Log("selftest: a new game does not begin with the story");
+            return 1;
+        }
+        SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_SOUTH, t->step == 11); /* skips it */
+        break;
+    case 14:
         SDL_Log("selftest: title %s", title.open ? "still open" : "left for a new game");
         if (title.open) return 1;
         t->start_x = walked; SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
