@@ -38,8 +38,8 @@ static int exit_number(const Game *g, int kind) {
     const int screen = camera_screen(g);
     const bool side = kind == 5, marked = kind == 6, upper = g->y < 0x80, high = g->y < 0x90;
     if (g->room.id >= 0x28 && g->room.id <= 0x2F && kind == 7) {
-        /* Two of these open on the castle until the seven bells are burned. */
-        if (bells_burned(g) == BELL_COUNT) return -1;
+        /* In the original two of these lead to a shop until the seven bells are burned. */
+        if (change_on(g, CHANGE_ALL_DUNGEONS) || bells_burned(g) == BELL_COUNT) return -1;
         return g->room.id == 0x29 ? 0x42 : g->room.id == 0x2E ? 0x47 : -1;
     }
     switch (g->room.id) {

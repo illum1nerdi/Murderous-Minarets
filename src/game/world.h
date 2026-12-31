@@ -71,7 +71,7 @@ extern const int world_way_count;
 enum { DUNGEON_COUNT = ENTRANCE_COUNT, MAZE_SIZE = 16, MAZE_WAY_OUT = 0xFF };
 
 typedef struct {
-    bool shop_first;                /* leads to a shop until the seven bells are burned */
+    bool shop_first;                /* in the original leads to a shop until the seven bells are burned */
     Warp out;                       /* where its way out comes up */
     uint8_t seed, start;            /* read from the ROM */
 } Dungeon;

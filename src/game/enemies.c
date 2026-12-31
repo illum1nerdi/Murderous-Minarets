@@ -78,10 +78,10 @@ static void ready_shot(Game *g) {
 }
 
 /* The most health a small enemy has in each dungeon, and a tall one or the worm. It grows from
- * one to the next, so that each better sword is needed. 3 and 8 open last, after all bells. */
+ * one to the next, so that each better sword is needed. */
 static uint8_t maze_health(const Game *g, const Rom *rom, int kind) {
     enum { EASIEST = 2 };
-    static const uint8_t most[DUNGEON_COUNT][2] = { { 0 }, { 0 }, { 29, 71 }, { 15, 53 }, { 23, 59 }, { 23, 59 }, { 29, 71 }, { 29, 71 }, { 29, 71 }, { 29, 71 } };
+    static const uint8_t most[DUNGEON_COUNT][2] = { { 0 }, { 0 }, { 12, 41 }, { 15, 53 }, { 23, 59 }, { 23, 59 }, { 29, 71 }, { 29, 71 }, { 29, 71 }, { 29, 71 } };
     /* In the first two it goes by the blows of the Short and the Normal Sword. (A blow kills
      * only if it is stronger than the health that is left.) */
     static const uint8_t blows[2][2] = { { 2, 1 }, { 5, 3 } };

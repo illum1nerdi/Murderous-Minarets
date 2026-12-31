@@ -32,10 +32,11 @@ static void enter(int room) {
 }
 
 /* Walks onto an entrance and waits to land. */
-static void check_fall(const Way *way) {
+static void check_fall(const Way *way, bool all_dungeons) {
     Dungeon d;
     dungeon_load(&d, &rom, way->to);
     game_start(&game, &rom);
+    change_set(&game, CHANGE_ALL_DUNGEONS, all_dungeons);
     enter(way->room);
     game.screen = way->screen;
     game.scroll = 0;
@@ -46,7 +47,7 @@ static void check_fall(const Way *way) {
     if (game.leaving == LEAVE_NO) fail(way, "he does not fall in");
     for (int i = 0; i < 500 && game.leaving != LEAVE_NO; i++) game_step(&game, &rom, 0);
     if (!(game.map.entrances >> way->to & 1)) fail(way, "the entrance is not marked");
-    if (d.shop_first) {
+    if (d.shop_first && !all_dungeons) {
         if (world_area(game.room.id) != AREA_SHOP) fail(way, "no shop there");
     } else if (game.room.id != ROOM_MAZE || game.map.dungeon != way->to || game.map.cell != d.start || !map_visited(&game.map, ROOM_MAZE, d.start)) {
         fail(way, "he lands elsewhere");
@@ -63,7 +64,8 @@ static void check_way(const Way *way) {
     }
     if (way->kind == WAY_DUNGEON) {
         if (dungeon_entrance(way->to) != way) fail(way, "that dungeon has two entrances");
-        check_fall(way);
+        check_fall(way, true);
+        check_fall(way, false);
         return;
     }
     game.screen = way->screen;
@@ -158,7 +160,7 @@ static void check_dungeon(int index) {
     printf("%-10s  entered from %02X.%d, start row %d column %d, way out %d rooms away, %d rooms and %d shops within reach, comes up in %02X.%d%s\n",
            area_name[AREA_DUNGEON_1 + index], dungeon_entrance(index)->room,
            dungeon_entrance(index)->screen, d.start >> 4, d.start & 15, steps[MAZE_WAY_OUT], tail, shops, d.out.room, d.out.screen,
-           d.shop_first ? " (a shop until the bells are burned)" : "");
+           d.shop_first ? " (a shop in the original, until the bells are burned)" : "");
 }
 
 /* The original has one table of bell bits by tower top, and hides the tower whose

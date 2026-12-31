@@ -48,7 +48,7 @@ static int blows(int sword, int *drop) {
 }
 
 int main(int argc, char **argv) {
-    static const int most[DUNGEON_COUNT][2] = { { 0 }, { 0 }, { 29, 71 }, { 15, 53 }, { 23, 59 }, { 23, 59 }, { 29, 71 }, { 29, 71 }, { 29, 71 }, { 29, 71 } };
+    static const int most[DUNGEON_COUNT][2] = { { 0 }, { 0 }, { 12, 41 }, { 15, 53 }, { 23, 59 }, { 23, 59 }, { 29, 71 }, { 29, 71 }, { 29, 71 }, { 29, 71 } };
     FILE *f = argc == 2 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: weaker_check ROM\n"), 2;
     const size_t size = fread(image, 1, sizeof image, f);

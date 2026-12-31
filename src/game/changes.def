@@ -36,6 +36,7 @@ CHANGE(MAP_ITEMS, "mapitems", MAPS, "Dungeon enemies can drop that dungeon's Map
 CHANGE(FIRE_MAGIC, "firemagic", MAPS, "Fire Magic shows the dungeon's exit on the maps. In the original, fires burn in the rooms in line with it.")
 CHANGE(ORANGE_CRYSTAL, "orangecrystal", MAPS, "The Orange Crystal points out the shortest way to the dungeon's exit on the minimap. In the original, floors near the exit change color.")
 CHANGE(SHOP_ICONS, "shopicons", MAPS, "An entrance that leads to a single shop is a house on the minimap and world map, not a dungeon.")
+CHANGE(ALL_DUNGEONS, "alldungeons", RULES, "The entrances of Dungeons 3 and 8 always lead to the dungeon. In the original they lead to a shop until all seven bells are burned.")
 CHANGE(HOLES, "holes", MAPS, "A black hole marks each dungeon entrance he has found.")
 
 CHANGE(PURSE, "purse", RULES, "He can hold 999 Ludder, not 250.")

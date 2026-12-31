@@ -59,7 +59,7 @@ static const RoomPlan PLANS[ROOM_COUNT] = {
 enum { SHARED_ROOM = 0x1C };
 static const RoomPlan SHARED_AGAIN = { 5, -1, 2, 1, 1, 0 };
 
-/* Until the bells are burned, two of the dungeon entrances lead to shops. */
+/* In the original, two of the dungeon entrances lead to shops until the bells are burned. */
 static const struct { uint8_t shop, dungeon; } SHOPS[2] = { { 0x31, 2 }, { 0x36, 7 } };
 
 int map_original(int room) {
@@ -230,6 +230,6 @@ int map_entrance(const Map *map, MapSquare square) {
 
 bool map_only_shop(const Map *map, int dungeon) {
     for (int i = 0; i < 2; i++)
-        if (SHOPS[i].dungeon == dungeon) return !map->gate_open;
+        if (SHOPS[i].dungeon == dungeon) return map->shops_first && !map->gate_open;
     return false;
 }

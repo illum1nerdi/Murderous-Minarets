@@ -50,6 +50,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - Every enemy you kill drops a coin or hearts, where you can reach it. The more health it had, the better the drop: coins of 1 to 50, and one, two or three hearts that heal 10, 20 or 30. A drop stays for 10 seconds and blinks before it goes.
 - You can carry 999 instead of 250, and shops charge twice as much. Beaten bosses burst into coins, and dungeon dead ends hold chests, with no enemies around them. Most chests hold coins, and one in three something that merchants sell. Dungeons 1 to 5 have the simpler gear and Dungeons 6 to 10 the better, once you have a helmet, a shield and armor, but the best is never in a chest.
 - The Blue Scroll takes you to a dungeon chest you haven't opened yet, or out of the dungeon if none is left.
+- All ten dungeons are open from the start. In the original two of their entrances lead only to a shop until you have burned all seven bells.
 - Merchants in the dungeons sell five things instead of three.
 - Fire Magic, the Blue Crystal, the Orange Crystal and the Red Necklace have new or repaired uses, and shops and the status screen explain every item.
 

@@ -82,14 +82,15 @@ int main(int argc, char **argv) {
         static Game g;
         static uint8_t view[VIEW_H][VIEW_W];
         const Way *way = dungeon_entrance(i);
-        for (int state = 0; state < 4; state++) { /* not found, found, bells burned, switched off */
+        for (int state = 0; state < 5; state++) { /* not found, found, bells burned, switched off, always a dungeon */
             g = (Game){ .room.id = 0x26, .y = 0x80 };
             map_visit(&g.map, 0x26, 0);
             if (state) g.map.entrances = (uint16_t)(1 << i);
             g.map.gate_open = state == 2;
             change_set(&g, CHANGE_SHOP_ICONS, state != 3);
+            change_set(&g, CHANGE_ALL_DUNGEONS, state == 4);
             const bool shop = state == 1 && (way->room == 0x29 || way->room == 0x2E);
-            if (state && map_only_shop(&g.map, i) != (state != 2 && (way->room == 0x29 || way->room == 0x2E))) bad++, printf("dungeon %d: wrong about its shop\n", i + 1);
+            if (state && map_only_shop(&g.map, i) != (state != 2 && state != 4 && (way->room == 0x29 || way->room == 0x2E))) bad++, printf("dungeon %d: wrong about its shop\n", i + 1);
             WorldmapView at = { .scroll = worldmap_cave[i].y - 120 };
             if (at.scroll < 0) at.scroll = 0;
             render_worldmap(&g, &at, view);

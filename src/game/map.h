@@ -36,6 +36,7 @@ typedef struct {
     uint8_t maze_kills[ENTRANCE_COUNT]; /* enemies slain in each dungeon, up to when the finds are certain */
     Dropped dropped[ENTRANCE_COUNT][FIND_KINDS]; /* by DungeonFind - 1 */
     uint8_t chests_broken[ENTRANCE_COUNT][MAZE_CELLS / 8];
+    bool shops_first; /* two dungeon entrances lead to a shop until all bells are burned, as in the original */
     bool no_finds, no_chests, no_fire; /* the Maps and Compasses, the chests, or what the Fire Magic shows, are switched off: see changes.def */
 } Map;
 
@@ -68,7 +69,7 @@ bool map_door(const Map *map, MapPlace place, int side);
 /* The dungeon whose entrance the player has found on this screen, or -1. */
 int map_entrance(const Map *map, MapSquare square);
 
-/* Whether that entrance leads to a shop and nothing else: two do, until all bells are burned. */
+/* Whether that entrance leads to a shop and nothing else: two do in the original, until all bells are burned. */
 bool map_only_shop(const Map *map, int dungeon);
 
 /* How much of a screen the maps may show. */

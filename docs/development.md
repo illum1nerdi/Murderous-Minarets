@@ -367,9 +367,9 @@ white passage in the courtyard's wall shows where the castle comes out. Each dun
 joined by an orange line to the place that drops you in. The passage between the first and fifth towers runs
 behind the others; the towers' small side rooms and the hidden doubles are not drawn. The flashing helmet is where you
 are, and the name at the top says the same. In the final tower, it is in the middle of the moon.
-Dungeons are drawn once you have fallen into them. The entrances of Dungeons 3 and 8 lead only to a shop
-until all seven bells are burned, so until then they are drawn as the shop's house with a red roof,
-here and on the minimap (switch `shopicons`);
+Dungeons are drawn once you have fallen into them. In the original the entrances of Dungeons 3 and 8 lead only
+to a shop until all seven bells are burned. Here they always lead to the dungeon (switch `alldungeons`). With
+that off they are drawn as the shop's house with a red roof until then, here and on the minimap (switch `shopicons`);
 `SHOW_ALL_DUNGEONS` in `src/game/worldmap.c` draws all ten from the start. The picture is
 made by `tools/art/worldmap.py` from the same tables as the minimap, within the NES's
 limits: 256 tiles and four palettes. Run it again when the rooms or their ways change.
@@ -464,13 +464,13 @@ in `src/game/enemies.c`). The hits are with the USA release's Short Sword, Norma
 | Dungeons | Small | Hits | Tall | Hits |
 |---|---|---|---|---|
 | 1, 2 | 8 | 2, 1, 1 | 26 | 5, 3, 2 |
+| 3 | 12 | 3, 2, 1 | 41 | 7, 5, 3 |
 | 4 | 15 | 3, 2, 1 | 53 | 9, 6, 4 |
 | 5, 6 | 23 | 4, 3, 2 | 59 | 10, 7, 4 |
-| 3, 7 to 10 | 29 | 5, 4, 2 | 71 | 12, 8, 5 |
+| 7 to 10 | 29 | 5, 4, 2 | 71 | 12, 8, 5 |
 
 Tall ones are two sprites high; the ball chain counts as one. In Dungeons 1 and 2 the numbers come from
-the hits, so with the Japanese release they are 7 and 19. Dungeons 3 and 8 are only a shop until the seven
-bells are burned. Their damage is the original's, and what they leave goes by their full health
+the hits, so with the Japanese release they are 7 and 19. The enemies' damage is the original's, and what they leave goes by their full health
 there. `build/weaker_check` with the ROM's path tests it and prints how many blows each kind takes.
 
 ## Coins and hearts
