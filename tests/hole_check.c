@@ -1,5 +1,6 @@
 /* The holes that mark the dungeon entrances: that all ten show from the start and are where
- * he falls, and that he can go everywhere without falling into one.
+ * he falls, and that he can go everywhere without falling into one,
+ * also when he is hit beside it.
  *
  * usage: hole_check ROM [FOLDER]   FOLDER gets a picture of each, as he sees it from close by */
 #include "game/colors.h"
@@ -182,6 +183,43 @@ static void drawn(const char *folder) {
     }
 }
 
+/* Hits near each hole, from every side and with every button held: how many throw him in. */
+static int knocked_in(bool stop, bool half) {
+    static const uint8_t held[] = { 0, BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_UP | BTN_LEFT, BTN_UP | BTN_RIGHT, BTN_DOWN | BTN_LEFT, BTN_DOWN | BTN_RIGHT };
+    int in = 0;
+    for (int i = 0; i < DUNGEON_COUNT; i++) {
+        const Way *way = dungeon_entrance(i);
+        const int left = way->screen * 256 + way->col * 8, view_at = left > 120 ? left - 120 : 0;
+        game_start(&g, &rom);
+        change_set(&g, CHANGE_HOLE_STOP, stop);
+        change_set(&g, CHANGE_KNOCKBACK, half);
+        game_enter(&g, &rom, (Warp){ .mode = MODE_WIDE, .room = way->room, .screen = way->screen });
+        for (int n = 0; n < 600 && g.arriving; n++) step(0);
+        g.screen = (uint8_t)(view_at >> 8); /* the hole well inside the picture */
+        g.scroll = (uint8_t)view_at;
+        g.leaving = LEAVE_NO;
+        const State from = save();
+        for (int dy = -40; dy <= 40; dy++)
+            for (int dx = -40; dx <= 40; dx++)
+                for (size_t k = 0; k < sizeof held; k++) {
+                    restore(&from);
+                    g.x = (uint8_t)(left - view_at + dx);
+                    g.y = (uint8_t)(way->row * 8 - 8 + dy);
+                    bool clear = true;
+                    for (int corner = 0; corner < 4; corner++) {
+                        const int tile = game_tile_under(&g, corner);
+                        clear = clear && tile >= 0 && (g.room.terrain[tile] == TERRAIN_FLOOR || g.room.terrain[tile] == TERRAIN_SLOW);
+                    }
+                    if (!clear) continue;
+                    g.hurt = 1;
+                    g.hurt_buttons = held[k];
+                    for (int n = 0; n < 60 && g.leaving == LEAVE_NO; n++) step(0);
+                    in += g.leaving != LEAVE_NO && g.leaving != LEAVE_PLUNGE && g.warp.room == ROOM_MAZE;
+                }
+    }
+    return in;
+}
+
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: hole_check ROM [FOLDER]\n"), 2;
@@ -205,6 +243,11 @@ int main(int argc, char **argv) {
                 printf("FAIL from room %02X to %02X: only through a dungeon\n", room, to), problems++;
     }
     arrivals();
+    for (int half = 0; half < 2; half++) {
+        const int without = knocked_in(false, half), with = knocked_in(true, half);
+        printf("%s knockback: %d hits throw him in, %d with holestop\n", half ? "half" : "full", without, with);
+        if (with || !without) problems++, printf("FAIL hits and holes\n");
+    }
     printf("%d problems\n", problems);
     return problems > 0;
 }

@@ -328,6 +328,19 @@ static const uint8_t pushed[16] = {
     FACE_LEFT, FACE_UP_LEFT, FACE_DOWN_LEFT, FACE_NONE, FACE_NONE, FACE_NONE, FACE_NONE, FACE_NONE,
 };
 
+static bool over_hole(const Game *g, int dx, int dy) {
+    for (int corner = 0; corner < 4; corner++)
+        if (maze_hole(g, g->x + dx + (corner >= UPPER_RIGHT ? 12 : 4), g->y + dy + 8 + (corner & 1) * 8)) return true;
+    return false;
+}
+
+/* Whether a hit is about to throw him into a dungeon. Not if he was already walking in. */
+static bool stops_at_hole(const Game *g, int v, int h) {
+    if (!g->hurt || !change_on(g, CHANGE_HOLE_STOP) || over_hole(g, 0, 0)) return false;
+    const int dx = h == FACE_RIGHT ? 1 : h ? -1 : 0, dy = v == FACE_DOWN ? 1 : v ? -1 : 0;
+    return over_hole(g, dx, dy) || (g->slowed && over_hole(g, dx * 2, dy * 2)); /* slow floors take two at a time */
+}
+
 static void move_prince(Game *g, const Rom *rom, uint8_t buttons) {
     /* By facing: vertical part, horizontal part, and the corners that lead. */
     static const struct { uint8_t v, h, count, corner[3]; } moves[] = {
@@ -356,6 +369,10 @@ static void move_prince(Game *g, const Rom *rom, uint8_t buttons) {
 
     const int way = g->dir;
     const bool diagonal = moves[way].v && moves[way].h;
+    if (stops_at_hole(g, moves[way].v, moves[way].h)) {
+        animate(g, rom);
+        return;
+    }
     if (!diagonal && (moves[way].h ? settle_vertical(g) : settle_horizontal(g))) return;
     bool open = !diagonal || g->inv.boots || carry(&g->diagonal_step);
     for (int i = 0; open && i < moves[way].count; i++) open = corner_open(g, rom, moves[way].corner[i]);

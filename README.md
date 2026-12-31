@@ -43,7 +43,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - You can raise your shield to stop shots from the front.
 - One Shield is cursed. Taking it leaves your own shield useless for 99 seconds, and the status bar counts them down.
 - You can throw your sword while the Magic Mace circles you, and it stays for 20 seconds instead of 16.
-- A hit throws you back only half as far, and nothing can hurt you for a second and a half after it. You blink meanwhile.
+- A hit throws you back only half as far, and nothing can hurt you for a second and a half after it. You blink meanwhile. A hit never knocks you into a dungeon entrance.
 - Falling off a broken edge in the castle costs 15 health instead of your life, unless that is all you have left. You are back a little way in from the edge.
 - The camera shows more of what lies ahead of you.
 - Dungeon enemies with the most health have less of it, so no fight drags on, and they get tougher from dungeon to dungeon. In Dungeons 1 and 2 small ones die from two hits of the Short Sword and tall ones from five, or from one and three of the Normal Sword. After that you will want a better sword.

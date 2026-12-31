@@ -575,7 +575,8 @@ the floor, and the hint and the A button work within about a tile of the merchan
 In the original a hit throws him back for 32 steps, some 30 pixels and half a second. Nothing
 can hurt him while he flies, but the next hit may come as soon as he stands. Here he flies half as
 far, in half the time (`knockback`), and is safe for a second and a half counted from the hit
-(`safetime`). From when he stands until that time is over he blinks, can walk and throw, and
+(`safetime`). A hit throws him no farther than the edge of a dungeon entrance (`holestop`), so only walking in takes him
+there; `build/hole_check` tries hits all around each. From when he stands until that time is over he blinks, can walk and throw, and
 can pick things up. The time runs on through a door, and stands still while the game waits, such as for a
 fanfare. `enemies_touch` in `src/game/enemies.c` counts both, and `build/hit_check` with the ROM's
 path tests them.

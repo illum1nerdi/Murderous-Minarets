@@ -147,6 +147,16 @@ void maze_enter(Game *g, const Rom *rom, Warp warp) {
     if (warp.y) g->y = warp.y;
 }
 
+bool maze_hole(const Game *g, int x, int y) {
+    const Cell at = game_cell(g, x, y);
+    for (int i = 0; i < DUNGEON_COUNT; i++) {
+        const Way *way = dungeon_entrance(i);
+        const int col = way->screen * SCREEN_COLS + way->col;
+        if (way->room == g->room.id && at.row >= way->row && at.row < way->row + 2 && at.col >= col && at.col < col + 2) return true;
+    }
+    return false;
+}
+
 void render_entrances(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     if (!change_on(g, CHANGE_HOLES)) return;
     static const uint8_t inset[8] = { 5, 3, 2, 1, 1, 0, 0, 0 }; /* a circle as big as the spot that drops him */

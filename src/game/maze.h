@@ -14,4 +14,7 @@ bool maze_ring(const Game *game, const Rom *rom, Warp *warp);
 void maze_enter(Game *game, const Rom *rom, Warp warp);
 
 /* A black hole over each entrance in view that he has fallen into before. */
+/* Whether this place in the picture is on a hole that leads to a dungeon, shown or not. */
+bool maze_hole(const Game *game, int x, int y);
+
 void render_entrances(const Game *game, uint8_t out[VIEW_H][VIEW_W]);
