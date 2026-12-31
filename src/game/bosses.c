@@ -261,6 +261,7 @@ void boss_shot_move(Game *g, const Rom *rom, int slot) {
         if (!e->gone) return;
         e->slain = e->gone = false;
         e->hp = SHOT_HP;
+        e->worn = 0;
         e->heading = WAITING;
     }
     const bool quick = e->type == 0x36 || e->type == 0x39, high = e->type == 0x36;

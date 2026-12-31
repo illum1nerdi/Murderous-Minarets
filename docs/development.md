@@ -500,6 +500,14 @@ Tall ones are two sprites high; the ball chain counts as one. In Dungeons 1 and 
 the hits, so with the Japanese release they are 7 and 19. The enemies' damage is the original's, and what they leave goes by their full health
 there. `build/weaker_check` with the ROM's path tests it and prints how many blows each kind takes.
 
+## The swords in the towers
+
+In the seven towers and the Final Tower the Short Sword does half its damage and the Normal Sword two
+thirds (switch `hardtowers`, `blow` in `src/game/enemies.c`), so that they are for a prince who has found better gear in the
+dungeons. That is a strength of 3 and 6 with either release. A boss takes a quarter of a blow, without the fraction: 1 and 2 of
+its health, so here 1/2 and 4/3. The Dragon Slayer and Splendor are as strong as ever, and the enemies' health and damage are the original's.
+`build/towers_check` with the ROM's path strikes every enemy and boss there with each sword.
+
 ## Coins and hearts
 
 Every enemy he slays leaves one coin or one drop of hearts, however it dies; in the original half leave

@@ -26,7 +26,7 @@ enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END =
 enum { HEART_FRAME = 0xCE, HEART_HP = 10, HP_LIMIT = 299 };
 enum { KIND_WORM = 0x1C, WORM_LENGTH = 9, WORM_LOWEST = 0x90 };
 enum { WORM_WAITING, WORM_RISING, WORM_SWINGING, WORM_READY }; /* its stage; ready: waiting, but he is clear of the doorway */
-enum { SHOT_DAMAGE = 0x20, TWIN_APART = 11, BODY_PARTS = 4, STRIKABLE = 18, BOSS_TOUGHNESS = 4, STAGE_DAMAGE = 0x18, LAST_TOWER_DAMAGE = 0x2E };
+enum { SHOT_DAMAGE = 0x20, TWIN_APART = 11, BODY_PARTS = 4, STRIKABLE = 18, BOSS_TOUGHNESS = 4, WHOLE = 6 /* sixths */, STAGE_DAMAGE = 0x18, LAST_TOWER_DAMAGE = 0x2E };
 
 typedef enum { GO_RIGHT, GO_LEFT, GO_UP, GO_DOWN } Move;
 
@@ -331,18 +331,37 @@ void enemies_touch(Game *g) {
 /* The gate posts can't be broken. */
 static bool is_gate(int type) { return type == 0x29 || type == 0x2A; }
 
+/* What a blow takes off an enemy's health, in sixths. In the towers the first two swords are weaker
+ * than elsewhere, so that he goes there with better gear: half of what the USA release's Short Sword
+ * does, and two thirds of its Normal Sword, against the bosses too. */
+static int blow(const Game *g, bool boss, uint8_t strength) {
+    static const uint8_t weak[2][2] = { { 3 * WHOLE, 6 * WHOLE }, { WHOLE / 2, 2 * WHOLE * 2 / 3 } };
+    const int area = world_area(g->room.id), sword = sword_kind(g);
+    if (change_on(g, CHANGE_HARD_TOWERS) && area >= AREA_TOWER_1 && area <= AREA_TOWER_8 && sword < 2) return weak[boss][sword];
+    return (boss ? strength / BOSS_TOUGHNESS : strength) * WHOLE;
+}
+
+/* It dies when a blow is stronger than the health that is left. */
+static bool wound(Enemy *e, int sixths) {
+    if (is_gate(e->type)) return false;
+    const int left = e->hp * WHOLE - e->worn;
+    if (left < sixths) return true;
+    e->hp = (uint8_t)((left - sixths + WHOLE - 1) / WHOLE);
+    e->worn = (uint8_t)(e->hp * WHOLE - (left - sixths));
+    return false;
+}
+
 /* A blow to one enemy, and to all that belongs to it. */
 static void strike(Game *g, int i, uint8_t strength) {
     const bool shared = change_on(g, CHANGE_TALL);
     Enemy *e = &g->enemy[i];
     g->effect = SOUND_HURT;
-    if (e->body == 0 && is_boss_room(g->room.id)) strength /= BOSS_TOUGHNESS;
+    const bool boss = e->body == 0 && is_boss_room(g->room.id);
     /* The original counts the blows to each half apart, and one to the second half
      * doesn't stop the first. */
     const bool second = e->twin >= 0 && e->twin < i;
     Enemy *life = e->body >= 0 ? &g->enemy[e->body] : second && shared ? &g->enemy[e->twin] : e;
-    const bool dies = life->hp < strength && !is_gate(life->type);
-    if (!is_gate(life->type)) life->hp -= strength;
+    const bool dies = wound(life, blow(g, boss, strength));
     if (worm_waits(g) && worm_lies(g, life)) life->stage = WORM_RISING;
     for (int k = 0; k < STRIKABLE; k++) {
         Enemy *part = &g->enemy[k];
@@ -372,8 +391,7 @@ static void sword_strikes_wrong(Game *g, Sword *sword, uint8_t strength) {
             strike(g, turn, strength);
         } else { /* one loses the health, or dies, and the other blinks */
             const int half = turn < TALL_END ? turn + TWIN_APART : turn - TWIN_APART;
-            e->slain = e->hp < strength && !is_gate(e->type);
-            if (!is_gate(e->type)) e->hp -= strength;
+            e->slain = wound(e, blow(g, false, strength));
             if (!e->slain) at->stun = 1;
             if (e->slain && at->twin >= 0 && half >= 0) g->enemy[half].slain = true;
             if (!e->slain && at->twin > place) g->enemy[at->twin].stun = 1;
