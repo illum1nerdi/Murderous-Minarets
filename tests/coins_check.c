@@ -173,7 +173,7 @@ static void check_chest_item(const Warp warp) {
 
 static void check_chest(int dungeon, int cell) {
     static const struct { uint8_t x, y; } from[SIDES] = { [SIDE_UP] = { 0x78, 0x87 }, [SIDE_RIGHT] = { 0xC0, 0x94 }, [SIDE_DOWN] = { 0x78, 0xA8 }, [SIDE_LEFT] = { 0x30, 0x94 } };
-    const MazeCell here = maze_cell(g.map.seed, (uint8_t)cell);
+    const MazeCell here = maze_cell(g.map.maze, (uint8_t)cell);
     int side = 0;
     while (!here.open[side]) side++;
     const Warp warp = { .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)dungeon, .cell = (uint8_t)cell, .x = from[side].x, .y = from[side].y };
@@ -272,7 +272,7 @@ static void check_goods(void) {
     int held = 0;
     enum { BLOWS = 30000 };
     Dungeon start;
-    dungeon_load(&start, &rom, 0);
+    dungeon_load(&start, &rom, 0, true);
     game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = start.start, .x = 0x78, .y = 0xA0, .face_out = true });
     int cell = 0;
     while (cell < MAZE_CELLS - 1 && !map_chest(&g.map, cell)) cell++;
@@ -293,13 +293,13 @@ static void check_chests(void) {
     game_start(&g, &rom);
     for (int d = 0; d < DUNGEON_COUNT; d++) {
         Dungeon dungeon;
-        dungeon_load(&dungeon, &rom, d);
+        dungeon_load(&dungeon, &rom, d, true);
         game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = dungeon.start, .x = 0x78, .y = 0xA0, .face_out = true });
         const int before = chests;
         int enemies = 0, spared = 0;
         for (int cell = 0; cell < MAZE_CELLS; cell++) {
             if (!(g.map.maze_reach[cell / 8] >> cell % 8 & 1)) continue;
-            const int here = maze_enemies(&rom, dungeon.seed, (uint8_t)cell).count;
+            const int here = maze_enemies(&rom, dungeon.maze, (uint8_t)cell).count;
             enemies += here;
             if (!map_chest(&g.map, cell)) continue;
             spared += here;
@@ -526,9 +526,9 @@ static void check_kills(void) {
             Dungeon dungeon;
             uint8_t reach[MAZE_CELLS / 8];
             const int d = (from - LINKS) / CELLS;
-            dungeon_load(&dungeon, &rom, d);
+            dungeon_load(&dungeon, &rom, d, true);
             game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = dungeon.start, .x = 0x78, .y = 0xA0, .face_out = true });
-            maze_reach(g.map.seed, dungeon.start, reach);
+            maze_reach(g.map.maze, dungeon.start, reach);
             int cell;
             do cell = (int)((dice = dice * 1103515245u + 12345u) >> 16 & 255); while (!(reach[cell / 8] >> cell % 8 & 1));
             warp = (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = (uint8_t)cell, .x = 0x78, .y = 0xA0, .face_out = true };

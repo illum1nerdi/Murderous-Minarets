@@ -511,7 +511,9 @@ static void check_cells(void) {
             g.clock = (uint8_t)cell;
             item_take(&g, ITEM_BLUE_SCROLL);
             item_use(&g, &rom, 0);
-            bool open = g.map.cell == cell;
+            uint8_t there = (uint8_t)cell;
+            while (!maze_has(g.map.maze, there)) there++;
+            bool open = g.map.cell == there;
             for (int corner = 0; corner < 4; corner++) open &= g.room.terrain[game_tile_under(&g, corner)] == TERRAIN_FLOOR;
             check(open, "a cell with no room to stand");
             change_set(&g, CHANGE_CHEST_SCROLL, true);
@@ -537,7 +539,7 @@ static void check_chest_scroll(void) {
     int first_cells = 0, hit_at_once = 0, all = 0;
     for (int d = 0; d < DUNGEON_COUNT; d++) {
         Dungeon dungeon;
-        dungeon_load(&dungeon, &rom, d);
+        dungeon_load(&dungeon, &rom, d, true);
         const Warp in = { .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = dungeon.start, .x = 0x78, .y = 0xA0 };
         bool seen[MAZE_CELLS] = { false };
         for (int i = 0; i < 200; i++) {
@@ -583,6 +585,20 @@ static void check_chest_scroll(void) {
     printf("the Blue Scroll: %d chests, %d different ones in 2000 tries, hit within 10 steps at %d\n", all, first_cells, hit_at_once);
     game_start(&g, &rom);
     check(read_scroll() && g.room.id == ROOM_START && g.leaving == LEAVE_NO, "the scroll is wasted outside a dungeon");
+}
+
+/* The Red Crystal takes him to the way out, wherever the dungeon has it. */
+static void check_red_crystal(void) {
+    for (int i = 0; i < DUNGEON_COUNT * 2; i++) {
+        game_start(&g, &rom);
+        change_set(&g, CHANGE_NEW_DUNGEONS, i % 2);
+        Dungeon dungeon;
+        dungeon_load(&dungeon, &rom, i / 2, i % 2);
+        game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)(i / 2), .cell = dungeon.start, .x = 0x78, .y = 0xA0 });
+        item_take(&g, ITEM_RED_CRYSTAL);
+        check(item_use(&g, &rom, 0) && maze_cell(g.map.maze, g.map.cell).ring == RING_OUT, "the Red Crystal takes him to the way out");
+    }
+    change_set(&g, CHANGE_NEW_DUNGEONS, true);
 }
 
 static void check_red_scroll(void) {
@@ -651,7 +667,7 @@ static void check_treasures(void) {
         game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = (uint8_t)cell, .x = 0x78, .y = 0x87 });
         check(!g.enemy[HEART_SLOT].built, "the slot for a treasure is free in a dungeon");
     }
-    const Treasure t = { .item = ITEM_RED_DRINK, .x = 0x78, .y = 0x87 };
+    const Treasure t = { .item = ITEM_RED_DRINK, .x = g.x, .y = g.y };
     treasure_place(&g, &rom, t);
     enemies_settle(&g, &rom);
     enemies_touch(&g);
@@ -800,6 +816,7 @@ int main(int argc, char **argv) {
     check_cells();
     check_chest_scroll();
     check_red_scroll();
+    check_red_crystal();
     check_treasures();
     check_bar();
     printf("%d problems\n", problems);

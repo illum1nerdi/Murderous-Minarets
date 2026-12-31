@@ -148,8 +148,10 @@ static void check_commands(void) {
         run(command);
         check(world_area(g.room.id) == (AreaId)(AREA_TOWER_1 + n - 1), command);
     }
+    run("dungeon 3 87");
+    check(g.map.dungeon == 2 && g.map.cell == 0x87, "a dungeon's cell");
     run("dungeon 3 7F");
-    check(g.map.dungeon == 2 && g.map.cell == 0x7F, "a dungeon's cell");
+    check(g.map.cell == 0x90, "a cell that the dungeon does not have is its start");
     run("where");
     game_start(&g, &rom);
     run("give SPLENDOR");

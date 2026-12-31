@@ -35,9 +35,10 @@ static void enter(int room) {
 /* Walks onto an entrance and waits to land. */
 static void check_fall(const Way *way, bool all_dungeons) {
     Dungeon d;
-    dungeon_load(&d, &rom, way->to);
+    dungeon_load(&d, &rom, way->to, all_dungeons);
     game_start(&game, &rom);
     change_set(&game, CHANGE_ALL_DUNGEONS, all_dungeons);
+    change_set(&game, CHANGE_NEW_DUNGEONS, all_dungeons);
     enter(way->room);
     game.screen = way->screen;
     game.scroll = 0;
@@ -110,14 +111,14 @@ static void check_complete(int room) {
 static void print_mazes(void) {
     for (int i = 0; i < DUNGEON_COUNT; i++) {
         Dungeon d;
-        dungeon_load(&d, &rom, i);
+        dungeon_load(&d, &rom, i, false);
         const Way *in = dungeon_entrance(i);
         printf("dungeon %d room %02X screen %d column %d row %d shop %d to %02X.%d seed %02X start %02X\n", i, in->room, in->screen, in->col, in->row,
-               d.shop_first, d.out.room, d.out.screen, d.seed, d.start);
+               d.shop_first, d.out.room, d.out.screen, d.maze.seed, d.start);
         for (int cell = 0; cell < MAZE_CELLS; cell++) {
-            const MazeCell m = maze_cell(d.seed, (uint8_t)cell);
+            const MazeCell m = maze_cell(d.maze, (uint8_t)cell);
             printf("cell %02X %d%d%d%d inside %d ring %d shop %d", cell, m.open[0], m.open[1], m.open[2], m.open[3], m.inside, m.ring, m.shop);
-            const MazeEnemies e = maze_enemies(&rom, d.seed, (uint8_t)cell);
+            const MazeEnemies e = maze_enemies(&rom, d.maze, (uint8_t)cell);
             printf(" enemies %02X colors %02X%02X%02X at", e.type, e.colors[0], e.colors[1], e.colors[2]);
             for (int k = 0; k < e.count; k++) printf(" %d,%d", e.at[k].x, e.at[k].y);
             printf(" helpers %d", e.helpers_apart ? MAZE_HELPERS_APART : e.count);
@@ -136,31 +137,35 @@ static void print_shops(void) {
             }
 }
 
-/* The way out must be reachable from the start. */
-static void check_dungeon(int index) {
+/* The way out must be reachable from the start, and in the new dungeons so must every cell, with no doorway through an outer wall. */
+static void check_dungeon(int index, bool planned) {
     Dungeon d;
-    dungeon_load(&d, &rom, index);
-    int steps[MAZE_CELLS], queue[MAZE_CELLS], head = 0, tail = 0, shops = 0;
+    dungeon_load(&d, &rom, index, planned);
+    int steps[MAZE_CELLS], queue[MAZE_CELLS], head = 0, tail = 0, shops = 0, chests = 0;
     for (int i = 0; i < MAZE_CELLS; i++) steps[i] = -1;
     steps[d.start] = 0;
     queue[tail++] = d.start;
     while (head < tail) {
         const uint8_t cell = (uint8_t)queue[head++];
-        const MazeCell m = maze_cell(d.seed, cell);
+        const MazeCell m = maze_cell(d.maze, cell);
         shops += m.ring == RING_SHOP;
+        chests += m.ring == RING_NONE && m.open[0] + m.open[1] + m.open[2] + m.open[3] == 1;
+        if (!maze_has(d.maze, cell)) printf("FAIL %s: cell %02X is outside\n", area_name[AREA_DUNGEON_1 + index], cell), failures++;
         for (int side = 0; side < 4; side++) {
             const uint8_t next = maze_neighbor(cell, side);
             if (!m.open[side]) continue;
-            if (!maze_cell(d.seed, next).open[side ^ 2]) printf("FAIL %s: a door with one side\n", area_name[AREA_DUNGEON_1 + index]), failures++;
+            if (!maze_cell(d.maze, next).open[side ^ 2]) printf("FAIL %s: a door with one side\n", area_name[AREA_DUNGEON_1 + index]), failures++;
             if (steps[next] >= 0) continue;
             steps[next] = steps[cell] + 1;
             queue[tail++] = next;
         }
     }
-    if (steps[MAZE_WAY_OUT] < 0) printf("FAIL %s has no way out\n", area_name[AREA_DUNGEON_1 + index]), failures++;
-    printf("%-10s  entered from %02X.%d, start row %d column %d, way out %d rooms away, %d rooms and %d shops within reach, comes up in %02X.%d%s\n",
+    static const int rooms[DUNGEON_COUNT] = { 32, 32, 64, 64, 128, 128, 128, 256, 256, 256 };
+    if (planned && tail != rooms[index]) printf("FAIL %s has %d rooms within reach\n", area_name[AREA_DUNGEON_1 + index], tail), failures++;
+    if (steps[maze_out(d.maze)] < 0) printf("FAIL %s has no way out\n", area_name[AREA_DUNGEON_1 + index]), failures++;
+    printf("%-10s  entered from %02X.%d, start row %d column %d, way out %d rooms away, %d rooms, %d shops and %d chests within reach, comes up in %02X.%d%s\n",
            area_name[AREA_DUNGEON_1 + index], dungeon_entrance(index)->room,
-           dungeon_entrance(index)->screen, d.start >> 4, d.start & 15, steps[MAZE_WAY_OUT], tail, shops, d.out.room, d.out.screen,
+           dungeon_entrance(index)->screen, d.start >> 4, d.start & 15, steps[maze_out(d.maze)], tail, shops, chests, d.out.room, d.out.screen,
            d.shop_first ? " (a shop in the original, until the bells are burned)" : "");
 }
 
@@ -208,13 +213,15 @@ static void check_items(void) {
 
 /* Every ring that lies on a floor leads somewhere, and all that lead somewhere are there. With
  * the switch off, those that lead nowhere are too. */
-static void check_rings(int index, bool no_decoys) {
+static void check_rings(int index, bool no_decoys, bool planned) {
     enum { RING_TILE = 0x30, RING_ROW = 19, RING_COL = 13 };
     Dungeon d;
-    dungeon_load(&d, &rom, index);
+    dungeon_load(&d, &rom, index, planned);
+    change_set(&game, CHANGE_NEW_DUNGEONS, planned);
     change_set(&game, CHANGE_NO_DECOYS, no_decoys);
     for (int cell = 0; cell < MAZE_CELLS; cell++) {
-        const int ring = maze_cell(d.seed, (uint8_t)cell).ring;
+        if (!maze_has(d.maze, (uint8_t)cell)) continue;
+        const int ring = maze_cell(d.maze, (uint8_t)cell).ring;
         maze_enter(&game, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)index, .cell = (uint8_t)cell });
         const bool there = game.room.tile[RING_ROW][RING_COL] == RING_TILE;
         if (there == (ring != RING_NONE && !(no_decoys && ring == RING_BLIND))) continue;
@@ -239,9 +246,11 @@ int main(int argc, char **argv) {
     check_items();
     for (int area = 0; area < AREA_COUNT; area++) {
         if (area >= AREA_DUNGEON_1 && area <= AREA_DUNGEON_10) {
-            check_dungeon(area - AREA_DUNGEON_1);
-            check_rings(area - AREA_DUNGEON_1, true);
-            check_rings(area - AREA_DUNGEON_1, false);
+            check_dungeon(area - AREA_DUNGEON_1, true);
+            check_dungeon(area - AREA_DUNGEON_1, false);
+            check_rings(area - AREA_DUNGEON_1, true, true);
+            check_rings(area - AREA_DUNGEON_1, false, true);
+            check_rings(area - AREA_DUNGEON_1, false, false);
             continue;
         }
         printf("%-14s rooms", area_name[area]);

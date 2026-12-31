@@ -93,7 +93,7 @@ static void dungeon(Console *c, Game *g, const Rom *rom, const char *rest) {
         return;
     }
     Dungeon d;
-    dungeon_load(&d, rom, n - 1);
+    dungeon_load(&d, rom, n - 1, change_on(g, CHANGE_NEW_DUNGEONS));
     go(c, g, rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)(n - 1), .cell = second[0] ? (uint8_t)cell : d.start,
                           .x = DUNGEON_X, .y = second[0] ? DUNGEON_Y : START_Y });
 }

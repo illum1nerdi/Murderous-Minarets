@@ -60,13 +60,14 @@ int sprite_color(const Room *room, const Rom *rom, int number, int x, int y) {
 
 /* In the original the Fire Magic burns in the last row and the last column of a dungeon. */
 static void draw_fires(const Game *g, const Rom *rom, uint8_t out[VIEW_H][VIEW_W]) {
-    enum { FIRES = 4, FIRE_FRAME = 0x17, LAST = 15 };
+    enum { FIRES = 4, FIRE_FRAME = 0x17 };
     static const uint8_t in_row[FIRES][2] = { { 0xC8, 0x70 }, { 0xE8, 0x80 }, { 0x08, 0x80 }, { 0x28, 0x70 } };
     static const uint8_t in_col[FIRES][2] = { { 0x60, 0x58 }, { 0x90, 0x58 }, { 0xA0, 0xC8 }, { 0x50, 0xC8 } };
     enum { ABOVE_BAR = 0xC0 };
-    const bool row = g->map.cell / 16 == LAST;
+    const uint8_t way_out = maze_out(g->map.maze);
+    const bool row = g->map.cell / MAZE_SIZE == way_out / MAZE_SIZE;
     if (change_on(g, CHANGE_FIRE_MAGIC)) return; /* the maps show the way out */
-    if (!g->inv.fire_magic || g->room.id != ROOM_MAZE || !(row || g->map.cell % 16 == LAST)) return;
+    if (!g->inv.fire_magic || g->room.id != ROOM_MAZE || !(row || g->map.cell % MAZE_SIZE == way_out % MAZE_SIZE)) return;
     for (int i = 0; i < FIRES; i++) {
         const uint8_t *at = row ? in_row[i] : in_col[i];
         const int y = at[1] > ABOVE_BAR && change_on(g, CHANGE_BAR) ? ABOVE_BAR : at[1];

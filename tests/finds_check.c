@@ -184,7 +184,7 @@ int main(int argc, char **argv) {
     game_start(&game, &rom);
     for (int d = 0; d < DUNGEON_COUNT; d++) {
         Dungeon dungeon;
-        dungeon_load(&dungeon, &rom, d);
+        dungeon_load(&dungeon, &rom, d, true);
         enter(d, dungeon.start);
         check(count_seen(SEEN_ON_MAP) == 0 && count_seen(SEEN_VISITED) == 1, d, "the map is not empty at first");
         check(game.map.maze_kills[d] == 0, d, "it counts what died elsewhere");
@@ -195,9 +195,9 @@ int main(int argc, char **argv) {
         clean = game;
         for (int i = 0; i < MAZE_CELLS; i++) {
             if (!(clean.map.maze_reach[i / 8] >> i % 8 & 1)) continue;
-            const MazeEnemies here = maze_enemies(&rom, dungeon.seed, (uint8_t)i);
+            const MazeEnemies here = maze_enemies(&rom, dungeon.maze, (uint8_t)i);
             reachable++;
-            shops += maze_cell(dungeon.seed, (uint8_t)i).ring == RING_SHOP;
+            shops += maze_cell(dungeon.maze, (uint8_t)i).ring == RING_SHOP;
             chests += map_chest(&clean.map, i);
             enemies += here.count;
             if (i % 8) continue; /* a sample, for time */
@@ -275,7 +275,7 @@ int main(int argc, char **argv) {
     item_take(&game, ITEM_FIRE_MAGIC);
     item_use(&game, &rom, 0);
     check(!game.map.exits_shown, 0, "the Fire Magic works outside a dungeon");
-    enter(0, 0xEF);
+    enter(0, 0xF8);
     check(!exit_glow(&game, 0), 0, "a wasted Fire Magic glows");
     render_minimap(&game, before);
     save(0, "fire-before-room", false);
@@ -285,15 +285,15 @@ int main(int argc, char **argv) {
     item_use(&game, &rom, 0);
     render_minimap(&game, view);
     check(memcmp(before, view, sizeof view) != 0, 0, "the minimap does not show the way out");
-    check(count_seen(SEEN_ON_MAP) == 1 && map_seen(&game.map, ROOM_MAZE, MAZE_WAY_OUT) == SEEN_ON_MAP, 0, "the Fire Magic shows the wrong cells");
+    check(count_seen(SEEN_ON_MAP) == 1 && map_seen(&game.map, ROOM_MAZE, maze_out(game.map.maze)) == SEEN_ON_MAP, 0, "the Fire Magic shows the wrong cells");
     check(count_marks(MARK_EXIT) == 1 && count_marks(MARK_SHOP) == 0 && count_marks(MARK_ITEM) == 0, 0, "the Fire Magic marks the wrong cells");
     check(exit_glow(&game, 0) && exit_glow(&game, 0) != exit_glow(&game, 16), 0, "the way out does not glow");
     save(0, "fire-room", false);
     save(0, "fire-full", true);
-    enter(1, 0xEF);
+    enter(1, 0xF8);
     check(!map_exit_shown(&game.map) && count_seen(SEEN_ON_MAP) == 0, 1, "the Fire Magic works in another dungeon");
     game_enter(&game, &rom, (Warp){ .mode = MODE_WIDE, .room = 0x00, .spawn = 0x16, .screen = 1 });
-    enter(0, 0xEF);
+    enter(0, 0xF8);
     check(!exit_glow(&game, 0) && count_seen(SEEN_ON_MAP) == 1 && count_marks(MARK_EXIT) == 1, 0, "the way out is forgotten, or glows on");
     save(0, "fire-later-full", true);
     change_set(&game, CHANGE_FIRE_MAGIC, false);
@@ -303,27 +303,27 @@ int main(int argc, char **argv) {
     for (int d = 0; d < DUNGEON_COUNT; d++) {
         static int steps[MAZE_CELLS];
         Dungeon dungeon;
-        dungeon_load(&dungeon, &rom, d);
-        for (int i = 0; i < MAZE_CELLS; i++) steps[i] = i == MAZE_WAY_OUT ? 0 : MAZE_CELLS;
+        dungeon_load(&dungeon, &rom, d, true);
+        for (int i = 0; i < MAZE_CELLS; i++) steps[i] = i == maze_out(dungeon.maze) ? 0 : MAZE_CELLS;
         for (bool changed = true; changed;) {
             changed = false;
             for (int i = 0; i < MAZE_CELLS; i++)
                 for (int side = 0; side < SIDES; side++) {
                     const int next = maze_neighbor((uint8_t)i, side);
-                    if (maze_cell(dungeon.seed, (uint8_t)i).open[side] && steps[next] + 1 < steps[i]) steps[i] = steps[next] + 1, changed = true;
+                    if (maze_cell(dungeon.maze, (uint8_t)i).open[side] && steps[next] + 1 < steps[i]) steps[i] = steps[next] + 1, changed = true;
                 }
         }
         for (int i = 0; i < MAZE_CELLS; i++) {
-            const int side = maze_way(dungeon.seed, (uint8_t)i);
+            const int side = maze_way(dungeon.maze, (uint8_t)i);
             if (steps[i] == 0 || steps[i] == MAZE_CELLS) check(side < 0, d, "a way where there is none");
-            else check(side >= 0 && maze_cell(dungeon.seed, (uint8_t)i).open[side] && steps[maze_neighbor((uint8_t)i, side)] == steps[i] - 1, d, "not the shortest way");
+            else check(side >= 0 && maze_cell(dungeon.maze, (uint8_t)i).open[side] && steps[maze_neighbor((uint8_t)i, side)] == steps[i] - 1, d, "not the shortest way");
         }
         printf("dungeon %d: %d rooms from the start to the way out\n", d + 1, steps[dungeon.start]);
         check(steps[dungeon.start] < MAZE_CELLS, d, "no way out");
     }
     game_start(&game, &rom);
     game_step(&game, &rom, 0);
-    enter(0, 0x08);
+    enter(0, 0xE1);
     render_minimap(&game, before);
     item_take(&game, ITEM_ORANGE_CRYSTAL);
     item_use(&game, &rom, 0);
@@ -335,14 +335,14 @@ int main(int argc, char **argv) {
     render_secondmap(&game, 0, view);
     check(memcmp(before, view, sizeof view) != 0, 0, "the second screen shows no arrow");
     write("orange-second", 0);
-    enter(0, 0xE0);
-    check(game.inv.orange_crystal && game.map.way_out == maze_way(game.map.seed, 0xE0), 0, "the arrow does not follow him");
+    enter(0, 0xF7);
+    check(game.inv.orange_crystal && game.map.way_out == maze_way(game.map.maze, 0xF7), 0, "the arrow does not follow him");
     check(game.room.palette[3] != 0x10, 0, "the floor still changes color");
     game_enter(&game, &rom, (Warp){ .mode = MODE_WIDE, .room = 0x00, .spawn = 0x16, .screen = 1 });
     check(!game.inv.orange_crystal, 0, "the Orange Crystal works on after he leaves");
     change_set(&game, CHANGE_ORANGE_CRYSTAL, false);
     game.inv.orange_crystal = true;
-    enter(0, 0xE0);
+    enter(0, 0xF7);
     check(game.room.palette[3] == 0x10, 0, "switched off, the floor does not change color");
 
     /* Switched off, nothing counts or drops. */

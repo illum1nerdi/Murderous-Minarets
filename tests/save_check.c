@@ -95,7 +95,7 @@ static bool same(const Game *a, const Game *b) {
            a->hp == b->hp && a->hp_max == b->hp_max && a->coins == b->coins && a->hearts_taken == b->hearts_taken &&
            a->bells_taken == b->bells_taken && a->bells_burned == b->bells_burned && a->bells_again == b->bells_again && a->again_burned == b->again_burned && a->maze_treasures_taken == b->maze_treasures_taken &&
            memcmp(&a->inv, &b->inv, sizeof a->inv) == 0 && a->leaving == b->leaving && a->map.sheet == b->map.sheet &&
-           a->map.cell == b->map.cell && (!in_dungeon(a) || (a->map.seed == b->map.seed && a->map.way_out == b->map.way_out)) && a->map.gate_open == b->map.gate_open &&
+           a->map.cell == b->map.cell && (!in_dungeon(a) || (a->map.maze.seed == b->map.maze.seed && a->map.maze.plan == b->map.maze.plan && a->map.way_out == b->map.way_out)) && a->map.gate_open == b->map.gate_open &&
            a->map.entrances == b->map.entrances && a->map.dungeon_maps == b->map.dungeon_maps && a->map.compasses == b->map.compasses &&
            a->map.exits_shown == b->map.exits_shown && memcmp(a->map.visited, b->map.visited, ROOM_COUNT) == 0 &&
            memcmp(a->map.maze_visited, b->map.maze_visited, sizeof a->map.maze_visited) == 0 &&
@@ -341,6 +341,34 @@ static void check_moments(void) {
     check(save_check(&game) == SAVE_NOT_NOW, "not after the end");
 }
 
+/* Saved in every cell of the dungeons as they were: he goes on there, or falls in again
+ * where the new ones have no such cell. What he knew of them stays off the map there. */
+static void check_old_dungeons(void) {
+    int moved = 0;
+    for (int d = 0; d < DUNGEON_COUNT; d++) {
+        Dungeon now;
+        dungeon_load(&now, &rom, d, true);
+        for (int cell = 0; cell < MAZE_CELLS; cell++) {
+            uint8_t data[SAVE_SIZE];
+            memset(&game, 0, sizeof game);
+            game_start(&game, &rom);
+            change_set(&game, CHANGE_NEW_DUNGEONS, false);
+            game_enter(&game, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = (uint8_t)cell, .x = 0xC0, .y = 0x87 });
+            save_store(&game, 7, data);
+            memset(&again, 0, sizeof again);
+            if (!check(save_load(&again, &rom, data, sizeof data), "an old dungeon's save can be loaded")) return;
+            const bool there = maze_has(now.maze, (uint8_t)cell);
+            moved += !there;
+            check(again.map.cell == (there ? cell : now.start) && again.map.maze.plan == d + 1, "he is in a room that the dungeon has");
+            check(there || (again.x == 0x78 && again.y == 0xA0), "he falls in again");
+            check(there || map_seen(&again.map, ROOM_MAZE, cell) == SEEN_NO, "a room that is gone is not on the map");
+        }
+    }
+    printf("%d rooms of the old dungeons are gone\n", moved);
+    memset(&game, 0, sizeof game);
+    game_start(&game, &rom);
+}
+
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: save_check ROM [folder]\n"), 2;
@@ -363,6 +391,7 @@ int main(int argc, char **argv) {
     check_older(2, SAVE_SIZE_2);
     check_older(3, SAVE_SIZE_3);
     check_older(4, SAVE_SIZE_4);
+    check_old_dungeons();
     check_slots();
     check_menu(argc > 2 ? argv[2] : NULL);
     printf("%d saves of %d bytes, %d problems\n", saves, SAVE_SIZE, problems);

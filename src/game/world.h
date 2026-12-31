@@ -67,19 +67,22 @@ extern const int world_way_count;
 /* Dungeons. Each is a grid of 16 by 16 cells that wraps around at its edges.
  * Nothing but a starting number is stored: the original works out each cell when
  * the prince walks in, and so does maze_cell. A cell's number is row * 16 + column,
- * with row 0 at the bottom. */
-enum { DUNGEON_COUNT = ENTRANCE_COUNT, MAZE_SIZE = 16, MAZE_WAY_OUT = 0xFF };
+ * with row 0 at the bottom. The new dungeons (switch "newdungeons") are parts of those
+ * mazes with the same numbers, so a saved game fits both. */
+enum { DUNGEON_COUNT = ENTRANCE_COUNT, MAZE_SIZE = 16, MAZE_WAY_OUT = 0xFF /* the original's */ };
 
 typedef struct {
     bool shop_first;                /* in the original leads to a shop until the seven bells are burned */
     Warp out;                       /* where its way out comes up */
-    uint8_t seed, start;            /* read from the ROM */
+    Maze maze;
+    uint8_t start;                  /* the cell he falls into */
 } Dungeon;
 
 /* The spot in the castle that drops him in. */
 const Way *dungeon_entrance(int index);
 
-void dungeon_load(Dungeon *dungeon, const Rom *rom, int index);
+/* As the original has it, all from the ROM, or with its new plan. */
+void dungeon_load(Dungeon *dungeon, const Rom *rom, int index, bool planned);
 
 typedef enum {
     MAZE_PLAIN,
@@ -103,7 +106,17 @@ typedef struct {
 } MazeCell;
 
 uint8_t maze_neighbor(uint8_t cell, int side);
-MazeCell maze_cell(uint8_t seed, uint8_t cell);
+MazeCell maze_cell(Maze maze, uint8_t cell);
+
+/* The cell its way out is in, whether it has a cell at all, and where that lies in it:
+ * columns from its left and rows from its bottom. */
+uint8_t maze_out(Maze maze);
+bool maze_has(Maze maze, uint8_t cell);
+void maze_place(Maze maze, uint8_t cell, int *col, int *row);
+void maze_size(Maze maze, int *cols, int *rows);
+
+/* Whether that side of the cell is one of its outer walls. */
+bool maze_edge(Maze maze, uint8_t cell, int side);
 
 /* The enemies in a cell: all of one kind, and there again every time he comes in. */
 enum { MAZE_ENEMIES = 8, MAZE_HELPERS_APART = 11 };
@@ -119,10 +132,10 @@ typedef struct {
     uint8_t colors[3]; /* of the enemies' palette */
 } MazeEnemies;
 
-MazeEnemies maze_enemies(const Rom *rom, uint8_t seed, uint8_t cell);
+MazeEnemies maze_enemies(const Rom *rom, Maze maze, uint8_t cell);
 
-/* The side of a cell that the shortest way to MAZE_WAY_OUT leaves by; -1 in that cell, or if none leads there. */
-int maze_way(uint8_t seed, uint8_t cell);
+/* The side of a cell that the shortest way to maze_out leaves by; -1 in that cell, or if none leads there. */
+int maze_way(Maze maze, uint8_t cell);
 
 /* Marks the cells that can be walked to from the start, one bit for each. */
-void maze_reach(uint8_t seed, uint8_t start, uint8_t reach[MAZE_CELLS / 8]);
+void maze_reach(Maze maze, uint8_t start, uint8_t reach[MAZE_CELLS / 8]);

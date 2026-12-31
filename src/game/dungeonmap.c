@@ -76,11 +76,23 @@ bool in_dungeon(const Game *g) {
     return g->room.id == ROOM_MAZE || g->room.id == ROOM_MAZE_SHOP;
 }
 
+/* Where a cell is drawn. Smaller dungeons stand in the middle under their name. */
+static void cell_spot(const Map *map, int cell, int *x, int *y) {
+    int col, row, cols, rows;
+    maze_place(map->maze, (uint8_t)cell, &col, &row);
+    maze_size(map->maze, &cols, &rows);
+    *x = LEFT + ((MAZE_SIZE - cols) / 2 + col) * SIZE;
+    *y = TOP + (rows - 1 - row) * SIZE;
+}
+
 void render_dungeonmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
     const Map *map = &g->map;
     box(0, 0, VIEW_W, VIEW_H, BLACK, out);
-    box(LEFT - 4, TOP - 4, MAP_SIZE + 8, MAP_SIZE + 8, WHITE, out);
-    box(LEFT - 3, TOP - 3, MAP_SIZE + 6, MAP_SIZE + 6, BLACK, out);
+    int cols, rows;
+    maze_size(map->maze, &cols, &rows);
+    const int left = LEFT + (MAZE_SIZE - cols) / 2 * SIZE;
+    box(left - 4, TOP - 4, cols * SIZE + 8, rows * SIZE + 8, WHITE, out);
+    box(left - 3, TOP - 3, cols * SIZE + 6, rows * SIZE + 6, BLACK, out);
 
     const char *name = area_name[AREA_DUNGEON_1 + map->dungeon];
     int length = 0;
@@ -88,10 +100,12 @@ void render_dungeonmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W
     worldmap_text(name, LEFT + (MAP_SIZE / 8 - length) / 2 * 8, TITLE_Y, out);
 
     for (int i = 0; i < MAZE_CELLS; i++) {
-        const int x = LEFT + i % MAZE_SIZE * SIZE, y = TOP + (MAZE_SIZE - 1 - i / MAZE_SIZE) * SIZE;
+        if (!maze_has(map->maze, (uint8_t)i)) continue;
+        int x, y;
+        cell_spot(map, i, &x, &y);
         const MapSeen seen = map_seen(map, ROOM_MAZE, i);
         if (seen != SEEN_NO) {
-            const MazeCell cell = maze_cell(map->seed, (uint8_t)i);
+            const MazeCell cell = maze_cell(map->maze, (uint8_t)i);
             draw_cell(&cell, seen == SEEN_VISITED, x, y, out);
         }
         if (i == map->cell) {
@@ -105,7 +119,9 @@ void render_dungeonmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W
     }
 
     const int glow = exit_glow(g, clock);
-    if (glow) draw_ring(LEFT + MAZE_WAY_OUT % MAZE_SIZE * SIZE, TOP + (MAZE_SIZE - 1 - MAZE_WAY_OUT / MAZE_SIZE) * SIZE, glow, out);
+    int out_x, out_y;
+    cell_spot(map, maze_out(map->maze), &out_x, &out_y);
+    if (glow) draw_ring(out_x, out_y, glow, out);
 
     if (map->dungeon_maps >> map->dungeon & 1) draw_find(FIND_MAP, PANEL_X, ITEMS_Y, out);
     draw_key(MARK_YOU, 0, out);
@@ -120,9 +136,10 @@ void render_dungeonmap(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W
 void draw_dungeon_way(const Game *g, unsigned clock, uint8_t out[VIEW_H][VIEW_W]) {
     enum { LENGTH = 7, PAST = 2 }; /* its point reaches into the next cell */
     static const uint8_t half[LENGTH] = { 1, 1, 1, 4, 3, 2, 1 };
-    const int side = way_shown(g), cell = g->map.cell;
+    const int side = way_shown(g);
     if (side < 0 || clock % (SHOWN + HIDDEN) >= SHOWN) return;
-    const int x = LEFT + cell % MAZE_SIZE * SIZE, y = TOP + (MAZE_SIZE - 1 - cell / MAZE_SIZE) * SIZE;
+    int x, y;
+    cell_spot(&g->map, g->map.cell, &x, &y);
     for (int i = 0; i < LENGTH; i++) {
         const int across = SIZE / 2 - half[i], width = half[i] * 2, ahead = SIZE + PAST - LENGTH + i, back = SIZE - 1 - ahead;
         switch (side) {

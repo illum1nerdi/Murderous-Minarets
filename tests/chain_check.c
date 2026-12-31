@@ -42,7 +42,7 @@ static Outcome walk_in(int dungeon, uint8_t from, uint8_t cell, int side, int pl
     out.entered = true;
     const int in_x = g.x, in_y = g.y;
     bool clear = false;
-    for (int i = 0; i < LONG && g.map.cell == cell; i++) {
+    for (int i = 0; i < LONG && g.map.cell == cell && g.room.id == ROOM_MAZE; i++) {
         g.hp = g.hp_max;
         game_step(&g, &rom, ahead[side] | aside | (attack && i >= 1 && i < 5 ? BTN_A : 0));
         if (g.map.cell != cell) break;
@@ -72,11 +72,11 @@ int main(int argc, char **argv) {
         for (int d = 0; d < DUNGEON_COUNT; d++) {
             Dungeon dungeon;
             uint8_t reach[MAZE_CELLS / 8];
-            dungeon_load(&dungeon, &rom, d);
-            maze_reach(dungeon.seed, dungeon.start, reach);
+            dungeon_load(&dungeon, &rom, d, true);
+            maze_reach(dungeon.maze, dungeon.start, reach);
             for (int cell = 0; cell < MAZE_CELLS; cell++) {
-                if (!(reach[cell / 8] >> cell % 8 & 1) || maze_enemies(&rom, dungeon.seed, (uint8_t)cell).type != CHAIN) continue;
-                if (!maze_cell(dungeon.seed, (uint8_t)cell).open[side]) continue;
+                if (!(reach[cell / 8] >> cell % 8 & 1) || maze_enemies(&rom, dungeon.maze, (uint8_t)cell).type != CHAIN) continue;
+                if (!maze_cell(dungeon.maze, (uint8_t)cell).open[side]) continue;
                 const uint8_t from = maze_neighbor((uint8_t)cell, side);
                 bool threw = false;
                 doors++;

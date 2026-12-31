@@ -603,7 +603,9 @@ as without it. That is two with the original's graphics, and four while the shie
 ## Rooms
 
 The castle, its towers and the ledges outside are connected as in the original.
-The ten dungeons are mazes of 256 cells each, reached through spots in the floor that
+The ten dungeons are mazes of 32, 32, 64, 64, 128, 128, 128, 256, 256 and 256 cells (switch `newdungeons`; 256 each
+in the original). They are cut out of the original's mazes and keep its cell numbers, with a few doorways added so that every
+cell can be reached: `PLANS` in `src/game/world.c`, which `world` checks. They are reached through spots in the floor that
 nothing marks. Once you have fallen through one, a black hole marks it from then on.
 Glowing rings on a dungeon's floor lead to a shop or back to the castle. The original has others that lead
 nowhere, which are left out (switch `nodecoys`); a dead end that had one still has no chest.

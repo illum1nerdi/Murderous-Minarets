@@ -126,6 +126,11 @@ static void draw_frame(Pen pen) {
     box(pen, WIDTH - 3, 2, 1, HEIGHT - 4, BLUE);
 }
 
+/* Past a dungeon's outer wall there is nothing, though the grid of cells goes on. */
+static bool at_edge(const Game *g, MapPlace at, int side) {
+    return at.sheet >= SHEET_DUNGEON_1 && maze_edge(g->map.maze, (uint8_t)map_square(at).screen, side);
+}
+
 void render_minimap(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     const Pen pen = { out, g->fade };
     const MapPlace here = map_place(&g->map, g->map.room, g->map.screen);
@@ -135,12 +140,14 @@ void render_minimap(const Game *g, uint8_t out[VIEW_H][VIEW_W]) {
     int exit_x = 0, exit_y = 0; /* where the way out is in view */
     for (int row = 0; row < ROWS; row++) {
         const MapPlace start = row == ROWS / 2 ? here : map_beside(here, row < ROWS / 2 ? SIDE_UP : SIDE_DOWN);
+        if (row != ROWS / 2 && at_edge(g, here, row < ROWS / 2 ? SIDE_UP : SIDE_DOWN)) continue;
         for (int way = 0; way < 2; way++) {
             MapPlace at = start;
             for (int step = 0; step <= COLS / 2; step++) {
                 const int col = COLS / 2 + (way ? -step : step);
                 draw_square(pen, g, at, EDGE + col * SIZE, EDGE + row * SIZE, step == 0 && row == ROWS / 2);
-                if (glow && map_square(at).screen == MAZE_WAY_OUT) exit_x = EDGE + col * SIZE, exit_y = EDGE + row * SIZE;
+                if (glow && map_square(at).screen == maze_out(g->map.maze)) exit_x = EDGE + col * SIZE, exit_y = EDGE + row * SIZE;
+                if (at_edge(g, at, way ? SIDE_LEFT : SIDE_RIGHT)) break;
                 at = map_beside(at, way ? SIDE_LEFT : SIDE_RIGHT);
             }
         }

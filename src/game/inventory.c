@@ -8,7 +8,7 @@
 
 #include <string.h>
 
-enum { COINS_MAX = 999, COINS_MAX_ORIGINAL = 250, PRICE_RISE = 2, LAST_CELL = 0xFF, MACE_REACH = 16, CURSE_LENGTH = 99 * 15 };
+enum { COINS_MAX = 999, COINS_MAX_ORIGINAL = 250, PRICE_RISE = 2, MACE_REACH = 16, CURSE_LENGTH = 99 * 15 };
 
 /* How far each spell counts, one for every four steps: 15 are a second. */
 static const uint8_t spell_length[SPELL_COUNT] = {
@@ -176,6 +176,7 @@ static void drink(Game *g, int amount) {
 /* To another cell of the dungeon he is in; elsewhere the item is wasted. */
 static void go_to_cell(Game *g, const Rom *rom, int cell) {
     if (g->room.id != ROOM_MAZE) return;
+    while (!maze_has(g->map.maze, (uint8_t)cell)) cell++; /* the next one that a smaller dungeon has */
     Warp warp = { .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = g->map.dungeon, .cell = (uint8_t)cell };
     if (change_on(g, CHANGE_LANDING)) { /* which leaves him where he stood, though that may be a wall now */
         warp.x = 0x78;
@@ -205,7 +206,7 @@ static void go_to_chest(Game *g, const Rom *rom) {
     const int count = chests_elsewhere(g, -1, &cell);
     if (!count) {
         Dungeon dungeon;
-        dungeon_load(&dungeon, rom, g->map.dungeon);
+        dungeon_load(&dungeon, rom, g->map.dungeon, change_on(g, CHANGE_NEW_DUNGEONS));
         game_leave(g, dungeon.out);
         return;
     }
@@ -232,7 +233,7 @@ static void take_effect(Game *g, const Rom *rom, int item) {
     case ITEM_BLUE_CRYSTAL: inv->blue_crystal = true; break;
     case ITEM_GREEN_CRYSTAL: inv->spell[SPELL_FREEZE] = 1; break;
     case ITEM_ORANGE_CRYSTAL: inv->orange_crystal = true; break;
-    case ITEM_RED_CRYSTAL: go_to_cell(g, rom, LAST_CELL); break;
+    case ITEM_RED_CRYSTAL: go_to_cell(g, rom, maze_out(g->map.maze)); break;
     case ITEM_BLUE_SCROLL:
         if (scroll_finds_chests(g)) go_to_chest(g, rom);
         else go_to_cell(g, rom, g->clock);
@@ -304,7 +305,7 @@ int shop_here(const Game *g) {
     switch (g->room.id) {
     case 0x31: return 0;
     case 0x36: return 1;
-    case ROOM_MAZE_SHOP: return maze_cell(g->map.seed, g->map.cell).shop;
+    case ROOM_MAZE_SHOP: return maze_cell(g->map.maze, g->map.cell).shop;
     default: return -1;
     }
 }

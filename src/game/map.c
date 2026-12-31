@@ -103,8 +103,9 @@ bool map_exit_shown(const Map *map) {
 }
 
 MapSeen map_seen(const Map *map, int room, int screen) {
+    if (room == ROOM_MAZE && !maze_has(map->maze, (uint8_t)screen)) return SEEN_NO; /* from before the dungeon was planned anew */
     if (map_visited(map, room, screen)) return SEEN_VISITED;
-    if (room == ROOM_MAZE && screen == MAZE_WAY_OUT && map_exit_shown(map)) return SEEN_ON_MAP;
+    if (room == ROOM_MAZE && screen == maze_out(map->maze) && map_exit_shown(map)) return SEEN_ON_MAP;
     return room == ROOM_MAZE && dungeon_bit(map->dungeon_maps, map) && can_reach(map, screen) ? SEEN_ON_MAP : SEEN_NO;
 }
 
@@ -119,7 +120,7 @@ int map_find(const Map *map, int cell) {
 
 bool map_chest_room(const Map *map, int cell) {
     if (map->no_chests || !can_reach(map, cell)) return false;
-    const MazeCell here = maze_cell(map->seed, (uint8_t)cell);
+    const MazeCell here = maze_cell(map->maze, (uint8_t)cell);
     return here.open[0] + here.open[1] + here.open[2] + here.open[3] == 1 && here.ring == RING_NONE;
 }
 
@@ -129,10 +130,10 @@ bool map_chest(const Map *map, int cell) {
 
 MapMark map_mark(const Map *map, MapSquare square) {
     if (square.room != ROOM_MAZE) return MARK_NONE;
-    if (!dungeon_bit(map->compasses, map)) return square.screen == MAZE_WAY_OUT && map_exit_shown(map) ? MARK_EXIT : MARK_NONE;
+    if (!dungeon_bit(map->compasses, map)) return square.screen == maze_out(map->maze) && map_exit_shown(map) ? MARK_EXIT : MARK_NONE;
     if (!can_reach(map, square.screen)) return MARK_NONE;
     if (map_find(map, square.screen) != FIND_NONE || map_chest(map, square.screen)) return MARK_ITEM;
-    switch (maze_cell(map->seed, (uint8_t)square.screen).ring) {
+    switch (maze_cell(map->maze, (uint8_t)square.screen).ring) {
     case RING_SHOP: return MARK_SHOP;
     case RING_OUT: return MARK_EXIT;
     default: return MARK_NONE;
@@ -211,7 +212,7 @@ static bool door_here(const Map *map, const Way *way, MapSquare here, int side) 
 }
 
 bool map_door(const Map *map, MapPlace at, int side) {
-    if (at.sheet >= SHEET_DUNGEON_1) return maze_cell(map->seed, cell_at(at)).open[side];
+    if (at.sheet >= SHEET_DUNGEON_1) return maze_cell(map->maze, cell_at(at)).open[side];
     const MapSquare here = map_square(at);
     if (here.room != map->room && here.room == map_original(map->room)) {
         for (int i = 0; i < world_way_count; i++) {

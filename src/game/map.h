@@ -19,6 +19,10 @@ typedef struct {
     uint16_t age; /* in steps; not saved */
 } Dropped;
 
+/* What a dungeon's cells are worked out from: the original's starting number, and the
+ * plan of ours that changes them: 1 is Dungeon 1's, and 0 the maze as the original has it. */
+typedef struct { uint8_t seed, plan; } Maze;
+
 /* What the player has found so far. */
 typedef struct {
     uint8_t visited[ROOM_COUNT]; /* one bit for each screen */
@@ -28,7 +32,8 @@ typedef struct {
     uint8_t room, screen; /* where he is */
     uint8_t sheet;        /* and the sheet that is on */
     uint8_t dungeon;      /* the dungeon he fell into last: 0 is Dungeon 1 */
-    uint8_t seed, cell;   /* its starting number, and the cell he is in */
+    Maze maze;            /* its cells */
+    uint8_t cell;         /* the one he is in */
     uint8_t maze_reach[MAZE_CELLS / 8]; /* its cells that can be walked to: some are walled off */
     int8_t way_out;                     /* the side of that cell to leave by for its exit, as maze_way */
     uint16_t dungeon_maps, compasses;   /* found so far, one bit for each dungeon, as in entrances */

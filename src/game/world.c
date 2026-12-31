@@ -39,7 +39,40 @@ const Way *dungeon_entrance(int index) {
     return NULL;
 }
 
-void dungeon_load(Dungeon *dungeon, const Rom *rom, int index) {
+/* Which cells of a maze its dungeon has: width by height of them from one corner on, over the
+ * edges of the grid where it reaches past them. Its outer walls are whole, unless it has all
+ * the cells: then it goes on at the other side. */
+typedef struct {
+    uint8_t left, bottom, width, height;
+    uint8_t start, out;                      /* cells */
+    struct { uint8_t cell, side; } added[8]; /* doorways the original has not, seen from one end; side is up or right */
+    uint8_t added_count;
+} MazePlan;
+
+/* Our own. None is larger than the next, and all of its cells connect. */
+static const MazePlan PLANS[DUNGEON_COUNT] = {
+    { .left = 1, .bottom = 13, .width = 8, .height = 4, .start = 0xE1, .out = 0x08 },
+    { .left = 1, .bottom = 13, .width = 8, .height = 4, .start = 0xE1, .out = 0x08, .added_count = 3,
+      .added = { { 0xE8, SIDE_UP }, { 0x05, SIDE_RIGHT }, { 0x03, SIDE_RIGHT } } },
+    { .left = 0, .bottom = 7, .width = 8, .height = 8, .start = 0x90, .out = 0xE7, .added_count = 2,
+      .added = { { 0x70, SIDE_UP }, { 0x81, SIDE_RIGHT } } },
+    { .left = 10, .bottom = 11, .width = 8, .height = 8, .start = 0xDA, .out = 0x21, .added_count = 3,
+      .added = { { 0xCB, SIDE_RIGHT }, { 0xBA, SIDE_RIGHT }, { 0x2D, SIDE_RIGHT } } },
+    { .left = 10, .bottom = 2, .width = 16, .height = 8, .start = 0x2A, .out = 0x99, .added_count = 6,
+      .added = { { 0x9D, SIDE_RIGHT }, { 0x73, SIDE_RIGHT }, { 0x7C, SIDE_UP }, { 0x48, SIDE_UP }, { 0x85, SIDE_RIGHT }, { 0x98, SIDE_RIGHT } } },
+    { .left = 8, .bottom = 11, .width = 16, .height = 8, .start = 0xB8, .out = 0x27, .added_count = 6,
+      .added = { { 0xDE, SIDE_UP }, { 0xBC, SIDE_RIGHT }, { 0xB8, SIDE_UP }, { 0xE3, SIDE_RIGHT }, { 0xB6, SIDE_RIGHT }, { 0x26, SIDE_RIGHT } } },
+    { .left = 5, .bottom = 7, .width = 16, .height = 8, .start = 0x86, .out = 0xE4, .added_count = 3,
+      .added = { { 0x79, SIDE_RIGHT }, { 0xD3, SIDE_RIGHT }, { 0x85, SIDE_RIGHT } } },
+    { .left = 0, .bottom = 0, .width = 16, .height = 16, .start = 0x71, .out = 0xFF, .added_count = 5,
+      .added = { { 0x79, SIDE_RIGHT }, { 0x40, SIDE_RIGHT }, { 0x53, SIDE_RIGHT }, { 0x4B, SIDE_RIGHT }, { 0xEE, SIDE_UP } } },
+    { .left = 0, .bottom = 0, .width = 16, .height = 16, .start = 0x09, .out = 0xFF, .added_count = 8,
+      .added = { { 0xE2, SIDE_RIGHT }, { 0x7C, SIDE_RIGHT }, { 0x35, SIDE_UP }, { 0x78, SIDE_RIGHT }, { 0xE4, SIDE_UP }, { 0x42, SIDE_UP }, { 0x4C, SIDE_RIGHT }, { 0xB1, SIDE_RIGHT } } },
+    { .left = 0, .bottom = 0, .width = 16, .height = 16, .start = 0xA7, .out = 0xFF, .added_count = 6,
+      .added = { { 0x52, SIDE_UP }, { 0x28, SIDE_RIGHT }, { 0xFD, SIDE_UP }, { 0xAA, SIDE_UP }, { 0xDE, SIDE_RIGHT }, { 0x35, SIDE_UP } } },
+};
+
+void dungeon_load(Dungeon *dungeon, const Rom *rom, int index, bool planned) {
     /* The original's routine for each entrance loads the start cell and the
      * starting number as constants; numbers is the address of that code. The way
      * out acts as the upper door on screen 0 of the room he fell from. */
@@ -56,7 +89,8 @@ void dungeon_load(Dungeon *dungeon, const Rom *rom, int index) {
     *dungeon = (Dungeon){
         .shop_first = room == 0x29 || room == 0x2E,
         .out = plan[index].link == TOWER_1 ? (Warp){ .mode = MODE_TALL, .room = 0x01, .spawn = 0x01 } : link_record(rom, plan[index].link),
-        .seed = rom_byte(rom, BANK, at + SEED), .start = rom_byte(rom, BANK, at + START),
+        .maze = { rom_byte(rom, BANK, at + SEED), planned ? (uint8_t)(index + 1) : 0 },
+        .start = planned ? PLANS[index].start : rom_byte(rom, BANK, at + START),
     };
 }
 
@@ -80,7 +114,55 @@ static uint8_t maze_value(uint8_t seed, uint8_t cell) {
     return sides <= 0x20 || sides == 0x40 || sides == 0x80 ? value | 0xF0 : value;
 }
 
-MazeCell maze_cell(uint8_t seed, uint8_t cell) {
+static const MazePlan *plan_of(Maze maze) {
+    static const MazePlan whole = { .width = MAZE_SIZE, .height = MAZE_SIZE, .out = MAZE_WAY_OUT };
+    return maze.plan ? &PLANS[maze.plan - 1] : &whole;
+}
+
+uint8_t maze_out(Maze maze) { return plan_of(maze)->out; }
+
+void maze_place(Maze maze, uint8_t cell, int *col, int *row) {
+    *col = (cell - plan_of(maze)->left) & (MAZE_SIZE - 1);
+    *row = (cell / MAZE_SIZE - plan_of(maze)->bottom) & (MAZE_SIZE - 1);
+}
+
+void maze_size(Maze maze, int *cols, int *rows) {
+    *cols = plan_of(maze)->width;
+    *rows = plan_of(maze)->height;
+}
+
+bool maze_has(Maze maze, uint8_t cell) {
+    int col, row, cols, rows;
+    maze_place(maze, cell, &col, &row);
+    maze_size(maze, &cols, &rows);
+    return col < cols && row < rows;
+}
+
+bool maze_edge(Maze maze, uint8_t cell, int side) {
+    int col, row, cols, rows;
+    maze_place(maze, cell, &col, &row);
+    maze_size(maze, &cols, &rows);
+    if (cols * rows == MAZE_CELLS) return false;
+    switch (side) {
+    case SIDE_UP: return row == rows - 1;
+    case SIDE_RIGHT: return col == cols - 1;
+    case SIDE_DOWN: return row == 0;
+    default: return col == 0;
+    }
+}
+
+/* Whether the plan opens a doorway there that the original has not. */
+static bool added(const MazePlan *plan, uint8_t cell, int side) {
+    const uint8_t next = maze_neighbor(cell, side);
+    for (int i = 0; i < plan->added_count; i++) {
+        if (plan->added[i].cell == cell && plan->added[i].side == side) return true;
+        if (plan->added[i].cell == next && plan->added[i].side == (side ^ 2)) return true;
+    }
+    return false;
+}
+
+MazeCell maze_cell(Maze maze, uint8_t cell) {
+    const uint8_t seed = maze.seed;
     static const uint8_t opens[4] = { [SIDE_UP] = 0x10, [SIDE_RIGHT] = 0x20, [SIDE_DOWN] = 0x40, [SIDE_LEFT] = 0x80 };
     const uint8_t own = maze_value(seed, cell);
     MazeCell out = { .inside = MAZE_PLAIN };
@@ -88,6 +170,8 @@ MazeCell maze_cell(uint8_t seed, uint8_t cell) {
     for (int side = 0; side < 4; side++) {
         next[side] = maze_value(seed, maze_neighbor(cell, side));
         out.open[side] = (own & opens[side]) && (next[side] & opens[side ^ 2]); /* both cells must agree */
+        if (added(plan_of(maze), cell, side)) out.open[side] = true;
+        if (maze_edge(maze, cell, side) || !maze_has(maze, cell)) out.open[side] = false;
     }
 
     /* An 8-bit sum; the carry of its second-to-last step counts. */
@@ -95,7 +179,7 @@ MazeCell maze_cell(uint8_t seed, uint8_t cell) {
     const uint8_t pick = (uint8_t)(sum + (sum >> 8) + seed) >> 4 & 7;
     if (pick == 0) out.inside = MAZE_PILLARS;
     else if (pick == 4 || pick == 6) out.inside = MAZE_WINDOWS;
-    if (cell == MAZE_WAY_OUT) out.ring = RING_OUT;
+    if (cell == maze_out(maze)) out.ring = RING_OUT;
     else if (pick == 3) out.ring = (cell >> 4 & 3) == 0 ? RING_SHOP : RING_BLIND;
     out.shop = (uint8_t)((cell + (cell < 0x80)) & 7);
     return out;
@@ -109,17 +193,17 @@ static unsigned read_spots(const Rom *rom, unsigned at, Spot spot[MAZE_ENEMIES],
     return at;
 }
 
-MazeEnemies maze_enemies(const Rom *rom, uint8_t seed, uint8_t cell) {
+MazeEnemies maze_enemies(const Rom *rom, Maze maze, uint8_t cell) {
     /* A layout is a group number and one or two lists of spots. The group and the
      * cell below pick one of 48 sets: a kind and its colors. */
     enum { BANK = 0, LAYOUTS = 0xDF65, KINDS = 0xDFE9, COLOR_SETS = 0xE019, COLORS = 0xE049 };
     enum { GROUP_APART = 3, GROUP_EITHER = 4, GROUP_LONG = 5, SET_HOVERS = 6, ODD_CELL = 0x95, ODD_COLORS = 0x1B };
-    const MazeCell here = maze_cell(seed, cell);
+    const MazeCell here = maze_cell(maze, cell);
     const uint8_t up = here.value[SIDE_UP], down = here.value[SIDE_DOWN];
 
     /* The original adds what its generator held one step before the last. */
     const uint8_t left = maze_neighbor(cell, SIDE_LEFT);
-    uint8_t before = seed;
+    uint8_t before = maze.seed;
     for (int i = left ? left : MAZE_CELLS; i > 1; i--) before = (uint8_t)(before * 5 + 1);
     const uint8_t mix = (uint8_t)(((down & 0xF0) | here.value[SIDE_LEFT] >> 4) + before);
 
@@ -140,7 +224,7 @@ MazeEnemies maze_enemies(const Rom *rom, uint8_t seed, uint8_t cell) {
     return out;
 }
 
-void maze_reach(uint8_t seed, uint8_t start, uint8_t reach[MAZE_CELLS / 8]) {
+void maze_reach(Maze maze, uint8_t start, uint8_t reach[MAZE_CELLS / 8]) {
     uint8_t queue[MAZE_CELLS];
     int head = 0, tail = 0;
     for (int i = 0; i < MAZE_CELLS / 8; i++) reach[i] = 0;
@@ -148,7 +232,7 @@ void maze_reach(uint8_t seed, uint8_t start, uint8_t reach[MAZE_CELLS / 8]) {
     queue[tail++] = start;
     while (head < tail) {
         const uint8_t cell = queue[head++];
-        const MazeCell here = maze_cell(seed, cell);
+        const MazeCell here = maze_cell(maze, cell);
         for (int side = 0; side < 4; side++) {
             const uint8_t next = maze_neighbor(cell, side);
             if (!here.open[side] || reach[next / 8] >> next % 8 & 1) continue;
@@ -158,15 +242,17 @@ void maze_reach(uint8_t seed, uint8_t start, uint8_t reach[MAZE_CELLS / 8]) {
     }
 }
 
-int maze_way(uint8_t seed, uint8_t cell) {
+int maze_way(Maze maze, uint8_t cell) {
     uint8_t queue[MAZE_CELLS];
-    bool seen[MAZE_CELLS] = { [MAZE_WAY_OUT] = true };
+    bool seen[MAZE_CELLS] = { false };
+    const uint8_t out = maze_out(maze);
     int head = 0, tail = 0;
-    if (cell == MAZE_WAY_OUT) return -1;
-    queue[tail++] = MAZE_WAY_OUT; /* outward from the end, so the first to reach the cell is the shortest */
+    if (cell == out) return -1;
+    seen[out] = true;
+    queue[tail++] = out; /* outward from the end, so the first to reach the cell is the shortest */
     while (head < tail) {
         const uint8_t at = queue[head++];
-        const MazeCell here = maze_cell(seed, at);
+        const MazeCell here = maze_cell(maze, at);
         for (int side = 0; side < 4; side++) {
             const uint8_t next = maze_neighbor(at, side);
             if (!here.open[side] || seen[next]) continue;

@@ -93,8 +93,8 @@ int main(int argc, char **argv) {
     for (int d = 0; d < DUNGEON_COUNT; d++) {
         Dungeon dungeon;
         uint8_t reach[MAZE_CELLS / 8] = { 0 };
-        dungeon_load(&dungeon, &rom, d);
-        maze_reach(dungeon.seed, dungeon.start, reach);
+        dungeon_load(&dungeon, &rom, d, true);
+        maze_reach(dungeon.maze, dungeon.start, reach);
         for (int cell = 0; cell < MAZE_CELLS; cell++)
             if (reach[cell / 8] >> (cell % 8) & 1)
                 stay((Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = (uint8_t)cell, .x = 0x78, .y = 0x87 }, 0, -1, CELL_STEPS);

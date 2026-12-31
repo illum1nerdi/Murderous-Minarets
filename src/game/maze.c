@@ -46,7 +46,7 @@ bool maze_exit(const Game *g, const Rom *rom, int kind, Warp *warp) {
         const Way *way = dungeon_entrance(i);
         if (way->room != g->room.id || way->exit != kind) continue;
         Dungeon dungeon;
-        dungeon_load(&dungeon, rom, i);
+        dungeon_load(&dungeon, rom, i, change_on(g, CHANGE_NEW_DUNGEONS));
         warp->dungeon = (uint8_t)i;
         warp->cell = dungeon.start;
         warp->x = 0x78;
@@ -58,8 +58,8 @@ bool maze_exit(const Game *g, const Rom *rom, int kind, Warp *warp) {
 
 bool maze_ring(const Game *g, const Rom *rom, Warp *warp) {
     Dungeon dungeon;
-    dungeon_load(&dungeon, rom, g->map.dungeon);
-    switch (maze_cell(dungeon.seed, g->map.cell).ring) {
+    dungeon_load(&dungeon, rom, g->map.dungeon, change_on(g, CHANGE_NEW_DUNGEONS));
+    switch (maze_cell(dungeon.maze, g->map.cell).ring) {
     case RING_OUT: *warp = dungeon.out; return true;
     case RING_SHOP: *warp = link_record(rom, SHOP_LINK); return true;
     default: return false;
@@ -114,28 +114,34 @@ static void set_colors(Room *room, const Rom *rom, const MazeCell *cell) {
 }
 
 /* Around the last cell, which keeps its own color: where the original's Orange Crystal works. */
-static bool near_end(uint8_t cell) {
-    const int row = cell / 16, col = cell % 16;
-    return cell != 0xFF && (row >= 14 || row == 0) && (col >= 14 || col == 0);
+static bool near_end(Maze maze, uint8_t cell) {
+    const uint8_t out = maze_out(maze);
+    const int rows = (cell / MAZE_SIZE - out / MAZE_SIZE) & (MAZE_SIZE - 1), cols = (cell - out) & (MAZE_SIZE - 1);
+    return cell != out && (rows <= 1 || rows == MAZE_SIZE - 1) && (cols <= 1 || cols == MAZE_SIZE - 1);
 }
 
 void maze_enter(Game *g, const Rom *rom, Warp warp) {
     Dungeon dungeon;
-    dungeon_load(&dungeon, rom, warp.dungeon);
-    MazeCell cell = maze_cell(dungeon.seed, warp.cell);
+    dungeon_load(&dungeon, rom, warp.dungeon, change_on(g, CHANGE_NEW_DUNGEONS));
+    if (!maze_has(dungeon.maze, warp.cell)) { /* as an older save may say: he falls in again */
+        warp.cell = dungeon.start;
+        warp.x = 0x78;
+        warp.y = 0xA0;
+    }
+    MazeCell cell = maze_cell(dungeon.maze, warp.cell);
     if (cell.ring == RING_BLIND && change_on(g, CHANGE_NO_DECOYS)) cell.ring = RING_NONE;
     room_load(&g->room, rom, ROOM_MAZE, MODE_SINGLE, FIRST_SCREEN + (cell.value[SIDE_LEFT] >> 4 & 7));
     draw_doorways(&g->room, rom, &cell);
     draw_inside(&g->room, &cell);
     set_colors(&g->room, rom, &cell);
     if (g->inv.fire_magic) room_load_sprites(&g->room, rom, KIND_FLAME);
-    if (!change_on(g, CHANGE_ORANGE_CRYSTAL) && g->inv.orange_crystal && near_end(warp.cell)) g->room.palette[3] = g->room.palette[7] = g->room.palette[11] = NEAR_COLOR;
+    if (!change_on(g, CHANGE_ORANGE_CRYSTAL) && g->inv.orange_crystal && near_end(dungeon.maze, warp.cell)) g->room.palette[3] = g->room.palette[7] = g->room.palette[11] = NEAR_COLOR;
     g->map.dungeon = warp.dungeon;
-    if (g->map.seed != dungeon.seed) maze_reach(dungeon.seed, dungeon.start, g->map.maze_reach); /* no two are alike */
-    g->map.seed = dungeon.seed;
+    if (g->map.maze.seed != dungeon.maze.seed || g->map.maze.plan != dungeon.maze.plan) maze_reach(dungeon.maze, dungeon.start, g->map.maze_reach); /* no two are alike */
+    g->map.maze = dungeon.maze;
     g->map.entrances |= (uint16_t)(1u << warp.dungeon);
     g->map.cell = warp.cell;
-    g->map.way_out = (int8_t)maze_way(dungeon.seed, warp.cell);
+    g->map.way_out = (int8_t)maze_way(dungeon.maze, warp.cell);
     if (warp.x) g->x = warp.x;
     else if (warp.face_out) g->x += 8;
     if (warp.y) g->y = warp.y;

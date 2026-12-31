@@ -61,8 +61,8 @@ int main(int argc, char **argv) {
         uint8_t reach[MAZE_CELLS / 8];
         bool seen[256] = { false };
         int cells = 0, all = 0, all_before = 0, all_better = 0, all_best = 0;
-        dungeon_load(&dungeon, &rom, d);
-        maze_reach(dungeon.seed, dungeon.start, reach);
+        dungeon_load(&dungeon, &rom, d, true);
+        maze_reach(dungeon.maze, dungeon.start, reach);
         printf("dungeon %d, health and blows with the first sword/the second/the third:", d + 1);
         for (int cell = 0; cell < MAZE_CELLS; cell++) {
             if (!(reach[cell / 8] >> cell % 8 & 1)) continue;
