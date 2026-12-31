@@ -53,7 +53,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - All ten dungeons are open from the start. In the original two of their entrances lead only to a shop until you have burned all seven bells. Those two merchants now have their own doors in the castle, under a SHOP board.
 - The first seven dungeons are smaller, and every room of all ten can be reached. The original has 256 rooms in each, some of them walled off.
 - Every glowing ring in a dungeon leads to a shop or out. The original has many that lead nowhere.
-- Merchants in the dungeons sell five things instead of three.
+- Merchants in the dungeons sell five things instead of three. All merchants sell the simplest helmet, shield and armor until you wear one of each, and then the next better ones, no matter how many bells you have.
 - Fire Magic, the Blue Crystal, the Orange Crystal and the Red Necklace have new or repaired uses, and shops and the status screen explain every item. The Agate Necklace shows beside your health once you have used it.
 
 **Updates**

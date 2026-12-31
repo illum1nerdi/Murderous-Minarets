@@ -356,7 +356,8 @@ worked out from a starting number, as in the original. So are the enemies in eac
 of its rooms. What the shops sell is in `src/game/items.h`. In the dungeons every
 shop has two more things to the right of the original's three (switch `moregoods`, `shop_extra` in `src/game/items.c`). Each thing has one price
 in every shop, whatever the bells (`item_price`, switch `oneprice`). With the switch off they are twice the original's, which differ
-from shop to shop and by the bells (`prices`). He can hold 999 Ludder where the original stops at 250.
+from shop to shop and by the bells (`prices`). Helmets, shields and armor are of the first tier until he wears one of each, and then of the
+second (`armor_on_sale`, switch `armortier`), while the bells still decide which shop has which. He can hold 999 Ludder where the original stops at 250.
 
 Select opens the map of where he is: `src/game/areamap.c` draws the castle with its courtyard, or the
 tower, from the same squares as the minimap (switch `areamap`), and `src/game/dungeonmap.c` the dungeon.

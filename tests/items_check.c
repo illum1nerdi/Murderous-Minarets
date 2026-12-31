@@ -31,6 +31,7 @@ static void enter_shop(int room) {
 
 static void check_buying(void) {
     game_start(&g, &rom);
+    change_set(&g, CHANGE_ARMOR_TIER, false); /* the original's goods */
     check(shop_buy(&g, &rom, 0) == BUY_NO_SHOP, "nothing is sold in the hall");
     for (int room = 0x31; room <= 0x36; room += 5) {
         for (int bells = 0; bells <= BELL_COUNT; bells++) {
@@ -56,6 +57,7 @@ static void check_buying(void) {
     check(carried_count(&g.inv) == CARRY_MAX, "nine things at most");
     g.coins = 999;
     check(shop_buy(&g, &rom, 0) == BUY_FULL && g.coins == 999, "hands full");
+    change_set(&g, CHANGE_ARMOR_TIER, true);
 }
 
 static void check_using(void) {
@@ -196,6 +198,7 @@ static void check_gear(void) {
 /* The dungeons' merchants: two things more, which no shop sells twice and which fit the others. */
 static void check_extras(void) {
     game_start(&g, &rom);
+    change_set(&g, CHANGE_ARMOR_TIER, false);
     bool sold[ITEM_COUNT] = { false }, met[SHOP_COUNT] = { false };
     int dearest = 0;
     for (int item = 0; item < ITEM_COUNT; item++) check(item_price(item) <= 999, "a price he can pay");
@@ -248,6 +251,76 @@ static void check_extras(void) {
     g.bells_taken = 0;
     enter_shop(0x31);
     check(shop_goods(&g) == SHOP_GOODS, "three things at the castle's merchants");
+    change_set(&g, CHANGE_ARMOR_TIER, true);
+}
+
+/* The armor on sale goes by what he wears: every mix of nothing and the three tiers, in every shop
+ * and with any number of bells. */
+static void check_armor_tier(void) {
+    static const uint8_t first[3] = { ITEM_CHAIN_HELMET, ITEM_SHIELD, ITEM_LEATHER_ARMOR };
+    static const int part[3] = { WORN_HELMET, WORN_SHIELD, WORN_ARMOR };
+    int cells[SHOP_COUNT];
+    game_start(&g, &rom);
+    change_set(&g, CHANGE_ARMOR_TIER, true);
+    for (int shop = 0; shop < SHOP_COUNT; shop++) cells[shop] = -1;
+    for (int cell = 0; cell < MAZE_CELLS; cell++) {
+        game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = (uint8_t)cell });
+        enter_shop(ROOM_MAZE_SHOP);
+        cells[shop_here(&g)] = cell;
+    }
+    for (int bells = 0; bells <= BELL_COUNT; bells++) {
+        bool kinds[3] = { false };
+        for (int at = -2; at < SHOP_COUNT; at++) { /* the castle's two and the dungeons' eight */
+            g.bells_taken = (uint8_t)((1 << bells) - 1);
+            if (at >= 0) {
+                if (cells[at] < 0) continue;
+                game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = (uint8_t)cells[at] });
+            }
+            enter_shop(at < 0 ? (at == -2 ? 0x31 : 0x36) : ROOM_MAZE_SHOP);
+            const int shop = shop_here(&g), stage = shop_stage(bells);
+            for (int mix = 0; mix < 64; mix++) {
+                bool all = true;
+                inventory_start(&g.inv);
+                for (int i = 0; i < 3; i++) {
+                    const int tier = mix >> i * 2 & 3;
+                    g.inv.worn[part[i]] = (uint8_t)(tier ? first[i] + tier - 1 : ITEM_NONE);
+                    all = all && tier;
+                    if (!tier) g.inv.carried[i] = first[i]; /* to own it is not enough */
+                }
+                const int want = all ? 2 : 1;
+                check(armor_on_sale(&g) == want, "the next tier once he wears one of each");
+                for (int place = 0; place < shop_goods(&g); place++) {
+                    const ShopGood good = shop_offer(&g, &rom, place);
+                    const int old = (place < SHOP_GOODS ? shop_good(&rom, shop, stage, place) : shop_extra(shop, stage, place - SHOP_GOODS)).item;
+                    bool armor = false;
+                    for (int i = 0; i < 3; i++) {
+                        if (old < first[i] || old > first[i] + 1) continue;
+                        armor = kinds[i] = true;
+                        check(good.item == first[i] + want - 1, "a piece of the same kind, of that tier");
+                    }
+                    check(armor || good.item == old, "nothing else changes");
+                    check(good.price == item_price(good.item), "at its own price");
+                    for (int other = 0; other < place; other++) check(shop_offer(&g, &rom, other).item != good.item, "and still nothing twice");
+                }
+            }
+        }
+        check(kinds[0] && kinds[1] && kinds[2], "all three kinds are on sale, whatever the bells");
+    }
+    /* The worn cursed Shield of an older save is no shield. */
+    for (int i = 0; i < 3; i++) g.inv.worn[part[i]] = first[i];
+    g.inv.worn[WORN_SHIELD] = ITEM_CURSED_SHIELD;
+    check(armor_on_sale(&g) == 1, "a cursed Shield doesn't count");
+    /* With the original's prices, a piece the original doesn't have there still has a fair one. */
+    change_set(&g, CHANGE_ONE_PRICE, false);
+    g.bells_taken = 0x7F;
+    enter_shop(0x31);
+    inventory_start(&g.inv);
+    for (int place = 0; place < SHOP_GOODS; place++) {
+        const ShopGood good = shop_offer(&g, &rom, place);
+        if (good.item == ITEM_CHAIN_HELMET) check(good.price == item_price(ITEM_CHAIN_HELMET), "the helmet's own price");
+    }
+    change_set(&g, CHANGE_ONE_PRICE, true);
+    g.bells_taken = 0;
 }
 
 static void check_crystal(void) {
@@ -850,6 +923,7 @@ int main(int argc, char **argv) {
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     check_buying();
     check_extras();
+    check_armor_tier();
     check_using();
     check_gear();
     check_curse();

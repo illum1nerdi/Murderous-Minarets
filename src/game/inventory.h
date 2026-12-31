@@ -41,9 +41,13 @@ int worn_place(int item);
 typedef enum { GEAR_BETTER, GEAR_SAME, GEAR_WEAKER } Gear;
 Gear gear_compare(const struct Game *game, int item);
 
-/* How good a piece of gear is, from 1 to 3: merchants sell the first until three bells are
- * taken and the second after that, and the third only lies about in the world. 0 for all else. */
+/* How good a piece of gear is, from 1 to 3: in the original merchants sell the first until
+ * three bells are taken and the second after that. The third only lies about in the world. 0 for all else. */
 int gear_tier(int item);
+
+/* The tier of the helmets, shields and armor in every shop with the switch armortier: the second
+ * once he wears one of each, of any tier, and the first until then. */
+int armor_on_sale(const struct Game *game);
 
 /* Whether he wears or carries a helmet, a shield and an armor, of any tier. The cursed shield is none. */
 bool armor_complete(const struct Game *game);

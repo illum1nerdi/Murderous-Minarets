@@ -314,10 +314,29 @@ int shop_goods(const Game *g) {
     return g->room.id == ROOM_MAZE_SHOP && change_on(g, CHANGE_MORE_GOODS) ? SHOP_MOST : SHOP_GOODS;
 }
 
+int armor_on_sale(const Game *g) {
+    static const Worn part[] = { WORN_HELMET, WORN_SHIELD, WORN_ARMOR };
+    for (int i = 0; i < 3; i++)
+        if (!g->inv.worn[part[i]] || g->inv.worn[part[i]] == ITEM_CURSED_SHIELD) return 1;
+    return 2;
+}
+
+/* The cursed Shield is no armor: it stays where the original has it. */
+static bool is_armor(int item) {
+    const int place = worn_place(item);
+    return item != ITEM_CURSED_SHIELD && (place == WORN_HELMET || place == WORN_SHIELD || place == WORN_ARMOR);
+}
+
 ShopGood shop_offer(const Game *g, const Rom *rom, int place) {
     const int shop = shop_here(g), stage = shop_stage(bells_taken(g));
     ShopGood good = place < SHOP_GOODS ? shop_good(rom, shop, stage, place) : shop_extra(shop, stage, place - SHOP_GOODS);
-    const int price = change_on(g, CHANGE_ONE_PRICE) ? item_price(good.item) : 0;
+    bool ours = change_on(g, CHANGE_ONE_PRICE);
+    if (change_on(g, CHANGE_ARMOR_TIER) && is_armor(good.item)) {
+        const int item = good.item - gear_tier(good.item) + armor_on_sale(g); /* the tiers follow each other */
+        if (item != good.item) ours = true; /* the price was for the other one */
+        good.item = (uint8_t)item;
+    }
+    const int price = ours ? item_price(good.item) : 0;
     const bool risen = change_on(g, CHANGE_PRICES); /* he can hold more coins too */
     if (price) good.price = (uint16_t)(risen ? price : price / PRICE_RISE);
     else if (risen) good.price *= PRICE_RISE;
