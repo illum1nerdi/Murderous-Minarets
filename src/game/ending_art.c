@@ -687,6 +687,65 @@ static const char new_prologue[] =
     "\xBC" "\n"
     "\n\n\n\n\n\n\n\n\n";
 
+/* The story after the last fight, to go with it. Its last picture is as far down as the original's,
+ * so that it takes as long. */
+static const char new_story[] =
+    "\n"
+    "\xB4" "\n"
+    "\n"
+    "  THE LONG AND BITTER BATTLE\n"
+    "WAS OVER AT LAST.  GAZING\n"
+    "WEARILY AT THE RUINS OF\n"
+    "RUBAS'S CASTLE, PRINCE MYER\n"
+    "KNEW THAT HIS VICTORY HAD\n"
+    "BROUGHT THE KINGDOM THE PEACE\n"
+    "HE WAS PROMISED.\n"
+    "\n\n"
+    "\xC8" "\n"
+    "\n"
+    "  SUDDENLY, A FEELING OF\n"
+    "WONDER FILLED HIS HEART.  HE\n"
+    "LOOKED UP TO THE HEAVENS AND\n"
+    "HEARD A VOICE FROM FAR ABOVE,\n"
+    "THE SAME VOICE THAT HAD SPOKEN\n"
+    "TO HIM AT THE LAKE.\n"
+    "\n\n"
+    "\xF0" "\n"
+    "\n"
+    "  \"MY NAME IS KHAN.  PRINCE\n"
+    "MYER, YOU HAVE DONE A GREAT\n"
+    "DEED.  THE SEVEN BELLS ARE\n"
+    "BURNED, AND THE DEMON KING IS\n"
+    "DEFEATED.  THE AGES OF STONE\n"
+    "AND COPPER HAVE COME TO AN\n"
+    "END, AND PEACE WILL FLOURISH\n"
+    "IN YOUR KINGDOM.\"\n"
+    "\n\n"
+    "\xE8" "\n"
+    "\n"
+    "  THE PRINCE RETURNED AT ONCE\n"
+    "TO BRING THE KING NEWS OF HIS\n"
+    "VICTORY.\n"
+    "\n\n"
+    "\xE0" "\n"
+    "\n"
+    "  THE NEXT DAY HE TOOK THE\n"
+    "THRONE, AND THE PEOPLE HAILED\n"
+    "HIM AS THE KING OF LIGHT.  THE\n"
+    "KINGDOM LIVED IN PEACE AND\n"
+    "PROSPERITY FOR ABOUT A\n"
+    "THOUSAND YEARS, UNTIL THE IRON\n"
+    "AGE CAME, AND WITH IT THE\n"
+    "RETURN OF THE DEMON KING.\n"
+    "\n\n\n\n\n\n\n\n"
+    "\xBC" "\n"
+    "\n\n\n\n\n\n\n\n\n";
+
+/* What stands under the king and the prince, in rows like the USA release's. */
+static const struct { uint8_t col, row; const char *text; } new_caption[CAPTION_ROWS] = {
+    { 7, 23, "HE TOOK THE THRONE" }, { 14, 23, "AND" }, { 7, 23, "PEACE WOULD REIGN" }, { 7, 26, "FOR YEARS TO COME." },
+};
+
 /* The next letter of a text of ours, or else of the ROM's, as the ROM has them. */
 static int sign_at(const Rom *rom, const char *own, unsigned text) {
     if (!own) return rom_byte(rom, BANK_TEXT, text);
@@ -731,22 +790,29 @@ static void draw_caption(const Game *g, const Rom *rom, int number, Color out[VI
     /* Each begins with its place in the NES's video memory, a cell of 32 in a row. */
     static const uint8_t gray[SIGN] = { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10 };
     for (int i = number; i < (number == 2 ? CAPTION_ROWS : number + 1); i++) {
+        const uint8_t *colors = repainted(g) ? gold_letters : gray;
+        if (change_on(g, CHANGE_STORY_TEXT)) {
+            const char *text = new_caption[i].text;
+            for (int n = 0; text[n]; n++) render_sign(rom, sign_at(rom, text, (unsigned)n), (new_caption[i].col + n) * SIGN, new_caption[i].row * SIGN, colors, out);
+            continue;
+        }
         unsigned at = release_texts[rom->release].caption[i];
         if (!at) continue;
         const int cell = (rom_byte(rom, BANK_TEXT, at) << 8 | rom_byte(rom, BANK_TEXT, at + 1)) & 0x3FF;
         int left = cell % 32 * 8;
         for (at += 2; rom_byte(rom, BANK_TEXT, at) != NEW_ROW; at++, left += SIGN)
-            render_sign(rom, rom_byte(rom, BANK_TEXT, at), left, cell / 32 * 8, repainted(g) ? gold_letters : gray, out);
+            render_sign(rom, rom_byte(rom, BANK_TEXT, at), left, cell / 32 * 8, colors, out);
     }
 }
 
 static void draw_text(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     enum { STORY_TOP = 260, CREDITS_TOP_USA = 278, CREDITS_TOP_JAPAN = 282, LAST_CAPTION = 2 };
+    const bool ours = change_on(g, CHANGE_STORY_TEXT);
     const int credits_top = rom->release == ROM_JAPAN ? CREDITS_TOP_JAPAN : CREDITS_TOP_USA;
     switch (g->ending) {
     case ENDING_STORY:
         color_fill(out[0], BLACK, VIEW_H * VIEW_W);
-        draw_scroll(g, rom, NULL, release_texts[rom->release].story, false, repainted(g), STORY_TOP - risen(rom, g->ending_clock), out);
+        draw_scroll(g, rom, ours ? new_story : NULL, ours ? 0 : release_texts[rom->release].story, false, repainted(g), STORY_TOP - risen(rom, g->ending_clock), out);
         break;
     case ENDING_TALK:
         draw_caption(g, rom, g->ending_clock / CAPTION_LENGTH > LAST_CAPTION ? LAST_CAPTION : g->ending_clock / CAPTION_LENGTH, out);

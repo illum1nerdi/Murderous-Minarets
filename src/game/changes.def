@@ -86,7 +86,7 @@ CHANGE(CAMERA, "camera", RULES, "The camera moves sooner on the way down a tower
 CHANGE(LOOK_AHEAD, "lookahead", RULES, "The camera shows more of what lies ahead of him, and glides over when he turns around. Without it he pushes the camera along.")
 CHANGE(BAR_WALL, "barwall", RULES, "Walking enemies and swords stop at the status bar.")
 CHANGE(OPENING, "opening", RULES, "A new game begins with the story. Start or the confirm button skips it. In the original it only shows when the title is left alone.")
-CHANGE(STORY_TEXT, "storytext", RULES, "The story before the game in new words, after the Japanese manual's. The original's English is a rough translation.")
+CHANGE(STORY_TEXT, "storytext", RULES, "The story before the game in new words, after the Japanese manual's, and the ending's to match. The original's English is a rough translation.")
 CHANGE(HURRY, "hurry", RULES, "Holding the button that confirms hurries the ending's story and credits along.")
 CHANGE(HARD_TOWERS, "hardtowers", RULES, "In the towers the Short Sword does half its damage and the Normal Sword two thirds, against bosses too.")
 CHANGE(WEAKER, "weaker", RULES, "Dungeon enemies have at most so much health, more in each later dungeon. In 1 and 2 small ones die from two blows of the Short Sword or one of the Normal Sword, tall ones from five or three. What they leave is as good as before. From the next room on.")

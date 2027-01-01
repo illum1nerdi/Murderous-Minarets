@@ -176,7 +176,8 @@ and the picture comes back; any button cuts it short. A new game begins with the
 The story rises over the title's picture without its words, dimmed (`paint_story`). Its text is our own, `new_prologue`
 in `src/game/ending_art.c`, after the one in the Japanese manual, since the original's English is a rough translation. A line has room for 30 letters.
 When its number of lines changes, so must `rise_new` in `title.c`. The switches are `opening` and `storytext`; without the second
-the text is the ROM's.
+the text is the ROM's. The ending's story and the lines in the throne room (`new_story`, `new_caption`) go with it and have the same switch.
+In `new_story` the last picture must stay 1024 lines down, as in the original, or `STORY_LENGTH` no longer fits.
 
 `src/game/title.c` runs and draws it. The logo and the letters come from your
 ROM; the towers, the moon and the lake are our own, made by `tools/art/title.py`. With the
@@ -715,7 +716,7 @@ At the top of each of the seven towers a boss guards a bell. Beat it, take the b
 and step into the Holy Flame in the courtyard to burn it, which also heals you. A tower
 closes once you have its bell and the heart its boss left (switch `bosshearts`; `leave_heart` in `src/game/bells.c`). That heart raises your
 most health, and lies there until you take it, however often you leave or die. After the seventh burns, a gate opens in the first room,
-and behind it wait the last three bosses and the ending, with the original's story and
+and behind it wait the last three bosses and the ending, with our story (the original's with `storytext` off) and
 credits from the ROM. Hold A to hurry those along; at the end A starts a new game.
 A beaten boss stays away; in the original it comes back, and its bell counts again only in the Japanese release.
 

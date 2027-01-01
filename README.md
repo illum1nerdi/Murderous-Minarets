@@ -35,7 +35,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - Each dungeon's enemies can drop its Map and its Compass. The Map shows the rooms you haven't been to; the Compass marks shops, chests, items and the exit.
 
 **Playing**
-- A new game begins with the story, in better English than the original's, over the title's picture. Start, or the button that confirms, skips it. The original only tells it if you leave the title screen alone.
+- The story before and after the game is told in better English than the original's. A new game begins with it, over the title's picture. Start, or the button that confirms, skips it. The original only tells it if you leave the title screen alone.
 - You save from the pause screen, in one of three slots, instead of writing down a password. After dying you are back in the first room without the items in your hands, and with half your Ludder, the game's money, but never more than 200. You keep what you wear, your bells and your most health.
 - Each of the seven tower bosses leaves a heart that raises your most health. It waits, and the tower stays open, until you take it. These hearts and the hidden ones are gone for good once taken; in the original the hidden ones return when you die.
 - A hidden heart that raises your most health, or an item found in a tower or on a ledge, stops the action for a fanfare and a sign.
