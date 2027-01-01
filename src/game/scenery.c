@@ -23,6 +23,7 @@ typedef struct {
     uint8_t plain[2][2]; /* from and to which tile a wall is bare */
     int8_t use[DOTS / 64]; /* the palette a tile must take, or ANY */
     uint8_t colors[4][4];
+    int angel_x, angel_y; /* where the statue of the Holy Flame is, or ANY */
 } Canvas;
 
 #define AT(plane, x, y) c->plane[(y) * c->w + (x)]
@@ -522,6 +523,8 @@ enum { ANGEL_LEFT = 56, ANGEL_ABOVE = 72 };
 
 /* The marble, and the fire and the gold: each has whole 8x8 tiles of its own. */
 static void paint_holy_flame(Canvas *c, int x0, int y0) {
+    c->angel_x = x0;
+    c->angel_y = y0;
     const Picture *layers[2] = { &angel_art, &holy_fire_art[c->frame] };
     for (int i = 0; i < 2; i++) {
         const int palette = i ? FIRE : MASONRY;
@@ -1029,6 +1032,10 @@ static void paint_rich(const Canvas *c, const Style *style, int screens, bool ag
     static Color whole[DOTS];
     const RichRoom room = { .w = c->w, .h = c->h, .look = look_of(style), .kind = c->kind, .palette = c->palette, .art = c->art, .dims = c->dims, .matter = c->matter, .colors = c->colors, .fires = &walls_lit };
     rich_room(&room, again, whole);
+    for (int i = 0; i < RICH_ANGEL_W * RICH_ANGEL_H && c->angel_x != ANY; i++) { /* the statue has a picture of its own */
+        const int x = c->angel_x + i % RICH_ANGEL_W, y = c->angel_y + i / RICH_ANGEL_W;
+        if (rich_angel_art[i] && x >= 0 && y >= 0 && x < c->w && y < c->h) whole[y * c->w + x] = rich_angel_art[i];
+    }
     for (int s = 0; s < screens; s++)
         for (int y = 0; y < SCREEN_H; y++) memcpy(out[s][y], whole + (screen_top(c, s) + y) * c->w + screen_left(c, s), sizeof out[s][y]);
 }
@@ -1060,6 +1067,7 @@ const SceneryScreen *scenery_screen(const Room *room, int screen, uint8_t clock,
         choose_colors(&canvas, style);
         read_room(&canvas, style);
         walls_lit.count = 0;
+        canvas.angel_x = canvas.angel_y = ANY;
         style->paint(&canvas);
         choose_palettes(&canvas, kept->picture[frame]); /* also says which tiles are grass */
         if (rich) paint_rich(&canvas, style, screens, kept->done[0] || kept->done[1] || kept->done[2] || kept->done[3], kept->picture[frame]);

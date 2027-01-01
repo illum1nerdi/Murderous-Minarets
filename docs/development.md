@@ -337,6 +337,9 @@ swords, Double Shot and Parallel Shot are drawings of our own, from `tools/art/m
 The rest is made by `tools/art/sprites.py`. The rooms keep the shapes they have in your ROM, and
 `src/game/scenery.c` lays new stonework, firelight and furniture over them, drawn by
 `tools/art/scenery.py`; `build/scenery_check` checks that they keep to the NES's colors.
+The statue behind the Holy Flame is modeled and lit by `tools/art/guardian.py`, with its head and
+hair drawn there by hand. It makes two pictures, one in the NES's shades and one for the 16-bit
+graphics, and `scenery.py` writes both.
 `build/art_check` with the ROM's path plays the same game both
 ways to check that only the picture differs.
 

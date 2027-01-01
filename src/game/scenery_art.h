@@ -70,3 +70,7 @@ extern const Picture cushion_art;
 extern const Picture table_art;
 extern const Picture bottle_art;
 extern const Picture orb_art;
+
+/* The statue again for the 16-bit graphics, as Colors; 0 is clear. */
+enum { RICH_ANGEL_W = 160, RICH_ANGEL_H = 72 };
+extern const uint16_t rich_angel_art[RICH_ANGEL_H * RICH_ANGEL_W];
