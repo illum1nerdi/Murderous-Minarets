@@ -4,6 +4,7 @@
  *
  * usage: play_check ROM [FOLDER], where pictures go as raw NES color numbers */
 #include "game/bells.h"
+#include "game/depth.h"
 #include "game/ending.h"
 #include "game/game.h"
 #include "game/links.h"
@@ -113,7 +114,7 @@ static bool beat_boss(void) {
         if (e->slain || g.bell_scene != BELL_NONE || g.ending || g.room.id != room || g.leaving != LEAVE_NO) return true;
         if (e->built && !e->hidden) {
             e->hp = 0; /* one blow is enough */
-            g.sword = (Sword){ .active = true, .x = e->view_x, .y = e->view_y };
+            g.sword = (Sword){ .active = true, .x = e->view_x, .y = (uint8_t)(depth_foot(&g, e) - 16) }; /* at its feet */
         }
         step(0);
     }

@@ -32,6 +32,7 @@ static void enter(int dungeon, int cell, bool weaker) {
 static int blows(int sword, int *drop) {
     static const uint8_t swords[3] = { ITEM_SHORT_SWORD, ITEM_NORMAL_SWORD, ITEM_DRAGON_SLAYER };
     g.inv.worn[WORN_SWORD] = swords[sword];
+    change_set(&g, CHANGE_DEPTH, false); /* every part can be struck wherever it is */
     Enemy *e = &g.enemy[0];
     int count = 0;
     while (!e->slain && count < 100) {

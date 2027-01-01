@@ -36,6 +36,7 @@ static int blows(int slot, int sword) {
     Enemy *e = &g.enemy[slot];
     int count = 0;
     g.inv.worn[WORN_SWORD] = (uint8_t)(ITEM_SHORT_SWORD + sword);
+    change_set(&g, CHANGE_DEPTH, false); /* every part can be struck wherever it is */
     while (!e->slain && count < LONGEST) {
         for (int i = 0; i < ENEMY_MAX; i++) g.enemy[i].hidden = i != slot;
         e->view_x = e->view_y = 0x80;

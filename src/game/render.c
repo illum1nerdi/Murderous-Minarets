@@ -3,6 +3,7 @@
 #include "art.h"
 #include "bells.h"
 #include "chests.h"
+#include "depth.h"
 #include "ending.h"
 #include "ending_art.h"
 #include "finds.h"
@@ -118,7 +119,102 @@ void render_prince(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
 
 static bool behind_chest(const Game *g) { return chest_here(g) && chest_hides_prince(g); }
 
-/* All but the prince when he stands in front, and what he holds up. */
+static void draw_enemy(const Game *g, const Rom *rom, const Enemy *e, Color out[VIEW_H][VIEW_W]) {
+    if (e->slain && e->drop >= FIRST_DEAR_COIN) {
+        art_coin(g, e->drop, e->view_x, e->view_y, out);
+        return;
+    }
+    if (g->new_art && change_on(g, CHANGE_ENEMIES) && art_enemy(g, rom, e, out)) return;
+    const int hearts = e->slain ? drop_hearts(e->drop) : 0;
+    for (int k = 0; k < hearts; k++)
+        draw_sprite(g, rom, e->frame, 0, e->view_x + heart_places[hearts - 1][k].x, e->view_y + heart_places[hearts - 1][k].y, out);
+    if (!hearts) draw_sprite(g, rom, e->frame, e->stun, e->view_x, e->view_y, out);
+}
+
+static void draw_coin(const Game *g, const Rom *rom, const Coin *c, Color out[VIEW_H][VIEW_W]) {
+    if (!g->new_art && c->value < FIRST_DEAR_COIN) render_sprite(g, rom, c->value == coin_value[0] ? 0x89 : 0x88, c->x, c->y, out);
+    else art_coin(g, c->value, c->x, c->y, out);
+}
+
+static void draw_sword(const Game *g, const Rom *rom, const Sword *s, Color out[VIEW_H][VIEW_W]) {
+    const bool mace = s == &g->mace || (s == &g->sword && mace_is_sword(g));
+    const unsigned at = mace ? MACE_FRAMES + (g->clock >> 4 & 3u) : (unsigned)SWORD_FRAMES + s->dir;
+    const int frame = rom_byte(rom, 0, at);
+    if (!g->new_art) sprite_16x16(&g->room, rom, frame, 0, s->x, s->y, out);
+    else if (mace) art_mace(g, rom, s, frame, out);
+    else art_sword(g, rom, s, frame, out);
+}
+
+/* All that can be in front of something else, each with the line of the view it stands on. */
+typedef struct { enum { THING_ENEMY, THING_COIN, THING_SWORD } what; int index, foot; } Thing;
+enum { THINGS_MOST = ENEMY_MAX + SHOWER_MOST + 3, THING_SIZE = 16 };
+
+/* The hindmost first. Of two on the same line the later one is in front. */
+static void add_thing(Thing *list, int *count, Thing thing) {
+    int at = (*count)++;
+    for (; at > 0 && list[at - 1].foot > thing.foot; at--) list[at] = list[at - 1];
+    list[at] = thing;
+}
+
+static const Sword *sword_number(const Game *g, int i) { return i == 0 ? &g->second : i == 1 ? &g->sword : &g->mace; }
+
+/* Without depth they all have the same line: the original's order, which is by their slots. */
+static int list_things(const Game *g, bool no_enemies, Thing list[THINGS_MOST]) {
+    const bool depth = change_on(g, CHANGE_DEPTH);
+    int count = 0;
+    for (int i = ENEMY_MAX - 1; i >= 0 && !no_enemies; i--) {
+        const Enemy *e = &g->enemy[i];
+        if (!e->built || e->hidden || drop_blinks(g, e)) continue;
+        const bool flame = g->room.id == 0 && i >= HEART_SLOT; /* part of the courtyard, as is a bell that burns in it */
+        add_thing(list, &count, (Thing){ THING_ENEMY, i, depth && !flame ? depth_foot(g, e) : 0 });
+    }
+    for (int i = 0; i < SHOWER_MOST; i++)
+        if (g->coin[i].value) add_thing(list, &count, (Thing){ THING_COIN, i, depth ? g->coin[i].y + THING_SIZE : 0 });
+    for (int i = 0; i < 3; i++) {
+        const Sword *s = sword_number(g, i);
+        const bool mace = i == 2 || (i == 1 && mace_is_sword(g));
+        if (s->active) add_thing(list, &count, (Thing){ THING_SWORD, i, depth ? s->y + THING_SIZE + (mace ? MACE_HEIGHT : 0) : 0 });
+    }
+    return count;
+}
+
+/* Those behind the prince, or those in front of him. False if there are none. */
+static bool render_things(const Game *g, const Rom *rom, bool no_enemies, bool front, Color out[VIEW_H][VIEW_W]) {
+    Thing list[THINGS_MOST];
+    const int count = list_things(g, no_enemies, list);
+    bool any = false;
+    for (int i = 0; i < count; i++) {
+        if ((list[i].foot > g->y + THING_SIZE) != front) continue;
+        any = true;
+        if (!out) continue;
+        if (list[i].what == THING_ENEMY) draw_enemy(g, rom, &g->enemy[list[i].index], out);
+        else if (list[i].what == THING_COIN) draw_coin(g, rom, &g->coin[list[i].index], out);
+        else draw_sword(g, rom, sword_number(g, list[i].index), out);
+    }
+    return any;
+}
+
+static bool render_front(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) { return render_things(g, rom, ending_fills_view(g), true, out); }
+
+/* On the floor under what is in the air over it. On the NES each takes two sprites. */
+static void render_shadows(const Game *g, Color out[VIEW_H][VIEW_W]) {
+    enum { ROWS = 4, TOP = 12, BLACK = 0x0F };
+    static const uint8_t half[ROWS] = { 4, 6, 6, 4 };
+    for (int i = 0; i < ENEMY_MAX && change_on(g, CHANGE_DEPTH); i++) {
+        const Enemy *e = &g->enemy[i];
+        if (!depth_has_shadow(g, e)) continue;
+        const int middle = e->view_x + THING_SIZE / 2, top = depth_foot(g, e) - THING_SIZE + TOP;
+        if (art_rich(g)) {
+            rich_shadow(middle, top + ROWS / 2, out);
+            continue;
+        }
+        for (int y = 0; y < ROWS; y++)
+            for (int x = middle - half[y]; x < middle + half[y]; x++)
+                if (x >= 0 && x < VIEW_W && top + y < VIEW_H) out[top + y][x] = BLACK;
+    }
+}
+
+/* All but the prince when he stands in front, what is in front of him, and what he holds up. */
 static void render_behind(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     const Room *room = &g->room;
     const SceneryScreen *new_room[ROOM_SCREENS] = { 0 };
@@ -140,44 +236,14 @@ static void render_behind(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_
     }
     render_entrances(g, out);
     render_shop_door(g, out);
+    render_shadows(g, out);
     if (behind_chest(g)) render_prince(g, rom, out);
     render_chest(g, rom, out);
     render_find(g, out);
     render_ending_text(g, rom, out);
-    const bool drawn = render_ending_figures(g, rom, out);
-    for (int i = ENEMY_MAX - 1; i >= 0 && !drawn; i--) {
-        const Enemy *e = &g->enemy[i];
-        if (!e->built || e->hidden || drop_blinks(g, e)) continue;
-        if (e->slain && e->drop >= FIRST_DEAR_COIN) {
-            art_coin(g, e->drop, e->view_x, e->view_y, out);
-            continue;
-        }
-        if (g->new_art && change_on(g, CHANGE_ENEMIES) && art_enemy(g, rom, e, out)) continue;
-        const int hearts = e->slain ? drop_hearts(e->drop) : 0;
-        for (int k = 0; k < hearts; k++)
-            draw_sprite(g, rom, e->frame, 0, e->view_x + heart_places[hearts - 1][k].x, e->view_y + heart_places[hearts - 1][k].y, out);
-        if (!hearts) draw_sprite(g, rom, e->frame, e->stun, e->view_x, e->view_y, out);
-    }
-    for (int i = 0; i < SHOWER_MOST; i++) {
-        const Coin *c = &g->coin[i];
-        if (!c->value) continue;
-        if (!g->new_art && c->value < FIRST_DEAR_COIN) render_sprite(g, rom, c->value == coin_value[0] ? 0x89 : 0x88, c->x, c->y, out);
-        else art_coin(g, c->value, c->x, c->y, out);
-    }
+    render_things(g, rom, render_ending_figures(g, rom, out), false, out);
     render_burning(g, rom, out);
     draw_fires(g, rom, out);
-    if (g->new_art) {
-        if (g->second.active) art_sword(g, rom, &g->second, rom_byte(rom, 0, SWORD_FRAMES + g->second.dir), out);
-        if (g->sword.active && !mace_is_sword(g)) art_sword(g, rom, &g->sword, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), out);
-    } else if (g->second.active) sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->second.dir), 0, g->second.x, g->second.y, out);
-    if (g->sword.active && !g->new_art && !mace_is_sword(g))
-        sprite_16x16(room, rom, rom_byte(rom, 0, SWORD_FRAMES + g->sword.dir), 0, g->sword.x, g->sword.y, out);
-    const Sword *mace = mace_is_sword(g) ? &g->sword : &g->mace;
-    if (mace->active) {
-        const int frame = rom_byte(rom, 0, MACE_FRAMES + (g->clock >> 4 & 3u));
-        if (g->new_art) art_mace(g, rom, mace, frame, out);
-        else sprite_16x16(room, rom, frame, 0, mace->x, mace->y, out);
-    }
 }
 
 static void render_fade(const Game *g, Color *dot, int count) {
@@ -187,6 +253,7 @@ static void render_fade(const Game *g, Color *dot, int count) {
 void render_game(const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     render_behind(g, rom, out);
     if (!behind_chest(g)) render_prince(g, rom, out);
+    render_front(g, rom, out);
     render_held_up(g, rom, out);
     render_found(g, rom, out);
     render_fade(g, out[0], VIEW_H * VIEW_W);
@@ -232,7 +299,17 @@ void render_wide(const Game *g, const Rom *rom, WidePicture *out) {
         wide_put(out, x, view);
     }
     wide_take(out, -left, view);
-    render_prince(g, rom, view);
+    if (!behind_chest(g)) render_prince(g, rom, view);
+    wide_put(out, -left, view);
+    for (int x = 0; x < out->w && render_front(g, rom, NULL); x += VIEW_W) {
+        piece = *g;
+        look_right(&piece, left + x);
+        const int there = out->w - x < VIEW_W ? out->w - x : VIEW_W;
+        for (int y = 0; y < VIEW_H; y++) memcpy(view[y], out->dot[y] + x, (size_t)there * sizeof(Color));
+        render_front(&piece, rom, view);
+        wide_put(out, x, view);
+    }
+    wide_take(out, -left, view);
     render_held_up(g, rom, view);
     wide_put(out, -left, view);
     wide_take(out, middle, view);

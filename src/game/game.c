@@ -424,7 +424,7 @@ static void whirl(Game *g, Sword *mace) {
     Inventory *inv = &g->inv;
     inv->mace_x = (int8_t)(inv->mace_x - (inv->mace_y >> 1));
     inv->mace_y = (int8_t)(inv->mace_y + (inv->mace_x >> 1));
-    const unsigned y = (uint8_t)(g->y - 8) + (unsigned)(uint8_t)inv->mace_y;
+    const unsigned y = (uint8_t)(g->y - MACE_HEIGHT) + (unsigned)(uint8_t)inv->mace_y;
     mace->y = (uint8_t)y;
     const int x = g->x + inv->mace_x + (y > 0xFF); /* a pixel off below him, as in the original */
     mace->x = (int16_t)(sight_extra(g) ? x : (uint8_t)x);

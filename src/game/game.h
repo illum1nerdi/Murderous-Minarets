@@ -40,6 +40,9 @@ enum { SHIELD_CURSED = 4, SHIELD_RINGS = 8 };
 
 enum { FADE_STEPS = 5 };
 
+/* The mace circles him this far above where he stands. */
+enum { MACE_HEIGHT = 8 };
+
 /* A hit throws him back for so many steps, in the original and here, where that is half as
  * far; and here nothing hurts him for a second and a half from the hit. */
 enum { HURT_LENGTH = 0x20, HURT_LENGTH_HALF = 0x11, HIT_SAFE = 90 };

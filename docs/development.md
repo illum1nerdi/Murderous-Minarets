@@ -479,6 +479,44 @@ path plays both versions side by side to check that every exit still leads the s
 Under a wide picture it stands in the middle, just as in the original's shape, with black beside it (`render_status_wide`).
 With its switch off, his health stands at the top as in the original, dot for dot.
 
+## Depth
+
+Everything stands on a line of the floor (switch `depth`, `src/game/depth.c`). He is hit, and his sword hits, only where
+footprints meet, and whoever stands lower on the screen is drawn in front. A footprint is the lowest sprite
+of a creature, and touches another within the same 8 dots as in the original, where his own has always been his lower half. So small
+enemies reach as far as they did, while the upper half of a tall one no longer hits him behind it.
+
+The original has no heights, so each kind is sorted by how it moves (`depth_height`):
+
+| What | Where it counts as being |
+|---|---|
+| Bouncing ball (kind 00) | On the spot it bounces on, up to 44 dots below its picture, with a shadow there |
+| Ball chain (1C) | At its foot. The ball that swings around it is 32 dots up, with a shadow that goes around the foot |
+| Head on a neck (28) | At its body's foot |
+| Two halves (0C, 24, 26, 27, 47 to 4A, 51), four parts (0D, 2B, 4E, 4F) | At the lowest row |
+| Gate posts (29, 2A) | At both halves, as there is no way around behind them |
+| Bosses in one piece (31, 33, 35, 37, 38, 43, 44, 54) | At the two lowest rows, drawn by the lowest |
+| Snakes, and what circles a boss | Each part at its own picture |
+| Fliers (01 to 04, 08 to 0A, 0E, 10, 12, 14, 15, 1F, 20, 22, 23, 2F, 42, 4C, 52), climbers on walls (0F, 2E), shots | Where they are drawn: they really cross the screen, and nothing tells a height |
+| All others walk | Where they are drawn |
+
+- What is more than 24 dots up (`DEPTH_HEAD`) passes over his head, and more than 16 (`DEPTH_SWORD`) over his sword. So the swinging ball of the chain never hits him, and its foot does.
+- The Magic Mace circles 8 dots above the floor he stands on.
+- In some dungeon rooms a ball lies one step inside the northern door. It starts at the top of its bounce, so he can walk in under it.
+- What a ball leaves that was struck in the air falls to the floor.
+
+`build/depth_check` with the ROM's path tests all this, and walks him from the north into every room with a ball in the middle:
+without `depth` it hits him in most, with it in none.
+
+**For the NES:** the touch test is the original's with one addition and two comparisons more for each enemy. The heights and the rows
+beneath each part fit in a small table by kind. For the drawing, sort the creatures by their foot, 20 at the
+most (few change places from one picture to the next, so an insertion sort that keeps the last order is cheap), and write
+them to the sprite list from the front to the back, since the console draws earlier ones on top. The limits:
+
+- A line shows 8 sprites of 8x16, the first in the list. Dots that are hidden behind others count too: he is two wide, a tall enemy two, a boss six. So behind a boss with two shots on the same line he loses a part of himself, as the last in the list.
+- The usual cure, another order in each picture, puts the wrong one in front for a moment. Do it only for lines that have more than 8.
+- Each shadow takes two sprites more, on the crowded lines at the feet. They come last in the list, and can blink.
+
 ## The ball chain
 
 The chain of balls that rises from a dungeon's floor lies right by the doorways, and in the

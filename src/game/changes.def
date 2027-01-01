@@ -74,6 +74,7 @@ CHANGE(HOLD_UP, "holdup", RULES, "He holds up a treasure he finds, with its name
 CHANGE(FANFARE, "fanfare", RULES, "When a hidden heart raises his most health, or he finds a treasure (with holdup), all waits while the tune of a new game plays and a sign says what he got.")
 CHANGE(RAISED_SHIELD, "raisedshield", RULES, "Holding the shield button raises his shield. It stops shots from the front, softens other hits there, and slows him.")
 CHANGE(KNOCKBACK, "knockback", RULES, "A hit throws him back half as far as in the original.")
+CHANGE(DEPTH, "depth", RULES, "Everything has a place on the floor. He can walk behind a tall enemy, which then hides him, and only what stands where he does hits him or is hit. Balls that bounce have a shadow. In the original the upper half of an enemy hits him too, and he is always in front.")
 CHANGE(HOLE_STOP, "holestop", RULES, "A hit throws him no farther than the edge of a dungeon entrance, so only walking in takes him there. In the original it can knock him in.")
 CHANGE(SAFE_TIME, "safetime", RULES, "Nothing can hurt him for a second and a half after a hit, and he blinks. In the original he can be hit again as soon as he stops flying back.")
 CHANGE(FALL, "fall", RULES, "Falling off a broken edge costs 15 health, and he is back where he last stood safely. It still kills him if he has no more than that. The original's always kills.")

@@ -1,5 +1,6 @@
 #include "bells.h"
 #include "coins.h"
+#include "depth.h"
 #include "finds.h"
 #include "game.h"
 #include "shield.h"
@@ -96,6 +97,13 @@ static uint8_t maze_health(const Game *g, const Rom *rom, int kind) {
     return (uint8_t)health;
 }
 
+/* How far off the floor a ball is that starts partway through its bounce. */
+static uint8_t bounce_height(const Rom *rom, uint8_t timer) {
+    int height = 0;
+    for (int i = 0; i < timer && i < WAVE_LENGTH; i++) height -= 2 * (int8_t)table(rom, WAVE, i);
+    return (uint8_t)(height > 0 ? height : 0);
+}
+
 static void enter_maze_enemy(Game *g, const Rom *rom, int i, int type, int kind, Spot at) {
     g->enemy[i] = (Enemy){ .type = (uint8_t)type, .built = is_built(kind), .x = at.x, .y = at.y, .view_x = at.x, .view_y = at.y,
                            .damage = rom_byte(rom, BANK_KINDS, KIND_DAMAGE + (unsigned)kind),
@@ -115,6 +123,18 @@ static bool worm_lies(const Game *g, const Enemy *e) {
     return worm->stage != WORM_SWINGING && worm[WORM_LENGTH - 1].y == WORM_LOWEST;
 }
 
+/* In some cells a ball lies a step inside the door from the north, where he can't but walk into it. It
+ * starts at the top of its bounce, so that he can pass under it or see it come down. */
+static void start_high(const Game *g, const Rom *rom, Enemy *e) {
+    enum { CLOSE = 24, TOP_OF_WAVE = 0x18 };
+    const int dx = e->x - g->x, dy = e->y - g->y;
+    if (dx <= -CLOSE || dx >= CLOSE || dy <= -CLOSE || dy >= CLOSE) return;
+    e->timer = TOP_OF_WAVE;
+    e->height = bounce_height(rom, e->timer);
+    e->y -= e->height;
+    e->view_y = e->y;
+}
+
 static void enter_maze(Game *g, const Rom *rom) {
     MazeEnemies all = maze_enemies(rom, g->map.maze, g->map.cell);
     if (change_on(g, CHANGE_CHEST_PEACE) && map_chest_room(&g->map, g->map.cell)) all.count = all.helpers = 0; /* their colors stay: the room uses them */
@@ -127,6 +147,8 @@ static void enter_maze(Game *g, const Rom *rom) {
             g->enemy[at].twin = (int8_t)i;
         }
     }
+    if (all.type == 0x00 && change_on(g, CHANGE_DEPTH))
+        for (int i = 0; i < all.count; i++) start_high(g, rom, &g->enemy[i]);
     if (all.count && all.type == KIND_WORM && worm_waits(g)) {
         g->enemy[0].heading = g->x;
         g->enemy[0].timer = g->y;
@@ -192,6 +214,7 @@ void enemies_enter(Game *g, const Rom *rom) {
         e->built = is_built(type);
         e->damage = rom_byte(rom, BANK_KINDS, KIND_DAMAGE + type);
         e->hp = rom_byte(rom, BANK_KINDS, KIND_HP + type);
+        if (type == 0x00) e->height = bounce_height(rom, e->timer);
         if (type == 0x0A && g->room.id >= 0x39) e->damage += LAST_TOWER_DAMAGE;
         if (i == 0 && (g->room.id == GUARDED_ROOM || is_bell_room(g->room.id))) { /* tougher with every bell taken */
             if (!is_boss(type)) e->damage = rom_byte(rom, BANK_KINDS, GUARD_DAMAGE + bells);
@@ -236,6 +259,25 @@ static bool beside(const Game *g, int a, int b) {
     if (!sight_extra(g)) return near((uint8_t)a, (uint8_t)b);
     return a >= b - HIT_SIZE / 2 && a < b + HIT_SIZE / 2;
 }
+
+/* Where on the floor it is, which for nearly all is where it is drawn. */
+static uint8_t floor_y(const Game *g, const Enemy *e) {
+    return (uint8_t)(e->view_y + (change_on(g, CHANGE_DEPTH) ? depth_height(g, e) : 0));
+}
+
+static bool touches_prince(const Game *g, const Enemy *e) {
+    if (!near(floor_y(g, e), g->y) || !beside(g, e->view_x, g->x)) return false;
+    return !change_on(g, CHANGE_DEPTH) || (depth_solid(g, e) && depth_height(g, e) <= DEPTH_HEAD);
+}
+
+/* A sword flies over the floor at the height of his hand. The mace circles him higher up. */
+static bool touches_sword(const Game *g, const Enemy *e, int x, uint8_t y, bool mace) {
+    if (!beside(g, e->view_x, x)) return false;
+    if (!change_on(g, CHANGE_DEPTH)) return near(e->view_y, y);
+    return near(floor_y(g, e), (uint8_t)(y + (mace ? MACE_HEIGHT : 0))) && depth_solid(g, e) && depth_height(g, e) <= DEPTH_SWORD;
+}
+
+static bool is_mace(const Game *g, const Sword *sword) { return sword == &g->mace || (sword == &g->sword && mace_is_sword(g)); }
 
 static void remove(Enemy *e) {
     e->gone = true;
@@ -307,7 +349,7 @@ static void hurt(Game *g, const Enemy *by) {
         damage = weak ? 0 : (uint8_t)(damage - NECKLACE);
     }
     damage = !weak && damage >= defense_now(g) ? (uint8_t)(damage - defense_now(g)) : (g->clock & 3) + 1;
-    if (shield_faces(g, by->view_x, by->view_y)) damage = shield_softens(g, damage);
+    if (shield_faces(g, by->view_x, floor_y(g, by))) damage = shield_softens(g, damage);
     g->hp = (uint16_t)(g->hp > damage ? g->hp - damage : 0);
 }
 
@@ -317,7 +359,7 @@ void enemies_touch(Game *g) {
     if (g->hit_safe) g->hit_safe--;
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];
-        if (!e->built || e->hidden || !near(e->view_y, g->y) || !beside(g, e->view_x, g->x) || g->hurt) continue;
+        if (!e->built || e->hidden || !touches_prince(g, e) || g->hurt) continue;
         if (e->type == KIND_TOWERTOP || (worm_waits(g) && worm_lies(g, e) && !e->drop)) continue;
         if (e->type == KIND_HEART) take_heart(g, e);
         else if (e->type == KIND_TREASURE) treasure_take(g, e);
@@ -381,11 +423,12 @@ static bool can_strike(const Enemy *e) {
 static void sword_strikes_wrong(Game *g, Sword *sword, uint8_t strength) {
     const int x = sword->x;
     const uint8_t y = sword->y;
+    const bool mace = is_mace(g, sword);
     enum { TALL_END = 5 }; /* the lower halves come first */
     const int which = sword == &g->second;
     for (int turn = 0, place = 0; turn < STRIKABLE && place < ENEMY_MAX; turn++, place++) {
         Enemy *at = &g->enemy[place], *e = &g->enemy[turn];
-        if (!can_strike(e) || !near(at->view_y, y) || !beside(g, at->view_x, x)) continue;
+        if (!can_strike(e) || !touches_sword(g, at, x, y, mace)) continue;
         *sword = (Sword){ 0 };
         if (place == turn || e->body >= 0) {
             strike(g, turn, strength);
@@ -409,11 +452,12 @@ static void sword_strikes(Game *g, Sword *sword, uint8_t strength) {
     }
     const int x = sword->x;
     const uint8_t y = sword->y;
+    const bool mace = is_mace(g, sword);
     int struck_body = -1;
     bool struck[ENEMY_MAX] = { false };
     for (int i = 0; i < STRIKABLE; i++) {
         const Enemy *e = &g->enemy[i];
-        if (!can_strike(e) || !near(e->view_y, y) || !beside(g, e->view_x, x)) continue;
+        if (!can_strike(e) || !touches_sword(g, e, x, y, mace)) continue;
         *sword = (Sword){ 0 };
         if (e->body >= 0 && e->body == struck_body && !is_boss_room(g->room.id)) continue; /* a boss takes one for each part */
         if (change_on(g, CHANGE_TALL) && e->twin >= 0 && struck[e->twin]) continue;
@@ -507,9 +551,11 @@ static Move toward_y(const Game *g, const Enemy *e) { return prince_is_below(g, 
 static void move_bobber(Game *g, const Rom *rom, Enemy *e) {
     if ((g->clock & 3) == 0) e->timer++;
     if (e->timer == WAVE_LENGTH) e->timer = 0;
+    if (e->timer == 0) e->height = 0; /* a hit can break a bounce off a dot too soon */
     if ((g->clock & 1) == 0) {
         const int8_t dy = (int8_t)table(rom, WAVE, e->timer);
         fly(e, dy < 0 ? GO_UP : GO_DOWN, dy < 0 ? -dy : dy);
+        e->height = (uint8_t)(e->height > dy ? e->height - dy : 0);
     }
     e->frame = table(rom, 0xA99E, slow(g));
 }
@@ -1189,6 +1235,11 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
             remove(e);
             coins_from_boss(g);
             return;
+        }
+        if (change_on(g, CHANGE_DEPTH) && depth_height(g, e)) { /* what it leaves falls to the floor */
+            fly(e, GO_DOWN, depth_height(g, e));
+            e->height = 0;
+            place(g, e);
         }
         /* A large creature counts once, by its first part. In the original every part may leave something. */
         const int part = (int)(e - g->enemy);

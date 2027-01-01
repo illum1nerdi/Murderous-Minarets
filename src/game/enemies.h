@@ -42,6 +42,7 @@ typedef struct {
     uint8_t timer, heading;  /* each kind uses these its own way */
     uint8_t stage;           /* so does the worm this, */
     int8_t swing_x, swing_y; /* and these for its head */
+    uint8_t height;          /* how far a ball has bounced off the floor; see depth.h */
     uint8_t hp, damage;
     uint8_t worn;            /* sixths that blows have taken off the last of hp */
     bool slain, gone;        /* gone follows slain once the remains are over */

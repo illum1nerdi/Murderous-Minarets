@@ -27,7 +27,7 @@ else()
 endif()
 
 # The game rules: plain C with no platform code.
-add_library(game STATIC src/game/changes.c src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/camera.c src/game/enemies.c src/game/bosses.c src/game/bells.c src/game/coins.c src/game/chests.c src/game/ending.c src/game/ending_art.c src/game/render.c)
+add_library(game STATIC src/game/changes.c src/game/rom.c src/game/room.c src/game/links.c src/game/game.c src/game/camera.c src/game/enemies.c src/game/depth.c src/game/bosses.c src/game/bells.c src/game/coins.c src/game/chests.c src/game/ending.c src/game/ending_art.c src/game/render.c)
 target_include_directories(game PUBLIC src)
 target_sources(game PRIVATE src/game/map.c src/game/minimap.c src/game/world.c src/game/ways.c src/game/names.c src/game/buttons.c src/game/maze.c src/game/shopdoors.c src/game/items.c src/game/item_art.c src/game/inventory.c src/game/shield.c src/game/treasures.c src/game/menu.c src/game/menu_ledger.c src/game/menu_art.c src/game/merchant.c src/game/merchant_art.c src/game/menu_draw.c src/game/options.c src/game/controls.c src/game/bindmenu.c src/game/pause.c)
 target_sources(game PRIVATE src/game/worldmap.c src/game/areamap.c src/game/worldmap_art.c)
@@ -132,6 +132,10 @@ target_link_libraries(shield_check PRIVATE game)
 # How far a hit throws him, and how long he is safe after it.
 add_executable(hit_check tests/hit_check.c)
 target_link_libraries(hit_check PRIVATE game)
+
+# Where enemies stand on the floor: who hits whom, and who is drawn in front.
+add_executable(depth_check tests/depth_check.c)
+target_link_libraries(depth_check PRIVATE game)
 
 # Falls off the deadly edges.
 add_executable(fall_check tests/fall_check.c)
