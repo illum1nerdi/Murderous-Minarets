@@ -22,6 +22,7 @@ enum {
     REMAINS = 0x9F67, DROP_ROLL = 0x9FA2, DROP_VALUE = 0x9FB2, DROP_FRAME = 0x9FB6, DROP_COUNT = 4
 };
 
+enum { ASLEEP_LENGTH = 30, HOLD_FIRE = 30 }; /* steps: half a second asleep, and as long again before the first shot */
 enum { GUARDED_ROOM = 0x0E }; /* its first enemy is tougher with every bell taken */
 enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, REMAINS_END_LONG = REMAINS_FADE + DROP_STEPS, HIT_SIZE = 16 };
 enum { HEART_FRAME = 0xCE, HEART_HP = 10, HP_LIMIT = 299 };
@@ -135,6 +136,46 @@ static void start_high(const Game *g, const Rom *rom, Enemy *e) {
     e->view_y = e->y;
 }
 
+/* Whether something there has all of its feet on open floor: not in a wall, a doorway or a ring. */
+static bool on_floor(const Game *g, int x, int y) {
+    for (int corner = 0; corner < 4; corner++) {
+        const Cell cell = game_cell(g, x + (corner >= 2 ? 12 : 4), y + 8 + (corner & 1) * 8);
+        if (cell.row >= SCREEN_ROWS || g->room.terrain[g->room.tile[cell.row][cell.col]] != TERRAIN_FLOOR) return false;
+    }
+    return true;
+}
+
+static bool is_taken(const Game *g, int count, int self, int x, int y) {
+    for (int i = 0; i < count; i++) {
+        const int dx = g->enemy[i].x - x, dy = g->enemy[i].y - y;
+        if (i != self && dx > -HIT_SIZE && dx < HIT_SIZE && dy > -HIT_SIZE && dy < HIT_SIZE) return true;
+    }
+    return false;
+}
+
+/* The original has the same places for them whichever door he comes in by. Here those too near to him
+ * move straight to the side, away from him, to the first free spot that is far enough off. From a side door he
+ * walks toward them, so there it is farther, and always into the room. */
+static void clear_arrival(Game *g, int count) {
+    enum { LEFT_DOOR = 0x40, RIGHT_DOOR = 0xB0, AHEAD = 0x50, BESIDE = 0x30, HEIGHT = 0x30, STEP = 8, LEFTMOST = 0x28, RIGHTMOST = 0xC8 };
+    const bool from_left = g->x < LEFT_DOOR, from_right = g->x >= RIGHT_DOOR;
+    const int apart = from_left || from_right ? AHEAD : BESIDE;
+    for (int i = 0; i < count; i++) {
+        Enemy *e = &g->enemy[i];
+        const int dy = e->y - g->y;
+        const bool right = from_left || (!from_right && e->x >= g->x);
+        if (dy <= -HEIGHT || dy >= HEIGHT || (right ? e->x - g->x : g->x - e->x) >= apart) continue;
+        int x = right ? g->x + apart : g->x - apart;
+        while (x >= LEFTMOST && x <= RIGHTMOST && (!on_floor(g, x, e->y) || is_taken(g, count, i, x, e->y))) x += right ? STEP : -STEP;
+        if (x < LEFTMOST || x > RIGHTMOST) continue;
+        e->x = (uint8_t)x;
+        e->view_x = (int16_t)x;
+        if (e->twin < 0) continue;
+        g->enemy[e->twin].x = e->x;
+        g->enemy[e->twin].view_x = e->view_x;
+    }
+}
+
 static void enter_maze(Game *g, const Rom *rom) {
     MazeEnemies all = maze_enemies(rom, g->map.maze, g->map.cell);
     if (change_on(g, CHANGE_CHEST_PEACE) && map_chest_room(&g->map, g->map.cell)) all.count = all.helpers = 0; /* their colors stay: the room uses them */
@@ -147,6 +188,8 @@ static void enter_maze(Game *g, const Rom *rom) {
             g->enemy[at].twin = (int8_t)i;
         }
     }
+    if (all.type != KIND_WORM && change_on(g, CHANGE_CLEAR_DOORS)) clear_arrival(g, all.count); /* the worm has a way of its own, see worm_waits */
+    if (change_on(g, CHANGE_ASLEEP)) g->asleep = HOLD_FIRE + ASLEEP_LENGTH + 1;
     if (all.type == 0x00 && change_on(g, CHANGE_DEPTH))
         for (int i = 0; i < all.count; i++) start_high(g, rom, &g->enemy[i]);
     if (all.count && all.type == KIND_WORM && worm_waits(g)) {
@@ -164,6 +207,7 @@ static bool is_boss_room(int room) { return is_bell_room(room) || (room >= ROOM_
 void enemies_enter(Game *g, const Rom *rom) {
     g->shot.straight = false;
     g->shot.lobbed = 0;
+    g->asleep = 0;
     for (int i = 0; i < ENEMY_MAX; i++) g->enemy[i] = empty_slot(i);
     if (g->room.id == ROOM_MAZE) {
         enter_maze(g, rom);
@@ -353,6 +397,8 @@ static void hurt(Game *g, const Enemy *by) {
     g->hp = (uint16_t)(g->hp > damage ? g->hp - damage : 0);
 }
 
+bool enemies_asleep(const Game *g) { return g->asleep > HOLD_FIRE; }
+
 void enemies_touch(Game *g) {
     g->hands_full = false;
     if (g->hurt && ++g->hurt >= hurt_length(g)) g->hurt = 0; /* past it if the switch was flipped meanwhile */
@@ -366,7 +412,7 @@ void enemies_touch(Game *g) {
         else if (e->type == KIND_BELL) take_bell(g, e);
         else if (e->drop) pick_up(g, e);
         else if (is_shot(e) && shield_faces(g, e->view_x, e->view_y)) stop_shot(g, e);
-        else hurt(g, e);
+        else if (!enemies_asleep(g)) hurt(g, e);
     }
 }
 
@@ -790,7 +836,7 @@ static void move_darter(Game *g, const Rom *rom, Enemy *e, int speed) {
 static void throw_shot(Game *g, const Rom *rom, const Enemy *e, int way, bool lob) {
     Shot *s = &g->shot;
     Enemy *flying = &g->enemy[SHOT_SLOT];
-    if (s->straight || s->lobbed || (g->roll & 0x1E)) return;
+    if (g->asleep || s->straight || s->lobbed || (g->roll & 0x1E)) return;
     flying->screen = e->screen;
     flying->x = e->x;
     flying->above = e->above;
@@ -1134,6 +1180,9 @@ static void move(Game *g, const Rom *rom, Enemy *e) {
 
 void enemies_move(Game *g, const Rom *rom) {
     move_shot(g, rom);
+    const bool still = enemies_asleep(g) && g->asleep <= HOLD_FIRE + ASLEEP_LENGTH; /* the first step, unseen, gives them their pictures */
+    if (g->asleep) g->asleep--;
+    if (still) return;
     if (g->inv.spell[SPELL_FREEZE]) return;
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];

@@ -53,6 +53,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - Every enemy you kill drops a coin or hearts, where you can reach it. The more health it had, the better the drop: coins of 1 to 50, and one, two or three hearts that heal 10, 20 or 30. A drop stays for 10 seconds and blinks before it goes.
 - You can carry 999 instead of 250, and shops charge more for most things. An item costs the same in every shop, and stays at that price however many bells you have. Beaten bosses burst into coins, and dungeon dead ends hold chests, with no enemies around them. Most chests hold coins, and one in three something that merchants sell. Dungeons 1 to 5 have the simpler gear and Dungeons 6 to 10 the better, once you have a helmet, a shield and armor, but the best is never in a chest.
 - The Blue Scroll takes you to a dungeon chest you haven't opened yet, or out of the dungeon if none is left.
+- Monsters in a dungeon room keep clear of the door you come in by, and take half a second to wake.
 - All ten dungeons are open from the start. In the original two of their entrances lead only to a shop until you have burned all seven bells. Those two merchants now have their own doors in the castle, under a SHOP board.
 - The first seven dungeons are smaller, and every room of all ten can be reached. The original has 256 rooms in each, some of them walled off.
 - Every glowing ring in a dungeon leads to a shop or out. The original has many that lead nowhere.

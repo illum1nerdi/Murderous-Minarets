@@ -518,6 +518,23 @@ them to the sprite list from the front to the back, since the console draws earl
 - The usual cure, another order in each picture, puts the wrong one in front for a moment. Do it only for lines that have more than 8.
 - Each shadow takes two sprites more, on the crowded lines at the feet. They come last in the list, and can blink.
 
+## Coming into a dungeon room
+
+The original has 16 layouts for the enemies of all ten dungeons. Each is a list of fixed spots, the cell's numbers pick
+one, and neither the dungeon nor the door he comes in by changes it. So some stand right at a door. Two things keep him from being hit
+as he comes in, by a door, a fall, a shop's way back or a scroll, every time he comes in:
+
+- `cleardoors` (`clear_arrival` in `src/game/enemies.c`): an enemy that would start near him moves straight to the side, to the first free
+  floor that is far enough off. From a side door he walks toward them, so that is 80 dots into the room, and otherwise 48 to the side it was on.
+  The others, and those high up on the walls, keep their spots.
+- `asleep`: for half a second they keep still and can't hurt him, though he can strike them. They throw nothing for a full second.
+
+The ball chain stays in the middle, as it has its own rule below. `build/arrival_check` with the ROM's path brings him into every room through every door, standing still and walking on,
+with and without each switch. With both nothing hits him in the first three quarters of a second; without them
+something does in 15 of 100 arrivals. A number of steps after the path tries a longer time.
+
+**For the NES:** one pass over at most eight enemies as the room is built, with the floor test that walking enemies use, and one counter.
+
 ## The ball chain
 
 The chain of balls that rises from a dungeon's floor lies right by the doorways, and in the

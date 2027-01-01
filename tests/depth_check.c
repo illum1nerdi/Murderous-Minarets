@@ -151,6 +151,8 @@ static void from_the_north(bool depth, int *hit, int *walks) {
                 game_start(&g, &rom);
                 change_defaults(&g);
                 change_set(&g, CHANGE_DEPTH, depth);
+                change_set(&g, CHANGE_CLEAR_DOORS, false); /* which would put the ball elsewhere, */
+                change_set(&g, CHANGE_ASLEEP, false);      /* or keep it from hitting him */
                 game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)d, .cell = maze_neighbor((uint8_t)cell, SIDE_UP), .x = X, .y = 0xA0, .face_out = true });
                 for (int i = 0; i < 300 && g.map.cell != cell; i++) {
                     enemies_clear(&g);

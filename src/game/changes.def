@@ -75,6 +75,8 @@ CHANGE(FANFARE, "fanfare", RULES, "When a hidden heart raises his most health, o
 CHANGE(RAISED_SHIELD, "raisedshield", RULES, "Holding the shield button raises his shield. It stops shots from the front, softens other hits there, and slows him.")
 CHANGE(KNOCKBACK, "knockback", RULES, "A hit throws him back half as far as in the original.")
 CHANGE(DEPTH, "depth", RULES, "Everything has a place on the floor. He can walk behind a tall enemy, which then hides him, and only what stands where he does hits him or is hit. Balls that bounce have a shadow. In the original the upper half of an enemy hits him too, and he is always in front.")
+CHANGE(CLEAR_DOORS, "cleardoors", RULES, "In a dungeon room no monster starts close to where he comes in. Those that would stand farther off. In the original they have the same places whichever door he takes.")
+CHANGE(ASLEEP, "asleep", RULES, "The monsters of a dungeon room keep still for half a second when he comes in, and can't hurt him until they wake. They throw nothing for a second.")
 CHANGE(HOLE_STOP, "holestop", RULES, "A hit throws him no farther than the edge of a dungeon entrance, so only walking in takes him there. In the original it can knock him in.")
 CHANGE(SAFE_TIME, "safetime", RULES, "Nothing can hurt him for a second and a half after a hit, and he blinks. In the original he can be hit again as soon as he stops flying back.")
 CHANGE(FALL, "fall", RULES, "Falling off a broken edge costs 15 health, and he is back where he last stood safely. It still kills him if he has no more than that. The original's always kills.")

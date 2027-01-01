@@ -68,6 +68,9 @@ void enemies_clear(struct Game *game);
 void enemies_touch(struct Game *game);
 void enemies_struck(struct Game *game, const Rom *rom);
 
+/* Whether the monsters of a dungeon room still sleep, having just been come in on. They keep still and can't hurt him. */
+bool enemies_asleep(const struct Game *game);
+
 /* What it left is about to vanish, and not to be drawn at this moment. */
 bool drop_blinks(const struct Game *game, const Enemy *enemy);
 

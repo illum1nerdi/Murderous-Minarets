@@ -103,6 +103,7 @@ typedef struct Game {
     uint8_t buttons, hurt_buttons;
 
     Enemy enemy[ENEMY_MAX];
+    uint8_t asleep; /* counts down from when he comes into a dungeon room: its monsters sleep, then wake, and at 0 may throw things. See enemies_asleep */
     Shot shot;
     Coin coin[SHOWER_MOST];
     uint8_t chest_smoke; /* counts up while a broken chest goes up in smoke */

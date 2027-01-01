@@ -137,6 +137,10 @@ target_link_libraries(hit_check PRIVATE game)
 add_executable(depth_check tests/depth_check.c)
 target_link_libraries(depth_check PRIVATE game)
 
+# Coming into a dungeon room: no monster may hit him at once.
+add_executable(arrival_check tests/arrival_check.c)
+target_link_libraries(arrival_check PRIVATE game)
+
 # Falls off the deadly edges.
 add_executable(fall_check tests/fall_check.c)
 target_link_libraries(fall_check PRIVATE game)
