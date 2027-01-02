@@ -70,6 +70,7 @@ static void step(uint8_t buttons) {
     for (int i = 0; i < ENEMY_MAX; i++) if (g.enemy[i].type != KIND_HEART) g.enemy[i].built = false;
     const int before = g.hp_max;
     game_step(&g, &rom, buttons);
+    if (moved && g.room.id == ROOM_MAZE) check(dungeon_done(&g, g.map.dungeon) == (g.hearts_taken != 0), "done once he has its heart", g.map.dungeon + 1);
     if (g.hp_max == before) return;
     check(g.hp_max == before + 10 && g.hearts_taken, "ten more", g.room.id);
     taken |= g.hearts_taken;

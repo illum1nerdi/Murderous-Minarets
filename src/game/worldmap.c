@@ -161,6 +161,7 @@ static bool is_shop(const Game *g, int dungeon) {
 
 static bool patch_shown(const Game *g, int part) {
     if (part == WORLDMAP_OPEN_GATE) return g->map.gate_open;
+    if (part >= WORLDMAP_DONE) return change_on(g, CHANGE_DONE_MARKS) && patch_shown(g, part - WORLDMAP_DONE) && dungeon_done(g, part - WORLDMAP_DONE);
     if (part >= WORLDMAP_SHOP) return found(g, part - WORLDMAP_SHOP) && is_shop(g, part - WORLDMAP_SHOP);
     return found(g, part) && !is_shop(g, part);
 }

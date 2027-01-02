@@ -38,6 +38,7 @@ CHANGE(MAP_ITEMS, "mapitems", MAPS, "Dungeon enemies can drop that dungeon's Map
 CHANGE(FIRE_MAGIC, "firemagic", MAPS, "Fire Magic shows the dungeon's exit on the maps. In the original, fires burn in the rooms in line with it.")
 CHANGE(ORANGE_CRYSTAL, "orangecrystal", MAPS, "The Orange Crystal points out the shortest way to the dungeon's exit on the minimap. In the original, floors near the exit change color.")
 CHANGE(SHOP_ICONS, "shopicons", MAPS, "A shop with a door in the castle is a house on the maps once he has been there. So is an entrance that leads only to a shop, in place of a dungeon.")
+CHANGE(DONE_MARKS, "donemarks", MAPS, "The world map has a checkmark at each dungeon where he has been in the room with the way out and has taken the heart there.")
 CHANGE(HOLES, "holes", MAPS, "A black hole on the floor marks a dungeon entrance.")
 CHANGE(ALL_HOLES, "allholes", MAPS, "The holes are there from the start, so he goes into a dungeon only if he wants to. Without it each shows once he has fallen in. The maps mark an entrance only then, either way. Needs holes.")
 

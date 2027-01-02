@@ -22,6 +22,9 @@ enum { LATE_HEART_ROOM = 0x2E };
  * of its old room, so that one he took there, as an older save may say, is not in its new place again. */
 int heart_bit(const struct Game *game);
 
+/* Whether he has been in this dungeon's last cell and has its heart. Without hearts there, the cell is enough. */
+bool dungeon_done(const struct Game *game, int dungeon);
+
 /* Lays the heart in a dungeon's last cell or on the castle's eighth floor, if he is there and it was not taken. */
 void enemies_place_heart(struct Game *game, const Rom *rom);
 

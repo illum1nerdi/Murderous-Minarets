@@ -57,9 +57,17 @@ static bool is_twin(int type) {
     return type == 0x0C || type == 0x24 || type == 0x26 || type == 0x27 || (type >= 0x47 && type <= 0x4A) || type == 0x51;
 }
 
+static const uint8_t DUNGEON_HEARTS[DUNGEON_COUNT] = { 0x2A, 0x08, 0x02, 0x03, 0x04, 0x0B, 0x0C, 0x06, 0x0D, 0x07 };
+
 int heart_bit(const Game *g) {
-    static const uint8_t dungeons[DUNGEON_COUNT] = { 0x2A, 0x08, 0x02, 0x03, 0x04, 0x0B, 0x0C, 0x06, 0x0D, 0x07 };
-    return g->room.id == ROOM_MAZE ? dungeons[g->map.dungeon] : g->room.id == LATE_HEART_ROOM ? 0x2D : g->room.id;
+    return g->room.id == ROOM_MAZE ? DUNGEON_HEARTS[g->map.dungeon] : g->room.id == LATE_HEART_ROOM ? 0x2D : g->room.id;
+}
+
+bool dungeon_done(const Game *g, int dungeon) {
+    const Maze maze = { .plan = change_on(g, CHANGE_NEW_DUNGEONS) ? (uint8_t)(dungeon + 1) : 0 }; /* its exit goes by the plan alone */
+    const uint8_t out = maze_out(maze);
+    if (!(g->map.maze_visited[dungeon][out / 8] >> out % 8 & 1)) return false;
+    return !change_on(g, CHANGE_MOVED_HEARTS) || g->hearts_taken >> DUNGEON_HEARTS[dungeon] & 1;
 }
 
 void enemies_place_heart(Game *g, const Rom *rom) {

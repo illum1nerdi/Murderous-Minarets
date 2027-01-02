@@ -404,6 +404,9 @@ white passage in the courtyard's wall shows where the castle comes out. Each dun
 joined by an orange line to the place that drops you in. The passage between the first and fifth towers runs
 behind the others; the towers' small side rooms and the hidden doubles are not drawn. The flashing helmet is where you
 are, and the name at the top says the same. In the final tower, it is in the middle of the moon.
+A white check beside a dungeon's number means that you have been in the room with its exit and have its heart (switch `donemarks`,
+`dungeon_done` in `src/game/enemies.c`). The save had both already, so it shows for older saves too. A heart taken at its old place,
+before it moved, counts. With `movedhearts` off no heart lies there, and the exit alone counts.
 Dungeons are drawn once you have fallen into them. In the original the entrances of Dungeons 3 and 8 lead only
 to a shop until all seven bells are burned. Here they always lead to the dungeon (switch `alldungeons`). With
 that off they are drawn as the shop's house with a red roof until then, here and on the minimap (switch `shopicons`);

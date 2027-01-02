@@ -347,6 +347,19 @@ CAVE = [
 ]
 
 
+# In the cave's right end, beside the number, once he has done the dungeon.
+CHECK = [
+    ".......",
+    "......3",
+    ".....33",
+    "3...33.",
+    "33.33..",
+    ".333...",
+    "..3....",
+    ".......",
+]
+
+
 def letter_at(x, y, ch, color):
     for j, row in enumerate(glyph(ch)):
         for i, c in enumerate(row):
@@ -393,6 +406,10 @@ def dungeon(number, shop=False):
     for i, ch in enumerate(text):
         letter_at((col + 1 + i) * 8, (row + 1) * 8, ch, 2)
     ladders()
+
+
+def check_mark(number):
+    stamp((CAVES[number] + len(str(number + 1)) + 1) * 8, (CAVE_ROWS[number] + 1) * 8, CHECK)
 
 
 # ---- the panel with the name of the place, which does not scroll ----
@@ -550,6 +567,17 @@ def main():
             assert cell not in taken, "patches %d and %d share a tile" % (taken[cell] + 1, d + 1)
             taken[cell] = d
         patches[d] = [(cell, bank.number(tiles[cell])) for cell in changed]
+    done = []  # laid over the dungeon's own tiles
+    for d in range(gate):
+        for y in range(H):
+            px[y][:] = clean[y]
+        dungeon(d)
+        before = tiles_of()
+        check_mark(d)
+        after = tiles_of()
+        done += [(gate + 1 + gate + d, cell, bank.number(after[cell])) for cell in range(len(after)) if before[cell] != after[cell]]
+    assert len(done) == gate
+    patches.update({part: [(cell, tile)] for part, cell, tile in done})
     print(len(bank.tiles), "tiles")
     if len(sys.argv) > 1:
         for cell, d in taken.items():

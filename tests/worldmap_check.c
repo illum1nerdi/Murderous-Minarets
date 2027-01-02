@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* Whether this part of the drawing reaches into the screen around this place. */
 static bool patched(int part, WorldmapSpot at) {
@@ -110,6 +111,44 @@ int main(int argc, char **argv) {
             if ((red > 0) != shop) bad++, printf("dungeon %d: %d red dots on the minimap in state %d\n", i + 1, red, state);
         }
     }
+    int checks = 0;
+    for (int i = 0; i < DUNGEON_COUNT; i++) { /* a checkmark once he has been in its last cell and has its heart */
+        static const uint8_t hearts[DUNGEON_COUNT] = { 0x2A, 0x08, 0x02, 0x03, 0x04, 0x0B, 0x0C, 0x06, 0x0D, 0x07 };
+        static Game g;
+        static Color view[2][VIEW_H][VIEW_W];
+        enum { NEITHER, EXIT, HEART, BOTH, OTHERS, OFF, NOT_MOVED, SHOP, ORIGINAL_EXIT, CASES };
+        for (int now = 0; now < CASES; now++) {
+            const uint8_t out = maze_out((Maze){ .plan = now == ORIGINAL_EXIT ? 0 : (uint8_t)(i + 1) });
+            g = (Game){ .room.id = 0x26, .y = 0x80 };
+            map_visit(&g.map, 0x26, 0);
+            g.map.entrances = 0x3FF;
+            change_set(&g, CHANGE_ALL_DUNGEONS, now != SHOP);
+            change_set(&g, CHANGE_DONE_MARKS, now != OFF);
+            change_set(&g, CHANGE_MOVED_HEARTS, now != NOT_MOVED);
+            change_set(&g, CHANGE_NEW_DUNGEONS, now != ORIGINAL_EXIT);
+            WorldmapView at = { .scroll = worldmap_cave[i].y - 120 };
+            if (at.scroll < 0) at.scroll = 0;
+            render_worldmap(&g, &at, view[0]);
+            for (int d = 0; d < DUNGEON_COUNT && now == OTHERS; d++)
+                if (d != i) memset(g.map.maze_visited[d], 0xFF, MAZE_CELLS / 8), g.hearts_taken |= (uint64_t)1 << hearts[d];
+            if (now != NEITHER && now != HEART && now != OTHERS) g.map.maze_visited[i][out / 8] |= (uint8_t)(1 << out % 8);
+            if (now != NEITHER && now != EXIT && now != OTHERS && now != NOT_MOVED) g.hearts_taken = (uint64_t)1 << hearts[i];
+            render_worldmap(&g, &at, view[1]);
+            const int top = worldmap_cave[i].y - 4 - at.scroll + TABS_H + WORLDMAP_PANEL_ROWS * 8, left = worldmap_cave[i].x + 4 * (i == 9 ? 2 : 1);
+            int white = 0, elsewhere = 0;
+            for (int y = 0; y < VIEW_H; y++)
+                for (int x = 0; x < VIEW_W; x++) {
+                    if (view[0][y][x] == view[1][y][x]) continue;
+                    if (y >= top && y < top + 8 && x >= left && x < left + 8) white += view[1][y][x] == 0x30;
+                    else elsewhere++;
+                }
+            const Way *way = dungeon_entrance(i);
+            const bool want = now == BOTH || now == NOT_MOVED || now == ORIGINAL_EXIT || (now == SHOP && way->room != 0x29 && way->room != 0x2E);
+            if ((white > 8) != want || (now != OTHERS && elsewhere)) bad++, printf("dungeon %d: %d white dots and %d others in case %d\n", i + 1, white, elsewhere, now);
+            checks += now == BOTH && white > 8;
+        }
+    }
+    if (checks != DUNGEON_COUNT) bad++, printf("%d checkmarks\n", checks);
     if (shops != 2) bad++, printf("%d shops, not 2\n", shops);
     for (int i = 0; i < world_way_count; i++) { /* a ladder must start where the map says the room is */
         const Way *way = &world_ways[i];
