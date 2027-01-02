@@ -31,7 +31,8 @@ static void side_line(Pen pen, int x, int y, int side, int from, int length, int
     }
 }
 
-/* A house with a red roof, a dot, and an arrow up. */
+/* A house with a red roof, a dot, an arrow up, and a check where the dot was. Dot and check
+ * have the window's own white, so the NES needs no more sprites for them. */
 static void draw_mark(Pen pen, int x, int y, MapMark mark) {
     switch (mark) {
     case MARK_SHOP:
@@ -44,6 +45,12 @@ static void draw_mark(Pen pen, int x, int y, MapMark mark) {
     case MARK_EXIT:
         box(pen, x + 3, y + 2, 2, 4, GREEN);
         box(pen, x + 2, y + 3, 4, 1, GREEN);
+        return;
+    case MARK_TAKEN:
+        box(pen, x + 2, y + 3, 1, 2, WHITE);
+        box(pen, x + 3, y + 4, 1, 2, WHITE);
+        box(pen, x + 4, y + 3, 1, 2, WHITE);
+        box(pen, x + 5, y + 2, 1, 2, WHITE);
         return;
     default: return;
     }
@@ -67,7 +74,11 @@ static void draw_square(Pen pen, const Game *g, MapPlace at, int x, int y, bool 
     const bool doubled = room != square.room;
     const int entrance = map_entrance(&g->map, square);
     const bool shop = change_on(g, CHANGE_SHOP_ICONS) && (map_shop_door(&g->map, square) || (entrance >= 0 && map_only_shop(&g->map, entrance)));
-    const MapMark mark = here ? MARK_NONE : shop ? MARK_SHOP : map_mark(&g->map, square);
+    MapMark mark = shop ? MARK_SHOP : map_mark(&g->map, square);
+    /* In a dungeon his own square changes between him and its mark. */
+    enum { TURN = 64, HIM = 40 };
+    if (here && square.room == ROOM_MAZE && g->map.seen_marks && mark != MARK_NONE && g->clock % TURN >= HIM) here = false;
+    if (here) mark = MARK_NONE;
     const MapSeen seen = map_seen(&g->map, room, square.screen);
     if (seen != SEEN_VISITED) {
         if (seen == SEEN_ON_MAP) draw_unexplored(pen, g, at, x, y);

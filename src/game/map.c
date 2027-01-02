@@ -130,9 +130,12 @@ bool map_chest(const Map *map, int cell) {
 
 MapMark map_mark(const Map *map, MapSquare square) {
     if (square.room != ROOM_MAZE) return MARK_NONE;
-    if (!dungeon_bit(map->compasses, map)) return square.screen == maze_out(map->maze) && map_exit_shown(map) ? MARK_EXIT : MARK_NONE;
+    const bool compass = dungeon_bit(map->compasses, map);
+    if (!compass && square.screen == maze_out(map->maze)) return map_exit_shown(map) ? MARK_EXIT : MARK_NONE;
+    if (!compass && !(map->seen_marks && map_visited(map, ROOM_MAZE, square.screen))) return MARK_NONE;
     if (!can_reach(map, square.screen)) return MARK_NONE;
     if (map_find(map, square.screen) != FIND_NONE || map_chest(map, square.screen)) return MARK_ITEM;
+    if (map->seen_marks && map_chest_room(map, square.screen)) return MARK_TAKEN;
     switch (maze_cell(map->maze, (uint8_t)square.screen).ring) {
     case RING_SHOP: return MARK_SHOP;
     case RING_OUT: return MARK_EXIT;

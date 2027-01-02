@@ -33,7 +33,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - A minimap fills in as you explore, and full-screen maps show the area you are in and the whole palace. There a checkmark beside a dungeon's number means you have reached its exit and taken its heart.
 - On a handheld with two screens, such as the AYN Thor, the second one shows the map of where you are, and the minimap goes away.
 - Every dungeon entrance is a black hole you can see from the start, so you only go in if you want to. In the original they are hidden and you fall in. The maps mark an entrance once you have been in.
-- Each dungeon's enemies can drop its Map and its Compass. The Map shows the rooms you haven't been to; the Compass marks shops, chests, items and the exit.
+- Each dungeon's enemies can drop its Map and its Compass. The Map shows the rooms you haven't been to; the Compass marks shops, chests, items and the exit. Without the Compass, shops and chests are marked once you have been in their room. A chest you have opened gets a checkmark.
 
 **Playing**
 - The story before and after the game is told in better English than the original's. A new game begins with it, over the title's picture. Start, or the button that confirms, skips it. The original only tells it if you leave the title screen alone.

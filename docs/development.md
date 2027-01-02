@@ -451,6 +451,14 @@ shops (red houses), items, chests and the exit (a green arrow), visited or not. 
 the minimap and on the dungeon's full-screen map. Without the Map, the Compass's marks stand
 alone on the black.
 
+Without the Compass, a shop or a treasure is marked once he has been in its room, and stays. A chest
+he has broken has a check in its place, with the Compass or without (switch `seenmarks`, `map_mark` in
+`src/game/map.c`). The save had the rooms he has been in and the broken chests already, so older saves show
+them too. On the minimap his own square changes between him and the mark of the room he is in. In
+sprites of 8x16, the minimap's window takes 12, 6 on a line, and his marker one. Treasures and checks are in the
+window's own white and cost none; each shop in view costs one more. The most in any dungeon is 16, and 10 on a line,
+which `build/finds_check` counts; the Map's grey and the green of the exit and its arrow come on top.
+
 Fire Magic, used in a dungeon, puts its exit on both maps, with or without the Map and the
 Compass. A golden ring glows around it until he leaves the dungeon, and the exit stays on
 that dungeon's maps after. In the original, fires burn in the rooms in line with the exit

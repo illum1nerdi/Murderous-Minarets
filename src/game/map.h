@@ -45,6 +45,7 @@ typedef struct {
     bool shop_doors; /* the merchants of those two have doors of their own; see shopdoors.h */
     bool shops_first; /* two dungeon entrances lead to a shop until all bells are burned, as in the original */
     bool no_finds, no_chests, no_fire; /* the Maps and Compasses, the chests, or what the Fire Magic shows, are switched off: see changes.def */
+    bool seen_marks; /* shops and treasures are marked where he has been, and broken chests too */
 } Map;
 
 typedef struct {
@@ -90,8 +91,9 @@ typedef enum {
 } MapSeen;
 MapSeen map_seen(const Map *map, int room, int screen);
 
-/* What this dungeon's Compass marks on a square, visited or not; the Fire Magic marks the exit too. */
-typedef enum { MARK_NONE, MARK_SHOP, MARK_ITEM, MARK_EXIT } MapMark;
+/* What the maps mark on a square of a dungeon: everything with its Compass; without it, shops
+ * and treasures where he has been, and the exit once the Fire Magic has shown it. */
+typedef enum { MARK_NONE, MARK_SHOP, MARK_ITEM, MARK_EXIT, MARK_TAKEN /* a chest he has broken */ } MapMark;
 MapMark map_mark(const Map *map, MapSquare square);
 
 /* Whether the Fire Magic has shown the way out of the dungeon he is in. */

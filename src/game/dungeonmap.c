@@ -13,7 +13,7 @@ enum { SIZE = 12, LEFT = 8, TOP = 40, MAP_SIZE = SIZE * MAZE_SIZE, DOOR = 4, SHO
 enum { TITLE_Y = 24, PANEL_X = DUNGEONMAP_PANEL_X, ITEMS_Y = 44, KEY_Y = 76, KEY_STEP = 16 };
 enum { BLACK = 0x0F, GREY = 0x00, BLUE = 0x1C, WHITE = 0x30, GREEN = 0x2A };
 
-enum { MARK_YOU = MARK_EXIT + 1, MARK_HOLE };
+enum { MARK_YOU = MARK_TAKEN + 1, MARK_HOLE };
 
 static const struct {
     const char *name;
@@ -26,6 +26,8 @@ static const struct {
         "........", ".111111.", "13333331", "12222221", "11133111", "12233221", "12222221", "11111111" } },
     [MARK_EXIT] = { "EXIT", { 0, 0x0F, 0x2A, 0x30 }, {
         "...11...", "..1221..", ".122221.", "12222221", "11122111", "..1221..", "..1221..", "..1111.." } },
+    [MARK_TAKEN] = { "DONE", { 0, 0x0F, 0x27, 0x30 }, { /* the chest under a check */
+        "......13", ".1111133", "12221331", "13113311", "13333121", "11331221", "12112221", "11111111" } },
     [MARK_YOU] = { "YOU", { 0, 0x0F, 0x27, 0x30 }, {
         "11111111", "12222221", "12222221", "12222221", "12222221", "12222221", "12222221", "11111111" } },
     [MARK_HOLE] = { "HOLE", { 0, 0x0F, 0x0F, 0x0F }, {
@@ -102,6 +104,8 @@ void render_dungeonmap(const Game *g, unsigned clock, Color out[VIEW_H][VIEW_W])
     while (name[length]) length++;
     worldmap_text(name, LEFT + (MAP_SIZE / 8 - length) / 2 * 8, TITLE_Y, out);
 
+    const bool compass = map->compasses >> map->dungeon & 1;
+    bool listed[MARK_TAKEN + 1] = { [MARK_SHOP] = compass, [MARK_ITEM] = compass, [MARK_EXIT] = compass || map_exit_shown(map) };
     for (int i = 0; i < MAZE_CELLS; i++) {
         if (!maze_has(map->maze, (uint8_t)i)) continue;
         int x, y;
@@ -111,13 +115,14 @@ void render_dungeonmap(const Game *g, unsigned clock, Color out[VIEW_H][VIEW_W])
             const MazeCell cell = maze_cell(map->maze, (uint8_t)i);
             draw_cell(&cell, seen == SEEN_VISITED, x, y, out);
         }
+        const MapMark mark = map_mark(map, (MapSquare){ ROOM_MAZE, i });
+        listed[mark] = true;
         if (i == map->cell) {
             if (clock % (SHOWN + HIDDEN) < SHOWN) {
                 draw_mark(MARK_YOU, x + 2, y + 2, out);
                 continue;
             }
         }
-        const MapMark mark = map_mark(map, (MapSquare){ ROOM_MAZE, i });
         if (mark != MARK_NONE) draw_mark(mark, x + 2, y + 2, out);
     }
 
@@ -128,12 +133,9 @@ void render_dungeonmap(const Game *g, unsigned clock, Color out[VIEW_H][VIEW_W])
 
     if (map->dungeon_maps >> map->dungeon & 1) draw_find(FIND_MAP, art_rich(g), PANEL_X, ITEMS_Y, out);
     draw_key(MARK_YOU, 0, out);
-    if (map->compasses >> map->dungeon & 1) {
-        draw_find(FIND_COMPASS, art_rich(g), PANEL_X + 20, ITEMS_Y, out);
-        for (int mark = MARK_SHOP; mark <= MARK_EXIT; mark++) draw_key(mark, mark, out);
-    } else if (map_exit_shown(map)) {
-        draw_key(MARK_EXIT, 1, out);
-    }
+    if (compass) draw_find(FIND_COMPASS, art_rich(g), PANEL_X + 20, ITEMS_Y, out);
+    for (int mark = MARK_SHOP, line = 1; mark <= MARK_TAKEN; mark++)
+        if (listed[mark]) draw_key(mark, line++, out);
 }
 
 void draw_dungeon_way(const Game *g, unsigned clock, Color out[VIEW_H][VIEW_W]) {

@@ -72,6 +72,7 @@ static int count_tiles(void) {
     int count = 0;
     plain = game;
     plain.map.compasses = 0;
+    change_set(&plain, CHANGE_SEEN_MARKS, false);
     render_dungeonmap(&plain, 30, view); /* while his own marker is hidden */
     for (int at = 0; at < 24 * 24; at++) {
         uint8_t tile[64];
@@ -81,6 +82,92 @@ static int count_tiles(void) {
         if (same == count) memcpy(tiles[count++], tile, 64);
     }
     return count;
+}
+
+/* He has one of them already, or not. */
+static void own(int d, int item, bool has) {
+    uint16_t *owned = item == FIND_MAP ? &game.map.dungeon_maps : &game.map.compasses;
+    *owned = (uint16_t)(has ? *owned | 1u << d : *owned & ~(1u << d));
+}
+
+static MapMark mark_at(int cell) { return map_mark(&game.map, (MapSquare){ ROOM_MAZE, cell }); }
+
+static void enter(int d, int cell);
+
+/* The corner of the screen with the minimap at this moment. */
+static void minimap_at(unsigned clock, Color out[VIEW_H][VIEW_W]) {
+    game.clock = clock;
+    render_minimap(&game, out);
+}
+
+/* Without the Compass a shop or a chest is marked once he has been there, and a broken
+ * chest has its check with the Compass and without. */
+static void check_seen_marks(void) {
+    static Color one[VIEW_H][VIEW_W], two[VIEW_H][VIEW_W];
+    for (int d = 0; d < DUNGEON_COUNT; d++) {
+        game_start(&game, &rom);
+        game_step(&game, &rom, 0);
+        Dungeon dungeon;
+        dungeon_load(&dungeon, &rom, d, true);
+        enter(d, dungeon.start);
+        int shops = 0, chests = 0;
+        for (int i = 0; i < MAZE_CELLS; i++) {
+            if (!(game.map.maze_reach[i / 8] >> i % 8 & 1) || i == dungeon.start) continue;
+            const bool shop = maze_cell(dungeon.maze, (uint8_t)i).ring == RING_SHOP, chest = map_chest(&game.map, i);
+            check(mark_at(i) == MARK_NONE, d, "a room is marked before he has been there");
+            enter(d, i);
+            check(mark_at(i) == (shop ? MARK_SHOP : chest ? MARK_ITEM : MARK_NONE), d, "a room he is in has the wrong mark");
+            minimap_at(0, one);
+            minimap_at(63, two);
+            check((memcmp(one, two, sizeof one) != 0) == (shop || chest), d, "the minimap does not show the mark of the room he is in");
+            shops += shop;
+            if (!chest) continue;
+            if (!chests) save(d, "seen-chest-full", true);
+            chests++;
+            game.map.chests_broken[d][i / 8] |= (uint8_t)(1 << i % 8);
+            check(mark_at(i) == MARK_TAKEN, d, "a broken chest has no check");
+            minimap_at(63, one);
+            check(memcmp(one, two, sizeof one) != 0, d, "the minimap does not show the check");
+            own(d, FIND_COMPASS, true);
+            check(mark_at(i) == MARK_TAKEN, d, "a broken chest has no check with the Compass");
+            change_set(&game, CHANGE_SEEN_MARKS, false);
+            check(mark_at(i) == MARK_NONE, d, "a check though switched off");
+            change_set(&game, CHANGE_SEEN_MARKS, true);
+            own(d, FIND_COMPASS, false);
+            if (chests % 2) game.map.chests_broken[d][i / 8] &= (uint8_t)~(1 << i % 8);
+        }
+        check(count_marks(MARK_SHOP) == shops && count_marks(MARK_TAKEN) == chests / 2 && count_marks(MARK_ITEM) == chests - chests / 2, d, "not every mark stays");
+        check(count_marks(MARK_EXIT) == 0, d, "the exit shows without the Compass");
+        save(d, "seen-full", true);
+        for (int i = 0; i < MAZE_CELLS && folder; i++) {
+            const int beside = maze_neighbor((uint8_t)i, SIDE_LEFT);
+            if (mark_at(i) != MARK_TAKEN) continue;
+            game.clock = 0;
+            enter(d, beside);
+            save(d, "seen-room", false);
+            break;
+        }
+        change_set(&game, CHANGE_SEEN_MARKS, false);
+        check(count_marks(MARK_SHOP) + count_marks(MARK_ITEM) + count_marks(MARK_TAKEN) == 0, d, "marks though switched off");
+
+        /* The minimap's sprites on the NES, 8x16: 12 for the window, and one for each thing in other colors. */
+        change_set(&game, CHANGE_SEEN_MARKS, true);
+        int most = 0, line = 0;
+        for (int i = 0; i < MAZE_CELLS; i++) {
+            if (!map_visited(&game.map, ROOM_MAZE, i)) continue;
+            int count[3] = { 0, 1, 0 }; /* he is in the middle */
+            for (int row = -1; row <= 1; row++)
+                for (int col = -2; col <= 2; col++) {
+                    const int x = i % MAZE_SIZE + col, y = i / MAZE_SIZE + row;
+                    if ((row || col) && x >= 0 && x < MAZE_SIZE && y >= 0 && y < MAZE_SIZE) count[row + 1] += mark_at(y * MAZE_SIZE + x) == MARK_SHOP;
+                }
+            const int all = count[0] + count[1] + count[2];
+            if (all > most) most = all;
+            for (int row = 0; row < 2; row++)
+                if (count[row] + count[row + 1] > line) line = count[row] + count[row + 1];
+        }
+        printf("dungeon %d: the minimap takes up to %d sprites, %d on a line\n", d + 1, 12 + most, 6 + line);
+    }
 }
 
 /* Every place he gets to by walking, a step at a time. */
@@ -138,12 +225,6 @@ static void slay(int x, int y) {
 }
 
 static bool lies(int d, int item) { return game.map.dropped[d][item - 1].lies; }
-
-/* He has one of them already, or not. */
-static void own(int d, int item, bool has) {
-    uint16_t *owned = item == FIND_MAP ? &game.map.dungeon_maps : &game.map.compasses;
-    *owned = (uint16_t)(has ? *owned | 1u << d : *owned & ~(1u << d));
-}
 
 /* How many must die before one drops, and how many more before the other, over many games. */
 static void check_odds(void) {
@@ -316,6 +397,8 @@ int main(int argc, char **argv) {
                enemies, enemies / reachable, enemies * 10 / reachable % 10, drops, tiles);
     }
     check(game.map.dungeon_maps == 0x3FF && game.map.compasses == 0x3FF, 0, "not every item is kept");
+
+    check_seen_marks();
 
     /* The Fire Magic shows the way out, and nothing else, with neither Map nor Compass. */
     static Color before[VIEW_H][VIEW_W];
