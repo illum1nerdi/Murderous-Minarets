@@ -411,7 +411,7 @@ static bool touches_sword(const Game *g, const Enemy *e, int x, uint8_t y, bool 
 
 static bool is_mace(const Game *g, const Sword *sword) { return sword == &g->mace || (sword == &g->sword && mace_is_sword(g)); }
 
-static void remove(Enemy *e) {
+static void remove_enemy(Enemy *e) {
     e->gone = true;
     e->screen = e->above = OFF_SCREEN;
     e->remains = 0;
@@ -427,7 +427,7 @@ static void pick_up(Game *g, Enemy *e) {
     } else {
         coins_gain(g, e->drop);
     }
-    remove(e);
+    remove_enemy(e);
 }
 
 static void take_heart(Game *g, Enemy *e) {
@@ -436,7 +436,7 @@ static void take_heart(Game *g, Enemy *e) {
     g->hearts_taken |= (uint64_t)1 << heart_bit(g);
     if (g->hp_max > before && change_on(g, CHANGE_FANFARE)) finds_show_heart(g);
     else g->effect = SOUND_FOUND;
-    remove(e);
+    remove_enemy(e);
 }
 
 static void take_bell(Game *g, Enemy *e) {
@@ -1386,7 +1386,7 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
     }
     if (e->remains == REMAINS_FADE) {
         if (change_on(g, CHANGE_SHOWER) && e == g->enemy && is_boss(e->type)) { /* its other parts make way for the coins */
-            remove(e);
+            remove_enemy(e);
             coins_from_boss(g);
             return;
         }
@@ -1400,13 +1400,13 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
         const bool first = part != SHOT_SLOT && (e->body < 0 || e->body == part) && (e->twin < 0 || e->twin > part);
         const bool always = change_on(g, CHANGE_DROPS) && !is_boss_room(g->room.id);
         if (first && finds_slay(g, part, e->view_x, e->view_y) && !always) {
-            remove(e);
+            remove_enemy(e);
             return;
         }
         int drop = table(rom, DROP_ROLL, (g->roll + slot(g, e)) & 15);
         if (always) drop = !first ? 0 : drop ? drop : sure_drop(g, rom, e);
         if (g->room.id >= 0x3A || drop == 0) {
-            remove(e);
+            remove_enemy(e);
             return;
         }
         if (first && change_on(g, CHANGE_LOW_HEARTS) && !is_boss_room(g->room.id)) drop = needed_drop(g, rom, part);
@@ -1420,7 +1420,7 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
         }
         e->frame = table(rom, DROP_FRAME, drop);
     }
-    if (e->remains >= remains_end(g)) remove(e);
+    if (e->remains >= remains_end(g)) remove_enemy(e);
     else e->remains++;
 }
 
