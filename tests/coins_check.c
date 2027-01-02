@@ -127,6 +127,36 @@ static const Enemy *item_lying(void) {
     return e->built && e->type == KIND_TREASURE ? e : NULL;
 }
 
+static void strike_chest(void) {
+    const ChestPlace at = chest_place(&g, g.map.cell);
+    g.sword = (Sword){ .active = true, .x = at.x + 4, .y = at.y + 4 };
+    chest_struck(&g, &rom);
+}
+
+static bool floor_at(int x, int y) {
+    const Cell at = game_cell(&g, x, y);
+    return g.room.terrain[g.room.tile[at.row][at.col]] == TERRAIN_FLOOR;
+}
+
+/* It stands on the floor with the wall close behind it, and is as far from the door as the room is deep. */
+static void check_place(int door) {
+    enum { CLOSE = 16 };
+    const ChestPlace at = chest_place(&g, g.map.cell);
+    const int left = at.x + CHEST_EDGE, right = at.x + CHEST_SIZE - CHEST_EDGE - 1, foot = at.y + CHEST_SIZE - CHEST_EDGE - 1, top = at.y + CHEST_EDGE;
+    check(floor_at(left, foot) && floor_at(right, foot), "a chest stands on the floor");
+    check(reached[at.stand.y][at.stand.x], "room to stand before a chest");
+    switch (door) {
+    case SIDE_UP: check(!floor_at(left, foot + 1) && !floor_at(right, foot + 1), "a chest at the front wall"); break;
+    case SIDE_DOWN: check(!floor_at(left, top) && !floor_at(right, top), "a chest at the back wall"); break;
+    case SIDE_LEFT: check(right > VIEW_W / 2 && !floor_at(right + CLOSE, foot), "a chest at the right wall"); break;
+    default: check(left < VIEW_W / 2 && !floor_at(left - CLOSE, foot), "a chest at the left wall");
+    }
+    change_set(&g, CHANGE_CHEST_WALL, false);
+    const ChestPlace middle = chest_place(&g, g.map.cell);
+    check(middle.x + CHEST_SIZE / 2 == VIEW_W / 2 && reached[middle.stand.y][middle.stand.x], "in the middle with chestwall off");
+    change_set(&g, CHANGE_CHEST_WALL, true);
+}
+
 /* The chest again, with items in some: until this one has held one. */
 static void check_chest_item(const Warp warp) {
     change_set(&g, CHANGE_CHEST_ITEMS, true);
@@ -138,8 +168,7 @@ static void check_chest_item(const Warp warp) {
         *broken &= (uint8_t)~bit;
         game_enter(&g, &rom, warp);
         for (int k = 0; k < 3 + i; k++) hold(warp.x, warp.y);
-        g.sword = (Sword){ .active = true, .x = CHEST_X + 8, .y = CHEST_Y + 8 };
-        chest_struck(&g, &rom);
+        strike_chest();
         check((*broken & bit) && !g.sword.active, "the sword breaks it");
         e = item_lying();
         check(!e == coins_lie_about(&g), "coins or an item, never both or nothing");
@@ -149,7 +178,8 @@ static void check_chest_item(const Warp warp) {
     const int item = e->timer, tier = gear_tier(item);
     const bool better = g.map.dungeon >= 4 && (item == ITEM_NORMAL_SWORD || item == ITEM_GLOVES || item == ITEM_NORMAL_GLOVES); /* without the first armor too */
     check(is_sold(item) && (!tier || tier == 1 + better), "an item that may lie here");
-    items_far += e->x != CHEST_X + 8 || e->y != CHEST_Y + 8;
+    const ChestPlace at = chest_place(&g, warp.cell);
+    items_far += e->x != at.x + 4 || e->y != at.y + 4;
     items++;
     all_items[item]++;
     for (int k = 0; k < 20; k++) hold(warp.x, warp.y);
@@ -193,6 +223,7 @@ static void check_chest(int dungeon, int cell) {
     for (int i = 0; i < 3; i++) hold(warp.x, warp.y);
     g.hurt = 0;
     walk_all();
+    check_place(side);
     const bool shown = chests == 0 || chests == 1 || chests == 60 || chests == 120;
     if (shown) g.new_art = chests != 1, shoot("chest", chests), g.new_art = false;
     g.coins = 0;
@@ -284,8 +315,7 @@ static void check_goods(void) {
         hold(0x78, 0xA0);
         memset(g.map.chests_broken, 0, sizeof g.map.chests_broken);
         g.enemy[HEART_SLOT].built = false;
-        g.sword = (Sword){ .active = true, .x = CHEST_X + 8, .y = CHEST_Y + 8 };
-        chest_struck(&g, &rom);
+        strike_chest();
         held += item_lying() != NULL;
     }
     printf("%.1f%% of the chests hold an item\n", held * 100.0 / BLOWS);

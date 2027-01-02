@@ -696,10 +696,12 @@ static void check_chest_scroll(void) {
             } else {
                 check(!read_scroll() && g.map.cell == before && g.leaving == LEAVE_NO, "the scroll is not wasted at the last chest");
             }
+            const ChestPlace at = chest_place(&g, g.map.cell);
+            const uint8_t to_chest = at.x + 24 < g.x ? BTN_LEFT : at.x > g.x + 16 ? BTN_RIGHT : at.y > g.y ? BTN_DOWN : BTN_UP;
             enemies_clear(&g);
             for (int i = 0; i < 100 && chest_here(&g); i++) {
                 g.hp = g.hp_max;
-                game_step(&g, &rom, BTN_UP | (i & 8 ? BTN_A : 0));
+                game_step(&g, &rom, to_chest | (i & 8 ? BTN_A : 0));
             }
             check(!chest_here(&g) && chests_left() == left - 1, "a blow from there breaks the chest");
         }

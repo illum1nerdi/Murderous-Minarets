@@ -212,8 +212,9 @@ static void go_to_chest(Game *g, const Rom *rom) {
     }
     const uint32_t mixed = (g->seed + g->clock) * 1103515245u + 12345u;
     chests_elsewhere(g, (int)((mixed >> 16) % (unsigned)count), &cell);
-    /* Below the chest, where he can strike it at once. */
-    game_enter(g, rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = g->map.dungeon, .cell = (uint8_t)cell, .x = 0x78, .y = 0xA8 });
+    /* Before the chest, where he can strike it at once. */
+    const ChestPlace at = chest_place(g, cell);
+    game_enter(g, rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = g->map.dungeon, .cell = (uint8_t)cell, .x = at.stand.x, .y = at.stand.y });
 }
 
 uint16_t coins_most(const Game *g) {

@@ -1,7 +1,7 @@
 /* The new sprites, one letter per pixel. art.c says what the letters mean. */
 #pragma once
 
-enum { ART_ROW = 17, BIG_ART = 24, CHEST_ART = 32, SHIELD_ART_W = 12, SHIELD_ART_H = 14 };
+enum { ART_ROW = 17, BIG_ART = 24, CHEST_ART = 24, SHIELD_ART_W = 12, SHIELD_ART_H = 14 };
 
 extern const char coin_art[4][4][16][ART_ROW];     /* worth 1, 5, 10 and 25; turning */
 extern const char chest_art[CHEST_ART][CHEST_ART + 1];

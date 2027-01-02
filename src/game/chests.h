@@ -4,9 +4,18 @@
 #pragma once
 #include "render.h"
 
-enum { CHEST_X = 0x70, CHEST_Y = 0x88, CHEST_SIZE = 32 };
+/* The picture is as wide as three of the NES's tiles, with CHEST_EDGE clear dots on each side. */
+enum { CHEST_SIZE = 24, CHEST_EDGE = 2 };
 
 bool chest_here(const Game *game);
+
+/* Where it stands in that cell of the dungeon he is in, or stood: against the wall across from the only way in,
+ * so always in the same place. stand is where he can strike at it from, toward the door. */
+typedef struct {
+    uint8_t x, y; /* of the picture */
+    struct { uint8_t x, y; } stand;
+} ChestPlace;
+ChestPlace chest_place(const Game *game, int cell);
 
 /* One chest in this many holds an item, and the others coins. */
 enum { CHEST_ITEM_ODDS = 3 };

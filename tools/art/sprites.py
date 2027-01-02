@@ -5,38 +5,30 @@ import math
 import os
 
 CHEST = """
-................................
-................................
-....kkkkkkkkkkkkkkkkkkkkkkkk....
-..kkkcgggkccccccccccckcgggkrkk..
-.krgkcgggkggggggggggrkcgggkrrrk.
-.kgrkcgggkrrrrrrrrrrrkcgggkrrgk.
-.kgrkcgkgkrrrrrrrrrrrkcgkgkrrgk.
-.kgrkcgggkrrrrrrrrrrrkcgggkrrgk.
-.kgkkcgggkkkkkkkkkkkkkcgggkkkgk.
-.kgrkcgggkrrrrrrrrrrrkcgggkrrgk.
-.kgrkcgggkrrrrrrrrrrrkcgggkrrgk.
-.kgrkcgkgkrrrkkkkkkrrkcgkgkrrgk.
-.kcccccccccckccccggkcccccccccck.
-.kgggggggggkcggggggrkgggggggggk.
-.kkkkkkkkkkkcgkkkkgrkkkkkkkkkkk.
-.kccccccccckcgkkkkgrkccccccccck.
-.kgggggggggkcggkkggrkgggggggggk.
-.kkkkkkkkkkkcggkkggrkkkkkkkkkkk.
-.kcrkcgggkrkcggggggrkkcgggkrrgk.
-.kcrkcgkgkrrkrrrrrrkrkcgkgkrrgk.
-.kckkcgggkkkkkkkkkkkkkcgggkkkgk.
-.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
-.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
-.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
-.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
-.kckkcgggkkkkkkkkkkkkkcgggkkkgk.
-.kcrkcgggkrrrrrrrrrrrkcgggkrrgk.
-.kcrkcgkgkrrrrrrrrrrrkcgkgkrrgk.
-.kckkcgggkkkkkkkkkkkkkcgggkkkgk.
-.kcgggggggggggggggggggggggggggk.
-.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.
-................................""".split()
+........................
+........................
+....kkkkkkkkkkkkkkkk....
+...kkcggkcccccckcggkk...
+..krkcggkggggggkcggkrk..
+..kgkcggkrrrrrrkcggkrk..
+..kgkckgkrrrrrrkckgkrk..
+..kgkcggkrrrrrrkcggkrk..
+..kgkcggkkkkkkkkcggkrk..
+..kgkcggkrkkkkrkcggkrk..
+..kcccccckccggkcccccck..
+..kggggggkcggrkggggggk..
+..kkkkkkkkckkrkkkkkkkk..
+..kcccccckckkrkcccccck..
+..kkkkkkkkcggrkkkkkkkk..
+..kckcggkrkkkkrkcggkrk..
+..kckckgkrrrrrrkckgkrk..
+..kckcggkrrrrrrkcggkrk..
+..kckcggkkkkkkkkcggkrk..
+..kckckgkrrrrrrkckgkrk..
+..kcgggggggggggggggggk..
+..kkkkkkkkkkkkkkkkkkkk..
+........................
+........................""".split()
 
 
 def coin(w, h, size, light="c", face="g", dark="r"):
@@ -292,7 +284,7 @@ def main():
     with open(path, "w", newline="\n") as f:
         f.write('/* Made by tools/art/sprites.py: change the drawing there, not here. */\n#include "sprite_art.h"\n\n')
         f.write(f"const char coin_art[4][4][16][ART_ROW] = {group([group([picture(p, 8) for p in c], 4) for c in COINS], 0)};\n\n")
-        f.write(f"const char chest_art[CHEST_ART][CHEST_ART + 1] = {picture(CHEST, 0, 32)};\n\n")
+        f.write(f"const char chest_art[CHEST_ART][CHEST_ART + 1] = {picture(CHEST, 0, 24)};\n\n")
         f.write(f"const char big_coin_art[4][BIG_ART][BIG_ART + 1] = {group([picture(p, 4, 24) for p in BIG_COIN], 0)};\n\n")
         for name, pictures in (("smoke", [smoke(i) for i in range(4)]),):
             f.write(f"const char {name}_art[{len(pictures)}][16][ART_ROW] = {group([picture(p, 4) for p in pictures], 0)};\n\n")

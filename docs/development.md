@@ -612,7 +612,8 @@ each as likely. Gear goes by `gear_tier`: the first tier only in Dungeons 1 to 4
 second only in 5 to 10, as in the shops (`SECOND_TIER_DUNGEON`), and there too the first helmet, shield and armor until he has one of each (`armor_complete`); the third, which no shop sells, never. What he has no use for is left out. The item
 takes a treasure's place among the enemies and lies there until he leaves the room. All these odds stand
 at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
-tests them. No enemies are in these rooms, also once the chest is broken (`chestpeace`); with `chests` off the
+tests them. The chest stands against the wall across from the room's only door (switch `chestwall`; without it, in the middle).
+`chest_place` has the four places, and the picture is 20 by 20 dots in three by three of the NES's tiles. No enemies are in these rooms, also once the chest is broken (`chestpeace`); with `chests` off the
 original's are back.
 
 Every coin he picks up is heard (switch `coinsound`): the rules count them in `coins_heard`, and the
@@ -642,7 +643,7 @@ The cursed Shield, which a merchant sells and chests can hold, is never worn (`c
 his own shield adds no defense (`defense_now`) and can't be raised, and the status bar shows half a shield with a red arrow down beside it and, in red, the
 time left. The time is `Inventory.curse`, and is saved. Dying ends it. With the switch off he wears it in place of his own, as in the original.
 
-The Blue Scroll takes him to a random unbroken chest of the dungeon, just below it, and once all are broken to where
+The Blue Scroll takes him to a random unbroken chest of the dungeon, just before it, and once all are broken to where
 the way out leads (`chestscroll`). The original's takes him to any room, as ours does with `chests` off. It works in a
 dungeon's shop too, and can't be used up at the last chest. Every dungeon has chests.
 
