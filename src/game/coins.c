@@ -241,7 +241,7 @@ void coins_touch(Game *g) {
     for (int i = 0; i < SHOWER_MOST; i++) {
         Coin *c = &g->coin[i];
         const int dx = c->x - g->x, dy = c->y - g->y;
-        if (!c->value || dx <= -TOUCH || dx >= TOUCH || dy <= -TOUCH || dy >= TOUCH) continue;
+        if (!c->value || c->flight || dx <= -TOUCH || dx >= TOUCH || dy <= -TOUCH || dy >= TOUCH) continue;
         coins_gain(g, c->value);
         c->value = 0;
     }

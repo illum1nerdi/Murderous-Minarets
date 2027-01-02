@@ -89,6 +89,33 @@ static void hold(uint8_t x, uint8_t y) {
     g.x = x, g.y = y, g.hp = g.hp_max;
 }
 
+static int in_air;
+
+/* He keeps to one coin after another as they fly, and gets none before it has come down, but then
+ * at once. Leaves the game as it was. */
+static void check_air(void) {
+    const Game before = g;
+    for (int follow = 0; follow < SHOWER_MOST; follow++) {
+        g = before;
+        g.coins = 0;
+        g.enemy[HEART_SLOT].built = false; /* a boss's bell, which would end it all if he flew into it */
+        const Coin *c = &g.coin[follow];
+        if (!c->value) continue;
+        check(c->flight > 0, "it flies at first");
+        for (int i = 0; i < 100 && c->value && g.leaving == LEAVE_NO; i++) {
+            Coin was[SHOWER_MOST];
+            memcpy(was, g.coin, sizeof was);
+            g.x = c->x, g.y = c->y, g.hp = g.hp_max, g.hurt = 0, g.hit_safe = 200;
+            game_step(&g, &rom, 0);
+            for (int k = 0; k < SHOWER_MOST; k++) check(!was[k].flight || g.coin[k].value == was[k].value, "no coin is taken in the air");
+            check(was[follow].flight || !c->value, "a coin is taken once it lies there");
+        }
+        check(!c->value && g.coins > 0, "he gets it in the end");
+        in_air++;
+    }
+    g = before;
+}
+
 static void pick_up_all(void) {
     for (int i = 0; i < SHOWER_MOST; i++) {
         const Coin *c = &g.coin[i];
@@ -234,6 +261,7 @@ static void check_chest(int dungeon, int cell) {
         game_step(&g, &rom, way | (steps & 8 ? BTN_A : 0));
     }
     check(!chest_here(&g), "a sword breaks the chest");
+    check_air();
     int count = 0, sum = 0, value = 0;
     for (int i = 0; i < SHOWER_MOST; i++) {
         if (!g.coin[i].value) continue;
@@ -378,6 +406,7 @@ static void check_boss(int room) {
             for (int i = 0; i < SHOWER_MOST; i++) check(!g.coin[i].value || abs(g.coin[i].to_x - at.x) >= 16 || abs(g.coin[i].to_y - at.y) >= 16, "no coin lies on it");
         }
         heart->built = false; /* its tune would hold up the rest */
+        if (run % 20 == 0) check_air();
         int count = 0, sum = 0;
         for (int i = 0; i < SHOWER_MOST; i++) {
             if (!g.coin[i].value) continue;
@@ -659,6 +688,8 @@ int main(int argc, char **argv) {
     check_goods();
     for (int room = 0x0F; room <= 0x15; room++) check_boss(room);
     for (int room = ROOM_LAST_BOSSES; room <= ROOM_LAST; room++) check_boss(room);
+    printf("%d coins followed through the air\n", in_air);
+    check(in_air > 1000, "enough coins followed");
     printf("%d problems\n", problems);
     return problems != 0;
 }

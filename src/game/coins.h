@@ -55,7 +55,7 @@ void coins_from_boss(struct Game *game);
 /* Moves a place on the screen to the nearest one where the prince can walk to. */
 void coins_ground(const struct Game *game, int *x, int *y);
 
-/* The parts of a step: picking them up, and their flight. */
+/* The parts of a step: picking them up, once they have come down, and their flight. */
 void coins_touch(struct Game *game);
 void coins_move(struct Game *game);
 

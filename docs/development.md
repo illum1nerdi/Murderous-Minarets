@@ -640,7 +640,8 @@ breaks it for good, and 5 to 15 coins of one value fly out, or one chest in thre
 leaves an item (switch `chestitems`, `src/game/chests.c`). It is anything that a shop ever sells,
 each as likely. Gear goes by `gear_tier`: the first tier only in Dungeons 1 to 4, the
 second only in 5 to 10, as in the shops (`SECOND_TIER_DUNGEON`), and there too the first helmet, shield and armor until he has one of each (`armor_complete`); the third, which no shop sells, never. What he has no use for is left out. The item
-takes a treasure's place among the enemies and lies there until he leaves the room. All these odds stand
+takes a treasure's place among the enemies and lies there until he leaves the room. The coins
+of a shower can only be taken once they have come down, 48 steps later (`coins_touch`). All these odds stand
 at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
 tests them. The chest stands against the wall across from the room's only door (switch `chestwall`; without it, in the middle).
 `chest_place` has the four places, and the picture is 20 by 20 dots in three by three of the NES's tiles. No enemies are in these rooms, also once the chest is broken (`chestpeace`); with `chests` off the
