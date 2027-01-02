@@ -573,8 +573,13 @@ static void step_leaving(Game *g, const Rom *rom) {
 }
 
 void game_music(Game *g, const Rom *rom) {
+    /* For each dungeon, which of the original's eight pieces. From chords without a tune, by slow
+     * and even tunes, to the quick and wide ones. Ten dungeons, so two pairs of neighbors share. */
+    static const uint8_t piece[ENTRANCE_COUNT] = { 8, 2, 2, 3, 7, 6, 5, 1, 4, 4 };
     /* The shops are silent: the music from before comes back afterwards. */
-    if (!game_in_shop(g)) g->music = (uint8_t)sound_of_room(rom, g->room.id, g->map.cell);
+    if (game_in_shop(g)) return;
+    const bool fixed = g->room.id == ROOM_MAZE && change_on(g, CHANGE_DUNGEON_MUSIC);
+    g->music = (uint8_t)(fixed ? SOUND_DUNGEON + piece[g->map.dungeon] - 1 : sound_of_room(rom, g->room.id, g->map.cell));
 }
 
 void game_enter(Game *g, const Rom *rom, Warp warp) {

@@ -87,7 +87,7 @@ void sound_mute(Sound *sound, bool muted);
 
 void sound_step(Sound *sound, const Rom *rom);
 
-/* The music of a room, or of a dungeon's cell. */
+/* The music of a room, or of a dungeon's cell, in the original. game_music has ours for the dungeons. */
 int sound_of_room(const Rom *rom, int room, int cell);
 
 /* The notes of one voice of a piece in its first steps, for the arrangements; a period below

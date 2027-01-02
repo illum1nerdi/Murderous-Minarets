@@ -26,6 +26,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 
 **Sounds**
 - 25 of the pieces of music have new arrangements around the original's tunes, with sampled bass and drums. They keep to what an NES cartridge with an MMC5 chip could play.
+- Each dungeon plays one piece of music in all its rooms, simple in the first and richer in the later ones. In the original it changes from room to room.
 - Every coin you pick up rings, also when you throw a sword at the same moment.
 
 **Finding your way**

@@ -247,6 +247,29 @@ static void check_loudness(bool arranged) {
     printf("%s music: loudest %.2f of 1, played twice as loud\n", arranged ? "new" : "original", most);
 }
 
+/* A dungeon has one piece in all its rooms, and the original's go by the room. */
+static void check_dungeons(void) {
+    static Game g;
+    unsigned all = 0;
+    game_start(&g, &rom);
+    g.room.id = ROOM_MAZE;
+    for (int dungeon = 0; dungeon < ENTRANCE_COUNT; dungeon++) {
+        g.map.dungeon = (uint8_t)dungeon;
+        for (int cell = 0, first = 0; cell < MAZE_CELLS; cell++) {
+            g.map.cell = (uint8_t)cell;
+            change_set(&g, CHANGE_DUNGEON_MUSIC, true);
+            game_music(&g, &rom);
+            if (!cell) first = g.music;
+            check(g.music == first && first >= SOUND_DUNGEON && first < SOUND_DUNGEON + 8, "one piece for a dungeon");
+            change_set(&g, CHANGE_DUNGEON_MUSIC, false);
+            game_music(&g, &rom);
+            check(g.music == SOUND_DUNGEON + cell / 32, "the switch brings back the original's");
+            all |= 1u << (first - SOUND_DUNGEON);
+        }
+    }
+    check(all == 0xFF, "every dungeon piece is heard somewhere");
+}
+
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: sound_check ROM\n"), 2;
@@ -261,6 +284,7 @@ int main(int argc, char **argv) {
     }
     check_new();
     check_scores();
+    check_dungeons();
     for (int room = 0; room < 0x40; room++) check(sound_of_room(&rom, room, 255) < SOUND_COUNT, "every room has music");
     printf("%d problems\n", problems);
     return problems != 0;

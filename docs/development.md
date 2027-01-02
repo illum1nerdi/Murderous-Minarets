@@ -801,6 +801,10 @@ note; `tests/compare_enemies.py` also compares when each sound starts. `build/so
 with the ROM's path tests how the music follows the prince from room to room. All of these look at the notes and
 not at the loudspeakers, so they work the same with `mute`, which only turns the finished sound down to nothing in `src/platform/audio.c`.
 
+Each dungeon has one piece for all its rooms (switch `dungeonmusic`): the table in `game_music` in
+`src/game/game.c` says which of the original's eight, numbered from 1. In the original the piece goes by
+the cell, a new one every 32, the same in every dungeon.
+
 The new music (switch `newmusic`) is arranged when a piece starts. The tunes are read from
 your ROM by `sound_read`; `src/game/arrangements.c` holds what is ours, the plan for each piece:
 its chords, which channel plays which part in each section, and the drums. `src/game/arranger.h`
