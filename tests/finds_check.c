@@ -202,6 +202,13 @@ static void check_odds(void) {
         game.map.maze_kills[0] = FIND_ODDS - 1;
         slay(0x40, 0xA8);
         check(lies(0, FIND_MAP) != lies(0, FIND_COMPASS), 0, "a second one drops in the same room");
+        check(game.map.maze_kills[0] == FIND_ODDS - 1, 0, "kills count on in the room where one dropped");
+        game.map.maze_kills[0] = 40;
+        for (int i = 0; i < 5; i++) slay(0x40, 0xA8);
+        check(game.map.maze_kills[0] == 40, 0, "kills count on in the room where one dropped");
+        enter(0, game.map.cell);
+        slay(0x40, 0xA8);
+        check(game.map.maze_kills[0] == 41 || game.map.find_fell, 0, "kills don't count again in the next room");
     }
     check(which[0] > 150 && which[1] > 150, 0, "one of them is preferred");
     game = start;

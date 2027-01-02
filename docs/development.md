@@ -435,7 +435,7 @@ Each dungeon has a Map and a Compass, which the original does not have. They wor
 dungeon only and are kept until a new game. Its enemies drop them: the first one slain
 there has a chance of 1 in 200 to leave the Map, and the same again for the Compass. Each
 enemy slain in that dungeon takes one off the 200, so a drop is certain with the 200th at the latest.
-Only one of the two can fall in a room until he leaves it. When one falls, that dungeon's count is halved, so that
+Only one of the two can fall in a room until he leaves it, and what he slays there after it doesn't count. When one falls, that dungeon's count is halved, so that
 the next takes longer; that goes for one he misses, too. Every dungeon counts for itself, and keeps its count when
 you leave. What was dropped lies there for 15 seconds, longer than a coin, blinks for the last two, and goes when
 you leave the room. If you miss it, any enemy in another room can drop it again, at the same rising odds. The odds are at the top

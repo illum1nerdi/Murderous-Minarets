@@ -40,7 +40,7 @@ typedef struct {
     uint16_t exits_shown;               /* by the Fire Magic, in the same way */
     uint8_t maze_kills[ENTRANCE_COUNT]; /* enemies slain in each dungeon, up to when the finds are certain; halved when one falls */
     Dropped dropped[ENTRANCE_COUNT][FIND_KINDS]; /* by DungeonFind - 1 */
-    bool find_fell; /* one of them fell in this room since he came in, so no other does */
+    bool find_fell; /* one of them fell in this room since he came in, so no other does and no kill counts */
     uint8_t chests_broken[ENTRANCE_COUNT][MAZE_CELLS / 8];
     bool shop_doors; /* the merchants of those two have doors of their own; see shopdoors.h */
     bool shops_first; /* two dungeon entrances lead to a shop until all bells are burned, as in the original */

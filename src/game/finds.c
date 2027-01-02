@@ -64,12 +64,11 @@ static const Dropped *dropped(const Game *g, int item) {
 }
 
 bool finds_slay(Game *g, int slot, int x, int y) {
-    if (g->room.id != ROOM_MAZE || !change_on(g, CHANGE_MAP_ITEMS)) return false;
+    if (g->room.id != ROOM_MAZE || !change_on(g, CHANGE_MAP_ITEMS) || g->map.find_fell) return false;
     uint8_t *kills = &g->map.maze_kills[g->map.dungeon];
     const uint16_t bit = (uint16_t)(1u << g->map.dungeon);
     const unsigned odds = (unsigned)(FIND_ODDS - *kills * FIND_STEP);
     if (odds > FIND_STEP) ++*kills;
-    if (g->map.find_fell) return false;
     bool falls[FIND_KINDS];
     uint32_t seed = g->seed + (uint32_t)slot * 0x9E3779B9u + g->clock;
     for (int item = FIND_MAP; item <= FIND_COMPASS; item++) {
