@@ -22,6 +22,15 @@ enum { LATE_HEART_ROOM = 0x2E };
  * of its old room, so that one he took there, as an older save may say, is not in its new place again. */
 int heart_bit(const struct Game *game);
 
+/* Whether the heart in this room is a dungeon's, which is bigger and worth twice as much. */
+bool heart_is_big(const struct Game *game);
+
+/* As much as his most health can be. */
+uint16_t health_limit(const struct Game *game);
+
+/* A save from before the dungeons' hearts were worth 20: he gets the rest for those he has taken. */
+void hearts_make_up(struct Game *game);
+
 /* Whether he has been in this dungeon's last cell and has its heart. Without hearts there, the cell is enough. */
 bool dungeon_done(const struct Game *game, int dungeon);
 

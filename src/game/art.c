@@ -393,6 +393,25 @@ void art_coin(const Game *g, int value, int x, int y, Color out[VIEW_H][VIEW_W])
     draw_colors(g, dots, size, RICH_THING, left, top, out);
 }
 
+void art_big_heart(const Game *g, int x, int y, Color out[VIEW_H][VIEW_W]) {
+    enum { BROWN = 0x17, WHITE = 0x30 }; /* of the original's hearts */
+    const bool painted = g->new_art && change_on(g, CHANGE_ENEMIES);
+    uint8_t dots[BIG_ART * BIG_ART];
+    for (int i = 0; i < BIG_ART * BIG_ART; i++) {
+        switch (big_heart_art[i / BIG_ART][i % BIG_ART]) {
+        case '.': dots[i] = ART_CLEAR; break;
+        case 'k': dots[i] = painted ? 0x0F : BROWN; break;
+        case 'g': dots[i] = painted ? 0x27 : WHITE; break;
+        case 'd': dots[i] = painted ? 0x17 : WHITE; break;
+        case 'c': dots[i] = painted ? 0x37 : WHITE; break;
+        case 'w': dots[i] = painted ? 0x37 : BROWN; break;
+        case 'R': dots[i] = painted ? 0x06 : BROWN; break;
+        default: dots[i] = painted ? 0x16 : BROWN; break;
+        }
+    }
+    draw_colors(g, dots, BIG_ART, RICH_THING, x - (BIG_ART - 16) / 2, y - (BIG_ART - 16) / 2, out);
+}
+
 void art_chest(const Game *g, int x, int y, Color out[VIEW_H][VIEW_W]) {
     draw_either(g, chest_art[0], CHEST_ART, x, y, out);
 }

@@ -24,6 +24,9 @@ void art_item(const Game *g, const Rom *rom, int item, int x, int y, Color out[V
 
 /* A coin of any value, and a chest. The original has no chests and no coins above 5: with
  * its graphics the coins don't turn, and the chest takes its colors. */
+/* The heart of a dungeon's last cell, centered on the place of a common one. */
+void art_big_heart(const Game *g, int x, int y, Color out[VIEW_H][VIEW_W]);
+
 void art_coin(const Game *g, int value, int x, int y, Color out[VIEW_H][VIEW_W]);
 void art_chest(const Game *g, int x, int y, Color out[VIEW_H][VIEW_W]);
 

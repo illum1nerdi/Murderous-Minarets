@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { TOWERS = 8, LAST_ROOM = 0x39, BOSS_COUNT = 10, HEALTH_MOST = 299, DUNGEON_X = 0x78, DUNGEON_Y = 0x87, START_Y = 0xA0, LINK_COUNT = 0x56 };
+enum { TOWERS = 8, LAST_ROOM = 0x39, BOSS_COUNT = 10, DUNGEON_X = 0x78, DUNGEON_Y = 0x87, START_Y = 0xA0, LINK_COUNT = 0x56 };
 
 /* A number, in hex if base is 16. False if there is none, or more than that. */
 static bool number(const char *text, int base, int from, int to, int *value) {
@@ -139,8 +139,8 @@ static void health(Console *c, Game *g, const Rom *rom, const char *rest) {
     char first[CONSOLE_INPUT], second[CONSOLE_INPUT];
     int now, most = g->hp_max;
     split(rest, first, second);
-    if (!number(first, 10, 1, HEALTH_MOST, &now) || (second[0] && !number(second, 10, now, HEALTH_MOST, &most))) {
-        console_say(c, "Say health and 1 to %d, and the most he can have if you like.", HEALTH_MOST);
+    if (!number(first, 10, 1, health_limit(g), &now) || (second[0] && !number(second, 10, now, health_limit(g), &most))) {
+        console_say(c, "Say health and 1 to %d, and the most he can have if you like.", health_limit(g));
         return;
     }
     g->hp = (uint16_t)now;

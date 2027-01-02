@@ -327,6 +327,33 @@ const char chest_art[CHEST_ART][CHEST_ART + 1] = {
     "........................",
 };
 
+const char big_heart_art[BIG_ART][BIG_ART + 1] = {
+    ".........kkkkkk.........",
+    "......kkkggggggkkk......",
+    ".....kggggggggggggk.....",
+    "....kggggccccccggggk....",
+    "...kgggccccccccccgggk...",
+    "..kgggccrccccccRccgggk..",
+    ".kgggcrrrrrccrrrrRcgggk.",
+    ".kggcrrrrrrrrrrrrrRcggk.",
+    ".kggcrrwwrrrrrrrrrRcggk.",
+    "kggccrrwrrrrrrrrrrRccddk",
+    "kggccrrrrrrrrrrrrrRccddk",
+    "kggcccrrrrrrrrrrrRcccddk",
+    "kggcccrrrrrrrrrrrRcccddk",
+    "kggccccrrrrrrrrrRccccddk",
+    "kggcccccrrrrrrrRcccccddk",
+    ".kggcccccrrrrrRcccccddk.",
+    ".kggccccccrrrRccccccddk.",
+    ".kgggccccccrRccccccdddk.",
+    "..kgggccccccccccccdddk..",
+    "...kgggccccccccccdddk...",
+    "....kggggccccccddddk....",
+    ".....kgggdddddddddk.....",
+    "......kkkddddddkkk......",
+    ".........kkkkkk.........",
+};
+
 const char big_coin_art[4][BIG_ART][BIG_ART + 1] = {
     {
         "........................",

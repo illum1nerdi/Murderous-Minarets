@@ -5,8 +5,9 @@
 #include "render.h"
 
 /* Raise it when the bytes change their meaning; save_load still reads the older ones. Version 1
- * had only one save, and none of the last lines of fields in save.c; 2 lacks the last four, 3 the last two, and 4 the last one. */
-enum { SAVE_VERSION = 5, SAVE_HEAD = 5,
+ * had only one save, and none of the last lines of fields in save.c; 2 lacks the last four, 3 the last two, and 4
+ * the last one. 5 has the same bytes, but is from before the dungeons' hearts were worth 20. */
+enum { SAVE_VERSION = 6, SAVE_HEAD = 5,
        SAVE_SIZE_1 = SAVE_HEAD + 28 + CARRY_MAX + WORN_COUNT + SPELL_COUNT + 9 + ENTRANCE_COUNT + ROOM_COUNT
                      + ENTRANCE_COUNT * (MAZE_CELLS / 8 * 2 + FIND_KINDS * 4), /* 854 */
        SAVE_SIZE_2 = SAVE_SIZE_1 + 7, SAVE_SIZE_3 = SAVE_SIZE_2 + 2, SAVE_SIZE_4 = SAVE_SIZE_3 + 1, SAVE_SIZE = SAVE_SIZE_4 + 2 };

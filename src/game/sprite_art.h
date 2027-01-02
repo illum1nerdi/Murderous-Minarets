@@ -6,6 +6,7 @@ enum { ART_ROW = 17, BIG_ART = 24, CHEST_ART = 24, SHIELD_ART_W = 12, SHIELD_ART
 extern const char coin_art[4][4][16][ART_ROW];     /* worth 1, 5, 10 and 25; turning */
 extern const char chest_art[CHEST_ART][CHEST_ART + 1];
 extern const char big_coin_art[4][BIG_ART][BIG_ART + 1]; /* worth 50 */
+extern const char big_heart_art[BIG_ART][BIG_ART + 1]; /* at a dungeon's exit */
 extern const char smoke_art[4][16][ART_ROW];        /* a slain enemy's */
 /* Bronze, lion and king's, as he faces right, up, down, up and right, down and right. */
 extern const char shield_art[3][5][SHIELD_ART_H][SHIELD_ART_W + 1];

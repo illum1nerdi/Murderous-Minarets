@@ -901,9 +901,9 @@ static void check_heart(void) {
     game_start(&g, &rom);
     game_step(&g, &rom, 0);
     put_heart();
-    g.hp_max = 299;
+    g.hp_max = 400;
     game_step(&g, &rom, 0);
-    check(g.hp_max == 299 && !g.found_clock && g.effect == SOUND_FOUND, "no sign when there is nothing to gain");
+    check(g.hp_max == 400 && !g.found_clock && g.effect == SOUND_FOUND, "no sign when there is nothing to gain");
     change_set(&g, CHANGE_FANFARE, false);
     g.hp_max = 100;
     g.jingle = SOUND_NONE;

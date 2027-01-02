@@ -740,7 +740,8 @@ you are back in the first room with 100 health, as in the original. You keep wha
 your most health, but lose the items in your hands. Treasures and chests are there again, but a heart
 that raised your most health never comes back (switch `heartsonce`). In the original those come back too, and to keep you from
 taking them forever, the castle's are missing once your most health is 200, and those of the towers' lower halves at 256.
-There are these 13, and seven more from the bosses, so 100 becomes the most there is, 299. Of your
+The dungeons' hearts are bigger and worth 20, and the others 10: these three and seven from the bosses. So 100 becomes the most there is, 400, where the original ends at 299
+(switch `bighearts`). A save from before gets the other 10 for each dungeon's heart when it is loaded (`hearts_make_up`). Of your
 Ludder half is left, but no more than 200 (`start_over` in `src/game/game.c`); with the switch `halfludder` at `original`
 you lose all of it, and with no bell yet you get 50. The switch `keep`, off by default (`change_defaults`), leaves you your items. The Red Necklace saves you before any of that.
 

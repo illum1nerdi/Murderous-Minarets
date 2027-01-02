@@ -206,6 +206,17 @@ static void check_damage(void) {
     check(data[SAVE_SIZE_2 - 2] == 0x33 && data[SAVE_SIZE_2 - 1] == 0x5A && data[SAVE_SIZE_3 - 2] == 2 && data[SAVE_SIZE_3 - 1] == 1 && data[SAVE_SIZE_4 - 1] == ITEM_PARALLEL_SHOT && data[SAVE_SIZE - 2] == 0x34 && data[SAVE_SIZE - 1] == 2 && !data[SAVE_SIZE], "SAVE_SIZE fits the fields");
 }
 
+static void seal(uint8_t *data, int size) {
+    unsigned sum = 0xFFFF;
+    for (int i = SAVE_HEAD; i < size; i++)
+        for (int bit = 7; bit >= 0; bit--) {
+            const unsigned out = (sum >> 15 ^ (unsigned)data[i] >> bit) & 1;
+            sum = (sum << 1 & 0xFFFF) ^ (out ? 0x1021 : 0);
+        }
+    data[3] = (uint8_t)sum;
+    data[4] = (uint8_t)(sum >> 8);
+}
+
 /* The saves of older versions are the start of today's, without the last fields. */
 static void check_older(int version, int size) {
     uint8_t data[SAVE_SIZE];
@@ -215,20 +226,36 @@ static void check_older(int version, int size) {
     game.played = 600;
     save_store(&game, 9, data);
     data[2] = (uint8_t)version;
-    unsigned sum = 0xFFFF;
-    for (int i = SAVE_HEAD; i < size; i++)
-        for (int bit = 7; bit >= 0; bit--) {
-            const unsigned out = (sum >> 15 ^ (unsigned)data[i] >> bit) & 1;
-            sum = (sum << 1 & 0xFFFF) ^ (out ? 0x1021 : 0);
-        }
-    data[3] = (uint8_t)sum;
-    data[4] = (uint8_t)(sum >> 8);
-    check(!save_good(data, SAVE_SIZE) && save_good(data, (size_t)size), "an older save is good");
+    seal(data, size);
+    check((size == SAVE_SIZE || !save_good(data, SAVE_SIZE)) && save_good(data, (size_t)size), "an older save is good");
     const SaveSlot slot = save_describe(data, (size_t)size);
     check(slot.state == SLOT_GOOD && slot.area == AREA_TOWER_3 && slot.seconds == (version < 2 ? 0 : 10) && slot.order == (version < 2 ? 0 : 9) && slot.hp == game.hp, "and can be described");
-    check(save_load(&again, &rom, data, (size_t)size) && again.played == (version < 2 ? 0u : 600u) && (version < 3 ? !again.bells_again && !again.again_burned : again.bells_again == game.bells_again && again.again_burned == game.again_burned) && again.inv.spare_shot == (version < 4 ? 0 : game.inv.spare_shot) && !again.inv.curse, "and loaded");
+    check(save_load(&again, &rom, data, (size_t)size) && again.played == (version < 2 ? 0u : 600u) && (version < 3 ? !again.bells_again && !again.again_burned : again.bells_again == game.bells_again && again.again_burned == game.again_burned) && again.inv.spare_shot == (version < 4 ? 0 : game.inv.spare_shot) && again.inv.curse == (version < 5 ? 0 : game.inv.curse), "and loaded");
     check(again.room.id == 3 && again.coins == game.coins && again.hearts_taken == game.hearts_taken &&
           memcmp(again.map.dropped, game.map.dropped, sizeof again.map.dropped) == 0, "with all it holds");
+}
+
+/* The dungeons' hearts were worth 10 before version 6, and the most was 299: 300 once, with all of them. */
+static void check_old_hearts(void) {
+    static const uint8_t dungeons[] = { 0x2A, 0x08, 0x02, 0x03, 0x04, 0x0B, 0x0C, 0x06, 0x0D, 0x07 }, others[] = { 0x28, 0x2B, 0x2D, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15 };
+    uint8_t data[SAVE_SIZE];
+    for (int version = 5; version <= SAVE_VERSION; version++)
+        for (int big = 0; big <= 10; big++)
+            for (int small = 0; small <= 10; small++) {
+                game_start(&game, &rom);
+                for (int i = 0; i < big; i++) game.hearts_taken |= (uint64_t)1 << dungeons[i];
+                for (int i = 0; i < small; i++) game.hearts_taken |= (uint64_t)1 << others[i];
+                const int old = 100 + (big + small) * 10;
+                game.hp_max = (uint16_t)(version < 6 && old > 299 ? 299 : old);
+                game.hp = 77;
+                save_store(&game, 1, data);
+                data[2] = (uint8_t)version;
+                seal(data, SAVE_SIZE);
+                const int want = version < 6 ? 100 + big * 20 + small * 10 : old;
+                check(save_describe(data, SAVE_SIZE).hp_max == want && save_load(&again, &rom, data, SAVE_SIZE) && again.hp_max == want && again.hp == 77, "older hearts are worth as much as new ones");
+                save_store(&again, 2, data);
+                check(save_load(&game, &rom, data, SAVE_SIZE) && game.hp_max == want, "but only once");
+            }
 }
 
 static void check_slots(void) {
@@ -292,7 +319,7 @@ static void draw_menu(const char *name, const char *folder) {
 }
 
 static void check_menu(const char *folder) {
-    SaveSlot slot[SAVE_SLOTS] = { { .state = SLOT_GOOD, .area = AREA_DUNGEON_10, .order = 1, .hp = 299, .hp_max = 299, .seconds = 99 * 3600 + 3599 },
+    SaveSlot slot[SAVE_SLOTS] = { { .state = SLOT_GOOD, .area = AREA_DUNGEON_10, .order = 1, .hp = 400, .hp_max = 400, .seconds = 99 * 3600 + 3599 },
                                   { .state = SLOT_GOOD, .area = AREA_TOWER_8, .order = 2, .hp = 5, .hp_max = 100 }, { 0 } };
     game_start(&game, &rom);
     savemenu_open(&menu, SAVEMENU_SAVE, &game, slot);
@@ -392,6 +419,8 @@ int main(int argc, char **argv) {
     check_older(2, SAVE_SIZE_2);
     check_older(3, SAVE_SIZE_3);
     check_older(4, SAVE_SIZE_4);
+    check_older(5, SAVE_SIZE);
+    check_old_hearts();
     check_old_dungeons();
     check_slots();
     check_menu(argc > 2 ? argv[2] : NULL);

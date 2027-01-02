@@ -8,6 +8,8 @@
 #include "items.h"
 #include "world.h"
 
+#include <stdlib.h>
+
 /* Tables in the original: a room's list of kinds and starting places, and each
  * kind's damage and health. */
 enum {
@@ -25,7 +27,8 @@ enum {
 enum { ASLEEP_LENGTH = 30, HOLD_FIRE = 30 }; /* steps: half a second asleep, and as long again before the first shot */
 enum { GUARDED_ROOM = 0x0E }; /* its first enemy is tougher with every bell taken */
 enum { OFF_SCREEN = 0xF0, STUN_LENGTH = 0x18, REMAINS_FADE = 0x10, REMAINS_END = 0xF0, REMAINS_END_LONG = REMAINS_FADE + DROP_STEPS, HIT_SIZE = 16 };
-enum { HEART_FRAME = 0xCE, HEART_HP = 10, HP_LIMIT = 299 };
+enum { BIG_HEART_TOUCH = 12 }; /* the others are touched from 8 dots off */
+enum { HEART_FRAME = 0xCE, HEART_HP = 10, BIG_HEART_HP = 20 };
 enum { KIND_WORM = 0x1C, WORM_LENGTH = 9, WORM_LOWEST = 0x90 };
 enum { WORM_WAITING, WORM_RISING, WORM_SWINGING, WORM_READY }; /* its stage; ready: waiting, but he is clear of the doorway */
 enum { SHOT_DAMAGE = 0x20, TWIN_APART = 11, BODY_PARTS = 4, STRIKABLE = 18, BOSS_TOUGHNESS = 4, WHOLE = 6 /* sixths */, STAGE_DAMAGE = 0x18, LAST_TOWER_DAMAGE = 0x2E };
@@ -61,6 +64,23 @@ static const uint8_t DUNGEON_HEARTS[DUNGEON_COUNT] = { 0x2A, 0x08, 0x02, 0x03, 0
 
 int heart_bit(const Game *g) {
     return g->room.id == ROOM_MAZE ? DUNGEON_HEARTS[g->map.dungeon] : g->room.id == LATE_HEART_ROOM ? 0x2D : g->room.id;
+}
+
+bool heart_is_big(const Game *g) { return g->room.id == ROOM_MAZE && change_on(g, CHANGE_BIG_HEARTS); }
+
+uint16_t health_limit(const Game *g) { return change_on(g, CHANGE_BIG_HEARTS) ? 400 : 299; }
+
+static void raise_most(Game *g, int by) {
+    const int most = g->hp_max + by, limit = health_limit(g);
+    if (g->hp_max < limit) g->hp_max = (uint16_t)(most < limit ? most : limit);
+}
+
+void hearts_make_up(Game *g) {
+    enum { OLD_LIMIT = 299 };
+    if (!change_on(g, CHANGE_BIG_HEARTS)) return;
+    if (g->hp_max == OLD_LIMIT) g->hp_max++; /* his last heart gave him only 9 */
+    for (int i = 0; i < DUNGEON_COUNT; i++)
+        if (g->hearts_taken >> DUNGEON_HEARTS[i] & 1) raise_most(g, BIG_HEART_HP - HEART_HP);
 }
 
 bool dungeon_done(const Game *g, int dungeon) {
@@ -333,6 +353,7 @@ static uint8_t floor_y(const Game *g, const Enemy *e) {
 }
 
 static bool touches_prince(const Game *g, const Enemy *e) {
+    if (e->type == KIND_HEART && heart_is_big(g)) return abs(e->view_x - g->x) < BIG_HEART_TOUCH && abs(e->view_y - g->y) < BIG_HEART_TOUCH;
     if (!near(floor_y(g, e), g->y) || !beside(g, e->view_x, g->x)) return false;
     return !change_on(g, CHANGE_DEPTH) || (depth_solid(g, e) && depth_height(g, e) <= DEPTH_HEAD);
 }
@@ -367,7 +388,7 @@ static void pick_up(Game *g, Enemy *e) {
 
 static void take_heart(Game *g, Enemy *e) {
     const uint16_t before = g->hp_max;
-    g->hp_max = g->hp_max + HEART_HP < HP_LIMIT ? g->hp_max + HEART_HP : HP_LIMIT;
+    raise_most(g, heart_is_big(g) ? BIG_HEART_HP : HEART_HP);
     g->hearts_taken |= (uint64_t)1 << heart_bit(g);
     if (g->hp_max > before && change_on(g, CHANGE_FANFARE)) finds_show_heart(g);
     else g->effect = SOUND_FOUND;

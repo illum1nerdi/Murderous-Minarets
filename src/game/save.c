@@ -140,7 +140,7 @@ void save_store(const Game *g, uint16_t order, uint8_t out[SAVE_SIZE]) {
 
 bool save_good(const uint8_t *data, size_t size) {
     if (size < SAVE_HEAD || data[0] != 'M' || data[1] != 'M') return false;
-    static const uint16_t sizes[] = { 0, SAVE_SIZE_1, SAVE_SIZE_2, SAVE_SIZE_3, SAVE_SIZE_4, SAVE_SIZE };
+    static const uint16_t sizes[] = { 0, SAVE_SIZE_1, SAVE_SIZE_2, SAVE_SIZE_3, SAVE_SIZE_4, SAVE_SIZE, SAVE_SIZE };
     if (data[2] == 0 || data[2] > SAVE_VERSION || size != sizes[data[2]]) return false;
     return checksum(data + SAVE_HEAD, (int)size - SAVE_HEAD) == (data[SUM_AT] | data[SUM_AT + 1] << 8);
 }
@@ -151,6 +151,7 @@ static void read_fields(Game *g, const uint8_t *data, size_t size, uint16_t *ord
     memcpy(copy, data, size);
     Tape tape = { .at = copy + SAVE_HEAD, .loading = true };
     fields(&tape, g, data[2], order);
+    if (data[2] < 6) hearts_make_up(g);
 }
 
 /* As the world map names it; a dungeon's shops count as the dungeon. */

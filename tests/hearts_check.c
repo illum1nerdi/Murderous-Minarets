@@ -72,7 +72,7 @@ static void step(uint8_t buttons) {
     game_step(&g, &rom, buttons);
     if (moved && g.room.id == ROOM_MAZE) check(dungeon_done(&g, g.map.dungeon) == (g.hearts_taken != 0), "done once he has its heart", g.map.dungeon + 1);
     if (g.hp_max == before) return;
-    check(g.hp_max == before + 10 && g.hearts_taken, "ten more", g.room.id);
+    check(g.hp_max == before + (g.room.id == ROOM_MAZE ? 20 : 10) && g.hearts_taken, "ten more, or twenty in a dungeon", g.room.id);
     taken |= g.hearts_taken;
     g.found = g.found_item = g.found_clock = 0;
 }
@@ -158,6 +158,23 @@ static void check_gone(Warp in) {
     check(heart_here(), "no other heart's bit takes it away", in.room);
 }
 
+/* All twenty of them make 400, or the original's limit with the switch. */
+static void check_sum(void) {
+    for (int big = 0; big < 2; big++) {
+        begin();
+        change_set(&g, CHANGE_BIG_HEARTS, big);
+        for (int i = 0; i < 20; i++) {
+            if (i < DUNGEON_COUNT) game_enter(&g, &rom, last_cell(i));
+            else game_enter(&g, &rom, (Warp){ .mode = MODE_WIDE, .room = ROOM_START });
+            enemies_clear(&g);
+            g.enemy[HEART_SLOT] = (Enemy){ .built = true, .twin = -1, .body = -1, .type = KIND_HEART, .view_x = g.x, .view_y = g.y };
+            g.found = g.found_clock = 0;
+            enemies_touch(&g);
+            check(g.hp_max == (big ? i < DUNGEON_COUNT ? 120 + i * 20 : 210 + i * 10 : i < 19 ? 110 + i * 10 : 299), "what each is worth", i);
+        }
+    }
+}
+
 int main(int argc, char **argv) {
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : NULL;
     if (!f) return fprintf(stderr, "usage: hearts_check ROM\n"), 2;
@@ -181,6 +198,8 @@ int main(int argc, char **argv) {
         for (int d = 0; d < DUNGEON_COUNT; d++) check_gone(last_cell(d));
         check_gone((Warp){ .mode = MODE_WIDE, .room = LATE_HEART_ROOM });
     }
+    moved = true;
+    check_sum();
     check(all[0] == all[1], "each keeps the bit of its old place", 0);
     printf("%d problems\n", problems);
     return problems > 0;

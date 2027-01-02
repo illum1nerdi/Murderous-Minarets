@@ -124,6 +124,10 @@ static void draw_enemy(const Game *g, const Rom *rom, const Enemy *e, Color out[
         art_coin(g, e->drop, e->view_x, e->view_y, out);
         return;
     }
+    if (!e->slain && e->type == KIND_HEART && heart_is_big(g)) {
+        art_big_heart(g, e->view_x, e->view_y, out);
+        return;
+    }
     if (g->new_art && change_on(g, CHANGE_ENEMIES) && art_enemy(g, rom, e, out)) return;
     const int hearts = e->slain ? drop_hearts(e->drop) : 0;
     for (int k = 0; k < hearts; k++)
