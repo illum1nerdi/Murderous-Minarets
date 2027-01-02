@@ -114,43 +114,54 @@ static Enemy empty_slot(int i) {
                     .hidden = true, .twin = -1, .body = -1 };
 }
 
-static void ready_shot(Game *g) {
-    Enemy *shot = &g->enemy[SHOT_SLOT];
-    *shot = empty_slot(SHOT_SLOT);
-    shot->type = KIND_SHOT;
-    shot->built = true;
-    shot->damage = SHOT_DAMAGE;
-}
-
 static bool in_tower(const Game *g) {
     const int area = world_area(g->room.id);
     return area >= AREA_TOWER_1 && area <= AREA_TOWER_8;
 }
 
-/* The harm of the towers' creatures goes by their size there: small fast ones do the least, and
- * tall and large ones the most. This is before his armor, and the best set halves it. The
- * others, and the bosses, keep the original's. */
-static uint8_t tower_harm(const Game *g, int type, uint8_t harm) {
-    static const struct { uint8_t type, harm; } sizes[] = {
-        /* small and fast, or soft */
-        { 0x05, 20 }, { 0x07, 24 }, { 0x0A, 24 }, { 0x11, 24 }, { 0x0E, 28 }, { 0x23, 28 }, { 0x09, 32 }, { 0x2E, 32 }, { 0x2F, 32 },
-        /* of middling size */
-        { 0x0F, 40 }, { 0x1E, 40 }, { 0x42, 40 }, { 0x08, 44 }, { 0x21, 44 }, { 0x4C, 46 }, { 0x0B, 48 }, { 0x10, 50 }, { 0x52, 50 }, { 0x25, 52 },
-        /* tall and large */
-        { 0x00, 60 }, { 0x0C, 60 }, { 0x47, 64 }, { 0x48, 66 }, { 0x26, 68 }, { 0x27, 68 }, { 0x24, 70 }, { 0x49, 72 }, { 0x4A, 72 }, { 0x0D, 76 },
-    };
-    if (!change_on(g, CHANGE_TOWER_HARM) || !in_tower(g)) return harm;
-    for (size_t i = 0; i < sizeof sizes / sizeof *sizes; i++) if (sizes[i].type == type) return sizes[i].harm;
-    return harm;
+/* How much of the towers' harm the creatures here do, in 100 parts: all of it there, less in the last
+ * three dungeons, and 0 where the original's rule holds. */
+static int late_harm(const Game *g) {
+    enum { FIRST_LATE = 7 }; /* Dungeon 8 */
+    static const uint8_t parts[DUNGEON_COUNT - FIRST_LATE] = { 64, 72, 80 };
+    if (in_tower(g)) return change_on(g, CHANGE_TOWER_HARM) ? 100 : 0;
+    if (g->room.id != ROOM_MAZE || g->map.dungeon < FIRST_LATE || !change_on(g, CHANGE_DUNGEON_HARM)) return 0;
+    return parts[g->map.dungeon - FIRST_LATE];
 }
 
-/* What a hit costs him in armor: in the original its harm less his defense, and in the towers a share
- * of it that his defense makes smaller, down to a half with the best set. */
+/* The harm of the creatures there goes by their size: small fast ones do the least, and
+ * tall and large ones the most. This is before his armor, and the best set halves it. The
+ * others, and the bosses, keep the original's. */
+static uint8_t harm_here(const Game *g, int type, uint8_t harm) {
+    static const struct { uint8_t type, harm; } sizes[] = {
+        /* small and fast, or soft */
+        { 0x05, 20 }, { 0x04, 24 }, { 0x3F, 24 }, { 0x3D, 28 }, { 0x07, 24 }, { 0x0A, 24 }, { 0x11, 24 }, { 0x0E, 28 }, { 0x23, 28 }, { 0x09, 32 }, { 0x2E, 32 }, { 0x2F, 32 },
+        /* of middling size */
+        { 0x0F, 40 }, { 0x1E, 40 }, { 0x46, 40 }, { 0x42, 40 }, { 0x08, 44 }, { 0x21, 44 }, { 0x4C, 46 }, { 0x0B, 48 }, { 0x10, 50 }, { 0x52, 50 }, { 0x1C, 50 }, { 0x1D, 52 }, { 0x25, 52 },
+        /* tall and large */
+        { 0x00, 60 }, { 0x0C, 60 }, { 0x47, 64 }, { 0x48, 66 }, { 0x26, 68 }, { 0x27, 68 }, { 0x24, 70 }, { 0x49, 72 }, { 0x4A, 72 }, { 0x51, 72 }, { 0x0D, 76 },
+    };
+    const int parts = late_harm(g);
+    if (!parts) return harm;
+    for (size_t i = 0; i < sizeof sizes / sizeof *sizes; i++) if (sizes[i].type == type) harm = sizes[i].harm;
+    return (uint8_t)((harm * parts + 50) / 100);
+}
+
+static void ready_shot(Game *g) {
+    Enemy *shot = &g->enemy[SHOT_SLOT];
+    *shot = empty_slot(SHOT_SLOT);
+    shot->type = KIND_SHOT;
+    shot->built = true;
+    shot->damage = harm_here(g, KIND_SHOT, SHOT_DAMAGE);
+}
+
+/* What a hit costs him in armor: in the original its harm less his defense, and in the towers
+ * and the last dungeons a share of it that his defense makes smaller, down to a half with the best set. */
 static int through_armor(const Game *g, int harm) {
     enum { BEST_SET = 62 };
     const int defense = defense_now(g), scratch = (g->clock & 3) + 1;
     if (harm == 0) return scratch;
-    if (change_on(g, CHANGE_TOWER_HARM) && in_tower(g)) return (harm * BEST_SET + BEST_SET + defense - 1) / (BEST_SET + defense);
+    if (late_harm(g)) return (harm * BEST_SET + BEST_SET + defense - 1) / (BEST_SET + defense);
     return harm >= defense ? harm - defense : scratch;
 }
 
@@ -182,7 +193,7 @@ static uint8_t bounce_height(const Rom *rom, uint8_t timer) {
 
 static void enter_maze_enemy(Game *g, const Rom *rom, int i, int type, int kind, Spot at) {
     g->enemy[i] = (Enemy){ .type = (uint8_t)type, .built = is_built(kind), .x = at.x, .y = at.y, .view_x = at.x, .view_y = at.y,
-                           .damage = rom_byte(rom, BANK_KINDS, KIND_DAMAGE + (unsigned)kind),
+                           .damage = harm_here(g, kind, rom_byte(rom, BANK_KINDS, KIND_DAMAGE + (unsigned)kind)),
                            .hp = maze_health(g, rom, kind), .twin = -1, .body = kind == KIND_WORM ? 0 : -1 };
 }
 
@@ -335,7 +346,7 @@ void enemies_enter(Game *g, const Rom *rom) {
         e->hp = rom_byte(rom, BANK_KINDS, KIND_HP + type);
         if (type == 0x00) e->height = bounce_height(rom, e->timer);
         if (type == 0x0A && g->room.id >= 0x39) e->damage += LAST_TOWER_DAMAGE;
-        e->damage = tower_harm(g, type, e->damage);
+        e->damage = harm_here(g, type, e->damage);
         if (i == 0 && (g->room.id == GUARDED_ROOM || is_bell_room(g->room.id))) { /* tougher with every bell taken */
             if (!is_boss(type)) e->damage = rom_byte(rom, BANK_KINDS, GUARD_DAMAGE + bells);
             e->hp = rom_byte(rom, BANK_KINDS, GUARD_HP + bells);

@@ -593,7 +593,7 @@ In the original his defense is taken off each hit, so that the best set, with 62
 In the seven towers and the Final Tower each hit costs `harm * 62 / (62 + defense)` instead, rounded up: a half
 with the best set, 72 in 100 with the second (24) and 83 with the first (13) (switch `towerharm`, `through_armor` in
 `src/game/enemies.c`). It is made for 400 health and the best set, with the shield down: a boss's touch kills in 5 to 8 hits, and the other
-enemies in some 15 to 20, by their size (`tower_harm`):
+enemies in some 15 to 20, by their size (`harm_here`):
 
 | Enemies | Harm | With the best set | Hits for 400 |
 |---|---|---|---|
@@ -604,6 +604,10 @@ enemies in some 15 to 20, by their size (`tower_harm`):
 The bosses' touch, the guard of Tower 7, the large ghosts of the Final Tower and the common shot (32) have the original's harm.
 The bosses' own shots grow by 28 with three and with five bells, not 24. `build/towerharm_check` with the ROM's path lets everything there hit
 him in each set of armor; with `--list` it prints what it costs.
+
+Dungeons 8, 9 and 10 have the same rule with 64, 72 and 80 parts in 100 of that harm, the common shot too (switch `dungeonharm`,
+`late_harm`). `build/dungeonharm_check` with the ROM's path does the same for every room of the dungeons and prints what an
+enemy costs on average in each, before and after.
 
 ## Coins and hearts
 

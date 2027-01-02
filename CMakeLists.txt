@@ -197,6 +197,9 @@ target_link_libraries(hearts_check PRIVATE game)
 # The health of the enemies in each dungeon.
 add_executable(shopdoor_check tests/shopdoor_check.c)
 target_link_libraries(shopdoor_check PRIVATE game)
+# What the enemies of the last dungeons cost him, by his armor.
+add_executable(dungeonharm_check tests/dungeonharm_check.c)
+target_link_libraries(dungeonharm_check PRIVATE game)
 # What the enemies of the towers cost him, by his armor.
 add_executable(towerharm_check tests/towerharm_check.c)
 target_link_libraries(towerharm_check PRIVATE game)

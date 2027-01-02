@@ -98,6 +98,7 @@ CHANGE(OPENING, "opening", RULES, "A new game begins with the story. Start or th
 CHANGE(STORY_TEXT, "storytext", RULES, "The story before the game in new words, after the Japanese manual's, and the ending's to match. The original's English is a rough translation.")
 CHANGE(HURRY, "hurry", RULES, "Holding the button that confirms hurries the ending's story and credits along.")
 CHANGE(TOWER_HARM, "towerharm", RULES, "In the towers armor takes off a share of each hit, half with the best set, and not its defense; small fast enemies hurt less than tall and large ones. From the next room on.")
+CHANGE(DUNGEON_HARM, "dungeonharm", RULES, "In Dungeons 8 to 10 armor takes off a share of each hit as in the towers, and enemies hurt by their size, 64, 72 and 80 parts in 100 as much as there. From the next room on.")
 CHANGE(HARD_TOWERS, "hardtowers", RULES, "In the towers the Short Sword does half its damage and the Normal Sword two thirds, against bosses too.")
 CHANGE(WEAKER, "weaker", RULES, "Dungeon enemies have at most so much health, more in each later dungeon. In 1 and 2 small ones die from two blows of the Short Sword or one of the Normal Sword, tall ones from five or three. Their hearts are as good as before, their coins go by the lower health. From the next room on.")
 CHANGE(BALL_CHAIN, "ballchain", RULES, "The ball chain waits to rise until he clears the doorway or attacks it.")
