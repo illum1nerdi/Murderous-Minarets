@@ -1,5 +1,5 @@
 /* Checks the coins: that every enemy slain leaves one or a heart where the prince can get
- * it, and the odds of each value; that a beaten boss's shower has five to ten
+ * it, the odds of each value, and that hearts come oftener the less health he has left; that a beaten boss's shower has five to ten
  * coins of 10, 25 or 50; that every dead end of the dungeons has a chest that a sword
  * breaks for good, with five to fifteen coins of one value from 5 up, or an item that merchants
  * sell and that may lie in that dungeon; and that all these come down where the prince can walk.
@@ -544,6 +544,45 @@ static void check_time(bool longer) {
     check(longer ? steps >= 598 && steps <= 602 && first_blink >= 478 && first_blink <= 490 : steps >= 222 && steps <= 226 && !first_blink, "how long a drop lies there");
 }
 
+/* Kills him many enemies with so much health left, and counts the hearts: with the switch as
+ * often as the table says, by plain chance, and without it always as often. */
+static void check_need(void) {
+    enum { KILLS = 20000, MOST = 200 };
+    static const struct { int hp, chance; } need[] = { { 200, 25 }, { 150, 25 }, { 149, 30 }, { 100, 30 }, { 99, 40 }, { 50, 40 }, { 49, 55 }, { 1, 55 } };
+    static Game start;
+    double off = 0;
+    game_start(&start, &rom);
+    for (int i = 0; i < ENEMY_MAX; i++) start.enemy[i].built = false;
+    for (int on = 1; on >= 0; on--)
+        for (size_t n = 0; n < sizeof need / sizeof *need; n++) {
+            int found = 0, after = 0, pairs = 0;
+            bool last = false;
+            uint32_t dice = 12345;
+            for (int i = 0; i < KILLS; i++) {
+                g = start;
+                change_set(&g, CHANGE_LOW_HEARTS, on);
+                dice ^= dice << 13, dice ^= dice >> 17, dice ^= dice << 5;
+                g.seed = dice;
+                g.roll = (uint8_t)(dice >> 8);
+                g.hp_max = MOST;
+                g.hp = (uint16_t)need[n].hp;
+                const int slot = i % HEART_SLOT;
+                g.enemy[slot] = (Enemy){ .type = 0x03, .built = true, .slain = true, .remains = 0x10, .x = (uint8_t)(g.x + 48), .y = g.y, .screen = g.screen, .twin = -1, .body = -1 };
+                enemies_settle(&g, &rom);
+                check(g.enemy[slot].drop, "there is always something");
+                const bool heart = drop_hearts(g.enemy[slot].drop) != 0;
+                found += heart;
+                if (last) pairs++, after += heart;
+                last = heart;
+            }
+            const double share = found * 100. / KILLS, next = after * 100. / (pairs ? pairs : 1);
+            printf("%s %3d of %d health left: hearts from %.1f%% of the enemies, %.1f%% right after another\n", on ? "with" : "without", need[n].hp, MOST, share, next);
+            if (on) check(share > need[n].chance - 1.5 && share < need[n].chance + 1.5 && next > share - 3 && next < share + 3, "hearts as often as his health says");
+            else if (!n) off = share;
+            else check(share == off, "without the switch his health makes no difference");
+        }
+}
+
 /* In all rooms, wherever he and the enemies happen to be. */
 static void check_kills(void) {
     enum { LINKS = 0x55, RUNS = 12, CELLS = 10 };
@@ -611,6 +650,7 @@ int main(int argc, char **argv) {
     if (!rom_load(&rom, image, size, &error)) return fprintf(stderr, "%s\n", error), 1;
     folder = argc > 2 ? argv[2] : NULL;
     check_classes();
+    check_need();
     check_time(true);
     check_time(false);
     check_kills();

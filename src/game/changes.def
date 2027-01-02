@@ -50,6 +50,7 @@ CHANGE(LINGER, "linger", RULES, "What an enemy leaves lies there for 10 seconds 
 CHANGE(HEARTS, "hearts", RULES, "Two or three hearts at once, which heal 20 and 30, more often from enemies that had much health.")
 CHANGE(COIN_SOUND, "coinsound", RULES, "Every coin he picks up is heard, one after the other and along with other sounds. In the original the next sound, such as a sword thrown, cuts it off.")
 CHANGE(SHOWER, "shower", RULES, "A beaten boss bursts into coins.")
+CHANGE(LOW_HEARTS, "lowhearts", RULES, "The less health he has left, the more often an enemy leaves hearts and not a coin: from 25 in 100 up to 55. In the original it makes no difference.")
 CHANGE(BOSS_HEARTS, "bosshearts", RULES, "The boss of each of the seven towers leaves a heart that raises his most health. It lies there, and the tower stays open, until he takes it.")
 CHANGE(MOVED_HEARTS, "movedhearts", RULES, "Of the hearts that raise his most health, one lies by the way out of each dungeon, and one each on the second, fifth and eighth floors of the castle. In the original four are in the castle and nine in the towers.")
 CHANGE(HEARTS_ONCE, "heartsonce", RULES, "A heart that raises his most health is gone for good once taken, and there until then. In the original they come back when he dies, and many are missing once his most health is 200 or 256.")

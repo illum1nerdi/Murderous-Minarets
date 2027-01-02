@@ -584,8 +584,10 @@ its health, so here 1/2 and 4/3. The Dragon Slayer and Splendor are as strong as
 ## Coins and hearts
 
 Every enemy he slays leaves one coin or one drop of hearts, however it dies; in the original half leave
-nothing. A large creature counts once. How often it is hearts follows the original's table: 1 in 4 with the USA
-release, 2 in 7 with the Japanese one. What falls where he can't walk to is moved to the nearest place where he can.
+nothing. A large creature counts once. How often it is hearts goes by
+how much of his most health he has left, with either release: 25 in 100 from three quarters up, 30 from a half, 40 from a
+quarter and 55 below (switch `lowhearts`, `heart_need` in `src/game/coins.c`). Each kill is rolled on its own. Without the
+switch it follows the original's table: 1 in 4 with the USA release, 2 in 7 with the Japanese one. What falls where he can't walk to is moved to the nearest place where he can.
 The Map and the Compass come on top, and bosses have their shower instead.
 
 What it is goes by the enemy's full health, in percent. In the dungeons hearts go by the original's
@@ -601,7 +603,7 @@ health and coins by the lower one it has here (`coin_health` in `src/game/enemie
 | 150 and up | | | | 70 | 30 | 20 | 40 | 40 |
 
 A drop stays for 10 seconds and blinks for the last two; the original's goes after 3.7. One heart heals 10, two heal 20 and three 30.
-The switches are `drops`, `coins`, `hearts` and `linger`.
+The switches are `drops`, `coins`, `hearts`, `lowhearts` and `linger`.
 The original has only the 1 and the 5, a penny and bronze here; ours are silver, gold and platinum.
 
 A beaten boss leaves a shower of

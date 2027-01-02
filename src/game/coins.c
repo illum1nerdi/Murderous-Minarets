@@ -18,6 +18,8 @@ const DropClass drop_class[DROP_CLASSES] = {
     { .health = 100, .coins = { 0, 0, 50, 35, 15 }, .hearts = { 35, 40, 25 } },
     { .health = 150, .coins = { 0, 0, 0, 70, 30 }, .hearts = { 20, 40, 40 } },
 };
+/* With at least this much of his most health left, in percent, they leave hearts this often. */
+static const struct { uint8_t left, chance; } heart_need[] = { { 75, 25 }, { 50, 30 }, { 25, 40 }, { 0, 55 } };
 const Shower boss_shower = { .odds = { 0, 0, 1, 1, 1 }, .fewest = 5, .most = 10 };
 const Shower chest_shower = { .odds = { 0, 60, 25, 12, 3 }, .fewest = 5, .most = SHOWER_MOST, .alike = true };
 
@@ -175,6 +177,21 @@ uint8_t heart_of_enemy(const Game *g, int slot, int health) {
     uint32_t seed;
     const DropClass *class = roll_class(g, slot, health, &seed);
     return drops[roll(class->hearts, HEARTS_MOST, &seed)];
+}
+
+int heart_chance(const Game *g) {
+    int i = 0;
+    while (g->hp * 100 < heart_need[i].left * g->hp_max) i++;
+    return heart_need[i].chance;
+}
+
+bool leaves_heart(const Game *g, int slot) {
+    /* Mixed well, so that it says nothing about which coin or how many hearts come next. */
+    uint32_t mix = g->seed + (uint32_t)slot * 0x9E3779B9u;
+    mix = (mix ^ mix >> 16) * 0x85EBCA6Bu;
+    mix = (mix ^ mix >> 13) * 0xC2B2AE35u;
+    mix ^= mix >> 16;
+    return (int)(mix % 100) < heart_chance(g);
 }
 
 void coins_shower(Game *g, int x, int y, const Shower *shower) {

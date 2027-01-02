@@ -24,6 +24,11 @@ extern const DropClass drop_class[DROP_CLASSES];
 uint8_t coin_of_enemy(const struct Game *game, int slot, int health);
 uint8_t heart_of_enemy(const struct Game *game, int slot, int health);
 
+/* How likely the prince's enemies leave hearts and not a coin, in percent: more, the less of his
+ * most health he has left. And the roll for the one in this slot, which no earlier roll changes. */
+int heart_chance(const struct Game *game);
+bool leaves_heart(const struct Game *game, int slot);
+
 /* The coins of a shower lie apart from the enemies and what those leave. */
 enum { SHOWER_MOST = 15 };
 typedef struct {

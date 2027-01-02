@@ -1284,6 +1284,18 @@ static int sure_drop(const Game *g, const Rom *rom, const Enemy *e) {
     return some[((g->seed >> 16) + (unsigned)slot(g, e)) % (unsigned)count];
 }
 
+/* A heart or else a coin, by how much health he has left. Of the original's two coins each is as likely as there. */
+static int needed_drop(const Game *g, const Rom *rom, int part) {
+    enum { ROLLS = 16 };
+    const bool heart = leaves_heart(g, part);
+    int some[ROLLS], count = 0;
+    for (int i = 0; i < ROLLS; i++) {
+        const int drop = table(rom, DROP_ROLL, i);
+        if (drop && (table(rom, DROP_VALUE, drop) == DROP_HEART) == heart) some[count++] = drop;
+    }
+    return some[((g->seed >> 16) + (unsigned)part) % (unsigned)count];
+}
+
 /* What it leaves lies there for ten seconds, and blinks for the last two. The original's goes after 3.7. */
 static int remains_end(const Game *g) { return change_on(g, CHANGE_LINGER) ? REMAINS_END_LONG : REMAINS_END; }
 
@@ -1324,6 +1336,7 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
             remove(e);
             return;
         }
+        if (first && change_on(g, CHANGE_LOW_HEARTS) && !is_boss_room(g->room.id)) drop = needed_drop(g, rom, part);
         if (always) bring_to_ground(g, e);
         e->drop = table(rom, DROP_VALUE, drop);
         if (first && e->drop == DROP_HEART) {
