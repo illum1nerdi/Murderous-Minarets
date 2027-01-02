@@ -55,7 +55,7 @@ CHANGE(HEARTS_ONCE, "heartsonce", RULES, "A heart that raises his most health is
 CHANGE(NEW_DUNGEONS, "newdungeons", RULES, "Dungeons 1 and 2 have 32 rooms, 3 and 4 have 64, 5 to 7 have 128 and the rest 256, and every room can be reached. In the original all have 256, some walled off. From the next room on.")
 CHANGE(NO_DECOYS, "nodecoys", RULES, "Every glowing ring on a dungeon's floor leads to a shop or out. The original has others that lead nowhere. From the next room on.")
 CHANGE(CHESTS, "chests", RULES, "Dead ends in the dungeons hold chests of coins, which a sword breaks.")
-CHANGE(CHEST_ITEMS, "chestitems", RULES, "A third of the chests hold something that merchants sell in place of coins. Their first gear is in Dungeons 1 to 5 and their better gear in 6 to 10, once he has a helmet, a shield and armor, and only what is better than his.")
+CHANGE(CHEST_ITEMS, "chestitems", RULES, "A third of the chests hold something that merchants sell in place of coins. Their first gear is in Dungeons 1 to 4 and their better gear in 5 to 10, once he has a helmet, a shield and armor, and only what is better than his.")
 CHANGE(CHEST_PEACE, "chestpeace", RULES, "No enemies in the dungeon rooms that hold a chest, nor once it is broken. Without chests, the original's are there.")
 CHANGE(CHEST_SCROLL, "chestscroll", RULES, "The Blue Scroll takes him to a chest he hasn't broken, or out of the dungeon when none is left. In the original, and without chests, it takes him to any room.")
 CHANGE(SHOP_FLOOR, "shopfloor", RULES, "No goods lie on a merchant's floor, and he trades when the prince comes close. From the next visit on.")

@@ -49,6 +49,9 @@ int gear_tier(int item);
  * once he wears one of each, of any tier, and the first until then. */
 int armor_on_sale(const struct Game *game);
 
+/* Gear of the second tier is from Dungeon 5 on, in the shops as well as in the chests. */
+enum { SECOND_TIER_DUNGEON = 5 };
+
 /* Whether the shop he is in may sell gear of the second tier. With the switch lategear only those in
  * Dungeons 5 to 10 do, where swords and gloves are always of that tier, whatever the bells. */
 bool shop_sells_second(const struct Game *game);

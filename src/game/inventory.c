@@ -328,8 +328,7 @@ static bool is_armor(int item) {
 }
 
 bool shop_sells_second(const Game *g) {
-    enum { FIRST_DUNGEON = 5 };
-    return !change_on(g, CHANGE_LATE_GEAR) || (g->room.id == ROOM_MAZE_SHOP && g->map.dungeon + 1 >= FIRST_DUNGEON);
+    return !change_on(g, CHANGE_LATE_GEAR) || (g->room.id == ROOM_MAZE_SHOP && g->map.dungeon + 1 >= SECOND_TIER_DUNGEON);
 }
 
 /* What stands on the counter in place of a thing from the shops' lists: gear of the tier that is sold here now. */

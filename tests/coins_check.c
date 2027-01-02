@@ -236,18 +236,19 @@ static void check_goods(void) {
     static const uint8_t best[WORN_COUNT] = { ITEM_HYPER_HELMET, ITEM_KINGS_SHIELD, ITEM_HYPER_ARMOR, ITEM_SPLENDOR, ITEM_DOUBLE_SHOT, ITEM_GAUNTLETS };
     static const uint8_t first[WORN_COUNT] = { ITEM_CHAIN_HELMET, ITEM_SHIELD, ITEM_LEATHER_ARMOR, ITEM_SHORT_SWORD };
     for (int rich = 0; rich < 3; rich++)
-        for (int d = 0; d < DUNGEON_COUNT; d += DUNGEON_COUNT / 2) {
+        for (int d = 0; d < DUNGEON_COUNT; d++) {
+            const bool late = d >= 4; /* from Dungeon 5 on */
             game_start(&g, &rom);
             g.map.dungeon = (uint8_t)d;
             if (rich == 2) memcpy(g.inv.worn, first, sizeof first);
             if (rich == 1) memcpy(g.inv.worn, best, sizeof best), g.inv.agate = g.inv.boots = g.inv.magic_key = true;
             int of[ITEM_COUNT] = { 0 };
             for (uint32_t i = 0; i < TRIES; i++) of[chest_item(&g, &rom, i * 0x9E3779B9u)]++;
-            printf("%s, from dungeon %d on:", rich == 2 ? "with the first set" : rich ? "with the best gear" : "with nothing", d + 1);
+            printf("%s, in dungeon %d:", rich == 2 ? "with the first set" : rich ? "with the best gear" : "with nothing", d + 1);
             for (int item = 0; item < ITEM_COUNT; item++) {
                 const int tier = gear_tier(item);
                 const bool good = item == ITEM_AGATE_NECKLACE || item == ITEM_HYPER_BOOTS || item == ITEM_MAGIC_KEY;
-                const bool may = is_sold(item) && item != ITEM_SHORT_SWORD && (rich == 1 ? (!tier && !good) || (d && item == ITEM_CURSED_SHIELD) : rich ? !tier || item == ITEM_GLOVES + (d > 0) || (d && tier == 2) : !tier || tier == 1);
+                const bool may = is_sold(item) && item != ITEM_SHORT_SWORD && (rich == 1 ? (!tier && !good) || (late && item == ITEM_CURSED_SHIELD) : rich ? !tier || item == ITEM_GLOVES + late || (late && tier == 2) : !tier || tier == 1);
                 check(may == (of[item] > 0), "every item that may be in a chest, and no other");
                 if (of[item]) printf(" %s %.1f%%,", item_name(&rom, item), of[item] * 100.0 / TRIES);
             }
