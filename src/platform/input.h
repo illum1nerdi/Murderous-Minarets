@@ -21,6 +21,7 @@ typedef struct {
     bool typing;         /* the keyboard writes: only its arrows count as buttons */
     int turned;          /* 1 for the next page, -1 for the one before; whoever uses it clears it */
     bool checks;         /* he asks for updates, on a screen; likewise */
+    bool looks;          /* he asks for the next graphics, anywhere; likewise */
     uint8_t pressed;     /* went down since the last step, so quick taps are never lost */
     bool waiting;        /* for the button or key he chooses; until then none does anything */
     ControlSide wanted;

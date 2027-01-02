@@ -98,6 +98,15 @@ static uint8_t buttons_of(const Input *input, const Controls *controls, ControlS
     return buttons;
 }
 
+/* Pressing the right stick in, unless he chose that for an action. */
+static bool is_look(const Controls *controls, uint16_t code) {
+    if (code != PAD_CODE(SDL_GAMEPAD_BUTTON_RIGHT_STICK) || code == controls_check(controls, ON_PAD)) return false;
+    for (int action = 0; action < ACTION_COUNT; action++)
+        for (int i = 0; i < CODES; i++)
+            if (controls->code[ON_PAD][action][i] == code) return false;
+    return true;
+}
+
 static void pad_pressed(Input *input, SDL_JoystickID id, uint16_t code) {
     uses_pad(input, id);
     if (input->waiting) {
@@ -109,6 +118,7 @@ static void pad_pressed(Input *input, SDL_JoystickID id, uint16_t code) {
     const Controls *controls = controls_for(input, pad);
     input->pressed |= buttons_of(input, controls, ON_PAD, code, &input->turned);
     if (input->on_screen && code == controls_check(controls, ON_PAD)) input->checks = true;
+    if (is_look(controls, code)) input->looks = true;
 }
 
 /* ---- changes ---- */
@@ -139,6 +149,7 @@ void input_changed(Input *input) {
     input->pressed = 0;
     input->turned = 0;
     input->checks = false;
+    input->looks = false;
     spend(input);
 }
 

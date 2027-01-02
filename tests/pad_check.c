@@ -81,6 +81,13 @@ static bool checks(void) {
     return was;
 }
 
+/* The next graphics, likewise. */
+static bool looks(void) {
+    const bool was = input.looks;
+    input.looks = false;
+    return was;
+}
+
 static void check_buttons(Pad pad, const char *name) {
     char what[100];
     input_use(&input, false);
@@ -92,6 +99,13 @@ static void check_buttons(Pad pad, const char *name) {
     SDL_snprintf(what, sizeof what, "%s: upper looks for updates, and nothing else", name);
     checks();
     check(!hold(pad, SDL_GAMEPAD_BUTTON_NORTH, true) && checks() && !step() && !checks() && !hold(pad, SDL_GAMEPAD_BUTTON_NORTH, false) && !checks(), what);
+    SDL_snprintf(what, sizeof what, "%s: the right stick pressed in asks for the next graphics, once, in play too", name);
+    looks();
+    bool next = !hold(pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, true) && looks() && !step() && !looks() && !hold(pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, false);
+    input_use(&input, false);
+    next &= !tap(pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK) && looks() && !tap(pad, SDL_GAMEPAD_BUTTON_LEFT_STICK) && !looks();
+    input_use(&input, true);
+    check(next, what);
     SDL_snprintf(what, sizeof what, "%s: Start and Back", name);
     check(tap(pad, SDL_GAMEPAD_BUTTON_START) == BTN_START && tap(pad, SDL_GAMEPAD_BUTTON_BACK) == BTN_SELECT, what);
     input_use(&input, false);
@@ -207,6 +221,12 @@ static void check_own(void) {
     check(step() == BTN_A, "and attacks");
     press_key(SDL_SCANCODE_Z);
     check(step() == 0, "Z no more");
+
+    Controls before = input.controls;
+    controls_bind(&input.controls, ON_PAD, ACT_SHIELD, PAD_CODE(SDL_GAMEPAD_BUTTON_RIGHT_STICK));
+    looks();
+    check(tap(pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK) == BTN_B && !looks(), "the right stick chosen for the shield leaves the graphics alone");
+    input.controls = before;
 
     /* However he mixes them, every action has a button, and none two that clash. */
     bool fit = true;

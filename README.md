@@ -17,7 +17,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 
 **Looks**
 - The prince, enemies, bosses, items and rooms are repainted in the style of the NES's last years.
-- Or play all of that, from the title to the ending, in the colors of a 16-bit console: smooth shading, softer light and stones that differ. The Graphics option has the three looks, and F9 goes from one to the next at any time.
+- Or play all of that, from the title to the ending, in the colors of a 16-bit console: smooth shading, softer light and stones that differ. The Graphics option has the three looks, and pressing the right stick in (R3), or F9, goes from one to the next at any time.
 - Enemies that would blend into the floor of a room wear other colors there.
 - On a wide screen you see more of wide rooms to the left and right. Towers, dungeon rooms and menus are no wider than before and stand in the middle. The Picture option brings back the original's shape.
 - A status bar shows health, sword, money, spells and the seven bells.
@@ -203,7 +203,8 @@ of a page goes to them, Left and Right switch, and Down goes back in. On a phone
 
 | At any time | Controller | Keyboard |
 |---|---|---|
-| The next look: original, 8-bit, 16-bit | | F9 |
+| The next graphics, as in the options: Original, 8-bit Enh, 16-Bit | Press the right stick in (R3) | |
+| The next graphics, but the title and status bar stay, and only until you quit | | F9 |
 | CRT picture on or off | | F10 |
 | Full screen | | F11 or Alt+Enter |
 | Debug console | Both shoulder buttons | ` (left of 1) |
@@ -237,7 +238,7 @@ Press Start and go to Opts. What you choose there is kept for the next start.
 | Display | Fullscreen or Window. F11 does the same. Not on Android |
 | Window Size | From 585x480, or 853x480 if the picture is wide, up to what fits your screen |
 | Second Screen | The map on the second screen instead of the minimap. Only on Android, while there is a second screen |
-| Graphics | Original: as on the NES. 8-bit Enh: the new art, title and status bar, in the NES's colors. 16-Bit: the same in the colors of a 16-bit console |
+| Graphics | Original: as on the NES. 8-bit Enh: the new art, title and status bar, in the NES's colors. 16-Bit: the same in the colors of a 16-bit console. Pressing the right stick in (R3) does the same at any time, unless you chose it for something else |
 | Modern Music | The new arrangements, or the original's music |
 | Modern Gameplay | The new rules, minimap and fixes, or the original's. The map and saving stay either way |
 | Find Updates | Whether the game looks for a [newer version](#updates) when it starts |

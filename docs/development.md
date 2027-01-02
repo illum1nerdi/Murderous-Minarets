@@ -243,6 +243,9 @@ to confirm or go back. A controller that lacks a chosen button has the usual one
 screen behind Set Buttons; `follow_bind` in `src/main.c` waits for the button. For a new action, add it to `Action`
 and to the tables that have a place for each, and a row to that screen.
 
+Pressing the right stick in sets `Input.looks`, unless he chose it for an action, and `next_look` in `src/main.c` steps the Graphics
+option and keeps it. F9 steps only the drawings, and keeps nothing.
+
 Controller on the Options page (`PadChoice`) overrules what SDL makes of the controller. Android passes on the letter of a
 button, not its place, and SDL takes a controller it doesn't know for Xbox's. So a Retroid whose system is
 set to Retro has A on the right and X at the top, while the game thinks of them as the lower and the left one. With

@@ -144,6 +144,18 @@ static int selftest_step(SelfTest *t) {
         SDL_Log("selftest: title %s", title.open ? "still open" : "left for a new game");
         if (title.open) return 1;
         t->start_x = walked; SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true); break;
+    /* While he walks, the right stick pressed in goes through the three looks. */
+    case 16: graphics_set(&game, GRAPHICS_8BIT); break;
+    case 20: case 35: case 60: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_STICK, true); break;
+    case 25: case 42: case 65: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_RIGHT_STICK, false); break;
+    case 30: case 55: case 70: {
+        const GraphicsLook wanted = t->step == 31 ? GRAPHICS_16BIT : t->step == 56 ? GRAPHICS_ORIGINAL : GRAPHICS_8BIT;
+        const Settings kept = settings_load();
+        const bool ok = graphics_look(&game) == wanted && kept.modern[MODERN_GRAPHICS] == (wanted != GRAPHICS_ORIGINAL) && kept.sixteen == (wanted == GRAPHICS_16BIT);
+        SDL_Log("selftest: the right stick %s", ok ? "changes the graphics" : "fails");
+        if (!ok) return 1;
+        break;
+    }
     case 40: SDL_SetJoystickVirtualButton(t->stick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false); break;
     case 50: t->stick_x = walked; SDL_SetJoystickVirtualAxis(t->stick, SDL_GAMEPAD_AXIS_LEFTX, 32767); break;
     case 80: SDL_SetJoystickVirtualAxis(t->stick, SDL_GAMEPAD_AXIS_LEFTX, 0); break;
@@ -441,6 +453,12 @@ static void step_graphics(void) {
     const bool all = art_rich(&game);
     change_set(&game, CHANGE_SIXTEEN, game.new_art && !all);
     change_set(&game, CHANGE_GRAPHICS, !all);
+}
+
+/* The right stick pressed in: the next of the three that the options have, kept as there. */
+static void next_look(SDL_Window *window) {
+    graphics_set(&game, (GraphicsLook)((graphics_look(&game) + 1) % GRAPHICS_COUNT));
+    option_changed(window, OPTION_GRAPHICS);
 }
 
 /* Where in the picture a finger tapped. False beside it. */
@@ -920,6 +938,8 @@ int main(int argc, char **argv) {
             asked = 0;
             input.turned = 0;
             input.checks = false;
+            if (input.looks && !console.open) next_look(window);
+            input.looks = false;
             const uint8_t fresh = buttons & (uint8_t)~before;
             before = buttons;
             const bool waited = pause.open || menu.open, console_was_open = console.open, title_was_open = title.open;
