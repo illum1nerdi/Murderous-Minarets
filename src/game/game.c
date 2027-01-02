@@ -621,6 +621,7 @@ void game_enter(Game *g, const Rom *rom, Warp warp) {
     g->hands_full = false;
     treasure_place(g, rom, treasure_here(g, rom));
     bells_place_heart(g, rom);
+    enemies_place_heart(g, rom);
     game_music(g, rom);
 }
 

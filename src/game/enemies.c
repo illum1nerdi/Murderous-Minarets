@@ -57,8 +57,23 @@ static bool is_twin(int type) {
     return type == 0x0C || type == 0x24 || type == 0x26 || type == 0x27 || (type >= 0x47 && type <= 0x4A) || type == 0x51;
 }
 
+int heart_bit(const Game *g) {
+    static const uint8_t dungeons[DUNGEON_COUNT] = { 0x2A, 0x08, 0x02, 0x03, 0x04, 0x0B, 0x0C, 0x06, 0x0D, 0x07 };
+    return g->room.id == ROOM_MAZE ? dungeons[g->map.dungeon] : g->room.id == LATE_HEART_ROOM ? 0x2D : g->room.id;
+}
+
+void enemies_place_heart(Game *g, const Rom *rom) {
+    const bool last_cell = g->room.id == ROOM_MAZE && g->map.cell == maze_out(g->map.maze);
+    if ((!last_cell && g->room.id != LATE_HEART_ROOM) || !change_on(g, CHANGE_MOVED_HEARTS) || g->hearts_taken >> heart_bit(g) & 1) return;
+    Enemy heart = { .type = KIND_HEART, .built = true, .x = 0x80, .y = 0x80, .view_y = 0xF0, .hidden = true, .twin = -1, .body = -1 };
+    if (last_cell) heart.x = 0xA8, heart.y = 0x98; /* beside the ring, or he might fall out of the dungeon before he has it */
+    room_load_heart(&g->room, rom);
+    g->enemy[HEART_SLOT] = heart;
+}
+
 static bool has_heart(const Game *g) {
     const int room = g->room.id;
+    if (change_on(g, CHANGE_MOVED_HEARTS) && room != 0x28 && room != 0x2B) return false; /* these two stay */
     if (g->hearts_taken >> room & 1) return false;
     if (change_on(g, CHANGE_HEARTS_ONCE)) return is_heart_room(room);
     if (room >= 0x27 && room <= 0x2F) return g->hp_max < 200;
@@ -345,7 +360,7 @@ static void pick_up(Game *g, Enemy *e) {
 static void take_heart(Game *g, Enemy *e) {
     const uint16_t before = g->hp_max;
     g->hp_max = g->hp_max + HEART_HP < HP_LIMIT ? g->hp_max + HEART_HP : HP_LIMIT;
-    g->hearts_taken |= (uint64_t)1 << g->room.id;
+    g->hearts_taken |= (uint64_t)1 << heart_bit(g);
     if (g->hp_max > before && change_on(g, CHANGE_FANFARE)) finds_show_heart(g);
     else g->effect = SOUND_FOUND;
     remove(e);

@@ -721,15 +721,18 @@ same room.
 ## Enemies
 
 The castle, the towers, the ledges and the dungeons have their enemies: small ones,
-some in two halves or four parts, and some that throw things. The hidden hearts that
-raise your most health are there too. When one does, everything waits while the tune of a new game
+some in two halves or four parts, and some that throw things. Hearts that
+raise your most health lie about too: one beside the exit ring of each dungeon, and three in the castle, on its second, fifth and
+eighth floors. In the original four are in the castle and nine in the towers (switch `movedhearts`; `enemies_place_heart` in
+`src/game/enemies.c`). A heart keeps the bit of its old room in the save, so one taken there is not in its new place again.
+`build/hearts_check` with the ROM's path walks to all of them. When he takes one, everything waits while the tune of a new game
 plays under a sign, "HP MAX INCREASED"; then the room's music starts again (`src/game/finds.c`, switch `fanfare`). As you take the bells, worse creatures move
 into the castle and the towers, at the third bell and again at the fifth. After dying
 you are back in the first room with 100 health, as in the original. You keep what you wear, your bells and
 your most health, but lose the items in your hands. Treasures and chests are there again, but a heart
 that raised your most health never comes back (switch `heartsonce`). In the original those come back too, and to keep you from
 taking them forever, the castle's are missing once your most health is 200, and those of the towers' lower halves at 256.
-There are 13 you can reach and seven more from the bosses, so 100 becomes the most there is, 299. Of your
+There are these 13, and seven more from the bosses, so 100 becomes the most there is, 299. Of your
 Ludder half is left, but no more than 200 (`start_over` in `src/game/game.c`); with the switch `halfludder` at `original`
 you lose all of it, and with no bell yet you get 50. The switch `keep`, off by default (`change_defaults`), leaves you your items. The Red Necklace saves you before any of that.
 

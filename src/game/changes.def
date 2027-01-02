@@ -51,6 +51,7 @@ CHANGE(HEARTS, "hearts", RULES, "Two or three hearts at once, which heal 20 and 
 CHANGE(COIN_SOUND, "coinsound", RULES, "Every coin he picks up is heard, one after the other and along with other sounds. In the original the next sound, such as a sword thrown, cuts it off.")
 CHANGE(SHOWER, "shower", RULES, "A beaten boss bursts into coins.")
 CHANGE(BOSS_HEARTS, "bosshearts", RULES, "The boss of each of the seven towers leaves a heart that raises his most health. It lies there, and the tower stays open, until he takes it.")
+CHANGE(MOVED_HEARTS, "movedhearts", RULES, "Of the hearts that raise his most health, one lies by the way out of each dungeon, and one each on the second, fifth and eighth floors of the castle. In the original four are in the castle and nine in the towers.")
 CHANGE(HEARTS_ONCE, "heartsonce", RULES, "A heart that raises his most health is gone for good once taken, and there until then. In the original they come back when he dies, and many are missing once his most health is 200 or 256.")
 CHANGE(NEW_DUNGEONS, "newdungeons", RULES, "Dungeons 1 and 2 have 32 rooms, 3 and 4 have 64, 5 to 7 have 128 and the rest 256, and every room can be reached. In the original all have 256, some walled off. From the next room on.")
 CHANGE(NO_DECOYS, "nodecoys", RULES, "Every glowing ring on a dungeon's floor leads to a shop or out. The original has others that lead nowhere. From the next room on.")

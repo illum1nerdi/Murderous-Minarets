@@ -14,6 +14,17 @@ enum { KIND_HEART = 0xFF, KIND_SHOT = 0xFE, KIND_TREASURE = 0xFD, KIND_BELL = 0x
 /* Whether a room's bit in Game.hearts_taken is for a heart: a hidden one, or a tower boss's. */
 static inline bool is_heart_room(int room) { return (room >= 0x01 && room <= 0x15) || (room >= 0x27 && room <= 0x2F); }
 
+/* The hearts hidden in the castle and the towers lie elsewhere: one in each dungeon's last cell, and three in the
+ * castle, on its second, fifth and eighth floors. */
+enum { LATE_HEART_ROOM = 0x2E };
+
+/* The room whose bit in Game.hearts_taken is for the heart of the place he is in. Each that was moved keeps the bit
+ * of its old room, so that one he took there, as an older save may say, is not in its new place again. */
+int heart_bit(const struct Game *game);
+
+/* Lays the heart in a dungeon's last cell or on the castle's eighth floor, if he is there and it was not taken. */
+void enemies_place_heart(struct Game *game, const Rom *rom);
+
 /* What a slain enemy leaves behind. */
 enum { DROP_NONE = 0, DROP_HEART = 3, DROP_TWO_HEARTS = 6, DROP_THREE_HEARTS = 9 /* other values are coins */ };
 

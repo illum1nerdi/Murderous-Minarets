@@ -84,8 +84,10 @@ static void find_ground(const Game *g, Ground *ground) {
 static int height(int left) { return left * (FLIGHT - left) / 9; }
 
 static bool is_taken(const Game *g, int count, int x, int y) {
-    const Enemy *heart = &g->enemy[SHOT_SLOT]; /* a boss's */
-    if (heart->built && heart->type == KIND_HEART && abs(heart->x - x) < 16 && abs(heart->y - y) < 16) return true;
+    for (int i = HEART_SLOT; i <= SHOT_SLOT; i++) { /* a dungeon's or a boss's */
+        const Enemy *heart = &g->enemy[i];
+        if (heart->built && heart->type == KIND_HEART && abs(heart->x - x) < 16 && abs(heart->y - y) < 16) return true;
+    }
     for (int i = 0; i < count; i++) {
         const int dx = g->coin[i].to_x - x, dy = g->coin[i].to_y - y;
         if (dx > -16 && dx < 16 && dy > -16 && dy < 16) return true;

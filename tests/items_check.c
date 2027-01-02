@@ -789,11 +789,11 @@ static void check_treasures(void) {
         check(e->type != KIND_TREASURE || !e->built, "a treasure can be taken once");
     }
     check(count == 13, "13 treasures");
-    /* The same works in a dungeon, though none has any so far; its enemies leave the slot free. */
+    /* The same works in a dungeon, though none has any so far; its enemies leave the slot free, which the last cell has its heart in. */
     for (int cell = 0; cell < 256; cell++) {
         game_start(&g, &rom);
         game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = (uint8_t)cell, .x = 0x78, .y = 0x87 });
-        check(!g.enemy[HEART_SLOT].built, "the slot for a treasure is free in a dungeon");
+        check(g.enemy[HEART_SLOT].built == (g.map.cell == maze_out(g.map.maze)), "the slot for a treasure is free in a dungeon");
     }
     const Treasure t = { .item = ITEM_RED_DRINK, .x = g.x, .y = g.y };
     treasure_place(&g, &rom, t);
@@ -840,6 +840,7 @@ static void check_heart_rooms(void) {
     static const uint8_t rooms[] = { 0x02, 0x03, 0x04, 0x06, 0x07, 0x08, 0x0B, 0x0C, 0x0D, 0x28, 0x2A, 0x2B, 0x2D };
     static const struct { uint16_t most; int once, original; } want[] = { { 100, 13, 13 }, { 199, 13, 13 }, { 200, 13, 9 }, { 256, 13, 4 }, { 299, 13, 4 } };
     game_start(&g, &rom);
+    change_set(&g, CHANGE_MOVED_HEARTS, false); /* see hearts_check for where they are now */
     for (int once = 0; once < 2; once++) {
         change_set(&g, CHANGE_HEARTS_ONCE, once);
         for (size_t i = 0; i < sizeof want / sizeof want[0]; i++)
@@ -854,6 +855,7 @@ static void check_heart_rooms(void) {
                 check(count == (taken ? 0 : once ? want[i].once : want[i].original), "which hidden hearts are there");
             }
     }
+    change_set(&g, CHANGE_MOVED_HEARTS, true);
 }
 
 static void check_heart(void) {

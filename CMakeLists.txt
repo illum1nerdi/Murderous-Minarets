@@ -190,6 +190,10 @@ target_link_libraries(scenery_check PRIVATE game)
 add_executable(hole_check tests/hole_check.c)
 target_link_libraries(hole_check PRIVATE game)
 
+# The hearts that raise his most health: where they are, and that he can get to them.
+add_executable(hearts_check tests/hearts_check.c)
+target_link_libraries(hearts_check PRIVATE game)
+
 # The health of the enemies in each dungeon.
 add_executable(shopdoor_check tests/shopdoor_check.c)
 target_link_libraries(shopdoor_check PRIVATE game)
