@@ -279,7 +279,7 @@ void art_flame(const Game *g, const Rom *rom, int frame, int x, int y, Color out
 }
 
 /* A picture with a dark edge all around, which may reach a dot beyond it. */
-static void draw_edged(const Game *g, const ItemPicture p, bool beyond, int left, int top, Color out[VIEW_H][VIEW_W]) {
+static void draw_edged_as(const Game *g, const ItemPicture p, bool beyond, RichThing as, int left, int top, Color out[VIEW_H][VIEW_W]) {
     enum { SIZE = ITEM_ART + 2 };
     const int more = beyond ? 1 : 0;
     uint8_t dots[SIZE][SIZE];
@@ -295,7 +295,11 @@ static void draw_edged(const Game *g, const ItemPicture p, bool beyond, int left
             }
             dots[y + 1][x + 1] = c;
         }
-    draw_colors(g, dots[0], SIZE, RICH_THING, left - 1, top - 1, out);
+    draw_colors(g, dots[0], SIZE, as, left - 1, top - 1, out);
+}
+
+static void draw_edged(const Game *g, const ItemPicture p, bool beyond, int left, int top, Color out[VIEW_H][VIEW_W]) {
+    draw_edged_as(g, p, beyond, RICH_THING, left, top, out);
 }
 
 /* A sword in flight: the original's sprite, its blade lit along the upper or left edge. */
@@ -336,6 +340,9 @@ void art_item(const Game *g, const Rom *rom, int item, int left, int top, Color 
     draw_edged(g, p, true, left, top, out);
 }
 
+/* What is behind a heart in its ring. In 16-Bit a common cream would turn red beside the heart, like a shadow of it. */
+static uint8_t heart_cream(const Game *g) { return art_rich(g) ? 0x38 : 0x37; }
+
 /* The heart that heals, and the hidden one in its ring. */
 static void draw_heart(const Game *g, const Rom *rom, const Enemy *e, bool hidden, int left, int top, Color out[VIEW_H][VIEW_W]) {
     enum { RED = 0x16, GOLD = 0x27, CREAM = 0x37, WHITE = 2 /* in the original's palette */ };
@@ -344,10 +351,10 @@ static void draw_heart(const Game *g, const Rom *rom, const Enemy *e, bool hidde
         for (int x = 0; x < ITEM_ART; x++) {
             const int c = sprite_pixel(&g->room, rom, e->frame, x, y), dx = 2 * x - 15, dy = 2 * y - 15;
             if (!c) p[y][x] = ART_CLEAR;
-            else if (hidden) p[y][x] = c == WHITE ? CREAM : dx * dx + dy * dy > 144 ? GOLD : RED;
+            else if (hidden) p[y][x] = c == WHITE ? heart_cream(g) : dx * dx + dy * dy > 144 ? GOLD : RED;
             else p[y][x] = (x == 10 && (y == 6 || y == 7)) || (x == 9 && y == 6) ? CREAM : RED;
         }
-    draw_edged(g, p, !hidden, left, top, out);
+    draw_edged_as(g, p, !hidden, hidden ? RICH_BADGE : RICH_THING, left, top, out);
 }
 
 const struct HeartPlace heart_places[3][3] = { { { 0, 0 } }, { { -5, 0 }, { 5, 0 } }, { { 0, -4 }, { -5, 4 }, { 5, 4 } } };
@@ -403,13 +410,13 @@ void art_big_heart(const Game *g, int x, int y, Color out[VIEW_H][VIEW_W]) {
         case 'k': dots[i] = painted ? 0x0F : BROWN; break;
         case 'g': dots[i] = painted ? 0x27 : WHITE; break;
         case 'd': dots[i] = painted ? 0x17 : WHITE; break;
-        case 'c': dots[i] = painted ? 0x37 : WHITE; break;
+        case 'c': dots[i] = painted ? heart_cream(g) : WHITE; break;
         case 'w': dots[i] = painted ? 0x37 : BROWN; break;
-        case 'R': dots[i] = painted ? 0x06 : BROWN; break;
+        case 'R': dots[i] = !painted ? BROWN : art_rich(g) ? 0x16 : 0x06; break; /* 16-Bit shades it by itself */
         default: dots[i] = painted ? 0x16 : BROWN; break;
         }
     }
-    draw_colors(g, dots, BIG_ART, RICH_THING, x - (BIG_ART - 16) / 2, y - (BIG_ART - 16) / 2, out);
+    draw_colors(g, dots, BIG_ART, RICH_BADGE, x - (BIG_ART - 16) / 2, y - (BIG_ART - 16) / 2, out);
 }
 
 void art_chest(const Game *g, int x, int y, Color out[VIEW_H][VIEW_W]) {

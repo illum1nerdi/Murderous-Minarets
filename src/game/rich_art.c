@@ -318,7 +318,10 @@ static void paint_thing(const uint8_t *dots, RichThing as, float depth) {
                 share += near[n % 5] * near[n / 5];
             }
             float l = level[i] * .72f + sum / share * .28f;
-            if (depth > 0 && piece[i] < 256 && size[piece[i]] > 5) l += depth * (light[i] - .45f);
+            if (depth > 0 && piece[i] < 256 && size[piece[i]] > 5) {
+                const float more = depth * (light[i] - .45f);
+                if (more > 0 || as != RICH_BADGE || FAMILY[f] != RAMP_RED) l += more;
+            }
             ramp_at(&ramps[as == RICH_FLAME ? RAMP_FIRE : FAMILY[f]], stepped(l, 7), rgb[i]);
         }
     }
@@ -332,7 +335,7 @@ const RichPicture *rich_thing(const uint8_t *dots, int width, int height, int st
     RichPicture *p = keep(mark_bytes(mark_start(0x1000 + (int)as, width << 8 | height), copy, (size_t)(width * height)), &done);
     if (done) return p;
     w = width, h = height;
-    paint_thing(copy, as, .34f);
+    paint_thing(copy, as, as == RICH_BADGE ? .16f : .34f);
     finish(p);
     return p;
 }

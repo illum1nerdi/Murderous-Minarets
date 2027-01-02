@@ -10,7 +10,7 @@ typedef struct { int w, h; Color dot[RICH_H][RICH_W]; } RichPicture; /* 0 is cle
 
 /* A picture of NES colors, such as an item; ART_CLEAR is clear. A flame takes the colors of
  * fire, whatever it had. */
-typedef enum { RICH_THING, RICH_FLAME } RichThing;
+typedef enum { RICH_THING, RICH_FLAME, RICH_BADGE /* a flat one, and the red sign on it has no dark side */ } RichThing;
 const RichPicture *rich_thing(const uint8_t *dots, int w, int h, int stride, RichThing as);
 
 /* The prince from his picture's letters, 16 by 32, see art.c; and a merchant from the
