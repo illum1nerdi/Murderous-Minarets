@@ -139,12 +139,18 @@ static void slay(int x, int y) {
 
 static bool lies(int d, int item) { return game.map.dropped[d][item - 1].lies; }
 
-/* How many must die before each drops, over many games. */
+/* He has one of them already, or not. */
+static void own(int d, int item, bool has) {
+    uint16_t *owned = item == FIND_MAP ? &game.map.dungeon_maps : &game.map.compasses;
+    *owned = (uint16_t)(has ? *owned | 1u << d : *owned & ~(1u << d));
+}
+
+/* How many must die before one drops, and how many more before the other, over many games. */
 static void check_odds(void) {
     enum { RUNS = 3000 };
     static Game start;
-    long sum[2] = { 0 };
-    int most = 0, first_tenth = 0, same = 0;
+    long first = 0, second = 0;
+    int most = 0, first_tenth = 0, soon = 0, maps = 0;
     enter(0, game.map.cell);
     step(0);
     start = game;
@@ -152,22 +158,52 @@ static void check_odds(void) {
         const uint32_t seed = game.seed;
         game = start;
         game.seed = seed;
-        int at[2] = { 0 };
-        for (int kills = 1; kills <= 200 && !(at[0] && at[1]); kills++) {
+        int at = 0;
+        for (int kills = 1; kills <= 400; kills++) {
+            const int before = game.map.maze_kills[0];
             slay(0x20, 0xA8);
-            for (int i = 0; i < 2; i++) if (!at[i] && lies(0, i + 1)) at[i] = kills;
+            const bool map = lies(0, FIND_MAP), compass = lies(0, FIND_COMPASS);
+            check(!(map && compass), 0, "both lie in one room");
+            const int counted = before < FIND_ODDS - 1 ? before + 1 : before;
+            check(game.map.maze_kills[0] == (map || compass ? counted / 2 : counted), 0, "the count is wrong, or not halved by a drop");
+            if (!map && !compass) continue;
+            if (!at) {
+                at = kills;
+                first += kills;
+                first_tenth += kills <= 20;
+                maps += map;
+                own(0, map ? FIND_MAP : FIND_COMPASS, true);
+                enter(0, game.map.cell); /* only another visit can bring the other */
+                continue;
+            }
+            check(map != compass && (game.map.dungeon_maps & 1) != map, 0, "it drops again after he has it");
+            second += kills - at;
+            soon += kills - at <= 20;
+            if (kills - at > most) most = kills - at;
+            at = -1;
+            break;
         }
-        for (int i = 0; i < 2; i++) {
-            check(at[i] > 0, 0, "nothing dropped after 200");
-            sum[i] += at[i];
-            if (at[i] > most) most = at[i];
-            first_tenth += at[i] <= 20;
-        }
-        same += at[0] == at[1];
+        check(at == -1, 0, "not both dropped");
     }
-    printf("over %d games the Map comes after %ld enemies on average, the Compass after %ld, at most %d; within 20 in %d of 100, both at once in %d of 1000\n",
-           RUNS, sum[0] / RUNS, sum[1] / RUNS, most, first_tenth * 100 / (RUNS * 2), same * 1000 / RUNS);
-    check(labs(sum[0] / RUNS - 100) <= 4 && labs(sum[1] / RUNS - 100) <= 4 && most <= 200, 0, "the odds are off");
+    printf("over %d games one drops after %ld enemies on average, within 20 in %d of 100; the other after %ld more, at most %d, within 20 in %d of 100; the Map first in %d of 100\n",
+           RUNS, first / RUNS, first_tenth * 100 / RUNS, second / RUNS, most, soon * 100 / RUNS, maps * 100 / RUNS);
+    check(labs(first / RUNS - 67) <= 4 && most <= FIND_ODDS && labs(maps - RUNS / 2) < RUNS / 20, 0, "the odds are off");
+
+    /* Both would be certain: one falls, as often the Map as the Compass, and nothing more in that room. */
+    int which[2] = { 0 };
+    for (int run = 0; run < 400; run++) {
+        const uint32_t seed = game.seed;
+        game = start;
+        game.seed = seed;
+        game.map.maze_kills[0] = FIND_ODDS - 1;
+        slay(0x20, 0xA8);
+        check(lies(0, FIND_MAP) != lies(0, FIND_COMPASS), 0, "not one of two");
+        which[lies(0, FIND_COMPASS)]++;
+        game.map.maze_kills[0] = FIND_ODDS - 1;
+        slay(0x40, 0xA8);
+        check(lies(0, FIND_MAP) != lies(0, FIND_COMPASS), 0, "a second one drops in the same room");
+    }
+    check(which[0] > 150 && which[1] > 150, 0, "one of them is preferred");
     game = start;
 }
 
@@ -207,11 +243,11 @@ int main(int argc, char **argv) {
             step(0);
             walk_all();
             for (int k = 0; k < here.count; k++) {
-                for (int item = 1; item <= 2; item++) game.map.dropped[d][item - 1].lies = false;
+                finds_enter(&game); /* as if he came in anew */
                 game.map.maze_kills[d] = FIND_ODDS - 1;
                 slay(here.at[k].x, here.at[k].y);
-                check(lies(d, FIND_MAP) && lies(d, FIND_COMPASS), d, "the 200th drops nothing");
-                check(can_take(&game.map.dropped[d][0]) && can_take(&game.map.dropped[d][1]), d, "it fell out of reach");
+                check(lies(d, FIND_MAP) != lies(d, FIND_COMPASS), d, "the 200th drops nothing, or both");
+                check(can_take(&game.map.dropped[d][lies(d, FIND_MAP) ? 0 : 1]), d, "it fell out of reach");
                 drops++;
             }
         }
@@ -220,27 +256,32 @@ int main(int argc, char **argv) {
         for (int item = FIND_MAP; item <= FIND_COMPASS; item++) {
             const bool map = item == FIND_MAP;
             int kills = 0;
+            if (map) own(d, FIND_COMPASS, true); /* so that it is this one that drops */
+            finds_enter(&game); /* as if he came in anew */
             while (!lies(d, item) && kills < 250) slay(0x40, 0xA8), kills++;
             check(lies(d, item), d, "it never drops");
             const Dropped drop = game.map.dropped[d][item - 1];
             game.x = 0xA0, game.y = 0xA8; /* out of reach of it */
             static Game kept;
             kept = game;
-            int stays = drop.age; /* the Compass may have come while he still looked for the Map */
+            int stays = drop.age;
             for (; lies(d, item) && stays < 1000; stays++) step(0);
             check(stays >= FIND_STAYS - 1 && stays <= FIND_STAYS + 1, d, "it does not lie there for 15 seconds");
             game.map.maze_kills[d] = FIND_ODDS - 1;
             slay(0x40, 0xA8);
-            check(lies(d, item), d, "one that vanished doesn't drop again in the same cell");
+            check(!lies(d, item), d, "one that vanished drops again in the same room");
             enter(d, maze_neighbor(drop.cell, SIDE_LEFT));
             check(!lies(d, item), d, "it lies there though he left");
             game.map.maze_kills[d] = FIND_ODDS - 1;
             slay(0x40, 0xA8);
             check(lies(d, item) && map_find(&game.map, game.map.cell) != FIND_NONE, d, "one left behind doesn't drop again elsewhere");
+            enter(d, drop.cell);
+            check(!lies(d, item), d, "it lies there though he left");
             game = kept;
+            if (map) own(d, FIND_COMPASS, false);
             save(d, map ? "map-room" : "compass-room", false);
             game.x = drop.x, game.y = drop.y;
-            for (int i = 0; i < 300 && game.found != item; i++) step(0); /* the other may lie on it */
+            for (int i = 0; i < 300 && game.found != item; i++) step(0);
             check(game.found == item && !lies(d, item), d, map ? "the Map was not taken" : "the Compass was not taken");
             save(d, map ? "map-found" : "compass-found", false);
             const int x = game.x, y = game.y;

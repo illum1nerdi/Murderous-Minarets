@@ -434,10 +434,11 @@ version 1, from when there was one save, and versions 2 and 3 are still read. `s
 Each dungeon has a Map and a Compass, which the original does not have. They work for that
 dungeon only and are kept until a new game. Its enemies drop them: the first one slain
 there has a chance of 1 in 200 to leave the Map, and the same again for the Compass. Each
-enemy slain in that dungeon takes one off the 200, so either comes with the 200th at the
-latest and after 100 on average. Every dungeon counts for itself, and keeps its count when
+enemy slain in that dungeon takes one off the 200, so a drop is certain with the 200th at the latest.
+Only one of the two can fall in a room until he leaves it. When one falls, that dungeon's count is halved, so that
+the next takes longer; that goes for one he misses, too. Every dungeon counts for itself, and keeps its count when
 you leave. What was dropped lies there for 15 seconds, longer than a coin, blinks for the last two, and goes when
-you leave the room. If you miss it, any enemy in that dungeon can drop it again, at the same rising odds. The odds are at the top
+you leave the room. If you miss it, any enemy in another room can drop it again, at the same rising odds. The odds are at the top
 of `src/game/finds.h`.
 
 The Map adds every cell you can walk to, in grey until you visit it. The Compass marks

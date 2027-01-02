@@ -4,8 +4,10 @@
 
 /* The first enemy slain in a dungeon drops its Map with a chance of 1 in FIND_ODDS, and
  * the same again for its Compass. Each one slain there takes FIND_STEP off that number,
- * until the drop is certain. It lies there for FIND_STAYS steps, longer than a coin, and goes
- * when he leaves, and then any enemy in that dungeon can drop it again. */
+ * until the drop is certain. Only one of them falls in a room until he leaves it, and when
+ * one does, the number of slain is halved, so that the next takes longer. It lies there for
+ * FIND_STAYS steps, longer than a coin, and goes when he leaves, and then any enemy in that
+ * dungeon can drop it again. */
 enum { FIND_ODDS = 200, FIND_STEP = 1, FIND_STAYS = 900 };
 
 /* An enemy is gone, at this place on the screen: true if it dropped one of them. */

@@ -69,17 +69,21 @@ bool finds_slay(Game *g, int slot, int x, int y) {
     const uint16_t bit = (uint16_t)(1u << g->map.dungeon);
     const unsigned odds = (unsigned)(FIND_ODDS - *kills * FIND_STEP);
     if (odds > FIND_STEP) ++*kills;
-    bool any = false;
+    if (g->map.find_fell) return false;
+    bool falls[FIND_KINDS];
     uint32_t seed = g->seed + (uint32_t)slot * 0x9E3779B9u + g->clock;
     for (int item = FIND_MAP; item <= FIND_COMPASS; item++) {
-        Dropped *drop = &g->map.dropped[g->map.dungeon][item - 1];
         seed = seed * 1103515245u + 12345u;
-        if ((seed >> 16) % odds != 0 || drop->lies || (item == FIND_MAP ? g->map.dungeon_maps : g->map.compasses) & bit) continue;
-        coins_ground(g, &x, &y);
-        *drop = (Dropped){ .lies = true, .cell = g->map.cell, .x = (uint8_t)x, .y = (uint8_t)y };
-        any = true;
+        falls[item - 1] = (seed >> 16) % odds == 0 && !((item == FIND_MAP ? g->map.dungeon_maps : g->map.compasses) & bit);
     }
-    return any;
+    if (!falls[0] && !falls[1]) return false;
+    seed = seed * 1103515245u + 12345u;
+    const int which = falls[0] && falls[1] ? (int)(seed >> 16 & 1) : falls[1]; /* never both: either is as likely */
+    coins_ground(g, &x, &y);
+    g->map.dropped[g->map.dungeon][which] = (Dropped){ .lies = true, .cell = g->map.cell, .x = (uint8_t)x, .y = (uint8_t)y };
+    g->map.find_fell = true;
+    *kills /= 2;
+    return true;
 }
 
 static void hold_up(Game *g) {
@@ -92,6 +96,7 @@ static void hold_up(Game *g) {
 }
 
 void finds_enter(Game *g) {
+    g->map.find_fell = false;
     for (int i = 0; i < ENTRANCE_COUNT; i++)
         for (int k = 0; k < FIND_KINDS; k++) g->map.dropped[i][k] = (Dropped){ 0 };
 }
