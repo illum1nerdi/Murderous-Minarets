@@ -570,8 +570,8 @@ in `src/game/enemies.c`). The hits are with the USA release's Short Sword, Norma
 | 7 to 10 | 29 | 5, 4, 2 | 71 | 12, 8, 5 |
 
 Tall ones are two sprites high; the ball chain counts as one. In Dungeons 1 and 2 the numbers come from
-the hits, so with the Japanese release they are 7 and 19. The enemies' damage is the original's, and what they leave goes by their full health
-there. `build/weaker_check` with the ROM's path tests it and prints how many blows each kind takes.
+the hits, so with the Japanese release they are 7 and 19. The enemies' damage is the original's, and their hearts go by their full health
+there, but their coins by this one. `build/weaker_check` with the ROM's path tests it and prints how many blows each kind takes.
 
 ## The swords in the towers
 
@@ -588,7 +588,8 @@ nothing. A large creature counts once. How often it is hearts follows the origin
 release, 2 in 7 with the Japanese one. What falls where he can't walk to is moved to the nearest place where he can.
 The Map and the Compass come on top, and bosses have their shower instead.
 
-What it is goes by the enemy's full health, in percent:
+What it is goes by the enemy's full health, in percent. In the dungeons hearts go by the original's
+health and coins by the lower one it has here (`coin_health` in `src/game/enemies.c`):
 
 | Health | 1 | 5 | 10 | 25 | 50 | One heart | Two | Three |
 |---|---|---|---|---|---|---|---|---|

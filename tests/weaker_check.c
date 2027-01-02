@@ -1,7 +1,8 @@
 /* Checks the health of the enemies in every cell the prince can walk to of every dungeon: that it
  * is the original's, up to the most for that dungeon; that in the first two the small ones die from
  * two blows of the first sword or one of the second, and the tall ones and the ball chain from five
- * or three; and that what they leave and the harm they do are the same. Prints how many blows each
+ * or three; that the harm they do and their hearts are the same; and that their coins are
+ * never dearer and in all worth less. Prints how many blows each
  * kind takes from three swords.
  *
  * usage: weaker_check ROM */
@@ -26,6 +27,8 @@ static void enter(int dungeon, int cell, bool weaker) {
     change_defaults(&g);
     change_set(&g, CHANGE_WEAKER, weaker);
     game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .dungeon = (uint8_t)dungeon, .cell = (uint8_t)cell, .x = 0x78, .y = 0xA0 });
+    g.roll = (uint8_t)cell; /* other dice in each cell, and the same with and without the switch */
+    g.clock = (uint8_t)(cell * 7);
 }
 
 /* Strikes the first enemy with a sword until it dies. */
@@ -61,7 +64,7 @@ int main(int argc, char **argv) {
         Dungeon dungeon;
         uint8_t reach[MAZE_CELLS / 8];
         bool seen[256] = { false };
-        int cells = 0, all = 0, all_before = 0, all_better = 0, all_best = 0;
+        int coins = 0, coins_before = 0, cells = 0, all = 0, all_before = 0, all_better = 0, all_best = 0;
         dungeon_load(&dungeon, &rom, d, true);
         maze_reach(dungeon.maze, dungeon.start, reach);
         printf("dungeon %d, health and blows with the first sword/the second/the third:", d + 1);
@@ -94,14 +97,16 @@ int main(int argc, char **argv) {
             all_better += better;
             all_best += best;
             check(d >= 2 || better == (tough ? 3 : 1), "blows of the Normal Sword", d, cell);
-            check(drop && drop == drop_before, "it leaves the same", d, cell);
+            check(drop && (drop_hearts(drop_before) ? drop == drop_before : !drop_hearts(drop) && drop <= drop_before), "as many hearts, and no dearer coin", d, cell);
+            if (!drop_hearts(drop)) coins += drop, coins_before += drop_before;
             all += now;
             all_before += blows_before;
             if (!seen[type]) printf(" %02X %d>%d %d>%d/%d/%d,", type, before[0].hp, hp, blows_before, now, better, best);
             seen[type] = true;
         }
+        check(coins < coins_before, "the coins are worth less in all", d, 0);
         const double n = cells ? cells : 1;
-        printf("\n  %d rooms with enemies, blows on average %.2f/%.2f/%.2f, before %.2f\n", cells, all / n, all_better / n, all_best / n, all_before / n);
+        printf("\n  %d rooms with enemies, blows on average %.2f/%.2f/%.2f, before %.2f, coins worth %d, before %d\n", cells, all / n, all_better / n, all_best / n, all_before / n, coins, coins_before);
     }
     printf("%d problems\n", problems);
     return problems != 0;

@@ -1265,10 +1265,15 @@ static void bring_to_ground(Game *g, Enemy *e) {
 }
 
 /* What it had before he struck it. In the dungeons that can be more than it really had,
- * so that weaker enemies leave no less. */
+ * so that weaker enemies leave no fewer hearts. */
 static int full_health(const Game *g, const Rom *rom, const Enemy *e) {
     if (g->room.id == GUARDED_ROOM && e == g->enemy) return rom_byte(rom, BANK_KINDS, GUARD_HP + (unsigned)bells_taken(g));
     return rom_byte(rom, BANK_KINDS, KIND_HP + e->type);
+}
+
+/* Coins go by what it really had, or the weaker enemies would make him rich too fast. */
+static int coin_health(const Game *g, const Rom *rom, const Enemy *e) {
+    return g->room.id == ROOM_MAZE ? maze_health(g, rom, e->type) : full_health(g, rom, e);
 }
 
 /* Where the original leaves nothing: one of the things it does leave, each as likely as there. */
@@ -1324,7 +1329,7 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
         if (first && e->drop == DROP_HEART) {
             if (change_on(g, CHANGE_HEARTS)) e->drop = heart_of_enemy(g, part, full_health(g, rom, e));
         } else if (first && change_on(g, CHANGE_COINS)) {
-            e->drop = coin_of_enemy(g, part, full_health(g, rom, e));
+            e->drop = coin_of_enemy(g, part, coin_health(g, rom, e));
             for (int i = 1; i < DROP_COUNT; i++) if (table(rom, DROP_VALUE, i) == e->drop) drop = i; /* a 5 may lie where the original has a 1 */
         }
         e->frame = table(rom, DROP_FRAME, drop);
