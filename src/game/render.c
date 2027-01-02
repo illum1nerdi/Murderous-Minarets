@@ -12,6 +12,7 @@
 #include "rich_art.h"
 #include "scenery.h"
 #include "shopdoors.h"
+#include "treasures.h"
 #include "world.h"
 
 #include <string.h>
@@ -150,8 +151,8 @@ static void draw_sword(const Game *g, const Rom *rom, const Sword *s, Color out[
 }
 
 /* All that can be in front of something else, each with the line of the view it stands on. */
-typedef struct { enum { THING_ENEMY, THING_COIN, THING_SWORD } what; int index, foot; } Thing;
-enum { THINGS_MOST = ENEMY_MAX + SHOWER_MOST + 3, THING_SIZE = 16 };
+typedef struct { enum { THING_ENEMY, THING_COIN, THING_SWORD, THING_PEDESTAL } what; int index, foot; } Thing;
+enum { THINGS_MOST = ENEMY_MAX + SHOWER_MOST + 4, THING_SIZE = 16 };
 
 /* The hindmost first. Of two on the same line the later one is in front. */
 static void add_thing(Thing *list, int *count, Thing thing) {
@@ -163,17 +164,22 @@ static void add_thing(Thing *list, int *count, Thing thing) {
 static const Sword *sword_number(const Game *g, int i) { return i == 0 ? &g->second : i == 1 ? &g->sword : &g->mace; }
 
 /* Without depth they all have the same line: the original's order, which is by their slots. */
-static int list_things(const Game *g, bool no_enemies, Thing list[THINGS_MOST]) {
+static int list_things(const Game *g, const Rom *rom, bool no_enemies, Thing list[THINGS_MOST]) {
     const bool depth = change_on(g, CHANGE_DEPTH);
     int count = 0;
     for (int i = ENEMY_MAX - 1; i >= 0 && !no_enemies; i--) {
         const Enemy *e = &g->enemy[i];
         if (!e->built || e->hidden || drop_blinks(g, e)) continue;
+        if (e->type == KIND_TREASURE && pedestal_here(g)) continue; /* in the picture of the pedestal */
         const bool flame = g->room.id == 0 && i >= HEART_SLOT; /* part of the courtyard, as is a bell that burns in it */
         add_thing(list, &count, (Thing){ THING_ENEMY, i, depth && !flame ? depth_foot(g, e) : 0 });
     }
     for (int i = 0; i < SHOWER_MOST; i++)
         if (g->coin[i].value) add_thing(list, &count, (Thing){ THING_COIN, i, depth ? g->coin[i].y + THING_SIZE : 0 });
+    if (pedestal_here(g) && !no_enemies) {
+        const Enemy at = pedestal_spot(g, rom);
+        if (!at.hidden) add_thing(list, &count, (Thing){ THING_PEDESTAL, 0, depth ? at.view_y + THING_SIZE : 0 });
+    }
     for (int i = 0; i < 3; i++) {
         const Sword *s = sword_number(g, i);
         const bool mace = i == 2 || (i == 1 && mace_is_sword(g));
@@ -185,7 +191,7 @@ static int list_things(const Game *g, bool no_enemies, Thing list[THINGS_MOST]) 
 /* Those behind the prince, or those in front of him. False if there are none. */
 static bool render_things(const Game *g, const Rom *rom, bool no_enemies, bool front, Color out[VIEW_H][VIEW_W]) {
     Thing list[THINGS_MOST];
-    const int count = list_things(g, no_enemies, list);
+    const int count = list_things(g, rom, no_enemies, list);
     bool any = false;
     for (int i = 0; i < count; i++) {
         if ((list[i].foot > g->y + THING_SIZE) != front) continue;
@@ -193,7 +199,10 @@ static bool render_things(const Game *g, const Rom *rom, bool no_enemies, bool f
         if (!out) continue;
         if (list[i].what == THING_ENEMY) draw_enemy(g, rom, &g->enemy[list[i].index], out);
         else if (list[i].what == THING_COIN) draw_coin(g, rom, &g->coin[list[i].index], out);
-        else draw_sword(g, rom, sword_number(g, list[i].index), out);
+        else if (list[i].what == THING_PEDESTAL) {
+            const Enemy at = pedestal_spot(g, rom), *sword = &g->enemy[HEART_SLOT];
+            art_pedestal(g, sword->built && sword->type == KIND_TREASURE, at.view_x, at.view_y, out);
+        } else draw_sword(g, rom, sword_number(g, list[i].index), out);
     }
     return any;
 }

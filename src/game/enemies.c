@@ -1413,6 +1413,8 @@ static void decay(Game *g, const Rom *rom, Enemy *e) {
     else e->remains++;
 }
 
+void enemies_place(const Game *g, Enemy *e) { place(g, e); }
+
 void enemies_settle(Game *g, const Rom *rom) {
     for (int i = 0; i < ENEMY_MAX; i++) {
         Enemy *e = &g->enemy[i];

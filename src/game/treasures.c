@@ -10,6 +10,7 @@ enum {
     TOWER_ITEMS = 0xD12D, FIRST_TOWER_ROOM = 0x17, LAST_TOWER_ROOM = 0x1B, /* in the heart's place */
     LEDGE_ITEMS = 0xD132, FIRST_LEDGE_ROOM = 0x1C, LAST_LEDGE_ROOM = 0x24, /* x, y and the item */
     SPLENDOR_ROOM = 0x39, /* in the heart's place too, with its item beside it */
+    PEDESTAL_RIGHT = 40, PEDESTAL_UP = 6, /* from where the original's Splendor lies */
     FROM_CHEST = 1 /* in Enemy.stage */
 };
 
@@ -22,6 +23,15 @@ static bool taken(const Game *g) {
 static void mark_taken(Game *g) {
     if (g->room.id == ROOM_MAZE) g->maze_treasures_taken |= (uint16_t)(1u << g->map.dungeon);
     else g->hearts_taken |= (uint64_t)1 << g->room.id;
+}
+
+bool pedestal_here(const Game *g) { return g->room.id == SPLENDOR_ROOM && change_on(g, CHANGE_PEDESTAL); }
+
+Enemy pedestal_spot(const Game *g, const Rom *rom) {
+    const Treasure t = treasure_here(g, rom);
+    Enemy e = { .screen = t.screen, .x = t.x, .above = t.above, .y = t.y };
+    enemies_place(g, &e);
+    return e;
 }
 
 Treasure treasure_in(const Rom *rom, int id) {
@@ -37,7 +47,14 @@ Treasure treasure_in(const Rom *rom, int id) {
                        .above = rom_byte(rom, BANK, at + 2), .y = rom_byte(rom, BANK, at + 3) };
 }
 
-Treasure treasure_here(const Game *g, const Rom *rom) { return treasure_in(rom, g->room.id); }
+Treasure treasure_here(const Game *g, const Rom *rom) {
+    Treasure t = treasure_in(rom, g->room.id);
+    if (pedestal_here(g)) {
+        t.x += PEDESTAL_RIGHT;
+        t.y -= PEDESTAL_UP;
+    }
+    return t;
+}
 
 int treasures_missed(const Game *g, const Rom *rom, uint8_t out[MISSED_MOST]) {
     int count = 0;

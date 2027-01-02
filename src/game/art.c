@@ -3,6 +3,7 @@
 #include "bells.h"
 #include "coins.h"
 #include "item_art.h"
+#include "pedestal_art.h"
 #include "rich_art.h"
 #include "sprite_art.h"
 
@@ -421,6 +422,38 @@ void art_big_heart(const Game *g, int x, int y, Color out[VIEW_H][VIEW_W]) {
 
 void art_chest(const Game *g, int x, int y, Color out[VIEW_H][VIEW_W]) {
     draw_either(g, chest_art[0], CHEST_ART, x, y, out);
+}
+
+/* Black, then the stone's dark, face and light, gold's light, face and dark, the blade's sheen and shade, and white. In the
+ * original's graphics it has the colors of its
+ * sprites. */
+static uint8_t pedestal_color(const Game *g, char letter) {
+    static const char letters[] = "ksmhcgrbow";
+    static const uint8_t painted[] = { 0x0F, 0x00, 0x10, 0x30, 0x37, 0x27, 0x17, 0x21, 0x11, 0x30 };
+    static const char plain[] = "kblllgrbbl"; /* of plain_color */
+    const int i = (int)(strchr(letters, letter) - letters);
+    return g->new_art ? painted[i] : plain_color(&g->room, plain[i]);
+}
+
+static void draw_pedestal_part(const Game *g, const char *letters, int size, int left, int top, Color out[VIEW_H][VIEW_W]) {
+    uint8_t dots[PEDESTAL_ART * PEDESTAL_ART];
+    for (int i = 0; i < size * size; i++) {
+        const char c = letters[i / size * (size + 1) + i % size];
+        dots[i] = c == '.' ? ART_CLEAR : pedestal_color(g, c);
+    }
+    draw_colors(g, dots, size, RICH_THING, left, top, out);
+}
+
+void art_pedestal(const Game *g, bool sword, int x, int y, Color out[VIEW_H][VIEW_W]) {
+    enum { SPOTS = 4, TWINKLE = 20, TURN = 64 };
+    static const struct { int8_t x, y; } spot[SPOTS] = { { 6, 1 }, { 27, 7 }, { 4, 13 }, { 25, -3 } };
+    static const int8_t size[5] = { 0, 1, 2, 1, 0 };
+    const int left = x + 8 - PEDESTAL_ART / 2, top = y + 16 - PEDESTAL_ART;
+    draw_pedestal_part(g, pedestal_art[sword][0], PEDESTAL_ART, left, top, out);
+    for (int i = 0; i < SPOTS && sword; i++) { /* one after another, each a single sprite on the NES */
+        const int age = (g->clock + i * TURN) & 0xFF;
+        if (age < TWINKLE * 4) draw_pedestal_part(g, sparkle_art[size[age / (TWINKLE * 4 / 5)]][0], SPARKLE_ART, left + spot[i].x, top + spot[i].y, out);
+    }
 }
 
 enum { SMOKE_FRAME = 0x9F }; /* the original's sprites, four of them */

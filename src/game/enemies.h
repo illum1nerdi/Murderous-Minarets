@@ -100,5 +100,8 @@ bool drop_blinks(const struct Game *game, const Enemy *enemy);
 /* Whether the Blue Crystal would strike anyone now. */
 bool enemies_in_crystals_reach(const struct Game *game);
 
+/* Finds where in the view something is that stands in the room, or that it is hidden. */
+void enemies_place(const struct Game *game, Enemy *enemy);
+
 void enemies_move(struct Game *game, const Rom *rom);
 void enemies_settle(struct Game *game, const Rom *rom);

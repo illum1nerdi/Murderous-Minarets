@@ -688,6 +688,10 @@ with nine things in his hands he has to leave it. `src/game/treasures.c` says wh
 are, and can put one in any room or in a dungeon, though no dungeon has any yet.
 `tests/compare_treasures.py` takes each of them in the original and here.
 
+Splendor stands in a pedestal (`pedestal`) some way right of where the original's lies, with sparkles around it; `PEDESTAL_RIGHT`
+and `PEDESTAL_UP` say how far. The pedestal stays when he has taken the sword, and like a chest it doesn't
+stop him. `tools/art/pedestal.py` draws it, and `art_pedestal` in `src/game/art.c` times the sparkles.
+
 What the buttons do on the two screens is in `src/game/menu.c`, and how they look is
 apart, in a `MenuLook` that `src/main.c` picks: `src/game/menu_ledger.c` is the one in use. Its
 pictures are made by `tools/art/menus.py` and need the MMC5 for a palette on each 8x8

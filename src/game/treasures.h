@@ -22,6 +22,11 @@ void treasure_sold(struct Game *game, int room);
 /* What lies in the room he is in, taken or not. */
 Treasure treasure_here(const struct Game *game, const Rom *rom);
 
+/* Splendor stands in a pedestal, which stays when he has taken it. The spot is its foot's, with the
+ * view's place as in Enemy. */
+bool pedestal_here(const struct Game *game);
+Enemy pedestal_spot(const struct Game *game, const Rom *rom);
+
 /* Puts one in the room, unless it has been taken. After enemies_enter has filled the room. */
 void treasure_place(struct Game *game, const Rom *rom, Treasure treasure);
 

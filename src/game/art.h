@@ -30,6 +30,9 @@ void art_big_heart(const Game *g, int x, int y, Color out[VIEW_H][VIEW_W]);
 void art_coin(const Game *g, int value, int x, int y, Color out[VIEW_H][VIEW_W]);
 void art_chest(const Game *g, int x, int y, Color out[VIEW_H][VIEW_W]);
 
+/* The pedestal of Splendor, centered on the place of a common sprite and with its foot there. */
+void art_pedestal(const Game *g, bool sword, int x, int y, Color out[VIEW_H][VIEW_W]);
+
 /* The original's sprite of smoke, redrawn. False if this is another sprite. */
 bool art_smoke(const Game *g, int frame, int x, int y, Color out[VIEW_H][VIEW_W]);
 
