@@ -584,8 +584,26 @@ there, but their coins by this one. `build/weaker_check` with the ROM's path tes
 In the seven towers and the Final Tower the Short Sword does half its damage and the Normal Sword two
 thirds (switch `hardtowers`, `blow` in `src/game/enemies.c`), so that they are for a prince who has found better gear in the
 dungeons. That is a strength of 3 and 6 with either release. A boss takes a quarter of a blow, without the fraction: 1 and 2 of
-its health, so here 1/2 and 4/3. The Dragon Slayer and Splendor are as strong as ever, and the enemies' health and damage are the original's.
+its health, so here 1/2 and 4/3. The Dragon Slayer and Splendor are as strong as ever, and the enemies' health is the original's.
 `build/towers_check` with the ROM's path strikes every enemy and boss there with each sword.
+
+## The harm in the towers
+
+In the original his defense is taken off each hit, so that the best set, with 62, leaves 1 to 4 of nearly all of them.
+In the seven towers and the Final Tower each hit costs `harm * 62 / (62 + defense)` instead, rounded up: a half
+with the best set, 72 in 100 with the second (24) and 83 with the first (13) (switch `towerharm`, `through_armor` in
+`src/game/enemies.c`). It is made for 400 health and the best set, with the shield down: a boss's touch kills in 5 to 8 hits, and the other
+enemies in some 15 to 20, by their size (`tower_harm`):
+
+| Enemies | Harm | With the best set | Hits for 400 |
+|---|---|---|---|
+| small and fast, or soft | 20 to 32 | 10 to 16 | 25 to 40 |
+| of middling size | 40 to 52 | 20 to 26 | 16 to 20 |
+| tall and large | 60 to 76 | 30 to 38 | 11 to 14 |
+
+The bosses' touch, the guard of Tower 7, the large ghosts of the Final Tower and the common shot (32) have the original's harm.
+The bosses' own shots grow by 28 with three and with five bells, not 24. `build/towerharm_check` with the ROM's path lets everything there hit
+him in each set of armor; with `--list` it prints what it costs.
 
 ## Coins and hearts
 
