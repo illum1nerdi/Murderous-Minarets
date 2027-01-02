@@ -23,6 +23,9 @@ uint8_t bells_shown_burned(const Game *game);
 /* The tower whose bell hangs in this room, counted from 0, or -1. */
 int bell_tower(int room);
 
+/* Whether the way into this tower is closed: its bell is taken, and so is the heart its boss left. */
+bool tower_shut(const Game *game, int tower);
+
 /* Closes the towers without a bell, and opens the gate once all are burned. */
 void bells_change_room(Game *game, const Rom *rom);
 

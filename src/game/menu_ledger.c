@@ -142,14 +142,15 @@ static void draw_flames(unsigned clock, Color out[VIEW_H][VIEW_W]) {
             menu_draw_tile(menu_flame[(clock + offset[i]) >> 3 & 1][part], RED, torch_x[i] + part % 2 * 8, TORCH_Y + part / 2 * 8, false, false, false, out);
 }
 
-static void draw_rich_counter(const Menu *m, const Game *g, Color out[VIEW_H][VIEW_W]) {
+static void draw_rich_counter(const Menu *m, const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
     enum { PURSE_RIGHT = 72, PURSE_BOTTOM = 32, SLOT_EDGE = 12, FLAMES = 4, FLAME_Y = 56 };
     static const uint8_t flame_x[FLAMES] = { 24, 64, 176, 216 }, offset[FLAMES] = { 0, 5, 11, 3 };
     static Color purse[PURSE_BOTTOM][PURSE_RIGHT];
     uint8_t slots[SHOP_MOST];
     for (int y = 0; y < PURSE_BOTTOM; y++) memcpy(purse[y], out[y], sizeof purse[y]);
-    for (int i = 0; i < shop_goods(g); i++) slots[i] = (uint8_t)(menu_shop_spots(m, g)[i].x - SLOT_EDGE);
-    rich_counter(slots, shop_goods(g), out);
+    const int count = shop_goods(g, rom) > SHOP_GOODS ? SHOP_MOST : SHOP_GOODS;
+    for (int i = 0; i < count; i++) slots[i] = (uint8_t)(menu_shop_spots(m, g, rom)[i].x - SLOT_EDGE);
+    rich_counter(slots, count, out);
     for (int y = 0; y < PURSE_BOTTOM; y++) memcpy(out[y] + 8, purse[y] + 8, sizeof purse[y] - 8 * sizeof(Color));
     for (int i = 0; i < FLAMES; i++) {
         uint8_t dots[16][16];
@@ -163,22 +164,25 @@ static void draw_rich_counter(const Menu *m, const Game *g, Color out[VIEW_H][VI
 }
 
 static void draw_shop(const Menu *m, const Game *g, const Rom *rom, Color out[VIEW_H][VIEW_W]) {
-    enum { SELLER_X = 120, SELLER_Y = 97, COUNTER = 128, PRICE = 20, NAME = 23, HELP = 25, LINE = 28 };
-    const MenuSpot *spot = menu_shop_spots(m, g);
-    if (shop_goods(g) > SHOP_GOODS) menu_draw_screen(menu_long_counter_name, menu_long_counter_block, out);
+    enum { SELLER_X = 120, SELLER_Y = 97, COUNTER = 128, MORE = 17, PRICE = 20, NAME = 23, HELP = 25, LINE = 28 };
+    const MenuSpot *spot = menu_shop_spots(m, g, rom);
+    const int shown = menu_shop_shown(g, rom);
+    if (shown > SHOP_GOODS) menu_draw_screen(menu_long_counter_name, menu_long_counter_block, out);
     else menu_draw_screen(menu_counter_name, menu_counter_block, out);
-    if (art_rich(g)) draw_rich_counter(m, g, out);
+    if (art_rich(g)) draw_rich_counter(m, g, rom, out);
     else draw_flames(m->clock, out);
     draw_merchant(g, rom, m->clock, SELLER_X, SELLER_Y, COUNTER, out);
     menu_draw_words("LUDDER", 2, 1, GOLD_TEXT, out);
     menu_draw_number(g->coins, 6, 2, out);
-    for (int i = 0; i < shop_goods(g); i++) {
+    for (int i = 0; i < shown; i++) {
         const MenuSpot at = spot[i];
-        const ShopGood good = shop_offer(g, rom, i);
+        const ShopGood good = shop_offer(g, rom, m->first + i);
         draw_icon(g, rom, good.item, at, out); /* on the console some are sprites, for want of palettes */
         menu_draw_number(good.price, at.x / 8 + (good.price < 100 ? 2 : 3), PRICE, out);
     }
-    draw_highlight(spot[m->place], m->clock, out);
+    if (m->first) menu_draw_words("<", 0, MORE, WHITE_TEXT, out);
+    if (m->first + shown < shop_goods(g, rom)) menu_draw_words(">", COLS - 1, MORE, WHITE_TEXT, out);
+    draw_highlight(spot[m->place - m->first], m->clock, out);
 
     const int item = menu_item(m, g, rom);
     char change[MENU_CHANGE_MAX];

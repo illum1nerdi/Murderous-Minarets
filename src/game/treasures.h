@@ -10,6 +10,15 @@ typedef struct {
     uint8_t screen, x, above, y; /* as in Enemy */
 } Treasure;
 
+/* What he missed: treasures he has not taken in towers that are shut by now, of use to him and not
+ * sold by any merchant as it is. Gives their number, and the rooms they lie in, Tower 1's first. */
+enum { MISSED_MOST = 12 };
+int treasures_missed(const struct Game *game, const Rom *rom, uint8_t room[MISSED_MOST]);
+
+/* What lies in a room outside the dungeons, and that it is taken now. */
+Treasure treasure_in(const Rom *rom, int room);
+void treasure_sold(struct Game *game, int room);
+
 /* What lies in the room he is in, taken or not. */
 Treasure treasure_here(const struct Game *game, const Rom *rom);
 

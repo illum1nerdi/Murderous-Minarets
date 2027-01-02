@@ -36,6 +36,10 @@ int item_price(int item) {
         [ITEM_GREEN_NECKLACE] = 150, [ITEM_AGATE_NECKLACE] = 300, [ITEM_RED_NECKLACE] = 500,
         [ITEM_RED_DRINK] = 100, [ITEM_ORANGE_DRINK] = 200, [ITEM_GREEN_DRINK] = 300, [ITEM_BLUE_DRINK] = 400,
         [ITEM_MAGIC_MACE] = 200, [ITEM_EMPTY_CUP] = 10,
+        /* Only what he missed in a tower: see treasures_missed. */
+        [ITEM_HYPER_HELMET] = 600, [ITEM_KINGS_SHIELD] = 700, [ITEM_HYPER_ARMOR] = 800,
+        [ITEM_DRAGON_SLAYER] = 950, [ITEM_DOUBLE_SHOT] = 750, [ITEM_PARALLEL_SHOT] = 850, [ITEM_GAUNTLETS] = 650,
+        [ITEM_BLUE_NECKLACE] = 600, [ITEM_FULL_CUP] = 900,
     };
     return item > ITEM_NONE && item < ITEM_COUNT ? price[item] : 0;
 }
@@ -55,4 +59,12 @@ ShopGood shop_extra(int shop, int stage, int place) {
         { { { ITEM_GLOVES, 100 }, { ITEM_RED_SCROLL, 73 } }, { { ITEM_NORMAL_SWORD, 140 }, { ITEM_BLUE_CRYSTAL, 45 } }, { { ITEM_MAGIC_MACE, 150 }, { ITEM_BLUE_DRINK, 95 } } },
     };
     return extra[shop][stage][place];
+}
+
+bool shop_ever_sells(const Rom *rom, int item) {
+    for (int at = 0; at < SHOP_COUNT * SHOP_STAGES * SHOP_MOST; at++) {
+        const int shop = at / (SHOP_STAGES * SHOP_MOST), stage = at / SHOP_MOST % SHOP_STAGES, place = at % SHOP_MOST;
+        if ((place < SHOP_GOODS ? shop_good(rom, shop, stage, place) : shop_extra(shop, stage, place - SHOP_GOODS)).item == item) return true;
+    }
+    return false;
 }

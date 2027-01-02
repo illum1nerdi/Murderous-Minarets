@@ -47,6 +47,8 @@ static bool heart_waits(const Game *g, int tower) {
     return change_on(g, CHANGE_BOSS_HEARTS) && !(g->hearts_taken >> world_bells[tower].room & 1);
 }
 
+bool tower_shut(const Game *g, int tower) { return g->bells_taken >> tower & 1 && !heart_waits(g, tower); }
+
 static uint8_t bell_x(const Game *g, const Rom *rom) { return rom_byte(rom, 0, BELL_X + (unsigned)g->room.id - 0x0F); }
 
 /* On the ground he can walk to, nearest to this place but clear of the bell. No enemy is left
@@ -73,7 +75,7 @@ void bells_change_room(Game *g, const Rom *rom) {
     } else if (g->room.id == 0) {
         for (int i = 0; i < BELL_COUNT; i++)
             for (int s = 0; s < ROOM_SCREENS; s++)
-                if (g->bells_taken >> i & 1 && !heart_waits(g, i) && world_bells[i].original >> s & 1)
+                if (tower_shut(g, i) && world_bells[i].original >> s & 1)
                     room_show_screen(&g->room, rom, s, rom_byte(rom, 1, CLOSED_SCREENS + (unsigned)s));
     }
 }

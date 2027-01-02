@@ -59,6 +59,7 @@ Beyond the original's rooms, enemies, bosses, items and music:
 - Every glowing ring in a dungeon leads to a shop or out. The original has many that lead nowhere.
 - The towers are hard without good gear: there the Short Sword does half its damage and the Normal Sword two thirds.
 - Merchants in the dungeons sell five things instead of three. Only those in Dungeons 5 to 10 sell the better gear, no matter how many bells you have. Their better helmet, shield and armor are for sale once you wear a simple one of each.
+- Treasures you left behind in a tower are not lost once it is shut: the two merchants in the castle sell them, for 600 Ludder or more.
 - Fire Magic, the Blue Crystal, the Orange Crystal and the Red Necklace have new or repaired uses, and shops and the status screen explain every item. The Agate Necklace shows beside your health once you have used it.
 
 **Updates**

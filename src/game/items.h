@@ -84,3 +84,4 @@ int item_price(int item);
 
 ShopGood shop_good(const Rom *rom, int shop, int stage, int place); /* place 0 is on the left */
 ShopGood shop_extra(int shop, int stage, int place); /* 0 or 1 */
+bool shop_ever_sells(const Rom *rom, int item); /* whether it is on any shop's lists */

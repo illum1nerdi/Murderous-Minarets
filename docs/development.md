@@ -392,7 +392,9 @@ shop has two more things to the right of the original's three (switch `moregoods
 in every shop, whatever the bells (`item_price`, switch `oneprice`). With the switch off they are twice the original's, which differ
 from shop to shop and by the bells (`prices`). Helmets, shields and armor are of the first tier until he wears one of each, and then of the
 second (`armor_on_sale`, switch `armortier`), while the bells still decide which shop has which. Only the merchants in
-Dungeons 5 to 10 sell the second tier (`shop_sells_second`, switch `lategear`), and there swords and gloves are always of it. Elsewhere an Orange Drink stands in the Normal Sword's place, as he has the Short Sword from the start. He can hold 999 Ludder where the original stops at 250.
+Dungeons 5 to 10 sell the second tier (`shop_sells_second`, switch `lategear`), and there swords and gloves are always of it. Elsewhere an Orange Drink stands in the Normal Sword's place, as he has the Short Sword from the start.
+At the castle's two merchants, treasures he left in a tower come after their own three things once the tower is shut (`treasures_missed`, switch `missed`),
+but not those of no use to him or that some shop sells anyway. More than five things don't fit, so the counter moves along with the highlight (`Menu.first`). He can hold 999 Ludder where the original stops at 250.
 
 Select opens the map of where he is: `src/game/areamap.c` draws the castle with its courtyard, or the
 tower, from the same squares as the minimap (switch `areamap`), and `src/game/dungeonmap.c` the dungeon.

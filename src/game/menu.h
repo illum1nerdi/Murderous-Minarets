@@ -27,6 +27,7 @@ typedef struct Menu {
     const MenuLook *look;
     bool away; /* the highlight is outside, on the pause screen's row of buttons */
     uint8_t place, say;
+    uint8_t first; /* the thing at the left end of a counter that has more than fit */
     uint8_t before, held; /* buttons of the last step, and for how long a direction */
     unsigned clock;       /* steps since it was opened */
 } Menu;
@@ -44,8 +45,9 @@ void menu_step(Menu *menu, Game *game, const Rom *rom, uint8_t buttons);
 
 /* ---- for the looks ---- */
 
-/* Where the shop he is in has its goods. */
-const MenuSpot *menu_shop_spots(const Menu *menu, const Game *game);
+/* Where the shop he is in has its goods, and how many of them show: menu->first and the ones after it. */
+const MenuSpot *menu_shop_spots(const Menu *menu, const Game *game, const Rom *rom);
+int menu_shop_shown(const Game *game, const Rom *rom);
 
 /* The highlighted item, or ITEM_NONE, and what lies in any place. */
 int menu_item(const Menu *menu, const Game *game, const Rom *rom);

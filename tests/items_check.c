@@ -207,7 +207,13 @@ static void check_extras(void) {
     int dearest = 0;
     for (int item = 0; item < ITEM_COUNT; item++) check(item_price(item) <= 999, "a price he can pay");
     for (int i = 0; i < SHOP_COUNT * SHOP_STAGES * SHOP_GOODS; i++) sold[shop_good(&rom, i / 9, i / 3 % 3, i % 3).item] = true;
-    for (int item = 1; item < ITEM_COUNT; item++) check(sold[item] == (item_price(item) > 0), "a price for all that is sold, and for nothing else");
+    for (int item = 1; item < ITEM_COUNT; item++) {
+        bool lies = false; /* what he missed in a tower is sold too */
+        for (int room = 0x17; room <= 0x24; room++) lies |= treasure_in(&rom, room).item == item;
+        check((sold[item] || lies) == (item_price(item) > 0), "a price for all that is sold, and for nothing else");
+        check(sold[item] == shop_ever_sells(&rom, item), "what shops have on their lists");
+        check(!lies || sold[item] || item_price(item) >= 600, "a high price for what he missed");
+    }
     for (int cell = 0; cell < MAZE_CELLS; cell++) {
         game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = (uint8_t)cell });
         enter_shop(ROOM_MAZE_SHOP); /* the cell decides which */
@@ -218,9 +224,9 @@ static void check_extras(void) {
             g.bells_taken = (uint8_t)((1 << bells) - 1);
             const int stage = shop_stage(bells);
             change_set(&g, CHANGE_MORE_GOODS, false);
-            check(shop_goods(&g) == SHOP_GOODS && shop_check(&g, &rom, SHOP_GOODS) == BUY_NO_SHOP, "three things with the switch off");
+            check(shop_goods(&g, &rom) == SHOP_GOODS && shop_check(&g, &rom, SHOP_GOODS) == BUY_NO_SHOP, "three things with the switch off");
             change_set(&g, CHANGE_MORE_GOODS, true);
-            check(shop_goods(&g) == SHOP_MOST && shop_check(&g, &rom, SHOP_MOST) == BUY_NO_SHOP, "five things in a dungeon");
+            check(shop_goods(&g, &rom) == SHOP_MOST && shop_check(&g, &rom, SHOP_MOST) == BUY_NO_SHOP, "five things in a dungeon");
             for (int place = 0; place < SHOP_MOST; place++) {
                 const ShopGood good = shop_offer(&g, &rom, place);
                 if (place < SHOP_GOODS) {
@@ -254,7 +260,7 @@ static void check_extras(void) {
     check(dearest > 0 && dearest <= 999, "prices he can pay");
     g.bells_taken = 0;
     enter_shop(0x31);
-    check(shop_goods(&g) == SHOP_GOODS, "three things at the castle's merchants");
+    check(shop_goods(&g, &rom) == SHOP_GOODS, "three things at the castle's merchants");
     change_set(&g, CHANGE_ARMOR_TIER, true);
     change_set(&g, CHANGE_LATE_GEAR, true);
 }
@@ -291,7 +297,7 @@ static void check_gear_on_sale(void) {
                     if (!tier) g.inv.carried[i] = first[i]; /* to own it is not enough */
                 }
                 check(armor_on_sale(&g) == (all ? 2 : 1), "the next tier once he wears one of each");
-                for (int place = 0; place < shop_goods(&g); place++) {
+                for (int place = 0; place < shop_goods(&g, &rom); place++) {
                     const ShopGood good = shop_offer(&g, &rom, place);
                     const int old = (place < SHOP_GOODS ? shop_good(&rom, shop, stage, place) : shop_extra(shop, stage, place - SHOP_GOODS)).item;
                     int kind = 0;
@@ -743,6 +749,75 @@ static void check_red_scroll(void) {
     check(before > 0 && after == 0 && g.hp == g.hp_max, "the red scroll empties the room");
 }
 
+/* What he left in towers that are shut is at the castle's merchants, until he has it. */
+static void check_missed(void) {
+    static const struct { uint8_t tower, room, item; uint16_t price; } all[] = {
+        { 0, 0x19, ITEM_FULL_CUP, 900 }, { 1, 0x17, ITEM_DOUBLE_SHOT, 750 }, { 1, 0x21, ITEM_DRAGON_SLAYER, 950 }, { 2, 0x1E, ITEM_KINGS_SHIELD, 700 },
+        { 3, 0x18, ITEM_PARALLEL_SHOT, 850 }, { 4, 0x1A, ITEM_HYPER_HELMET, 600 }, { 5, 0x1B, ITEM_HYPER_ARMOR, 800 }, { 5, 0x20, ITEM_BLUE_NECKLACE, 600 }, { 6, 0x24, ITEM_GAUNTLETS, 650 },
+    };
+    enum { ALL = sizeof all / sizeof *all };
+    const uint64_t boss_hearts = (uint64_t)0x7F << 0x0F;
+    for (int shut = 0; shut < 1 << BELL_COUNT; shut++)
+        for (int castle = 0; castle < 2; castle++) {
+            game_start(&g, &rom);
+            g.bells_taken = (uint8_t)shut;
+            g.hearts_taken |= boss_hearts;
+            enter_shop(castle ? 0x31 : 0x36);
+            int place = SHOP_GOODS;
+            for (int i = 0; i < ALL; i++) {
+                if (!(shut >> all[i].tower & 1)) continue;
+                const ShopGood good = shop_offer(&g, &rom, place++);
+                check(good.item == all[i].item && good.price == all[i].price, "what he missed, at its price");
+            }
+            check(shop_goods(&g, &rom) == place, "and nothing of the towers that are open");
+            check(shop_check(&g, &rom, place) == BUY_NO_SHOP, "nothing after the last");
+        }
+    const uint8_t every = (1 << BELL_COUNT) - 1;
+    /* A tower stays open until the heart its boss left is taken. */
+    game_start(&g, &rom);
+    g.bells_taken = every;
+    enter_shop(0x31);
+    check(shop_goods(&g, &rom) == (change_on(&g, CHANGE_BOSS_HEARTS) ? SHOP_GOODS : SHOP_GOODS + ALL), "nothing while the towers are still open");
+    g.hearts_taken |= boss_hearts;
+    /* Each can be bought once, stays until he leaves, and is gone from its room as well. */
+    for (int i = 0; i < ALL; i++) {
+        enter_shop(i & 1 ? 0x31 : 0x36);
+        const int goods = shop_goods(&g, &rom);
+        int place = SHOP_GOODS;
+        while (place < goods && shop_offer(&g, &rom, place).item != all[i].item) place++;
+        check(place < goods, "it waits for him");
+        g.coins = all[i].price - 1;
+        check(shop_buy(&g, &rom, place) == BUY_TOO_DEAR && !(g.hearts_taken >> all[i].room & 1), "too dear");
+        g.coins = all[i].price;
+        memset(g.inv.carried, ITEM_RED_DRINK, sizeof g.inv.carried);
+        check(shop_buy(&g, &rom, place) == BUY_FULL && g.coins == all[i].price, "not with full hands");
+        memset(g.inv.carried, 0, sizeof g.inv.carried);
+        check(shop_buy(&g, &rom, place) == BUY_DONE && g.inv.carried[0] == all[i].item && !g.coins, "he buys it");
+        check(shop_goods(&g, &rom) == goods && shop_offer(&g, &rom, place).item == all[i].item, "the counter stays as it is while he is there");
+        check(g.hearts_taken >> all[i].room & 1, "as good as taken where it lay");
+        memset(g.inv.carried, 0, sizeof g.inv.carried);
+        enter_shop(0x31);
+        check(shop_goods(&g, &rom) == goods - 1, "sold once");
+    }
+    /* What is no use to him isn't there. */
+    g.hearts_taken = boss_hearts;
+    g.inv.worn[WORN_HELMET] = ITEM_HYPER_HELMET;
+    g.inv.worn[WORN_SWORD] = ITEM_SPLENDOR;
+    g.inv.carried[0] = ITEM_HYPER_ARMOR;
+    check(shop_goods(&g, &rom) == SHOP_GOODS + ALL - 3, "not what he wears or carries, nor weaker");
+    change_set(&g, CHANGE_PRICES, false);
+    check(shop_offer(&g, &rom, SHOP_GOODS).price == 450, "half with the switch prices off");
+    change_set(&g, CHANGE_PRICES, true);
+    change_set(&g, CHANGE_MISSED, false);
+    check(shop_goods(&g, &rom) == SHOP_GOODS, "nothing with the switch off");
+    change_set(&g, CHANGE_MISSED, true);
+    for (int cell = 0; cell < MAZE_CELLS; cell++) {
+        game_enter(&g, &rom, (Warp){ .mode = MODE_SINGLE, .room = ROOM_MAZE, .cell = (uint8_t)cell });
+        enter_shop(ROOM_MAZE_SHOP);
+        check(shop_goods(&g, &rom) == SHOP_MOST, "the dungeons' merchants have none");
+    }
+}
+
 /* Goes to every treasure in play, takes it, and comes back. */
 static void check_treasures(void) {
     int count = 0;
@@ -951,6 +1026,7 @@ int main(int argc, char **argv) {
     check_chest_scroll();
     check_red_scroll();
     check_red_crystal();
+    check_missed();
     check_treasures();
     check_bar();
     printf("%d problems\n", problems);

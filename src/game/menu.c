@@ -19,7 +19,7 @@ static void open(Menu *m, const Game *g, MenuKind kind) {
     if (!menu_may_open(g)) return;
     m->open = kind;
     m->away = false;
-    m->place = 0;
+    m->place = m->first = 0;
     m->say = SAY_NOTHING;
     m->before = 0xFF;
     m->held = 0;
@@ -41,17 +41,33 @@ int menu_item(const Menu *m, const Game *g, const Rom *rom) {
     return menu_item_at(m, g, rom, m->place);
 }
 
-const MenuSpot *menu_shop_spots(const Menu *m, const Game *g) {
-    return shop_goods(g) > SHOP_GOODS ? m->look->long_shop_spot : m->look->shop_spot;
+const MenuSpot *menu_shop_spots(const Menu *m, const Game *g, const Rom *rom) {
+    return shop_goods(g, rom) > SHOP_GOODS ? m->look->long_shop_spot : m->look->shop_spot;
+}
+
+int menu_shop_shown(const Game *g, const Rom *rom) {
+    const int goods = shop_goods(g, rom);
+    return goods < SHOP_MOST ? goods : SHOP_MOST;
+}
+
+/* Along the counter, which moves on at its ends where there is more. */
+static void move_along(Menu *m, Game *g, const Rom *rom, uint8_t way) {
+    const int to = m->place + (way & BTN_RIGHT ? 1 : way & BTN_LEFT ? -1 : 0);
+    if (to == m->place || to < 0 || to >= shop_goods(g, rom)) return;
+    g->effect = SOUND_MOVE;
+    m->place = (uint8_t)to;
+    m->say = SAY_NOTHING;
+    if (to < m->first) m->first = (uint8_t)to;
+    if (to >= m->first + SHOP_MOST) m->first = (uint8_t)(to - SHOP_MOST + 1);
 }
 
 /* To the nearest item that way: being off to the side counts more. Sideways it must be more
  * that way than up or down, so that a row stays a row. */
 static void move(Menu *m, Game *g, uint8_t way) {
-    const bool shop = m->open == MENU_SHOP, across = way & (BTN_LEFT | BTN_RIGHT);
-    const MenuSpot *spot = shop ? menu_shop_spots(m, g) : m->look->status_spot, from = spot[m->place];
+    const bool across = way & (BTN_LEFT | BTN_RIGHT);
+    const MenuSpot *spot = m->look->status_spot, from = spot[m->place];
     int best = -1, best_cost = 0;
-    for (int i = 0; i < (shop ? shop_goods(g) : MENU_PLACES); i++) {
+    for (int i = 0; i < MENU_PLACES; i++) {
         const int dx = spot[i].x - from.x, dy = spot[i].y - from.y;
         const int ahead = way & BTN_RIGHT ? dx : way & BTN_LEFT ? -dx : way & BTN_DOWN ? dy : -dy, aside = abs(across ? dy : dx);
         if (ahead <= 0 || aside > (across ? ahead : ahead * 2)) continue;
@@ -126,8 +142,9 @@ void menu_step(Menu *m, Game *g, const Rom *rom, uint8_t buttons) {
     if (m->held == REPEAT_AFTER + REPEAT_EVERY) m->held = REPEAT_AFTER;
     m->before = buttons;
     m->clock++;
-    if (fresh & DIRECTIONS) move(m, g, fresh & DIRECTIONS);
-    else if (m->held == REPEAT_AFTER) move(m, g, way);
+    const uint8_t go = fresh & DIRECTIONS ? fresh & DIRECTIONS : m->held == REPEAT_AFTER ? way : 0;
+    if (go && m->open == MENU_SHOP) move_along(m, g, rom, go);
+    else if (go) move(m, g, go);
     if (m->open == MENU_STATUS) step_status(m, g, rom, fresh);
     else step_shop(m, g, rom, fresh);
 }

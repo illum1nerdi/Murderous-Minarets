@@ -1,5 +1,6 @@
 #include "treasures.h"
 
+#include "bells.h"
 #include "finds.h"
 #include "game.h"
 #include "world.h"
@@ -23,8 +24,8 @@ static void mark_taken(Game *g) {
     else g->hearts_taken |= (uint64_t)1 << g->room.id;
 }
 
-Treasure treasure_here(const Game *g, const Rom *rom) {
-    const unsigned room = (unsigned)g->room.id;
+Treasure treasure_in(const Rom *rom, int id) {
+    const unsigned room = (unsigned)id;
     if (room >= FIRST_LEDGE_ROOM && room <= LAST_LEDGE_ROOM) {
         const unsigned at = rom_word(rom, BANK, LEDGE_ITEMS + (room - FIRST_LEDGE_ROOM) * 2);
         return (Treasure){ .item = rom_byte(rom, BANK, at + 2), .x = rom_byte(rom, BANK, at), .y = rom_byte(rom, BANK, at + 1) };
@@ -35,6 +36,25 @@ Treasure treasure_here(const Game *g, const Rom *rom) {
                        .screen = rom_byte(rom, BANK, at), .x = rom_byte(rom, BANK, at + 1),
                        .above = rom_byte(rom, BANK, at + 2), .y = rom_byte(rom, BANK, at + 3) };
 }
+
+Treasure treasure_here(const Game *g, const Rom *rom) { return treasure_in(rom, g->room.id); }
+
+int treasures_missed(const Game *g, const Rom *rom, uint8_t out[MISSED_MOST]) {
+    int count = 0;
+    if (!change_on(g, CHANGE_MISSED)) return 0;
+    for (int tower = 0; tower < BELL_COUNT; tower++) {
+        if (!tower_shut(g, tower)) continue;
+        for (int room = FIRST_TOWER_ROOM; room <= LAST_LEDGE_ROOM && count < MISSED_MOST; room++) {
+            const int item = (int)world_area(room) == AREA_TOWER_1 + tower ? treasure_in(rom, room).item : ITEM_NONE;
+            if (item == ITEM_NONE || shop_ever_sells(rom, item)) continue;
+            /* One he has just bought stays on the counter until he leaves. */
+            if (g->inv.bought_room == room || (!(g->hearts_taken >> room & 1) && item_wanted(g, item))) out[count++] = (uint8_t)room;
+        }
+    }
+    return count;
+}
+
+void treasure_sold(Game *g, int room) { g->hearts_taken |= (uint64_t)1 << room; }
 
 static void put(Game *g, const Rom *rom, Treasure t) {
     room_load_item(&g->room, rom, t.item);

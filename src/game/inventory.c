@@ -4,6 +4,7 @@
 #include "chests.h"
 #include "finds.h"
 #include "game.h"
+#include "treasures.h"
 #include "world.h"
 
 #include <string.h>
@@ -311,8 +312,17 @@ int shop_here(const Game *g) {
     }
 }
 
-int shop_goods(const Game *g) {
-    return g->room.id == ROOM_MAZE_SHOP && change_on(g, CHANGE_MORE_GOODS) ? SHOP_MOST : SHOP_GOODS;
+int shop_goods(const Game *g, const Rom *rom) {
+    uint8_t missed[MISSED_MOST];
+    if (g->room.id == ROOM_MAZE_SHOP) return change_on(g, CHANGE_MORE_GOODS) ? SHOP_MOST : SHOP_GOODS;
+    return SHOP_GOODS + treasures_missed(g, rom, missed);
+}
+
+/* The room that a thing on a castle merchant's counter lay in, or 0 if it is one of his own. */
+static int missed_room(const Game *g, const Rom *rom, int place) {
+    uint8_t missed[MISSED_MOST];
+    if (g->room.id == ROOM_MAZE_SHOP || place < SHOP_GOODS) return 0;
+    return place - SHOP_GOODS < treasures_missed(g, rom, missed) ? missed[place - SHOP_GOODS] : 0;
 }
 
 int armor_on_sale(const Game *g) {
@@ -346,7 +356,11 @@ static int on_sale(const Game *g, int item) {
 }
 
 ShopGood shop_offer(const Game *g, const Rom *rom, int place) {
-    const int shop = shop_here(g), stage = shop_stage(bells_taken(g));
+    const int shop = shop_here(g), stage = shop_stage(bells_taken(g)), room = missed_room(g, rom, place);
+    if (room) {
+        const int item = treasure_in(rom, room).item;
+        return (ShopGood){ (uint8_t)item, (uint16_t)(change_on(g, CHANGE_PRICES) ? item_price(item) : item_price(item) / PRICE_RISE) };
+    }
     ShopGood good = place < SHOP_GOODS ? shop_good(rom, shop, stage, place) : shop_extra(shop, stage, place - SHOP_GOODS);
     const int item = on_sale(g, good.item);
     const bool ours = change_on(g, CHANGE_ONE_PRICE) || item != good.item; /* the price was for the other one */
@@ -359,7 +373,7 @@ ShopGood shop_offer(const Game *g, const Rom *rom, int place) {
 }
 
 Buy shop_check(const Game *g, const Rom *rom, int place) {
-    if (shop_here(g) < 0 || place < 0 || place >= shop_goods(g)) return BUY_NO_SHOP;
+    if (shop_here(g) < 0 || place < 0 || place >= shop_goods(g, rom)) return BUY_NO_SHOP;
     if (g->inv.bought) return BUY_ONE_ONLY;
     const ShopGood good = shop_offer(g, rom, place);
     if (gear_compare(g, good.item) != GEAR_BETTER) return BUY_NO_BETTER;
@@ -371,9 +385,12 @@ Buy shop_buy(Game *g, const Rom *rom, int place) {
     const Buy answer = shop_check(g, rom, place);
     if (answer != BUY_DONE) return answer;
     const ShopGood good = shop_offer(g, rom, place);
+    const int room = missed_room(g, rom, place);
     g->coins -= good.price;
+    if (room) treasure_sold(g, room);
     item_take(g, good.item);
     g->inv.bought = true;
+    g->inv.bought_room = (uint8_t)room;
     return BUY_DONE;
 }
 
@@ -402,5 +419,6 @@ void inventory_tick(Game *g) {
 
 void inventory_enter(Game *g) {
     g->inv.bought = false;
+    g->inv.bought_room = 0;
     if (g->room.id != ROOM_MAZE && g->room.id != ROOM_MAZE_SHOP) g->inv.fire_magic = g->inv.orange_crystal = false;
 }

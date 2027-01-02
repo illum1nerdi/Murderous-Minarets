@@ -24,6 +24,7 @@ typedef struct {
     bool blue_crystal;           /* goes off in the next step */
     bool fire_magic, orange_crystal; /* until he leaves the dungeon */
     bool bought;                 /* a shop sells him one thing a visit */
+    uint8_t bought_room;         /* the room it lay in, if it was a treasure he had missed */
     int8_t mace_x, mace_y;       /* the mace, from the prince */
 } Inventory;
 
@@ -101,8 +102,9 @@ bool necklace_guards(const struct Game *game);
 
 /* The shop he is in, 0-7, or -1. */
 int shop_here(const struct Game *game);
-/* How many things it sells: SHOP_GOODS, or SHOP_MOST in a dungeon. */
-int shop_goods(const struct Game *game);
+/* How many things it sells: SHOP_GOODS, or SHOP_MOST in a dungeon. In the castle the treasures he
+ * missed come after them: see treasures_missed. */
+int shop_goods(const struct Game *game, const Rom *rom);
 ShopGood shop_offer(const struct Game *game, const Rom *rom, int place);
 
 typedef enum { BUY_DONE, BUY_NO_SHOP, BUY_ONE_ONLY, BUY_NO_BETTER, BUY_FULL, BUY_TOO_DEAR } Buy;

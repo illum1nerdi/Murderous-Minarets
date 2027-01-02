@@ -286,6 +286,31 @@ static void check_shop(void) {
     press(BTN_A);
     check(g.inv.carried[0] == last && m.say == SAY_SOLD, "he buys the fifth thing");
     press(BTN_B);
+    /* With all that lay in the towers missed, the counter is longer than the screen. */
+    for (int sixteen = 0; sixteen < 2; sixteen++) {
+        enum { MISSED = 9, GOODS = SHOP_GOODS + MISSED };
+        begin(0x31);
+        approach();
+        g.new_art = true, g.sixteen = sixteen;
+        g.coins = 999;
+        g.bells_taken = (1 << BELL_COUNT) - 1;
+        g.hearts_taken = ~(uint64_t)0x1FFFF800000;
+        menu_open_shop(&m, &g);
+        menu_step(&m, &g, &rom, 0);
+        check_moves(MENU_SHOP, GOODS);
+        m.first = 0;
+        for (int i = 0; i < GOODS; i++) {
+            check(m.place == i && m.first <= i && i < m.first + SHOP_MOST && m.first + SHOP_MOST <= GOODS, "the counter moves along with the highlight");
+            save(sixteen ? (i == 0 ? "missed-first-16" : i == 6 ? "missed-middle-16" : "missed-last-16") : i == 0 ? "missed-first" : i == 6 ? "missed-middle" : "missed-last");
+            press(BTN_RIGHT);
+        }
+        check(m.place == GOODS - 1, "and ends there");
+        const int missed = menu_item(&m, &g, &rom);
+        press(BTN_A);
+        check(g.inv.carried[0] == missed && m.say == SAY_SOLD && menu_item(&m, &g, &rom) == missed, "he buys what he missed");
+        for (int i = 0; i < GOODS; i++) press(BTN_LEFT);
+        check(m.place == 0 && m.first == 0, "and back");
+    }
     begin(0x31);
     approach();
     g.coins = 999;
