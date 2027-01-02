@@ -17,8 +17,9 @@ static bool hits(const Sword *s) {
 }
 
 static bool may_hold(const Game *g, int item) {
-    const int tier = gear_tier(item);
-    return (!tier || tier == (g->map.dungeon + 1 < SECOND_TIER_DUNGEON || !armor_complete(g) ? 1 : 2)) && item_wanted(g, item);
+    const int tier = gear_tier(item), place = worn_place(item);
+    const bool free = place == WORN_SWORD || place == WORN_GLOVES; /* these don't wait for the first set of armor */
+    return (!tier || tier == (g->map.dungeon + 1 >= SECOND_TIER_DUNGEON && (free || armor_complete(g)) ? 2 : 1)) && item_wanted(g, item);
 }
 
 static unsigned next(uint32_t *seed) {

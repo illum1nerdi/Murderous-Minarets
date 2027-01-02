@@ -605,7 +605,7 @@ them. A chest stands in every dead end of the dungeons without a ring; a sword
 breaks it for good, and 5 to 15 coins of one value fly out, or one chest in three (`CHEST_ITEM_ODDS`)
 leaves an item (switch `chestitems`, `src/game/chests.c`). It is anything that a shop ever sells,
 each as likely. Gear goes by `gear_tier`: the first tier only in Dungeons 1 to 4, the
-second only in 5 to 10, as in the shops (`SECOND_TIER_DUNGEON`), and there too the first until he has a helmet, a shield and an armor (`armor_complete`); the third, which no shop sells, never. What he has no use for is left out. The item
+second only in 5 to 10, as in the shops (`SECOND_TIER_DUNGEON`), and there too the first helmet, shield and armor until he has one of each (`armor_complete`); the third, which no shop sells, never. What he has no use for is left out. The item
 takes a treasure's place among the enemies and lies there until he leaves the room. All these odds stand
 at the top of `src/game/coins.c`, and `build/coins_check` with the ROM's path
 tests them. No enemies are in these rooms, also once the chest is broken (`chestpeace`); with `chests` off the

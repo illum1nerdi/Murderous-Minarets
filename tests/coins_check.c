@@ -147,7 +147,8 @@ static void check_chest_item(const Warp warp) {
     check(e != NULL, "an item in one of 100 tries");
     if (!e) return;
     const int item = e->timer, tier = gear_tier(item);
-    check(is_sold(item) && (!tier || tier == 1), "an item that may lie here");
+    const bool better = g.map.dungeon >= 4 && (item == ITEM_NORMAL_SWORD || item == ITEM_GLOVES || item == ITEM_NORMAL_GLOVES); /* without the first armor too */
+    check(is_sold(item) && (!tier || tier == 1 + better), "an item that may lie here");
     items_far += e->x != CHEST_X + 8 || e->y != CHEST_Y + 8;
     items++;
     all_items[item]++;
@@ -248,7 +249,7 @@ static void check_goods(void) {
             for (int item = 0; item < ITEM_COUNT; item++) {
                 const int tier = gear_tier(item);
                 const bool good = item == ITEM_AGATE_NECKLACE || item == ITEM_HYPER_BOOTS || item == ITEM_MAGIC_KEY;
-                const bool may = is_sold(item) && item != ITEM_SHORT_SWORD && (rich == 1 ? (!tier && !good) || (late && item == ITEM_CURSED_SHIELD) : rich ? !tier || item == ITEM_GLOVES + late || (late && tier == 2) : !tier || tier == 1);
+                const bool may = is_sold(item) && item != ITEM_SHORT_SWORD && (rich == 1 ? (!tier && !good) || (late && item == ITEM_CURSED_SHIELD) : rich ? !tier || item == ITEM_GLOVES + late || (late && tier == 2) : !tier || tier == 1 + (late && (item == ITEM_NORMAL_SWORD || item == ITEM_GLOVES || item == ITEM_NORMAL_GLOVES)));
                 check(may == (of[item] > 0), "every item that may be in a chest, and no other");
                 if (of[item]) printf(" %s %.1f%%,", item_name(&rom, item), of[item] * 100.0 / TRIES);
             }
@@ -267,7 +268,7 @@ static void check_goods(void) {
         int of[ITEM_COUNT] = { 0 };
         for (uint32_t i = 0; i < 5000; i++) of[chest_item(&g, &rom, i * 0x9E3779B9u)]++;
         check((of[ITEM_CHAIN_HELMET] > 0) == !(have & 1) && (of[ITEM_SHIELD] > 0) == !(have & 2) && (of[ITEM_LEATHER_ARMOR] > 0) == !(have & 4), "the pieces of the first set he lacks");
-        check((of[ITEM_LION_SHIELD] > 0) == full && (of[ITEM_PLATE_ARMOR] > 0) == full && (of[ITEM_NORMAL_SWORD] > 0) == full && !of[ITEM_IRON_HELMET] == !(full && !(have & 1)), "the better ones once it is full");
+        check((of[ITEM_LION_SHIELD] > 0) == full && (of[ITEM_PLATE_ARMOR] > 0) == full && of[ITEM_NORMAL_SWORD] && of[ITEM_NORMAL_GLOVES] && !of[ITEM_GLOVES] && !of[ITEM_IRON_HELMET] == !(full && !(have & 1)), "the better ones once it is full, but sword and gloves at once");
     }
     change_set(&g, CHANGE_CHEST_ITEMS, true);
     game_start(&g, &rom);
