@@ -47,11 +47,23 @@ static bool is_ground(const Ground *ground, int row, int col) {
     return row >= 0 && row < SCREEN_ROWS && i >= 0 && i < GROUND_COLS && ground->at[row][i];
 }
 
-static bool is_floor(const Game *g, int row, int col, bool or_doorway) {
+/* A doorway too, which he can walk through. */
+static bool is_floor(const Game *g, int row, int col) {
     for (int i = 0; i < 4; i++) {
         const Cell at = game_cell(g, (col + (i & 1)) * 8, (row + 1 + (i >> 1)) * 8);
         const int t = g->room.terrain[g->room.tile[at.row][at.col]];
-        if (t != TERRAIN_FLOOR && t != TERRAIN_SLOW && !(or_doorway && t == TERRAIN_DOORWAY)) return false;
+        if (t != TERRAIN_FLOOR && t != TERRAIN_SLOW && t != TERRAIN_DOORWAY) return false;
+    }
+    return true;
+}
+
+/* Whether what lies there has all of its picture on the floor. In a view that is scrolled by part of a
+ * tile it reaches into a third column or row, which is_floor doesn't see. */
+static bool fits(const Game *g, int row, int col) {
+    for (int i = 0; i < 9; i++) {
+        const Cell at = game_cell(g, col * 8 + (i % 3 * 15 + 1) / 2, (row + 1) * 8 + (i / 3 * 15 + 1) / 2);
+        const int t = g->room.terrain[g->room.tile[at.row][at.col]];
+        if (t != TERRAIN_FLOOR && t != TERRAIN_SLOW) return false;
     }
     return true;
 }
@@ -64,7 +76,7 @@ static void find_ground(const Game *g, Ground *ground) {
     *ground = (Ground){ .left = begin };
     for (int row = TOP; row < BOTTOM; row++)
         for (int i = 1; i < count - 1; i++) {
-            floor[row][i] = is_floor(g, row, begin + i, true);
+            floor[row][i] = is_floor(g, row, begin + i);
             const int down = row - g->y / 8, right = begin + i - g->x / 8;
             ground->at[row][i] = floor[row][i] && down >= -1 && down <= 1 && right >= -1 && right <= 1;
         }
@@ -78,7 +90,7 @@ static void find_ground(const Game *g, Ground *ground) {
             }
     }
     for (int row = TOP; row < BOTTOM; row++)
-        for (int i = 1; i < count - 1; i++) ground->at[row][i] &= is_floor(g, row, begin + i, false);
+        for (int i = 1; i < count - 1; i++) ground->at[row][i] &= fits(g, row, begin + i);
 }
 
 static int height(int left) { return left * (FLIGHT - left) / 9; }
